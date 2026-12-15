@@ -6,7 +6,8 @@ before changing native behavior. Use disposable generated media for tests.
 
 ## Setup
 
-CI uses Node.js 24 and Python 3.13. The repository declares Node.js >=22.12.0,
+CI uses Node.js 24 and Python 3.13. The repository requires Node.js
+`^22.22.2 || ^24.15.0 || >=26.0.0` (including jsdom’s test-runtime floor),
 npm 11.16.0 and Rust 1.99.1. Use the pinned npm package manager and Rust toolchain.
 Install the native [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 for the target platform; Python 3 is also used by helper/fixture tooling.

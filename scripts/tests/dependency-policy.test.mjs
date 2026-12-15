@@ -149,3 +149,38 @@ test('patched glob/minimatch retain native-tooling pattern and CommonJS compatib
     matches,
   );
 });
+
+test('the WebdriverIO selector consumer preserves scoped, escaped and positional queries', async () => {
+  const webdriver = resolve('webdriverio', service);
+  const cheerioModule = resolve('cheerio', webdriver);
+  const { load } = await import(cheerioModule);
+  const $ = load(`
+    <section id="scope"><ul>
+      <li class="photo" data-name="photo-α.jpg">First</li>
+      <li class="photo" data-name="photo-β.jpg">Second</li>
+      <li class="scope{}">Escaped</li>
+    </ul></section>
+    <ul><li class="photo">Outside</li></ul>
+  `);
+  assert.equal($('#scope').find('li.photo[data-name$=".jpg"]:not(:first-child)').text(), 'Second');
+  assert.equal($('#scope').find('li.photo:eq(0)').text(), 'First');
+  assert.equal(
+    $('#scope')
+      .find(String.raw`li.scope\{\}`)
+      .text(),
+    'Escaped',
+  );
+  assert.equal($('#scope').find('li.photo').length, 2);
+});
+
+test('the WebdriverIO selector parser escapes rule delimiters and bounds deep parsing', async () => {
+  const webdriver = resolve('webdriverio', service);
+  const cheerioModule = resolve('cheerio', webdriver);
+  const selectors = resolve('cheerio-select', cheerioModule);
+  const { parse, stringify } = await import(resolve('css-what', selectors));
+  assert.throws(() => parse('.scope }body{color:red}x'));
+  const escaped = String.raw`.scope\{\} body`;
+  assert.equal(stringify(parse(escaped)), escaped);
+  const deep = ':not('.repeat(3000) + '.photo' + ')'.repeat(3000);
+  assert.equal(stringify(parse(deep)), deep);
+});

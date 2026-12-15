@@ -109,3 +109,119 @@ documentation-only change; no new runtime or release evidence is claimed.
 
 **Next gate:** review the documentation diff. Existing application CI and release
 requirements remain binding; this cleanup is not new native or release evidence.
+
+## 2026-11-27 — Refresh application and development packages
+
+**Request and scope:** update packages. Refresh exact npm dependencies and all
+four development overrides, compatible Rust direct pins, and both lockfiles;
+update the dependency inventory and Node setup requirements. Keep the pinned
+Rust/npm toolchains, helper manifests, default feature sets and original-file
+execution gates. No application logic, catalog migration or real-library test.
+
+**Decisions:** retain TypeScript 6.0.3 for typescript-eslint's declared peer range;
+defer incompatible rusqlite and notify release lines. Attempt Chakra 3.38.0,
+then retain 3.37.0 after seven failures in existing field-error accessibility and
+place-picker reopen/clear checks (652 other cases passed). All 19 affected tests
+pass after retaining Chakra; no assertions were weakened. Update jest-dom to 8
+with Vitest 5 and jsdom to 31; no optional canvas backend is installed. Align the
+Node engine range with jsdom's requirement. The updated Inter package's OFL
+matches the shipped notice byte for byte.
+
+**Environment:** initial Rust workspace/preflight attempts fail because this fresh
+checkout lacks pinned backup helpers. Python acquisition fails TLS verification,
+including with the system CA file. Download the exact manifest archives through
+system curl with TLS verification, then prepare and verify them with the existing
+size/hash-checking script; both host resources pass. No helper versions or checksums
+change. Install cargo-audit 0.22.2 under ignored `.context/package-update/audit`;
+the first scan reports a registry-refresh warning because Cargo is absent from
+the shell PATH; rerun with the toolchain path set.
+
+**Fresh validation:** clean `npm ci`, lint, strict types, all 109 frontend/test-helper
+files (659 tests), all 12 release/dependency-policy tests, IPC bindings check,
+production frontend build, production-exclusion/resource preflight and formatting
+pass. npm audit reports zero vulnerabilities. The build retains its large-chunk
+warning; clean install reports deprecated transitive whatwg-encoding 3.1.1.
+Cargo-audit 0.22.2 with a freshly fetched advisory database exits successfully,
+with three informational warnings: chrono 0.4.45 unmaintained
+(RUSTSEC-2026-0543), proc-macro-error 1.0.4 unmaintained (RUSTSEC-2024-0370)
+and glib 0.18.5 unsound iterator implementation (RUSTSEC-2024-0429). These
+warnings remain; this refresh does not claim a warning-free dependency graph.
+
+Rust formatting, both Clippy configurations and the complete `npm run rust:check`
+matrix pass: 597 workspace tests pass, with 15 opt-in cases ignored as configured.
+The separate core feature-enabled command also passes 590 tests with the same
+15 ignored cases. No ignored preservation/native acceptance is claimed.
+Final `git diff --check` passes.
+
+**Limits and next gate:** no full desktop WebDriver, catalog multi-launch,
+transport, Windows-native or packaged-release suite was run here. Require all
+four current-head macOS/Windows native and transport CI jobs before merge;
+release and original-file execution gates remain closed. Logs are retained under
+ignored `.context/package-update/`. No prior test evidence is reused.
+
+## 2026-12-14 — Refresh compatible packages and repair development advisories
+
+**Request and scope:** update packages again, preserving the uncommitted November
+refresh. Update npm direct pins, compatible Rust direct pins, both lockfiles,
+dependency inventory and development-policy regressions. Keep native helpers,
+toolchains, default features and all original-file execution gates unchanged.
+The pinned host restic/rclone resources verify before validation.
+
+**Decisions:** update Inter 5.3.2, React Virtual 3.15.0, MapLibre 6.22.0,
+jsdom 31.3.0 and compatible lint/build tools; update Serde 1.0.230 (the previous
+1.0.229 pin is now yanked), serde_json 1.0.157, Tokio 1.54.2, chrono 0.4.46,
+BLAKE3 1.8.9, SHA-256 0.11.3 and cc 1.14.0. Refresh compatible transitives.
+Retain the Tauri family: attempted Rust Tauri 2.13.1 conflicts with WebDriver
+plugin 1.5.1's GTK 0.18 link dependency versus Tauri's GTK 0.19. Restore
+2.12.7/build 2.7.6/dialog 2.8.4 and the matching prior JS API/CLI pins; do not
+remove native automation to force resolution. Retain Chakra 3.37.0 based on
+November's failures with the still-current 3.38.0 release; this is reused
+compatibility evidence, not a new attempted upgrade. TypeScript 7 remains outside
+typescript-eslint 8.75.0's peer range. Defer incompatible rusqlite, notify and
+windows-sys direct release lines. No application logic or catalog changes.
+
+**Advisories:** the initial npm install reports 15 advisories, including critical
+cross-spawn and high ws findings. Update cross-spawn to 7.1.2 and ws to 8.23.2
+within compatible transitive ranges. Add a development css-what 8.1.0 override
+(BSD-2-Clause) for selector delimiter injection and parser/serializer stack
+overflows. Keep glob on its compatible major at 14.0.9; update minimatch 11.0.13
+and Puppeteer browsers 3.3.2. Follow the dependency-upgrade skill's staged
+compatibility review. New policy tests resolve Cheerio through the actual Tauri
+service's WebDriver consumer and exercise scoped, escaped and positional queries,
+raw rule rejection and 3,000-level parser/serializer round trips. The raw-rule
+regression fails before the override and both new tests pass afterward; no
+existing assertions are weakened. The Inter OFL notice is still byte-identical.
+
+**Fresh checks:** final clean `npm ci`, lint, strict types, all 109 frontend/test-helper
+files (659 tests), all 14 dependency/release-policy tests, WebDriver CLI help
+startup, IPC bindings check, production frontend build and production-exclusion/
+resource preflight pass. npm audit reports zero vulnerabilities for the final
+locked graph. Formatting and whitespace pass. A formatting invocation overlapping
+clean installation briefly fails because Prettier is absent during reinstall;
+the final repository-wide formatter check passes after installation. The build
+retains the large-chunk warning; whatwg-encoding remains deprecated transitively.
+Cargo-audit 0.22.2 freshly scans 508 dependencies against 1,645 advisories and
+exits successfully with the same three warnings: chrono 0.4.46 unmaintained
+(RUSTSEC-2026-0543), proc-macro-error 1.0.4 unmaintained (RUSTSEC-2024-0370)
+and glib 0.18.5 unsound iterators (RUSTSEC-2024-0429). These warnings remain.
+
+Rust formatting, both Clippy configurations and the full feature-enabled workspace
+matrix pass: 597 tests pass and 15 opt-in cases remain ignored as configured.
+No ignored preservation gate is claimed. Final whitespace checks pass.
+
+**Limits and next gate:** no full desktop WebDriver, catalog multi-launch,
+transport, Windows-native or packaged-release suite was executed here. Local
+Node 26 checks do not replace the Node 24 CI consumer checks for the new ESM
+parser override. Require all four current-head macOS/Windows native and transport
+CI jobs before merge. Original-file and release gates stay closed. Logs and
+pre-update snapshots are under ignored `.context/package-update-dec14/`.
+
+## 2026-12-15 — Prepare dependency refresh pull request
+
+**Request and scope:** review and commit the complete November/December dependency
+refresh and open a pull request from `feat/update-packages` to `main`.
+Reuse the recorded December 14 validation because application code, dependencies,
+configuration and build inputs are unchanged; only this documentation entry is
+added. Fresh changed-document formatting and whitespace checks pass. Both-platform
+native/transport CI remains required before merge; no merge or gate change is
+part of this request.
