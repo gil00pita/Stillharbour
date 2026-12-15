@@ -225,3 +225,36 @@ configuration and build inputs are unchanged; only this documentation entry is
 added. Fresh changed-document formatting and whitespace checks pass. Both-platform
 native/transport CI remains required before merge; no merge or gate change is
 part of this request.
+
+## 2026-12-15 — Fix place-search reopen test in Windows CI
+
+**Request and scope:** fix native Windows job 152493222916 from Foundation run
+49530495452 on PR #33. The attached log reports one failed PlaceSearch callback
+assertion and 658 passing cases. Change only the PlaceSearch test and developer/
+acceptance guidance; production code, dependencies, workflows and gates stay put.
+
+**Cause and fix:** reproduce the exact `onChange(null)`/zero-calls failure with
+`npm test -- src/components/PlaceSearch/PlaceSearch.test.tsx -t 'clears an existing place'`.
+A temporary focus/presence probe confirms the close handler has already returned
+focus to the input with `aria-expanded=false`; a second `focus()` emits no event.
+`findByRole` resolves the previous popover's exiting button, which is disconnected
+before `fireEvent.click`. Wait for closure and disappearance, assert restored
+focus, click the input, assert expanded/open state, and select the visible enabled
+clear control within the newly open dialog. Require exactly one null callback;
+closing/reopening must emit none. Remove temporary diagnostic logging. Keep
+animations and timing defaults; add no sleeps or weakened assertions.
+
+**Fresh validation:** the original focused invocation fails with CI's exact
+assertion before the correction. Afterward all seven PlaceSearch cases pass,
+and the corrected close/reopen/clear case passes 10 consecutive fresh runner
+invocations. Strict types, scoped ESLint, changed-file formatting and whitespace
+pass; new documentation links resolve to existing files. Probe and runner logs
+remain under ignored `.context/ci-place-search/`.
+
+**Limits and next gate:** no native Windows environment or full desktop/transport
+suite is run locally for this test-only fix. December 14 package/build/Rust
+validation remains applicable to unchanged production/build inputs, separately
+from these fresh checks. The previous transports passed, Windows native failed
+and macOS native was canceled; those are prior-head results. Require all four
+current-head native/transport CI jobs before merge; no preservation or release
+gate is waived.

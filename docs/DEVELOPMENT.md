@@ -89,6 +89,15 @@ disposable transport matrix. Keep both platforms, evidence uploads and required
 gates; canceled/pending runs are not passes. Live branch protection is a repository
 setting, not a consequence of a committed workflow.
 
+## Component overlay tests
+
+After closing a popover that restores focus, assert its closed state and wait for
+its dialog to disappear before reusing the trigger. Click an already-focused
+search input to reopen it, then assert the expanded/open state and scope actions
+to that dialog. A second `focus()` emits no focus event, and `findByRole` can
+resolve content that detaches during exit. Keep callback and focus assertions;
+do not hide the race with sleeps or disabled animations.
+
 ## Isolate native automation
 
 Run native drivers serially. Do not rebuild a binary used by another agent or

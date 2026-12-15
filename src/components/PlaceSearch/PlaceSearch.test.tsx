@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '../../test/render';
+import { act, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { libraryData } from '../../ipc';
 import { PlaceSearch } from '@/components/PlaceSearch';
 import type { PlaceSearchReply, PlaceSummary } from '../../bindings';
@@ -79,11 +79,24 @@ it('clears an existing place and can close without changing the query', async ()
   render(<PlaceSearch selectedId={london.id} onChange={changed} />);
   act(() => screen.getByRole('searchbox', { name: 'Search filenames, dates or places' }).focus());
   expect(await screen.findByText(`Selected: ${london.label}`)).toBeVisible();
+  const input = screen.getByRole('searchbox', { name: 'Search filenames, dates or places' });
   fireEvent.click(screen.getByRole('button', { name: 'Close place search' }));
   expect(changed).not.toHaveBeenCalled();
-  act(() => screen.getByRole('searchbox', { name: 'Search filenames, dates or places' }).focus());
-  fireEvent.click(await screen.findByRole('button', { name: 'Clear place filter' }));
-  expect(changed).toHaveBeenCalledWith(null);
+  await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(input).toHaveFocus();
+
+  // close() already focused the input; a second focus() cannot reopen it.
+  fireEvent.click(input);
+  await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'open'));
+  const clear = within(dialog).getByRole('button', { name: 'Clear place filter' });
+  expect(clear).toBeVisible();
+  expect(clear).toBeEnabled();
+  expect(changed).not.toHaveBeenCalled();
+  fireEvent.click(clear);
+  expect(changed).toHaveBeenCalledExactlyOnceWith(null);
 });
 
 it('reports a failed lookup and retries without applying a fictional place', async () => {
