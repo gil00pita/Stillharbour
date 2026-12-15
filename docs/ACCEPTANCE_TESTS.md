@@ -24,6 +24,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
+- The [map handoff readiness regressions](../tests/desktop/map-photo-handoff.test.mjs)
+  cover invalidation after an earlier enabled observation, disabled/missing Map
+  actions and detached/replaced controls. Native Map → Photos activation checks
+  readiness and clicks in one WebView turn, then requires explicit scope in Photos;
+  the generated nine-file audit and both-width chip geometry remain mandatory.
+  CI retains the map-handoff screenshots and receipt under `.context/map-photos/`.
+
 - The [PlaceSearch component cases](../src/components/PlaceSearch/PlaceSearch.test.tsx)
   verify close without a filter change, returned input focus, explicit click-to-reopen,
   an open dialog and exactly one clear callback. Wait for the previous dialog to

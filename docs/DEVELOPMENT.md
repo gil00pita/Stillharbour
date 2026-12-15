@@ -89,6 +89,18 @@ disposable transport matrix. Keep both platforms, evidence uploads and required
 gates; canceled/pending runs are not passes. Live branch protection is a repository
 setting, not a consequence of a committed workflow.
 
+## Native map handoff readiness
+
+Use the map handoff helper to check the current Map button and click it in the
+same WebView evaluation. `waitForEnabled()` followed by the embedded driver's
+click spans separate turns: a catalog/map refresh may disable the button in
+between, and the driver's DOM click silently does nothing. Never force-enable
+it or retry an activation already dispatched. Poll only while the action is
+missing/disabled, then require the Photos scope chip. This is synthetic handler
+activation, not proof of physical pointer delivery; retain the native chip hit
+geometry, exact scope, clear/search-retention and generated-source audits.
+CI uploads `.context/map-photos/` screenshots and the final preservation receipt.
+
 ## Component overlay tests
 
 After closing a popover that restores focus, assert its closed state and wait for

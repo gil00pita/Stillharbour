@@ -258,3 +258,47 @@ from these fresh checks. The previous transports passed, Windows native failed
 and macOS native was canceled; those are prior-head results. Require all four
 current-head native/transport CI jobs before merge; no preservation or release
 gate is waived.
+
+## 2026-12-15 — Guard native Map-to-Photos activation against readiness gaps
+
+**Request and scope:** fix Windows native job 152508115488 in Foundation run 49534777728. The log passes 20 of 21 desktop specs; map-photos times out waiting
+for the Map area clear chip. Downloaded Windows evidence shows the Map page still
+visible with six loaded photos and an enabled Show in photos button. Production
+logic/dependencies stay unchanged; adjust only the handoff fixture, add two helper
+regressions, retain map-handoff artifacts in CI, and update verification guidance.
+
+**Diagnosis and bounded evidence:** inspect the pinned embedded driver's click
+implementation: its enabled check and DOM activation occur in separate WebView
+turns; click does not reject a disabled button. Build an isolated instrumented
+executable under `.context/ci-map-photos/target`. The unmodified scenario passes
+on local macOS, so the natural Windows failure is not claimed reproduced there.
+In an ignored copy of the generated-fixture scenario, insert a controlled one-second
+disabled interval after the old enabled wait; the actual old driver path dispatches
+no click and reproduces CI's exact 15-second clear-chip timeout. This demonstrates
+a readiness-gap mechanism consistent with the Windows evidence, not an observed
+Windows disabled-state trace or a proven production defect.
+
+**Fix:** poll a self-contained WebView helper that resolves the current Map action,
+checks that it is connected and enabled, and clicks in the same JavaScript turn.
+Do not force-enable it, relax readiness, retry a dispatched activation, or change
+timeouts. Preserve all explicit scope/search/ordinary-navigation checks, both-width
+chip hit geometry and the nine-file source audit. The helper uses synthetic DOM
+activation, as the pinned driver does; this is not physical-pointer acceptance.
+Upload `.context/map-photos/` receipts/screenshots through the existing CI artifact
+step. Temporary fault injection and trace code remain only under ignored context.
+
+**Fresh validation:** with the helper, the same controlled native readiness-gap
+scenario passes. The final unmodified native macOS map-photos spec passes in its
+own fresh app/fixture session, including both widths, all handoffs and the unchanged
+nine-file manifest. All 35 tests across MapScreen, LibraryHeader, App and the two
+new handoff regressions pass. Scoped ESLint, script syntax, changed-file formatting
+and whitespace pass. After instrumentation, restore the ordinary frontend with
+`npm run build`; production-resource/default-feature preflight passes. The build
+retains its large-chunk warning. Logs, the downloaded Windows screenshot, local
+configuration and fault-injection copies are under `.context/ci-map-photos/`.
+
+**Limits and next gate:** Windows native execution remains unavailable locally;
+require fresh hosted Windows validation of this guarded handoff. No full local
+desktop/catalog/transport suite or release qualification is claimed. Require all
+four current-head native/transport CI jobs before merge; preservation and release
+gates stay closed.
