@@ -380,3 +380,35 @@ React Doctor reports no findings (93/100). The build retains its existing chunk-
 warning. Logs are under ignored `.context/jobs-redesign/compact-tabs-*`. No fresh
 native or Windows checks are claimed for this CSS-only refinement; previous native
 screenshots and outcomes predate it. Both-platform CI and release gates still apply.
+
+## 2026-12-16 — Unblock CI's semver security audit
+
+**Request and cause:** fix Windows native job 153383714886. The attached log fails
+`npm audit --audit-level=low` on newly published GHSA-rfgr-cjwv-66j6, before any
+application build or native scenario. Reproduce the same moderate advisory locally.
+Babel core and compilation-target helpers resolve vulnerable semver 6.3.1; the
+shared WebdriverIO/TypeScript-ESLint copy resolves vulnerable 7.8.5.
+
+**Change:** refresh only those three lock entries to upstream-patched 6.3.2 and
+7.8.6, including registry integrity hashes. These satisfy the existing ^6.3.1,
+^7.7.4 and ^7.7.3 consumer ranges. No new overrides, direct declarations, native
+resources or workflow exceptions are needed. Update the dependency inventory.
+Add a dependency-policy regression resolving the four actual consumer paths:
+reject long hostile v/= prefixes in disposable child processes, retain normal
+Node/TypeScript range and prerelease semantics, and bound a regression at ten
+seconds per child. Before reinstalling, the old Babel copy times out in that
+regression; after installing the patched graph all four consumer paths pass.
+
+**Fresh checks:** `npm ci` succeeds; `npm audit --audit-level=low` reports zero
+vulnerabilities, and `npm ls semver --all` confirms the patched consumer graph.
+All 663 frontend cases across 110 files and all 15 release/dependency policy cases
+pass. Full ESLint, strict types/production frontend build, production resource and
+default-feature preflight, changed-file Prettier and `git diff --check` pass.
+The existing build chunk-size and deprecated whatwg-encoding installation warnings
+remain. Logs are under ignored `.context/ci-semver/`.
+
+**Limits and next gate:** fresh checks run on local macOS with Node 26.3.1 and npm
+11.16.0. No Windows/native desktop, Rust or transport suite is run for this
+transitive JavaScript tooling patch. Prior native results are separate evidence;
+require fresh current-head native and transport CI on both target platforms before
+merge. Preservation and packaged-release gates remain closed.

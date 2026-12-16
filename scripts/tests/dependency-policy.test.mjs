@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { resolve } from 'import-meta-resolve';
 import { glob } from 'glob';
@@ -17,6 +18,40 @@ const browser = await import(browserModule);
 const { unpackArchive, extractZipWithYauzl } = await import(
   new URL('./fileUtil.js', browserModule)
 );
+
+test('tooling semver consumers reject hostile ranges without blocking and retain range semantics', () => {
+  const babel = import.meta.resolve('@babel/core');
+  const consumers = [
+    babel,
+    resolve('@babel/helper-compilation-targets', babel),
+    resolve('@wdio/session', import.meta.resolve('@wdio/cli')),
+    resolve('@typescript-eslint/typescript-estree', import.meta.resolve('typescript-eslint')),
+  ];
+  // Run the synchronous parser in a disposable child: a vulnerable dependency
+  // must fail within a bounded interval instead of hanging the CI test process.
+  for (const consumer of consumers) {
+    const semverPath = createRequire(consumer).resolve('semver');
+    const result = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        `const assert = require('node:assert/strict');
+        const semver = require(process.argv[1]);
+        for (const prefix of ['v', '='])
+          assert.equal(semver.validRange(prefix.repeat(250_000)), null);
+        assert.equal(semver.satisfies('24.23.0', '^22.22.2 || ^24.15.0 || >=26.0.0'), true);
+        assert.equal(semver.satisfies('6.0.3', '>=4.8.4 <6.1.0'), true);
+        assert.equal(semver.satisfies('7.0.0', '>=4.8.4 <6.1.0'), false);
+        assert.equal(semver.satisfies('2.0.0-beta.1', '>=1.0.0'), false);
+        assert.equal(semver.satisfies('2.0.0-beta.1', '>=1.0.0', { includePrerelease: true }), true);`,
+        semverPath,
+      ],
+      { timeout: 10_000, encoding: 'utf8' },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, `${consumer}: ${result.stderr}`);
+  }
+});
 
 function fixture(t) {
   const directory = fs.mkdtempSync(join(tmpdir(), 'stillharbour-dependency-policy-'));

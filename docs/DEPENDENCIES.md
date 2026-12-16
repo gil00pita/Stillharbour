@@ -110,3 +110,19 @@ Cheerio through the actual Tauri service's WebDriver dependency, including scope
 escaped and positional selectors, raw rule-delimiter refusal and deep parser
 round trips. Compatible cross-spawn/ws security updates are locked transitively.
 See the implementation log for fresh outcomes and remaining advisory warnings.
+
+## 2026-12-16 semver advisory remediation
+
+Refresh only the three transitive semver lock entries for
+[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6):
+Babel core and compilation-target helpers resolve 6.3.2; WebdriverIO/session and
+TypeScript-ESLint share 7.8.6. These are patched releases within existing consumer
+ranges. Retain direct declarations and existing overrides; no new override or
+major-version substitution is needed. Registry integrity hashes and ISC licenses
+are recorded in the lockfile. Keep the low-severity audit threshold unchanged.
+
+The dependency-policy suite resolves semver through the actual consumers, checks
+ordinary Node/TypeScript and prerelease range semantics, and rejects crafted long
+prefixes in disposable child processes with a ten-second timeout. This bounds a
+regression's test hang; it is not a parser throughput or release-safety claim.
+See the implementation log for fresh installation/audit/check outcomes and CI limits.
