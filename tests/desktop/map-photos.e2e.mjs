@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
 import { native } from './m5-metadata-helpers.mjs';
+import { clickReadyMapPhotoHandoff } from './map-photo-handoff.mjs';
 
 async function showMapPhotos() {
   await $('button[aria-label="Map"]').click();
   if (await $('button=Show photos in view').isExisting())
     await $('button=Show photos in view').click();
-  await $('button=Show in photos').waitForEnabled();
   assert.equal(await $('button=Show in library').isExisting(), false);
-  await $('button=Show in photos').click();
+  await browser.waitUntil(() => browser.execute(clickReadyMapPhotoHandoff), {
+    timeout: 15000,
+    timeoutMsg: 'Map photo handoff did not become ready for activation',
+  });
   await $('button[aria-label="Clear Map area filter"]').waitForDisplayed();
 }
 async function expectOrdinaryPhotos() {

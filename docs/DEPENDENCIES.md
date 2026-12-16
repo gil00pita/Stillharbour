@@ -11,15 +11,15 @@ Direct declarations are in [package.json](../package.json),
 | Component                    | Repository pin         | Purpose                                                   |
 | ---------------------------- | ---------------------- | --------------------------------------------------------- |
 | Rust toolchain               | 1.99.1                 | rustfmt, Clippy and native compilation                    |
-| Tauri / tauri-build / dialog | 2.12.5 / 2.7.4 / 2.8.3 | Desktop shell and native picker                           |
+| Tauri / tauri-build / dialog | 2.12.7 / 2.7.6 / 2.8.4 | Desktop shell and native picker                           |
 | React / React DOM            | 19.3.1                 | Renderer                                                  |
 | Chakra UI / Emotion          | 3.37.0 / 11.14.0       | Component styling, semantic tokens and recipes            |
-| next-themes / Inter Variable | 0.4.6 / 5.2.8          | Local appearance and locally shipped fonts                |
+| next-themes / Inter Variable | 0.4.6 / 5.3.2          | Local appearance and locally shipped fonts                |
 | Vite / TypeScript            | 8.3.5 / 6.0.3          | Frontend build and strict types                           |
-| MapLibre GL JS               | 6.16.0                 | Bundled-map and explicit satellite rendering              |
+| MapLibre GL JS               | 6.22.0                 | Bundled-map and explicit satellite rendering              |
 | rusqlite                     | 0.41.0                 | Bundled SQLite, backup API and query functions            |
 | image                        | 0.25.10                | Baseline decoder with only JPEG/PNG/WebP features enabled |
-| Tokio / ts-rs                | 1.54.1 / 12.0.1        | Native work orchestration and generated IPC types         |
+| Tokio / ts-rs                | 1.54.2 / 12.0.1        | Native work orchestration and generated IPC types         |
 | WebdriverIO / Tauri service  | 10.1.0 / 1.5.1         | Development-only native automation                        |
 
 Rust release builds use thin LTO and stripped symbols. Test fixture and workflow
@@ -58,3 +58,71 @@ artifacts and report informational or unsupported-platform warnings explicitly.
 resources. It is a preflight, not signed/installed-package certification.
 Earlier acquisition experiments and audit results are retained in the
 [archived inventory](changelog/2026-11-09/docs/DEPENDENCIES.md).
+
+## 2026-11-27 package refresh
+
+Refresh exact npm declarations (including development overrides), compatible Rust
+pins and both lockfiles. Tauri stays on v2 and Chakra on v3; helper manifests,
+feature gates and the Rust toolchain remain unchanged. The Inter 5.3.0 license
+matches the shipped OFL notice byte for byte.
+
+Retain Chakra 3.37.0: the attempted 3.38.0 update fails existing accessible
+field-error and place-picker reopen/clear regressions. Review those upstream
+interaction changes separately without weakening the assertions.
+
+Keep TypeScript 6.0.3: typescript-eslint 8.74.0 declares support for TypeScript
+`>=4.8.4 <6.1.0`, excluding TypeScript 7. Keep rusqlite 0.41.0 and notify 8.2.1;
+newer incompatible release lines require separate catalog/SQLite and watcher
+migration review. Retain npm 11.16.0 as the declared package manager.
+
+The test tools now use jest-dom 8.0.0, jsdom 31.0.1 and Vitest 5.1.2. Reviewed
+upstream changes: [jest-dom 8](https://github.com/testing-library/jest-dom/releases/tag/v8.0.0)
+requires Vitest 5; [jsdom 31](https://github.com/jsdom/jsdom/releases/tag/v31.0.0)
+changes its optional canvas backend, which this repository does not install.
+The declared Node range now matches jsdom's existing minimum runtime requirement.
+Overrides pin basic-ftp 6.2.6, glob 14.0.6, minimatch 11.0.9 and
+Puppeteer browsers 3.3.0; run the existing extraction, cancellation and consumer
+compatibility regressions after installation. See the implementation log for
+fresh validation and outstanding native/CI coverage.
+
+## 2026-12-14 package refresh
+
+Refresh compatible npm/Rust direct pins and both lockfiles. This includes Inter
+5.3.2 (unchanged OFL notice), React Virtual 3.15.0, MapLibre 6.22.0, jsdom 31.3.0,
+Serde 1.0.230 (replacing yanked 1.0.229), serde_json 1.0.157, Tokio 1.54.2,
+chrono 0.4.46, BLAKE3 1.8.9, SHA-256 0.11.3 and cc 1.14.0. Exact frontend
+build/lint tool versions remain recorded in package.json.
+
+Retain Tauri 2.12.7/build 2.7.6/dialog 2.8.4 and their current JS API/CLI pins:
+Tauri 2.13.1's GTK 0.19 dependency conflicts with the available pinned
+WebDriver plugin 1.5.1's GTK 0.18 native-link dependency. Do not drop native
+automation or platform graph validation to force this update. Retain Chakra
+3.37.0 based on the previous 3.38.0 regressions (the offered version is unchanged),
+TypeScript 6.0.3 for typescript-eslint 8.75.0's peer range, and the existing
+rusqlite, notify and windows-sys direct pins across incompatible release lines.
+No toolchain, helper binary, original-file gate or default feature changes.
+
+Update glob to 14.0.9, minimatch to 11.0.13 and Puppeteer browsers to 3.3.2.
+The development graph additionally overrides css-what to 8.1.0 for its
+[selector parsing/serialization fixes](https://github.com/fb55/css-what/releases/tag/v8.1.0).
+Its ESM entry works with the declared Node range; dependency-policy tests exercise
+Cheerio through the actual Tauri service's WebDriver dependency, including scoped,
+escaped and positional selectors, raw rule-delimiter refusal and deep parser
+round trips. Compatible cross-spawn/ws security updates are locked transitively.
+See the implementation log for fresh outcomes and remaining advisory warnings.
+
+## 2026-12-16 semver advisory remediation
+
+Refresh only the three transitive semver lock entries for
+[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6):
+Babel core and compilation-target helpers resolve 6.3.2; WebdriverIO/session and
+TypeScript-ESLint share 7.8.6. These are patched releases within existing consumer
+ranges. Retain direct declarations and existing overrides; no new override or
+major-version substitution is needed. Registry integrity hashes and ISC licenses
+are recorded in the lockfile. Keep the low-severity audit threshold unchanged.
+
+The dependency-policy suite resolves semver through the actual consumers, checks
+ordinary Node/TypeScript and prerelease range semantics, and rejects crafted long
+prefixes in disposable child processes with a ten-second timeout. This bounds a
+regression's test hang; it is not a parser throughput or release-safety claim.
+See the implementation log for fresh installation/audit/check outcomes and CI limits.

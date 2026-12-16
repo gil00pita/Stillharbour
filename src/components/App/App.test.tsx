@@ -244,7 +244,7 @@ it('opens a full Jobs page above Settings and returns to the retained page', asy
   expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument();
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.getByRole('heading', { name: 'Jobs' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Back from Jobs' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Jobs' })).toHaveFocus());
   expect(screen.getByRole('heading', { name: 'Settings' })).toBe(settingsHeading);
   expect(settingsHeading).toBeVisible();
@@ -291,7 +291,7 @@ it('keeps a selected-folder draft mounted while Jobs is open and allows normal s
   fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
   expect(screen.getByRole('heading', { name: 'Jobs' })).toBeVisible();
   expect(input).not.toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Back from Jobs' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
   expect(screen.getByRole('textbox', { name: 'Library name' })).toBe(input);
   expect(input).toHaveValue('Unsaved family draft');
   expect(library).not.toHaveBeenCalled();

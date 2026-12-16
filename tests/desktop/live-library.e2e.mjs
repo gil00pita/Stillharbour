@@ -148,6 +148,7 @@ const filter = {
         assert.deepEqual(manifest(fixtureRoot), absent);
         await writeFile(join(output, 'absent-after.json'), JSON.stringify(manifest(fixtureRoot)));
         await $('button[aria-label="Jobs"]').click();
+        await $('.jobs-page button[data-value="past"]').click();
         await browser.execute(() => {
           const details = document.querySelector('.library-changes');
           details.open = true;

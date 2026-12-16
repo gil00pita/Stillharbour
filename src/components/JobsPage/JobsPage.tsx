@@ -1,7 +1,6 @@
 import { PageHeader } from '@/components/PageHeader';
-import { Field, Box, Heading, List, Text, chakra } from '@chakra-ui/react';
+import { Box, Heading, List, Menu, Portal, Tabs, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
-import { NativeSelect } from '@/components/NativeSelect';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JobDetail, LibraryStatus, ScanJob } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
@@ -19,14 +18,13 @@ import { activeJobCount, activeScanJob } from '../../utils/job-activity';
 export function JobsPage({
   status,
   onRefresh,
-  onBack,
 }: {
   status: LibraryStatus | null;
   onRefresh: () => Promise<void>;
-  onBack: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
+  const [tab, setTab] = useState('current');
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -68,7 +66,8 @@ export function JobsPage({
           css={{
             flexShrink: '0',
             display: 'flex',
-            alignItems: 'flex-start',
+            alignItems: 'center',
+            flexWrap: 'wrap',
             justifyContent: 'space-between',
             gap: '16px',
             minHeight: '64px',
@@ -90,89 +89,130 @@ export function JobsPage({
             className="header-actions"
             css={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Button type="button" aria-label="Back from Jobs" onClick={onBack}>
-              Back
-            </Button>
+            <ThumbnailJobAction
+              status={status}
+              onRefresh={onRefresh}
+              onStarted={() => setTab('current')}
+            />
           </Box>
         </chakra.header>
       </PageHeader>
-      <Box
-        className="jobs-content"
-        css={{ padding: '24px', '@media (max-width: 760px)': { paddingInline: '16px' } }}
-      >
-        <Text
-          className="help"
-          css={{
-            fontSize: '13px',
-            color: '{colors.fg.muted}',
-            lineHeight: '20px',
-            margin: '8px 0',
-          }}
-        >
-          Follow background work and review recent outcomes.
-        </Text>
+      <Box className="jobs-content">
         {!status ? (
-          <Text role="status">Connecting to jobs…</Text>
+          <Text role="status" p="6">
+            Connecting to jobs…
+          </Text>
         ) : (
           <>
-            <Text
-              className="help"
-              css={{
-                fontSize: '13px',
-                color: '{colors.fg.muted}',
-                lineHeight: '20px',
-                margin: '8px 0',
-              }}
+            <Tabs.Root
+              value={tab}
+              activationMode="manual"
+              onValueChange={(event) => setTab(event.value)}
+              lazyMount
+              unmountOnExit
             >
-              {activeCount
-                ? `${activeCount} running ${activeCount === 1 ? 'job' : 'jobs'}`
-                : 'No running jobs.'}
-            </Text>
-            <ThumbnailJobAction status={status} onRefresh={onRefresh} />
-            {entries(active)}
-            {activeCopies.map((job) => (
-              <CopyJobProgress key={job.id} job={job} onRefresh={onRefresh} />
-            ))}
-            {activeCopies.some((job) => job.action === 'copy_files') && <CopyIoControls />}
-            {copyJobs
-              .filter((job) => !copyJobActive(job))
-              .map((job) => (
-                <Box key={job.id}>
-                  <CopyJobProgress job={job} onRefresh={onRefresh} />
-                  {job.action === 'prepare_names' && !job.readyReviewId && (
-                    <ReopenPreparedCopy job={job} />
-                  )}
-                  {(job.action === 'copy_files' || job.readyReviewId) && (
-                    <RetainedCopyInspection job={job} onRefresh={onRefresh} />
-                  )}
-                </Box>
-              ))}
-            {inspections.map((job) => (
-              <InspectionJobProgress key={job.id} job={job} onRefresh={onRefresh} />
-            ))}
-            <LibraryChanges status={status} />
-            {originalJobs.map((job) => (
-              <Box key={job.id}>
-                <OriginalJobProgress job={job} />
-                <OriginalHistoryReview job={job} />
-              </Box>
-            ))}
-            {recent.length > 0 && (
-              <chakra.details
-                className="recent-jobs"
-                css={{
-                  marginTop: '20px',
-                  '& > summary': {
-                    cursor: 'pointer',
-                    color: '{colors.fg.muted}',
-                    fontSize: '12px',
-                  },
-                }}
+              <Tabs.List
+                aria-label="Job history"
+                display="flex"
+                width="full"
+                p="0"
+                gap="0"
+                borderBottom="1px solid {colors.border.control}"
               >
-                <summary>Recent jobs ({recent.length})</summary>
+                <Tabs.Trigger
+                  value="current"
+                  bg="transparent"
+                  color="fg.muted"
+                  borderRadius="0"
+                  flex="0 0 auto"
+                  justifyContent="center"
+                  px="6"
+                  py="3"
+                  border="0"
+                  borderBottom="2px solid transparent"
+                  _selected={{ color: 'fg', borderBottomColor: 'fg' }}
+                >
+                  Current Jobs
+                </Tabs.Trigger>
+                <Tabs.Trigger
+                  value="past"
+                  bg="transparent"
+                  color="fg.muted"
+                  borderRadius="0"
+                  flex="0 0 auto"
+                  justifyContent="center"
+                  px="6"
+                  py="3"
+                  border="0"
+                  borderBottom="2px solid transparent"
+                  _selected={{ color: 'fg', borderBottomColor: 'fg' }}
+                >
+                  Past Jobs
+                </Tabs.Trigger>
+              </Tabs.List>
+              <Tabs.Content value="current" p={{ base: '4', md: '6' }}>
+                <Text color="fg.muted" my="4">
+                  {activeCount
+                    ? `${activeCount} running ${activeCount === 1 ? 'job' : 'jobs'}`
+                    : 'No running jobs.'}
+                </Text>
+                {entries(active)}
+                {activeCopies.map((job) => (
+                  <CopyJobProgress key={job.id} job={job} onRefresh={onRefresh} />
+                ))}
+                {activeCopies.some((job) => job.action === 'copy_files') && <CopyIoControls />}
+                {inspections
+                  .filter((job) => ['queued', 'running', 'cancel_requested'].includes(job.state))
+                  .map((job) => (
+                    <InspectionJobProgress key={job.id} job={job} onRefresh={onRefresh} />
+                  ))}
+                {originalJobs
+                  .filter((job) => ['queued', 'running'].includes(job.state))
+                  .map((job) => (
+                    <OriginalJobProgress key={job.id} job={job} />
+                  ))}
+              </Tabs.Content>
+              <Tabs.Content value="past" p={{ base: '4', md: '6' }}>
+                {recent.length === 0 &&
+                  copyJobs.every(copyJobActive) &&
+                  inspections.every((job) =>
+                    ['queued', 'running', 'cancel_requested'].includes(job.state),
+                  ) &&
+                  originalJobs.every((job) => ['queued', 'running'].includes(job.state)) && (
+                    <Text color="fg.muted" my="4">
+                      No past jobs.
+                    </Text>
+                  )}
                 {entries(recent)}
-              </chakra.details>
-            )}
+                {copyJobs
+                  .filter((job) => !copyJobActive(job))
+                  .map((job) => (
+                    <Box key={job.id}>
+                      <CopyJobProgress job={job} onRefresh={onRefresh} />
+                      {job.action === 'prepare_names' && !job.readyReviewId && (
+                        <ReopenPreparedCopy job={job} />
+                      )}
+                      {(job.action === 'copy_files' || job.readyReviewId) && (
+                        <RetainedCopyInspection job={job} onRefresh={onRefresh} />
+                      )}
+                    </Box>
+                  ))}
+                {inspections
+                  .filter((job) => !['queued', 'running', 'cancel_requested'].includes(job.state))
+                  .map((job) => (
+                    <InspectionJobProgress key={job.id} job={job} onRefresh={onRefresh} />
+                  ))}
+                <LibraryChanges status={status} />
+                {originalJobs
+                  .filter((job) => !['queued', 'running'].includes(job.state))
+                  .map((job) => (
+                    <Box key={job.id}>
+                      <OriginalJobProgress job={job} />
+                      <OriginalHistoryReview job={job} />
+                    </Box>
+                  ))}
+              </Tabs.Content>
+            </Tabs.Root>
           </>
         )}
       </Box>
@@ -337,91 +377,94 @@ function JobEntry({
 function ThumbnailJobAction({
   status,
   onRefresh,
+  onStarted,
 }: {
-  status: LibraryStatus;
+  status: LibraryStatus | null;
   onRefresh: () => Promise<void>;
+  onStarted: () => void;
 }) {
-  const [rootId, setRootId] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const selected = status.roots.find((root) => root.id === rootId) ?? status.roots[0];
-  if (!selected) return null;
-  async function generate() {
-    if (!selected) return;
+  const inFlight = useRef(false);
+  const roots = status?.roots ?? [];
+  async function generate(rootId: string) {
+    if (
+      inFlight.current ||
+      !roots.some((root) => root.id === rootId && root.availability === 'online')
+    )
+      return;
+    inFlight.current = true;
     setPending(true);
     setError(null);
     try {
-      await library({ kind: 'generate_thumbnails', root_id: selected.id });
+      await library({ kind: 'generate_thumbnails', root_id: rootId });
       await onRefresh();
-    } catch (error) {
-      setError(errorMessage(error));
+      onStarted();
+    } catch (failure) {
+      setError(errorMessage(failure));
     } finally {
+      inFlight.current = false;
       setPending(false);
     }
   }
   return (
-    <Box
-      className="thumbnail-job-action"
-      css={{
-        display: 'grid',
-        gap: '8px',
-        marginBlock: '16px',
-        '& label': { display: 'grid', gap: '6px' },
-        '& select': { width: '100%', minWidth: '0' },
-        '& .help': { margin: '0' },
-      }}
-    >
-      <Field.Root asChild unstyled>
-        <label>
-          <Field.Label asChild unstyled>
-            <span>Preview library</span>
-          </Field.Label>
-          <NativeSelect
-            value={selected.id}
-            onChange={(event) => setRootId(event.target.value)}
-            disabled={pending}
+    <Box className="thumbnail-job-action" maxW="full">
+      <Menu.Root positioning={{ placement: 'bottom-end' }}>
+        <Menu.Trigger asChild>
+          <Button
+            type="button"
+            disabled={pending || roots.length === 0}
+            loading={pending}
+            title={
+              roots.length
+                ? 'Choose a library to generate thumbnails; originals stay read-only.'
+                : 'Add a library to generate thumbnails.'
+            }
           >
-            {status.roots.map((root) => (
-              <option value={root.id} key={root.id}>
-                {root.label}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-      </Field.Root>
-      <Button onClick={() => void generate()} disabled={pending}>
-        {pending ? 'Starting…' : 'Generate thumbnails'}
-      </Button>
-      <Text
-        className="help"
-        css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
-      >
-        Prepare tiny previews in the background. Originals stay read-only.
-      </Text>
+            Generate Thumbnails
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </Button>
+        </Menu.Trigger>
+        <Portal>
+          <Menu.Positioner>
+            <Menu.Content
+              aria-label="Choose thumbnail library"
+              bg="bg.panel"
+              color="fg"
+              borderWidth="1px"
+              borderColor="border.control"
+              borderRadius="control"
+              p="1"
+              shadow="lg"
+              minW="56"
+              maxH="64"
+              overflowY="auto"
+              maxW="calc(100vw - 32px)"
+            >
+              {roots.map((root) => (
+                <Menu.Item
+                  key={root.id}
+                  value={root.id}
+                  px="3"
+                  py="2"
+                  _highlighted={{ bg: 'bg.hover' }}
+                  disabled={pending || root.availability !== 'online'}
+                  onSelect={() => void generate(root.id)}
+                >
+                  <Text as="span" overflowWrap="anywhere">
+                    {root.label}
+                    {root.availability !== 'online' ? ' (offline)' : ''}
+                  </Text>
+                </Menu.Item>
+              ))}
+            </Menu.Content>
+          </Menu.Positioner>
+        </Portal>
+      </Menu.Root>
       {error && (
-        <Text
-          role="alert"
-          className="error"
-          css={{
-            border: '1px solid {colors.border.control}',
-            borderRadius: 'var(--control-radius)',
-            background: '{colors.danger.bg}',
-            color: '{colors.danger.fg}',
-            padding: '16px 20px',
-            margin: '24px 0 0',
-            fontSize: '13px',
-            lineHeight: '1.6',
-            '& p': { margin: '0' },
-            '& button': {
-              marginTop: '12px',
-              border: '1px solid currentColor',
-              background: 'transparent',
-              color: 'inherit',
-              borderRadius: '4px',
-              padding: '7px 12px',
-            },
-          }}
-        >
+        <Text role="alert" color="fg.error" fontSize="sm" mt="2" maxW="sm" overflowWrap="anywhere">
           {error}
         </Text>
       )}

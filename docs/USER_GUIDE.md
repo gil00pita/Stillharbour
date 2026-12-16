@@ -55,6 +55,9 @@ light or dark choice on this device, taking precedence over system appearance.
 Open a photo for zoom, pan, filmstrip and **Info**. The viewer uses admitted
 original bytes when supported, otherwise a labelled cached preview or explicit
 unavailable state. Closing returns to the invoking photo and its browsing scope.
+The close and previous/next buttons use the same neutral surfaces as other app
+controls in light and dark appearance. The bottom toolbar icons follow the theme
+foreground colour. **Edit** remains disabled.
 Visual comparison of selected photos does not establish duplicate equality.
 
 Favourites, ratings, tags, captions and reject flags save to the catalog, without
@@ -123,6 +126,25 @@ Sync compares the bound base library and a separately chosen destination.
 Quick equality is unverified; full-byte comparison has stronger evidence.
 Destination-only files are retained. Saved profiles preserve their native
 bindings; historical paths grant no new access. Comparison creates no backup.
+
+## Follow and start jobs
+
+Open **Jobs** from the sidebar. The tabs sit directly below the header, sized
+to their labels, with a bottom border and no outer padding or introductory copy.
+**Current Jobs** shows active background work,
+including queued, paused and stopping jobs with their existing controls.
+**Past Jobs** shows recent outcomes, details, retry controls and retained recovery
+reviews; it replaces the Recent jobs accordion. Empty and connecting states are
+shown explicitly.
+
+Choose **Generate Thumbnails** in the Jobs header, then choose an online registered
+library to start its background thumbnail job. Opening the menu starts nothing;
+unavailable libraries are disabled, and failures stay visible. Thumbnail generation
+leaves originals read-only. A confirmed start returns the view to Current Jobs.
+
+There is no Back button on this page. Click **Jobs** in the sidebar again to return
+to the previous screen with its scroll and selection retained, or choose another
+sidebar destination to navigate normally.
 
 ## Preview folder structures
 

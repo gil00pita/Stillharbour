@@ -14,7 +14,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Display and filters                 | Independent drafts, Apply/Cancel/Escape, focus return, query/selection retention and compact slider access                                            | [Display panel](../src/components/DisplayPanel/DisplayPanel.test.tsx), [display native suite](../tests/desktop/display-menu.e2e.mjs), [FilterPanel](../src/components/FilterPanel/FilterPanel.test.tsx) |
 | Selection and favourites            | Exact rest/reveal states, keyboard reachability, confirmed catalog saves, errors, busy guards, aligned nonoverlapping controls and no original writes | [AssetTile](../src/components/AssetTile/AssetTile.test.tsx), [page chrome](../tests/desktop/page-chrome.e2e.mjs), [appearance](../tests/desktop/appearance.e2e.mjs)                                     |
 | Albums and tags                     | Empty/explicit picker mode, atomic creation, persistent catalog membership, duplicate-name errors and retained pending saves                          | [AlbumEditor](../src/components/AlbumEditor/AlbumEditor.test.tsx), [Albums native suite](../tests/desktop/albums.e2e.mjs)                                                                               |
-| Viewer                              | Guarded original/preview routes, image limits, bounded retry, controls, filtered navigation and return focus/scroll                                   | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
+| Viewer                              | Guarded original/preview routes, image limits, bounded retry, neutral light/dark viewer controls, filtered navigation and return focus/scroll         | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
 | Map and search                      | Indexed GPS/zero values, bundled places, bounded clusters, explicit photo loading/handoff, real marker geometry and explicit-only NASA requests       | [MapScreen](../src/components/MapScreen/MapScreen.test.tsx), [map suite](../tests/desktop/map.e2e.mjs), [map handoff](../tests/desktop/map-photos.e2e.mjs)                                              |
 | Catalog metadata exports            | Source/sidecar retention, new-output publication, exact selection/version review, conflicts and retained tag history                                  | [Metadata native suite](../tests/desktop/metadata-export.e2e.mjs), [core export adapter](../crates/core/src/library/metadata_export)                                                                    |
 | Utilities and Jobs                  | Actual job IDs/states, bounded results/history, partial/offline coverage, baseline acknowledgement and explicit failed-run retry                      | [InspectionScreen](../src/components/InspectionScreen/InspectionScreen.test.tsx), [utility native suite](../tests/desktop/utilities-scans.e2e.mjs), [Jobs](../tests/desktop/jobs-page.e2e.mjs)          |
@@ -23,6 +23,27 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Production exclusion                | Empty/missing inventory refusal, default feature graph, reviewed helper resources and no fixture/test server in production                            | [Release policy regressions](../scripts/tests/release-policy.test.mjs), [production preflight](../scripts/release-check.mjs)                                                                            |
 
 ## Scope of a pass
+
+- [Jobs component cases](../src/components/JobsPage/JobsPage.test.tsx) verify active/history
+  separation, terminal retry and recovery review, empty/connecting states and the
+  thumbnail library menu's explicit ID, pending guard, unavailable entries and errors.
+  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks both tab views,
+  keyboard library selection, actual thumbnail-job creation, both window widths
+  with content-sized tabs flush below the header, a bottom border only and no introductory copy,
+  preserved gallery state on sidebar Jobs return and the generated-source audit.
+
+- The [map handoff readiness regressions](../tests/desktop/map-photo-handoff.test.mjs)
+  cover invalidation after an earlier enabled observation, disabled/missing Map
+  actions and detached/replaced controls. Native Map → Photos activation checks
+  readiness and clicks in one WebView turn, then requires explicit scope in Photos;
+  the generated nine-file audit and both-width chip geometry remain mandatory.
+  CI retains the map-handoff screenshots and receipt under `.context/map-photos/`.
+
+- The [PlaceSearch component cases](../src/components/PlaceSearch/PlaceSearch.test.tsx)
+  verify close without a filter change, returned input focus, explicit click-to-reopen,
+  an open dialog and exactly one clear callback. Wait for the previous dialog to
+  disappear before reopening; a button found during exit can detach before a click.
+  Calling `focus()` on the already-focused search input does not reopen the picker.
 
 - Windows page-chrome selection checks deliberately establish native cursor hover and
   then require exact hidden controls after moving both cursor and focus away.

@@ -6,7 +6,8 @@ before changing native behavior. Use disposable generated media for tests.
 
 ## Setup
 
-CI uses Node.js 24 and Python 3.13. The repository declares Node.js >=22.12.0,
+CI uses Node.js 24 and Python 3.13. The repository requires Node.js
+`^22.22.2 || ^24.15.0 || >=26.0.0` (including jsdom’s test-runtime floor),
 npm 11.16.0 and Rust 1.99.1. Use the pinned npm package manager and Rust toolchain.
 Install the native [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 for the target platform; Python 3 is also used by helper/fixture tooling.
@@ -87,6 +88,33 @@ preservation opt-ins, desktop/catalog suites and cross-volume checks.
 disposable transport matrix. Keep both platforms, evidence uploads and required
 gates; canceled/pending runs are not passes. Live branch protection is a repository
 setting, not a consequence of a committed workflow.
+
+## Native map handoff readiness
+
+Use the map handoff helper to check the current Map button and click it in the
+same WebView evaluation. `waitForEnabled()` followed by the embedded driver's
+click spans separate turns: a catalog/map refresh may disable the button in
+between, and the driver's DOM click silently does nothing. Never force-enable
+it or retry an activation already dispatched. Poll only while the action is
+missing/disabled, then require the Photos scope chip. This is synthetic handler
+activation, not proof of physical pointer delivery; retain the native chip hit
+geometry, exact scope, clear/search-retention and generated-source audits.
+CI uploads `.context/map-photos/` screenshots and the final preservation receipt.
+
+## Component overlay tests
+
+Jobs uses manual-activation tabs: arrow keys move focus and Enter/Space selects a
+tab. The thumbnail menu uses its normal keyboard selection path; focus the trigger
+before ArrowDown and wait for the highlighted library before Enter. Opening the
+menu must not submit a job. Activate the selected Jobs sidebar entry to return to
+the preserved workspace; native tests no longer use a Back from Jobs selector.
+
+After closing a popover that restores focus, assert its closed state and wait for
+its dialog to disappear before reusing the trigger. Click an already-focused
+search input to reopen it, then assert the expanded/open state and scope actions
+to that dialog. A second `focus()` emits no focus event, and `findByRole` can
+resolve content that detaches during exit. Keep callback and focus assertions;
+do not hide the race with sleeps or disabled animations.
 
 ## Isolate native automation
 

@@ -11,7 +11,7 @@ async function activateWithFocus(selector) {
   }, selector);
 }
 async function back() {
-  await activateWithFocus('button[aria-label="Back from Jobs"]');
+  await activateWithFocus('button[aria-label="Jobs"][aria-current="page"]');
   await browser.waitUntil(async () => $('button[aria-label="Jobs"]').isFocused());
 }
 
@@ -23,6 +23,8 @@ describe('Jobs page — generated native fixture', () => {
     await $('.jobs-page').waitForDisplayed();
     await browser.waitUntil(async () => $('.jobs-page h1').isFocused());
     assert.equal(await $('.jobs-page h1').getText(), 'Jobs');
+    assert.equal(await $('button[aria-label="Back from Jobs"]').isExisting(), false);
+    assert.equal(await $('button=Generate Thumbnails').isEnabled(), false);
     await browser.keys('Escape');
     assert.equal(await $('.jobs-page').isDisplayed(), true);
     await back();
@@ -93,10 +95,12 @@ describe('Jobs page — generated native fixture', () => {
         );
       }),
     );
-    const recent = await $('.jobs-page .recent-jobs');
-    await recent.waitForExist();
-    assert.equal(await recent.getAttribute('open'), null);
-    await recent.$('summary').click();
+    assert.equal(
+      await $('.jobs-page [role="tab"][aria-selected="true"]').getText(),
+      'Current Jobs',
+    );
+    await $('.jobs-page button[data-value="past"]').click();
+    await $('.jobs-page [role="tabpanel"][data-state="open"]').waitForDisplayed();
     await $('.jobs-page .job-row[data-job-kind="scan"]').waitForDisplayed();
     await (await $('.jobs-page .job-row[data-job-kind="scan"]')).$('button=Details').click();
     await $('.job-details').waitForDisplayed();
@@ -112,6 +116,34 @@ describe('Jobs page — generated native fixture', () => {
       await browser.saveScreenshot(`.context/screenshots/jobs-page-${label}.png`);
     }
     await browser.setWindowSize(1180, 780);
+    const previousIds = await browser.tauri.execute(async ({ core }) => {
+      const reply = await core.invoke('library_request', { request: { kind: 'status' } });
+      return reply.data.jobs.map((job) => job.id);
+    });
+    await activateWithFocus('button[data-scope="menu"][data-part="trigger"]');
+    await $('[role="menu"]').waitForDisplayed();
+    await browser.waitUntil(async () =>
+      browser.execute(() => document.activeElement?.getAttribute('role') === 'menu'),
+    );
+    await browser.keys('ArrowDown');
+    await $('[role="menuitem"][data-highlighted]').waitForDisplayed();
+    assert.equal(await $('[role="menuitem"][data-highlighted]').getText(), 'Generated Jobs page');
+    await browser.saveScreenshot('.context/screenshots/jobs-thumbnail-menu.png');
+    await browser.keys('Enter');
+    await browser.waitUntil(async () =>
+      $('.jobs-page button[data-value="current"]')
+        .getAttribute('aria-selected')
+        .then((value) => value === 'true'),
+    );
+    await browser.waitUntil(async () =>
+      browser.tauri.execute(async ({ core }, previousIds) => {
+        const reply = await core.invoke('library_request', { request: { kind: 'status' } });
+        return reply.data.jobs.some(
+          (job) => job.kind === 'thumbnails' && !previousIds.includes(job.id),
+        );
+      }, previousIds),
+    );
+    await browser.saveScreenshot('.context/screenshots/jobs-current.png');
     await back();
     await $('.asset-viewport').waitForDisplayed();
     await browser.waitUntil(async () =>

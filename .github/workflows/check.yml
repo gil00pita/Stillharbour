@@ -66,6 +66,7 @@ jobs:
             .context/screenshots
             .context/chrome-selection
             .context/menu-position
+            .context/map-photos
             .context/m4b-append/**/m4b-append.json
             .context/m4c-retained/**/m4c-retained.json
             .context/m4-application

@@ -18,23 +18,23 @@ required-features = ["fixture-probes"]
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 quick-xml = "=0.42.0"
-kamadak-exif = "=0.6.1"
+kamadak-exif = "=0.6.2"
 thiserror.workspace = true
 tokio.workspace = true
 rusqlite = { version = "=0.41.0", features = ["bundled", "backup", "functions"] }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
-globset = "=0.4.20"
-blake3 = "=1.8.7"
-crc32fast = "=1.5.3"
-sha2 = "=0.11.1"
+globset = "=0.4.22"
+blake3 = "=1.8.9"
+crc32fast = "=1.5.6"
+sha2 = "=0.11.3"
 sha1 = "=0.11.0"
 md-5 = "=0.11.0"
 unicode-normalization = "=0.1.26"
-chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock"] }
+chrono = { version = "=0.4.46", default-features = false, features = ["std", "clock"] }
 ts-rs = { version = "=12.0.1", features = ["no-serde-warnings"] }
-uuid = { version = "=1.29.0", features = ["v4"] }
+uuid = { version = "=1.29.3", features = ["v4"] }
 fs2 = "=0.4.3"
 notify = "=8.2.1"
 tempfile.workspace = true
@@ -67,7 +67,7 @@ name = "performance_probe"
 required-features = ["fixture-probes"]
 
 [build-dependencies]
-cc = "=1.10.0"
+cc = "=1.14.0"
 
 [[example]]
 name = "format_probe"
