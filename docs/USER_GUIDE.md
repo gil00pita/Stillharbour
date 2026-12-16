@@ -55,6 +55,9 @@ light or dark choice on this device, taking precedence over system appearance.
 Open a photo for zoom, pan, filmstrip and **Info**. The viewer uses admitted
 original bytes when supported, otherwise a labelled cached preview or explicit
 unavailable state. Closing returns to the invoking photo and its browsing scope.
+The close and previous/next buttons use the same neutral surfaces as other app
+controls in light and dark appearance. The bottom toolbar icons follow the theme
+foreground colour. **Edit** remains disabled.
 Visual comparison of selected photos does not establish duplicate equality.
 
 Favourites, ratings, tags, captions and reject flags save to the catalog, without

@@ -1,4 +1,5 @@
-import { Box, Heading, Text, chakra, Button, IconButton } from '@chakra-ui/react';
+import { Button } from '@/components/Button';
+import { Box, Heading, Text, chakra, IconButton } from '@chakra-ui/react';
 import { usePhotoMotion, type PhotoOrigin } from '../../library/viewerMotion';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
 import {
@@ -231,16 +232,16 @@ export function PhotoViewer({
           <bdi>{asset.name}</bdi>
         </Heading>
         <Button
-          unstyled
-          type="submit"
+          type="button"
           disabled
           title="Editing original files is unavailable here. Catalog edit recipes require the separate editing workflow."
         >
           Edit
         </Button>
         <IconButton
-          unstyled
-          type="submit"
+          variant="outline"
+          appearance="none"
+          type="button"
           className="viewer-back"
           css={{
             display: 'grid',
@@ -275,7 +276,7 @@ export function PhotoViewer({
         >
           {notice}
           {context?.error && (
-            <Button unstyled type="submit" onClick={retryNavigation}>
+            <Button type="button" onClick={retryNavigation}>
               Retry navigation
             </Button>
           )}
@@ -309,8 +310,9 @@ export function PhotoViewer({
             css={{ display: 'flex', position: 'relative', flex: '1', minHeight: '0' }}
           >
             <IconButton
-              unstyled
-              type="submit"
+              variant="outline"
+              appearance="none"
+              type="button"
               className="viewer-previous"
               css={{
                 position: 'absolute',
@@ -355,8 +357,9 @@ export function PhotoViewer({
               onRetry={previews.retry}
             />
             <IconButton
-              unstyled
-              type="submit"
+              variant="outline"
+              appearance="none"
+              type="button"
               className="viewer-next"
               css={{
                 position: 'absolute',
@@ -392,6 +395,8 @@ export function PhotoViewer({
               className="viewer-actions"
               css={{
                 '& .viewer-controls button': {
+                  appearance: 'none',
+                  color: '{colors.fg}',
                   display: 'grid',
                   placeItems: 'center',
                   flexShrink: '0',
@@ -616,8 +621,7 @@ function ViewerFilmstrip({
     >
       {assets.map((item) => (
         <Button
-          unstyled
-          type="submit"
+          type="button"
           key={item.id}
           aria-label={`View ${item.name}`}
           aria-current={item.id === current ? 'true' : undefined}

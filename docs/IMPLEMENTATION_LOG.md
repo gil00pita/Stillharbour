@@ -412,3 +412,35 @@ remain. Logs are under ignored `.context/ci-semver/`.
 transitive JavaScript tooling patch. Prior native results are separate evidence;
 require fresh current-head native and transport CI on both target platforms before
 merge. Preservation and packaged-release gates remain closed.
+
+## 2026-12-16 — Replace native blue viewer buttons with neutral controls
+
+**Request and change:** match the marked Edit, close and previous/next controls in
+an attached viewer screenshot to the app's neutral buttons. PhotoViewer had
+unstyled Chakra buttons, leaving their surfaces to native WebKit rendering.
+Use the shared Button wrapper for Edit, navigation retry and filmstrip actions;
+restore the registered neutral recipe and disable native appearance on the three
+icon controls. Use button action types and retain disabled Edit and boundary
+navigation states. Set the bottom toolbar buttons' foreground to the theme token
+and remove native appearance so its icons remain readable in dark mode. Keep
+existing focus rings. Update the specification, user guide and acceptance mapping.
+
+**Fresh checks:** all nine PhotoViewer component cases, strict types, scoped
+ESLint and React Doctor (93/100, no findings) pass. Rebuild the isolated native test
+executable and pass an ignored copy of the existing generated viewer-controls
+scenario with additional visual checks: light/dark theme classes at 1180×780 and
+660×560, neutral surface/foreground comparisons against theme tokens, bottom
+control visibility/hit targets, expected-error acknowledgement, unexpected-error
+retention and the unchanged generated-source audit. Inspect both theme screenshots.
+The local copy only adds observations, theme-class selection and ready/focused
+fixture-picker activation; production tests and their error assertions stay intact.
+Restore the ordinary frontend with `npm run build` and pass `npm run release:check`.
+Changed-file formatting and `git diff --check` pass; the existing chunk-size warning
+remains. Logs, local probe/config and screenshots are under `.context/viewer-neutral/`.
+
+**Limits:** the first local native attempt times out at fixture folder selection
+before opening the viewer; preserve its log and use the subsequent fresh passing
+sessions with ready/focused fixture activation. No production picker cause is
+established. Theme-class rendering checks do not requalify OS preference persistence.
+Windows/full desktop and transport CI are not run locally; current-head checks on
+both target platforms and all preservation/release gates remain required.
