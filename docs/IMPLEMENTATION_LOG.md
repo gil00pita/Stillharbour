@@ -302,3 +302,81 @@ require fresh hosted Windows validation of this guarded handoff. No full local
 desktop/catalog/transport suite or release qualification is claimed. Require all
 four current-head native/transport CI jobs before merge; preservation and release
 gates stay closed.
+
+## 2026-12-15 — Split Jobs into current work and history
+
+**Request and scope:** add Current Jobs and Past Jobs tabs, move the Recent jobs
+accordion content into history, and replace Back with a Generate Thumbnails
+library menu. Update JobsPage, its App navigation and component tests, four native
+desktop consumers, the user guide, specification, acceptance scope and development
+guidance. No backend commands, dependencies or original-file operations change.
+
+**Behavior:** Current Jobs retains queued, running, paused and stopping work and
+its controls; Past Jobs retains terminal details, retry actions, library changes,
+copy reviews and original-operation recovery review. Use accessible Chakra v3
+manual-activation tabs and a portalled keyboard/pointer menu. Opening the menu
+starts nothing; choosing an online registered library submits its existing native
+thumbnail command by ID. Disable unavailable libraries and duplicate pending
+submissions, show native failures, and select Current Jobs after a confirmed start.
+The selected Jobs sidebar entry now returns to the preserved workspace with focus,
+scroll and selection retained, replacing the removed Back action.
+
+**Fresh validation:** all 25 JobsPage/App component cases pass, as do strict types,
+scoped ESLint, changed-file formatting and whitespace checks. React Doctor reports
+no findings (93/100). Serial macOS native Foundation, live-library and page-chrome
+specs pass (25 cases; three platform-inapplicable cases skipped), including retained
+copy review and library-change history. After the final tab styling adjustment,
+rebuild the isolated instrumented executable and pass the native Jobs spec again:
+both window widths, heading focus, both tabs, keyboard library choice, a newly
+created thumbnail job, gallery restoration and the unchanged generated-source
+manifest. Inspect its final screenshot. Consumer results precede only the final
+tab spacing/border adjustment. Restore the ordinary production frontend with
+`npm run build` and pass `npm run release:check`; the existing large-chunk warning
+remains. Logs and local runner configs are under ignored
+`.context/jobs-redesign/`; screenshots are under `.context/screenshots/`.
+
+**Evidence limits:** an initial accidental overlap of two native runners produced
+timeouts/duplicate headings; discard those runs, stop the owned processes and use
+the subsequent serial runs above. Tests use disposable generated media only.
+Windows native execution and the complete desktop/transport suites are not run
+locally for this UI change. Require current-head CI on both target platforms before
+merge; preservation and packaged-release gates remain closed.
+
+## 2026-12-15 — Make the Jobs tabs flush and outlined
+
+**Request and change:** remove “Follow background work and review recent outcomes,”
+place the tab bar directly below the Jobs header without outer padding, and add
+an outline stroke. JobsPage now uses two equal-width tabs, a semantic control
+border and a centre divider. Keep job-content spacing inside the panels. Update
+the user guide, specification and acceptance criteria to match.
+
+**Validation:** 25 JobsPage/App component cases, strict types and scoped ESLint
+pass. React Doctor reports no findings (93/100). Rebuild the isolated instrumented
+app and pass the focused macOS native Jobs spec, including both window sizes,
+thumbnail menu/job creation, retained gallery context and generated-source audit;
+inspect the screenshots. Restore the production frontend with `npm run build`
+and pass `npm run release:check`; the existing large-chunk warning remains.
+Changed-file formatting and `git diff --check` pass. Logs are under ignored
+`.context/jobs-redesign/layout-refinement-*`; screenshots are under
+`.context/screenshots/`. Earlier native consumer checks are prior-change evidence,
+not fresh runs. Windows/full-suite CI and existing release gates remain pending.
+
+One final native attempt logged a driver initialization error and timed out
+waiting for generated gallery assets after registration. A fresh serial runner on
+a separate local port passed unchanged. Preserve the failed runner logs as
+`layout-refinement-driver-startup*`; no production cause is established or claimed.
+
+## 2026-12-15 — Use compact Jobs tabs with a bottom border
+
+**Request and change:** remove the Jobs tabs' vertical outlines and stop expanding
+both tabs across the page. JobsPage now sizes each tab to its label and horizontal
+spacing, removes the outer top/side borders and centre divider, and keeps the row's
+bottom border and selected-tab underline. Update the user guide, specification and
+acceptance criteria. Navigation and job behavior stay unchanged.
+
+**Validation:** all 25 JobsPage/App component cases, strict types, scoped ESLint,
+production frontend build, changed-file formatting and `git diff --check` pass.
+React Doctor reports no findings (93/100). The build retains its existing chunk-size
+warning. Logs are under ignored `.context/jobs-redesign/compact-tabs-*`. No fresh
+native or Windows checks are claimed for this CSS-only refinement; previous native
+screenshots and outcomes predate it. Both-platform CI and release gates still apply.

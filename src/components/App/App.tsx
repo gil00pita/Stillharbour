@@ -78,8 +78,7 @@ function ConnectedApplication() {
   useEffect(() => {
     if (jobsOpen || !returnFromJobs.current) return;
     returnFromJobs.current = false;
-    // Native pointer activation must finish before the unmounted Back button
-    // yields focus to the persistent navigation entry.
+    // Restore navigation focus after returning to the preserved workspace.
     const timer = setTimeout(() => jobsButton.current?.focus(), 0);
     return () => clearTimeout(timer);
   }, [jobsOpen]);
@@ -160,6 +159,11 @@ function ConnectedApplication() {
             current={jobsOpen}
             buttonRef={jobsButton}
             onOpen={() => {
+              if (jobsOpen) {
+                returnFromJobs.current = true;
+                setJobsOpen(false);
+                return;
+              }
               if (!jobsOpen && main.current)
                 workspaceScroll.current = [
                   main.current,
@@ -257,16 +261,7 @@ function ConnectedApplication() {
             />
           </NotesDraftScope>
         </Box>
-        {jobsOpen && (
-          <JobsPage
-            status={status}
-            onRefresh={refresh}
-            onBack={() => {
-              returnFromJobs.current = true;
-              setJobsOpen(false);
-            }}
-          />
-        )}
+        {jobsOpen && <JobsPage status={status} onRefresh={refresh} />}
         <Text
           className="screen-reader-status"
           css={{

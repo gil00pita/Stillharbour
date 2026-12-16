@@ -24,6 +24,14 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
+- [Jobs component cases](../src/components/JobsPage/JobsPage.test.tsx) verify active/history
+  separation, terminal retry and recovery review, empty/connecting states and the
+  thumbnail library menu's explicit ID, pending guard, unavailable entries and errors.
+  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks both tab views,
+  keyboard library selection, actual thumbnail-job creation, both window widths
+  with content-sized tabs flush below the header, a bottom border only and no introductory copy,
+  preserved gallery state on sidebar Jobs return and the generated-source audit.
+
 - The [map handoff readiness regressions](../tests/desktop/map-photo-handoff.test.mjs)
   cover invalidation after an earlier enabled observation, disabled/missing Map
   actions and detached/replaced controls. Native Map → Photos activation checks

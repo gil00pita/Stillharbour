@@ -23,7 +23,7 @@ source roots. No account, telemetry or cloud library integration is enabled.
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
 | Structure               | Whole-library paged path preview, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files                                 |
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
-| Jobs and Settings       | Actual job state/history, supported job controls, library settings, preview-cache maintenance and saved browsing/import-destination preferences                                             |
+| Jobs and Settings       | Content-sized Current Jobs/Past Jobs tabs with a bottom border, job controls, a library thumbnail-generation menu, library settings, preview-cache maintenance and saved preferences        |
 
 The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field

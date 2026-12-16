@@ -124,6 +124,25 @@ Quick equality is unverified; full-byte comparison has stronger evidence.
 Destination-only files are retained. Saved profiles preserve their native
 bindings; historical paths grant no new access. Comparison creates no backup.
 
+## Follow and start jobs
+
+Open **Jobs** from the sidebar. The tabs sit directly below the header, sized
+to their labels, with a bottom border and no outer padding or introductory copy.
+**Current Jobs** shows active background work,
+including queued, paused and stopping jobs with their existing controls.
+**Past Jobs** shows recent outcomes, details, retry controls and retained recovery
+reviews; it replaces the Recent jobs accordion. Empty and connecting states are
+shown explicitly.
+
+Choose **Generate Thumbnails** in the Jobs header, then choose an online registered
+library to start its background thumbnail job. Opening the menu starts nothing;
+unavailable libraries are disabled, and failures stay visible. Thumbnail generation
+leaves originals read-only. A confirmed start returns the view to Current Jobs.
+
+There is no Back button on this page. Click **Jobs** in the sidebar again to return
+to the previous screen with its scroll and selection retained, or choose another
+sidebar destination to navigate normally.
+
 ## Preview folder structures
 
 **Structure Formater** previews the whole catalog independently of Photos'

@@ -377,7 +377,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
           await browser.saveScreenshot(`.context/chrome-selection/albums-${width}.png`);
         }
       }
-      await $('button[aria-label="Back from Jobs"]').click();
+      await $('button[aria-label="Jobs"][aria-current="page"]').click();
     }
     const audit = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: true }),

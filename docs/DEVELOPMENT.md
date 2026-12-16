@@ -103,6 +103,12 @@ CI uploads `.context/map-photos/` screenshots and the final preservation receipt
 
 ## Component overlay tests
 
+Jobs uses manual-activation tabs: arrow keys move focus and Enter/Space selects a
+tab. The thumbnail menu uses its normal keyboard selection path; focus the trigger
+before ArrowDown and wait for the highlighted library before Enter. Opening the
+menu must not submit a job. Activate the selected Jobs sidebar entry to return to
+the preserved workspace; native tests no longer use a Back from Jobs selector.
+
 After closing a popover that restores focus, assert its closed state and wait for
 its dialog to disappear before reusing the trigger. Click an already-focused
 search input to reopen it, then assert the expanded/open state and scope actions
