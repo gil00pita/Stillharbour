@@ -47,6 +47,7 @@ struct TypeTotals {
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct ObjectAllocation {
     category: &'static str,
+    logical: u64,
     bytes: Option<u64>,
 }
 
@@ -72,6 +73,7 @@ impl VolumeUsage {
         totals.logical += u128::from(logical);
         let observation = Some(ObjectAllocation {
             category,
+            logical,
             bytes: allocated,
         });
         let previous = self.objects.entry(object).or_insert(observation);
@@ -318,6 +320,16 @@ fn aggregate_bounded(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn drive_usage_excludes_aliases_with_different_lengths_even_when_allocation_matches() {
+        let mut usage = VolumeUsage::default();
+        usage.add("one.jpg", (1, 1), 100, Some(512));
+        usage.add("two.jpg", (1, 1), 200, Some(512));
+        usage.add("other.jpg", (1, 2), 600, Some(1024));
+        let totals = usage.finish();
+        assert_eq!(totals[0].logical_bytes, "900");
+        assert_eq!(totals[0].allocated_bytes.as_deref(), Some("1024"));
+    }
     #[test]
     fn drive_usage_keeps_logical_paths_but_allocates_each_known_object_once() {
         let mut usage = VolumeUsage::default();

@@ -95,7 +95,7 @@ describe('Storage explorer · generated native observations', () => {
     assert.equal((await $$(sidebar + ' select')).length, 0);
     const camera = await $(sidebar + ' label:has(input[value="Not camera media"])');
     await camera.click();
-    await browser.waitUntil(async () => (await camera.getAttribute('data-state')) === 'checked');
+    await browser.waitUntil(async () => camera.$('input').isSelected());
     await browser.saveScreenshot('.context/storage-native/storage-filters.png');
     await $(sidebar).$('button=Apply filters').click();
     await $('.storage-chips button[aria-label="Remove camera filter"]').waitForDisplayed();

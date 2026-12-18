@@ -203,7 +203,7 @@ it('combines title bar search with radio card filters and clears empty results',
   for (const label of [/Canon EOS R5/, 'Videos', 'Over 3 years', '1 GB']) {
     const radio = await within(dialog).findByRole('radio', { name: label });
     fireEvent.click(radio);
-    await waitFor(() => expect(radio.closest('label')).toHaveAttribute('data-state', 'checked'));
+    await waitFor(() => expect(radio).toBeChecked());
   }
   expect(resultCount).toHaveTextContent('3 files · 9.6 GB');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Apply filters' }));

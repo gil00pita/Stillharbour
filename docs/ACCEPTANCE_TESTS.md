@@ -40,7 +40,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   folder navigation, file-type filtering, unknown or inconsistent allocation,
   older reports, and stable capacity during paging and simulation. Native
   storage tests must count hard-linked objects once and leave ambiguous
-  allocations out of file-type segments. Check that the results fill the
+  allocations out of file-type segments, including when aliases disagree on
+  logical length but report equal allocation. Check tile text contrast in
+  File type, Age and Camera modes in both themes. Check that the results fill the
   available width on wide screens and fit compact windows without overflow.
   A completed Storage scan shows the overview without a completion message
   or update line. Check title bar search and the Filter button at both widths.

@@ -58,7 +58,9 @@ instructions below the map.
 Storage presents one drive at a time. The bar spans its observed capacity
 and distinguishes reported file-type allocations, other used space and
 available space. Each storage scan retains per-volume type totals independent
-of paging. Selected-scope logical bytes remain separate from drive usage.
+of paging. Hard links contribute to a file type's physical allocation once
+only when their type, logical length and allocation agree. Selected-scope
+logical bytes remain separate from drive usage.
 The existing scan scope and original-file protections are unchanged.
 
 Structure Formater supports Undated (default), Skip photo or a single custom

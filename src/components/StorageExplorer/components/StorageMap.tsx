@@ -84,10 +84,7 @@ export function StorageMap({
                       top: `${child.y * 2}%`,
                       width: `${child.width}%`,
                       height: `${child.height * 2}%`,
-                      background:
-                        file && mode === 'File type'
-                          ? `color-mix(in srgb, ${color} 30%, var(--surface))`
-                          : color,
+                      background: `color-mix(in srgb, ${color} 30%, var(--surface))`,
                     }}
                     title={`${child.label} · ${displayBytes(child.bytes)}${file ? ` · ${file.displayPath}` : ''}`}
                     onClick={() => (file ? select(file) : openGroup(group))}

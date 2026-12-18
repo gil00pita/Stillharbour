@@ -684,3 +684,19 @@ release preflight passed. Device renumbering was simulated on test data.
 The development app reloaded past the owner check. User Keychain approval
 and a successful live catalog open were not verified. Full macOS and Windows
 CI and packaged recovery gates remain pending.
+
+## 2026-12-18 — Storage review before shipping
+
+The drive usage test reproduced 1,536 attributed bytes instead of 1,024
+when two aliases reported equal allocations but different logical lengths.
+Updated inspection/storage.rs to exclude that object's allocation while
+retaining both paths. StorageMap now uses the same surface tint for all
+colour modes. The StorageExplorer and desktop tests check actual radio
+selection. Updated the spec and acceptance checks.
+
+Passed 681 frontend tests, six Rust storage tests, the native inspection
+pipeline test, Clippy, types, lint, formatting and whitespace. The macOS
+Storage test passed with generated files. WebdriverIO used its DOM scroll
+fallback after timeouts and logged hook and shutdown errors. The calculated
+minimum contrast for normal tile text exceeds 4.5:1 in both themes. Full
+macOS and Windows CI remains required before merge.
