@@ -45,7 +45,14 @@ function MissingDateNotice({
             margin: '8px 0',
           }}
         >
-          {missingDateMessages[policy]}
+          {typeof policy === 'object' ? (
+            <>
+              Date-dependent paths use <bdi>{policy.custom}</bdi> and the original filename. Other
+              issues still need review.
+            </>
+          ) : (
+            missingDateMessages[policy]
+          )}
         </Text>
       </Box>
       <Button type="button" onClick={onShow}>

@@ -36,12 +36,13 @@ export const thumbnailMarkStyles = defineStyle({
   color: 'photo.controlFg',
   pointerEvents: 'none',
   '& svg': { display: 'block', width: '18px', height: '18px' },
-  '& .selection-tick': { stroke: 'photo.controlInk' },
+  '& .selection-tick rect': { fill: 'currentColor' },
+  '& .selection-tick path': { stroke: 'photo.controlInk' },
   '@media (forced-colors: active)': {
     forcedColorAdjust: 'none',
     background: 'Canvas !important',
     color: 'CanvasText',
     borderColor: 'CanvasText',
-    '& .selection-tick': { stroke: 'Canvas' },
+    '& .selection-tick path': { stroke: 'Canvas' },
   },
 });

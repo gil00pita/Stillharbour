@@ -1,4 +1,7 @@
-import { Box, Heading, IconButton, Text, chakra } from '@chakra-ui/react';
+import { LayoutGrid, SquareCheck } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
+import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
+import { FilterButton } from '@/components/FilterButton';
 import { PageHeader } from '@/components/PageHeader';
 import type { ReactNode } from 'react';
 import type { Section } from '../../library/model';
@@ -105,66 +108,16 @@ export function LibraryHeader({
               width="control"
               height="control"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                aria-hidden="true"
-              >
-                <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                <rect x="14" y="14" width="7" height="7" rx="1.5" />
-              </svg>
+              <AppIcon icon={LayoutGrid} />
             </IconButton>
           )}
-          <IconButton
-            onClick={onFilter}
+          <FilterButton
+            panelId="library-filter-panel"
             disabled={busy}
-            aria-label={activeCount ? `Filter (${activeCount} active)` : 'Filter'}
-            title={activeCount ? `Filter (${activeCount} active)` : 'Filter'}
-            aria-haspopup="dialog"
-            aria-expanded={filterOpen}
-            aria-controls="library-filter-panel"
-            position="relative"
-            width="control"
-            height="control"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M4 7h16M4 17h16M9 4v6m6 4v6"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-            {activeCount > 0 && (
-              <Text
-                as="span"
-                className="filter-count"
-                aria-hidden="true"
-                position="absolute"
-                top="-2px"
-                right="-2px"
-                minWidth="16px"
-                height="16px"
-                px="1"
-                display="grid"
-                placeItems="center"
-                bg="brand.solid"
-                color="brand.contrast"
-                borderRadius="999px"
-                fontSize="10px"
-                lineHeight="1"
-                pointerEvents="none"
-              >
-                {activeCount}
-              </Text>
-            )}
-          </IconButton>
+            open={filterOpen}
+            onClick={onFilter}
+            activeCount={activeCount}
+          />
           {jobsControl}
           {onSelect && (
             <IconButton
@@ -177,21 +130,7 @@ export function LibraryHeader({
               width="control"
               height="control"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <path d="m7 12 3 3 7-7" />
-              </svg>
+              <AppIcon icon={SquareCheck} />
             </IconButton>
           )}
         </Box>

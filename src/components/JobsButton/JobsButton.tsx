@@ -1,3 +1,5 @@
+import { BriefcaseBusiness } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Text } from '@chakra-ui/react';
 import { useId, type Ref } from 'react';
 import { Button } from '@/components/Button';
@@ -39,14 +41,7 @@ export function JobsButton({
         aria-describedby={id}
         onClick={onOpen}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M8 6V3h8v3M3 6h18v14H3ZM3 11h18M10 10v4h4v-4"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <AppIcon icon={BriefcaseBusiness} />
         <Text as="span" className="nav-label">
           Jobs
         </Text>

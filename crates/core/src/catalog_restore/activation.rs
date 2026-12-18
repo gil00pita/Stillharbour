@@ -145,6 +145,44 @@ fn binding(path: &Path) -> Result<CurrentCatalogBinding> {
     Ok(value)
 }
 
+fn activation_scope(
+    path: &Path,
+    chain: &DirectoryChain,
+    previous_device: Option<u64>,
+) -> Result<String> {
+    let ids = chain
+        .identities()
+        .iter()
+        .map(|i| (previous_device.unwrap_or(i.volume), i.file))
+        .collect::<Vec<_>>();
+    Ok(hash(&encode(&(native::encode_path(path), ids))?))
+}
+
+// macOS may renumber st_dev after a restart. The marker supplies only a hint
+// for reconstructing the old scope, never authority to select or seed a file.
+#[cfg(target_os = "macos")]
+fn remounted_scope(
+    path: &Path,
+    chain: &DirectoryChain,
+    restores: &bridge::Root,
+    marker: &[u8],
+) -> Result<(String, u64)> {
+    let (_, _, previous, _): (u32, String, u64, u64) =
+        serde_json::from_slice(marker).map_err(|_| blocked())?;
+    let device = restores.identity.volume;
+    if previous == device
+        || chain.identities().iter().any(|id| id.volume != device)
+        || native::volume_token(chain.leaf())? != restores.volume
+    {
+        return Err(blocked());
+    }
+    let scope = activation_scope(path, chain, Some(previous))?;
+    if marker != encode(&(1u32, &scope, previous, restores.identity.file))? {
+        return Err(blocked());
+    }
+    Ok((scope, previous))
+}
+
 /// Root owns this through final process shutdown, including all workers.
 pub struct ActivationStore {
     path: PathBuf,
@@ -152,6 +190,7 @@ pub struct ActivationStore {
     lock: ActivationLock,
     lock_identity: FileIdentity,
     scope: String,
+    previous_device: Option<u64>,
     restores: bridge::Root,
     transaction: Mutex<()>,
 }
@@ -209,14 +248,7 @@ impl ActivationStore {
     }
     pub fn open(appdata: &Path) -> Result<Self> {
         let chain = root(appdata)?;
-        let scope = hash(&encode(&(
-            native::encode_path(appdata),
-            chain
-                .identities()
-                .iter()
-                .map(|i| (i.volume, i.file))
-                .collect::<Vec<_>>(),
-        ))?);
+        let scope = activation_scope(appdata, &chain, None)?;
         let lock_path = appdata.join(".catalog-activation.lock");
         let mut options = OpenOptions::new();
         options.read(true).write(true).create(true).truncate(false);
@@ -290,9 +322,18 @@ impl ActivationStore {
             restores.identity.volume,
             restores.identity.file,
         ))?;
-        if read_bytes(&restores.path.join("owner.json"), 2048)?.0 != expected {
+        let marker = read_bytes(&restores.path.join("owner.json"), 2048)?.0;
+        let (scope, previous_device) = if marker == expected {
+            (scope, None)
+        } else {
+            #[cfg(target_os = "macos")]
+            {
+                let (scope, previous) = remounted_scope(appdata, &chain, &restores, &marker)?;
+                (scope, Some(previous))
+            }
+            #[cfg(not(target_os = "macos"))]
             return Err(blocked());
-        }
+        };
         let lock_identity = filesystem::identity(&lock)?;
         let store = Self {
             path: appdata.to_owned(),
@@ -300,6 +341,7 @@ impl ActivationStore {
             lock,
             lock_identity,
             scope,
+            previous_device,
             restores,
             transaction: Mutex::new(()),
         };
@@ -427,7 +469,19 @@ impl ActivationStore {
             self.witness(&current, value, Some(prepared), activated_now)
         } else {
             let current = binding(&self.path.join(DEFAULT_CATALOG))?;
-            if current_seal(&current)? != value.active.digest {
+            // Reproduce the exact Keychain digest with the saved device number.
+            // The UUID, file ID, link count and native path must still match.
+            // Keep the live identity for the witness and every subsequent open.
+            let mut sealed = current.clone();
+            if let Some(previous) = self.previous_device {
+                if current.identity.volume != self.restores.identity.volume
+                    || current.volume != self.restores.volume
+                {
+                    return Err(blocked());
+                }
+                sealed.identity.volume = previous;
+            }
+            if current_seal(&sealed)? != value.active.digest {
                 return Err(blocked());
             }
             self.witness(&current, value, None, false)
@@ -531,9 +585,12 @@ impl ActivationStore {
         let _guard = self.transaction.lock().map_err(|_| blocked())?;
         self.revalidate()?;
         let mut value = match authority::read(&self.scope)? {
+            Some(value) if self.previous_device.is_some() && value.initializing => {
+                return Err(blocked());
+            }
             Some(value) => value,
             None => {
-                if self.history()? {
+                if self.previous_device.is_some() || self.history()? {
                     return Err(blocked());
                 }
                 let path = self.path.join(DEFAULT_CATALOG);

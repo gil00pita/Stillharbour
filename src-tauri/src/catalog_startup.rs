@@ -1,5 +1,50 @@
 //! One explicit foreground authorization attempt; never an automatic prompt loop.
-use stillharbour_core::domain::{ErrorCode, Result};
+use std::{path::Path, sync::Arc};
+use stillharbour_core::{
+    catalog::{Catalog, current_schema_fingerprint},
+    catalog_restore::activation::{ActivationStore, StartupSelection},
+    domain::{AppError, ErrorCode, Result},
+};
+
+pub struct OpenedCatalog {
+    pub activation: Arc<ActivationStore>,
+    pub selection: Arc<StartupSelection>,
+    pub catalog: Arc<Catalog>,
+}
+
+pub fn open(data: &Path, confirm: impl FnOnce(&str) -> bool) -> Result<OpenedCatalog> {
+    let activation = Arc::new(ActivationStore::open(data)?);
+    let selection = Arc::new(select(
+        || activation.startup_selection(),
+        confirm,
+        || activation.authorize_startup_access(),
+    )?);
+    selection.revalidate()?;
+    let open_bound = if selection.creation_allowed {
+        Catalog::open_bound_seed
+    } else {
+        Catalog::open_bound_existing
+    };
+    let catalog = Arc::new(open_bound(
+        selection.path.clone(),
+        selection.identity.clone(),
+        selection.volume.clone(),
+    )?);
+    selection.revalidate()?;
+    if catalog.schema_fingerprint()? != current_schema_fingerprint()? {
+        return Err(AppError::new(
+            ErrorCode::InvalidInput,
+            "The selected catalog schema does not match the compiled application schema; no library workers were started.",
+        ));
+    }
+    activation.confirm_initialized(&selection)?;
+    catalog.retain_native_owner(Arc::new((activation.clone(), selection.clone())))?;
+    Ok(OpenedCatalog {
+        activation,
+        selection,
+        catalog,
+    })
+}
 
 pub fn select<T>(
     mut selection: impl FnMut() -> Result<T>,
@@ -22,7 +67,6 @@ pub fn select<T>(
 mod tests {
     use super::*;
     use std::cell::Cell;
-    use stillharbour_core::domain::AppError;
     fn locked() -> AppError {
         AppError::new(
             ErrorCode::CredentialAccessRequired,

@@ -1,5 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { Box, Field, useRecipe, Heading, Table, Text, chakra } from '@chakra-ui/react';
+import {
+  File,
+  FileImage,
+  FileVideoCamera,
+  FileText,
+  FileAudio,
+  FileArchive,
+  FilePen,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Box, Field, Portal, useRecipe, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import type {
   FindingPage,
   InspectionFinding,
@@ -10,9 +22,11 @@ import type {
 import { errorMessage, libraryData } from '../../ipc';
 import { displayBytes } from '../../inspection/format';
 import { Button } from '@/components/Button';
-import { Input } from '@/components/Input';
+import { SearchField } from '@/components/SearchField';
+import { FilterButton } from '@/components/FilterButton';
+import { StorageFilters } from './components/StorageFilters';
 import { NativeSelect } from '@/components/NativeSelect';
-import { StorageReview } from '@/components/StorageReview';
+import { RelativeTime } from '@/components/RelativeTime';
 import { storageExplorerRecipe } from './StorageExplorer.recipe';
 import { StorageOverview } from './components/StorageOverview';
 import { StorageMap, type FileGroup } from './components/StorageMap';
@@ -28,18 +42,31 @@ import {
   pathParts,
   percentage,
   totalBytes,
+  type Category,
   type CameraRecords,
   type Filters,
 } from './model';
 
+const fileIcons = {
+  'Photos & RAW': FileImage,
+  Videos: FileVideoCamera,
+  Audio: FileAudio,
+  Documents: FileText,
+  Archives: FileArchive,
+  'Design files': FilePen,
+  'Other files': File,
+} satisfies Record<Category, LucideIcon>;
+
 const maxFiles = 2048;
 export function StorageExplorer({
+  headerRef,
   jobId,
   summary,
   volumes,
   roots,
   firstPage,
 }: {
+  headerRef: RefObject<HTMLDivElement | null>;
   jobId: string;
   summary: StorageSummary;
   volumes: InspectionVolume[];
@@ -49,11 +76,12 @@ export function StorageExplorer({
   const styles = useRecipe({ recipe: storageExplorerRecipe })();
   const [page, setPage] = useState(firstPage);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const activeFilters = Object.entries(filters).filter(([, value]) => value);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [mode, setMode] = useState('File type');
   const [grouping, setGrouping] = useState('Folder');
   const [view, setView] = useState('Map');
   const [expanded, setExpanded] = useState(false);
-  const [folderTotalsOpen, setFolderTotalsOpen] = useState(false);
   const [trail, setTrail] = useState<string[]>([]);
   const [focusedFiles, setFocusedFiles] = useState<Set<string> | null>(null);
   const [selection, setSelection] = useState<InspectionFinding | FileGroup | null>(null);
@@ -188,17 +216,18 @@ export function StorageExplorer({
     selectedFile &&
     (selectedFile.readonly !== false ||
       roots.find((root) => root.id === selectedFile.rootId)?.isBase);
-  function update(key: keyof Filters, value: string) {
+  function applyFilters(next: Filters) {
     setFocusedFiles(null);
-    setFilters((previous) => ({ ...previous, [key]: value }));
+    setFilters(next);
     setSelection(null);
   }
+  function update(key: keyof Filters, value: string) {
+    applyFilters({ ...filters, [key]: value });
+  }
   function reset() {
-    setFocusedFiles(null);
-    setFilters(emptyFilters);
+    applyFilters(emptyFilters);
     setTrail([]);
     setSimulate(false);
-    setSelection(null);
   }
   function openGroup(group: FileGroup) {
     setFocusedFiles(null);
@@ -237,108 +266,59 @@ export function StorageExplorer({
       ]}
       className={`inspection-storage storage-explorer ${expanded ? 'storage-expanded' : ''}`}
     >
-      <chakra.section className="storage-filters" aria-label="Storage filters">
-        <Field.Root>
-          <Field.Label>Search</Field.Label>
-          <Input
-            placeholder="Filename or folder path"
-            value={filters.search}
-            onChange={(event) => update('search', event.target.value)}
+      <Portal container={headerRef}>
+        <SearchField
+          label="Search storage"
+          placeholder="File or folder"
+          value={filters.search}
+          onChange={(value) => update('search', value)}
+        />
+        <FilterButton
+          panelId="storage-filter-panel"
+          activeCount={activeFilters.length}
+          open={filterOpen}
+          onClick={() => setFilterOpen(true)}
+        />
+      </Portal>
+      {filterOpen && (
+        <Portal>
+          <StorageFilters
+            filters={filters}
+            files={page.rows}
+            cameras={cameras}
+            onApply={applyFilters}
+            onClose={() => setFilterOpen(false)}
           />
-        </Field.Root>
-        <Field.Root>
-          <Field.Label>File type</Field.Label>
-          <NativeSelect
-            value={filters.category}
-            onChange={(event) => update('category', event.target.value)}
-          >
-            <option value="">All file types</option>
-            {categories.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </NativeSelect>
-        </Field.Root>
-        <Field.Root>
-          <Field.Label>Camera</Field.Label>
-          <NativeSelect
-            value={filters.camera}
-            onChange={(event) => update('camera', event.target.value)}
-          >
-            <option value="">All cameras</option>
-            {['Known camera', 'Unknown camera', 'Not camera media', ...knownCameras].map(
-              (camera) => {
-                const entries = page.rows.filter((file) =>
-                  matches(file, { ...emptyFilters, camera }, cameras),
-                );
-                return (
-                  <option key={camera} value={camera}>
-                    {camera} · {entries.length} files · {displayBytes(totalBytes(entries))}
-                  </option>
-                );
-              },
-            )}
-          </NativeSelect>
-        </Field.Root>
-        <Field.Root>
-          <Field.Label>Age · last modified</Field.Label>
-          <NativeSelect value={filters.age} onChange={(event) => update('age', event.target.value)}>
-            <option value="">Any modified date</option>
-            {Object.keys(ageColors).map((age) => (
-              <option key={age}>{age}</option>
-            ))}
-          </NativeSelect>
-        </Field.Root>
-        <Field.Root>
-          <Field.Label>Minimum size</Field.Label>
-          <NativeSelect
-            value={filters.minimum}
-            onChange={(event) => update('minimum', event.target.value)}
-          >
-            {[
-              ['', 'Any size'],
-              ['1000000', '1 MB'],
-              ['100000000', '100 MB'],
-              ['1000000000', '1 GB'],
-              ['5000000000', '5 GB'],
-              ['10000000000', '10 GB'],
-            ].map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field.Root>
-        <Button onClick={reset}>Reset</Button>
-      </chakra.section>
-      <Box className="storage-chips" aria-label="Active storage filters">
-        {Object.entries(filters)
-          .filter(([, value]) => value)
-          .map(([key, value]) => (
+        </Portal>
+      )}
+      {activeFilters.length > 0 && (
+        <Box className="storage-chips" aria-label="Active storage filters">
+          {activeFilters.map(([key, value]) => (
             <Button
               key={key}
               aria-label={`Remove ${key} filter`}
               onClick={() => update(key as keyof Filters, '')}
             >
-              {key === 'minimum' ? `At least ${displayBytes(value)}` : value} ×
+              {key === 'minimum' ? `At least ${displayBytes(value)}` : value}{' '}
+              <AppIcon icon={X} size={14} />
             </Button>
           ))}
-      </Box>
+        </Box>
+      )}
       <StorageOverview
-        summary={summary}
         volumes={volumes}
         roots={roots}
+        folderRootId={trail[0]}
         files={page.rows}
         complete={!page.next}
         selected={filters.category}
         onSelect={(value) => update('category', value)}
       />
-      <Text className="storage-note">
-        {page.rows.length.toLocaleString()} loaded of {summary.total.files.toLocaleString()}{' '}
-        retained observations
-        {page.next ? ' · Filters and file-type totals cover loaded observations only.' : '.'} Camera
-        uses current recorded catalog metadata; missing, unread and unavailable metadata remains
-        unknown. Age uses retained last-modified dates.
-      </Text>
+      {summary.accountingIncomplete && (
+        <Text className="storage-note">
+          Object accounting reached its bound. Unknown metrics remain unmeasured.
+        </Text>
+      )}
       {cameraFailures > 0 && (
         <Text role="status">
           Camera metadata unavailable for {cameraFailures} files.{' '}
@@ -356,16 +336,19 @@ export function StorageExplorer({
       )}
       {error && <Text role="alert">{error}</Text>}
       {page.next && (
-        <Button disabled={loading || page.rows.length >= maxFiles} onClick={() => void more()}>
-          {loading
-            ? 'Loading observations…'
-            : page.rows.length >= maxFiles
-              ? 'Observation display limit reached (2,048)'
-              : 'Load more file observations'}
-        </Button>
+        <>
+          <Text className="storage-note">Filters cover loaded observations only.</Text>
+          <Button disabled={loading || page.rows.length >= maxFiles} onClick={() => void more()}>
+            {loading
+              ? 'Loading observations…'
+              : page.rows.length >= maxFiles
+                ? 'Observation display limit reached (2,048)'
+                : 'Load more file observations'}
+          </Button>
+        </>
       )}
       <Box className="storage-toolbar">
-        <strong>
+        <strong data-bytes={bytes}>
           {filtered.length.toLocaleString()} files · {displayBytes(bytes)}
           {simulate ? ' · Simulation' : ''}
         </strong>
@@ -478,21 +461,15 @@ export function StorageExplorer({
               <Button onClick={reset}>Clear storage filters</Button>
             </Box>
           ) : view === 'Map' ? (
-            <>
-              <StorageMap
-                groups={mapGroups}
-                mode={mode}
-                cameras={cameras}
-                selected={selectedFile?.id ?? null}
-                select={setSelection}
-                selectGroup={setSelection}
-                openGroup={openGroup}
-              />
-              <Text className="storage-note">
-                Area represents logical size. Empty files have no area; use List to find them.
-                Select a folder heading, then Open folder, or double-click it.
-              </Text>
-            </>
+            <StorageMap
+              groups={mapGroups}
+              mode={mode}
+              cameras={cameras}
+              selected={selectedFile?.id ?? null}
+              select={setSelection}
+              selectGroup={setSelection}
+              openGroup={openGroup}
+            />
           ) : (
             <chakra.section aria-label="Inspected files">
               <Heading as="h3" unstyled>
@@ -528,10 +505,6 @@ export function StorageExplorer({
               </Table.Root>
             </chakra.section>
           )}
-          <details onToggle={(event) => setFolderTotalsOpen(event.currentTarget.open)}>
-            <summary>Complete retained folder totals</summary>
-            {folderTotalsOpen && <StorageReview jobId={jobId} summary={summary} />}
-          </details>
         </Box>
         <chakra.aside className="storage-inspector" aria-label="File inspector">
           {!selection && (
@@ -544,11 +517,8 @@ export function StorageExplorer({
           )}
           {selectedFile && (
             <>
-              <Box
-                className="storage-file-icon"
-                aria-label={`${categoryOf(selectedFile)} file icon`}
-              >
-                ▤
+              <Box className="storage-file-icon">
+                <AppIcon icon={fileIcons[categoryOf(selectedFile)]} size={24} />
               </Box>
               <Heading as="h3" unstyled>
                 {selectedFile.name}
@@ -571,10 +541,7 @@ export function StorageExplorer({
                 </dd>
                 <dt>Last modified</dt>
                 <dd>
-                  {selectedFile.filesystemModified &&
-                  Number.isFinite(Date.parse(selectedFile.filesystemModified))
-                    ? new Date(selectedFile.filesystemModified).toLocaleString()
-                    : 'Unknown date'}
+                  <RelativeTime value={selectedFile.filesystemModified} />
                 </dd>
                 <dt>Camera make / model</dt>
                 <dd>{selectedFile.isMedia ? cameraOf(selectedFile, cameras) : 'Not applicable'}</dd>

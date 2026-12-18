@@ -2,6 +2,7 @@ import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
 import type { AppPreferences, LibraryStatus } from '../../../bindings';
 import { NativeSelect } from '@/components/NativeSelect';
 import { BrowserControls } from '@/components/BrowserControls';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { Switch } from '@/components/Switch';
 
 export function BrowsingDefaults({
@@ -95,6 +96,18 @@ export function BrowsingDefaults({
             </NativeSelect>
           </label>
         </Field.Root>
+      </Box>
+      <Box mt="4" maxW="sm">
+        <SegmentedControl
+          label="Mouse wheel in photo viewer"
+          value={draft.photoWheelAction}
+          disabled={false}
+          choices={[
+            { value: 'zoom', label: 'Zoom' },
+            { value: 'scroll', label: 'Scroll' },
+          ]}
+          onChange={(photoWheelAction) => update({ photoWheelAction })}
+        />
       </Box>
       <BrowserControls
         mode={draft.galleryView}

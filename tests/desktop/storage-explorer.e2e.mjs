@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { browser, $ } from '@wdio/globals';
+import { browser, $, $$ } from '@wdio/globals';
 
 describe('Storage explorer · generated native observations', () => {
   it('filters and inspects proportional maps while preserving totals and originals', async function () {
@@ -32,10 +32,11 @@ describe('Storage explorer · generated native observations', () => {
     assert.equal(
       await browser.execute(() => {
         const content = document.querySelector('.inspection-content');
-        // Scan version/background status may precede the workspace; setup,
-        // job details and coverage belong in the closed measurement dialog.
+        // Incomplete measurements can still display a warning above the overview.
         return (
           Boolean(content?.querySelector(':scope > .storage-explorer')) &&
+          !content.innerText.includes('Latest scan finished') &&
+          !content.querySelector(':scope > p time') &&
           !content.querySelector('.inspection-setup, .inspection-job, .inspection-coverage')
         );
       }),
@@ -44,15 +45,17 @@ describe('Storage explorer · generated native observations', () => {
     const jobs = await invoke('library_request', { request: { kind: 'inspection_jobs' } });
     const job = jobs.data.find((job) => job.input.task.kind === 'storage');
     assert(['completed', 'partial'].includes(job.state), job.message);
-    assert.equal(
-      await browser.execute(
-        () =>
-          document.querySelector('.storage-filters').getBoundingClientRect().top <
-          document.querySelector('.storage-overview').getBoundingClientRect().top,
-      ),
-      true,
-    );
+    const search = await $('.app-page-header input[type="search"]');
+    const filter = await $('.app-page-header button[aria-controls="storage-filter-panel"]');
+    await search.waitForDisplayed();
+    await filter.waitForDisplayed();
+    await $('.storage-capacity').waitForDisplayed();
+    assert.equal((await $$('.storage-overview .storage-bar')).length, 1);
+    await $('.storage-bar[aria-label="Drive capacity by file type"]').waitForDisplayed();
     const overview = await $('.storage-overview').getText();
+    assert.match(overview, /of .+ used/);
+    assert.match(overview, /Other used space/);
+    assert.match(overview, /Available/);
     const geometry = () =>
       browser.execute(() =>
         [...document.querySelectorAll('.storage-tile')].map((tile) => [
@@ -81,9 +84,27 @@ describe('Storage explorer · generated native observations', () => {
       );
     await choose('Colour mode', 'Age');
     assert.deepEqual(await geometry(), before);
-    await choose('Camera', 'Not camera media');
+    await search.setValue('no-such-generated-file');
+    await $('.storage-empty').waitForDisplayed();
+    await search.clearValue();
+    await $('.storage-tile', { strict: false }).waitForDisplayed();
+    await filter.click();
+    const sidebar = '#storage-filter-panel';
+    await $(sidebar).waitForDisplayed();
+    assert.equal((await $$(sidebar + ' [role="radiogroup"]')).length, 4);
+    assert.equal((await $$(sidebar + ' select')).length, 0);
+    const camera = await $(sidebar + ' label:has(input[value="Not camera media"])');
+    await camera.click();
+    await browser.waitUntil(async () => camera.$('input').isSelected());
+    await browser.saveScreenshot('.context/storage-native/storage-filters.png');
+    await $(sidebar).$('button=Apply filters').click();
+    await $('.storage-chips button[aria-label="Remove camera filter"]').waitForDisplayed();
+    assert.equal(await filter.isFocused(), true);
     assert.equal(await $('.storage-overview').getText(), overview);
-    await $('.storage-filters').$('button=Reset').click();
+    await filter.click();
+    await $(sidebar).$('button=Reset filters').click();
+    await $(sidebar).$('button=Apply filters').click();
+    await $('.storage-chips').waitForExist({ reverse: true });
     await $('.storage-tile', { strict: false }).click();
     await $('.storage-inspector > h3').waitForDisplayed();
     assert((await $('.storage-inspector').getText()).includes('Last modified'));
@@ -97,34 +118,56 @@ describe('Storage explorer · generated native observations', () => {
     assert(rows.every((bytes, index) => index === 0 || BigInt(bytes) <= BigInt(rows[index - 1])));
     await $('.storage-toolbar').$('button=Map').click();
     for (const [width, height] of [
-      [1440, 1000],
+      [2048, 1000],
       [660, 560],
     ]) {
       await browser.setWindowSize(width, height);
-      await $('.storage-filters').scrollIntoView({ block: 'start' });
+      await $('.storage-capacity').scrollIntoView({ block: 'start' });
+      const widths = await browser.execute(() => {
+        const content = document.querySelector('.inspection-content');
+        const style = getComputedStyle(content);
+        return {
+          available:
+            content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          panel: document.querySelector('.storage-capacity').getBoundingClientRect().width,
+          search: document.querySelector('.app-page-header .fixed-search').getBoundingClientRect()
+            .width,
+          overflow:
+            document.querySelector('.app-page-header').scrollWidth >
+            document.querySelector('.app-page-header').clientWidth,
+        };
+      });
+      assert(Math.abs(widths.panel - widths.available) <= 1, JSON.stringify(widths));
+      assert(widths.search > 80 && !widths.overflow, JSON.stringify(widths));
       assert.equal(
         await browser.execute(() => document.documentElement.scrollWidth <= innerWidth),
         true,
       );
       await browser.saveScreenshot(`.context/storage-native/storage-${width}.png`);
+      await filter.click();
+      await $(sidebar).waitForDisplayed();
+      await browser.keys('Escape');
+      await $(sidebar).waitForExist({ reverse: true });
+      assert.equal(await filter.isFocused(), true);
     }
     await browser.setWindowSize(1180, 780);
     await $('button[aria-label="Storage measurement"]').click();
     await $('dialog[aria-label="Storage measurement"] .inspection-job').waitForDisplayed();
+    const updated = await $('dialog[aria-label="Storage measurement"] time');
+    assert.match(await updated.getText(), /just now|\d+ min ago/);
+    assert(await updated.getAttribute('title'));
     await browser.keys('Escape');
     await $('dialog[aria-label="Storage measurement"]').waitForExist({ reverse: true });
     assert.equal(await $('button[aria-label="Storage measurement"]').isFocused(), true);
     await $('.storage-toolbar').$('button=Map').click();
-    await $('summary=Complete retained folder totals').click();
-    await $('.inspection-map').waitForDisplayed();
-    const folder = await $('.inspection-map button:not(:disabled)', { strict: false });
-    await folder.click();
-    await browser.waitUntil(
-      async () =>
-        (await browser.execute(
-          () => document.querySelectorAll('.inspection-breadcrumbs button').length,
-        )) === 2,
-    );
+    assert.equal(await $('.storage-workspace details').isExisting(), false);
+    assert.doesNotMatch(await $('.storage-workspace').getText(), /Area represents logical size/);
+    await $('.storage-map-group > button', { strict: false }).click();
+    await $('.storage-inspector').$('button=Open folder').click();
+    const parent = await $('.storage-breadcrumbs').$('button=Parent folder');
+    await parent.waitForEnabled();
+    await parent.click();
+    await parent.waitForEnabled({ reverse: true });
     const verified = await invoke('test_library_fixture', { verify: true });
     assert(verified.verifiedFiles > 20);
     await writeFile(

@@ -14,6 +14,7 @@ Direct declarations are in [package.json](../package.json),
 | Tauri / tauri-build / dialog | 2.12.7 / 2.7.6 / 2.8.4 | Desktop shell and native picker                           |
 | React / React DOM            | 19.3.1                 | Renderer                                                  |
 | Chakra UI / Emotion          | 3.37.0 / 11.14.0       | Component styling, semantic tokens and recipes            |
+| Lucide React                 | 1.93.0                 | Bundled navigation, file type and control icons           |
 | next-themes / Inter Variable | 0.4.6 / 5.3.2          | Local appearance and locally shipped fonts                |
 | Vite / TypeScript            | 8.3.5 / 6.0.3          | Frontend build and strict types                           |
 | MapLibre GL JS               | 6.22.0                 | Bundled-map and explicit satellite rendering              |
@@ -26,6 +27,12 @@ Rust release builds use thin LTO and stripped symbols. Test fixture and workflow
 features are nondefault; release preflight checks the resolved feature graph.
 Do not install a second styling/state framework or change native helpers without
 an explicit need and review.
+
+[Lucide React](https://lucide.dev/guide/packages/lucide-react) ships locally
+with its [ISC and Feather MIT notices](../public/licenses/lucide-react.txt).
+Native select backgrounds use a [static chevron](../public/icons/lucide-chevron-down.svg).
+When updating Lucide, regenerate it with React DOM's `renderToStaticMarkup`
+on `createElement(ChevronDown, { size: 16, color: '#778190' })`.
 
 ## Helper and data provenance
 

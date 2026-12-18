@@ -1,5 +1,7 @@
+import { HardDrive, TriangleAlert } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { PageHeader } from '@/components/PageHeader';
-import { Field, Heading, Text, chakra } from '@chakra-ui/react';
+import { Field, Heading, IconButton, Text, chakra } from '@chakra-ui/react';
 import { Box } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -27,6 +29,7 @@ import { InspectionIssues } from '@/components/InspectionIssues';
 import { displayBytes } from '../../inspection/format';
 import { UtilityWelcome } from '@/components/UtilityWelcome';
 import { UtilityHistory } from '@/components/UtilityHistory';
+import { RelativeTime } from '@/components/RelativeTime';
 import { formatScanDate } from '../../utils/format-scan-date';
 
 export type InspectionSection = 'Duplicates' | 'Integrity' | 'Storage';
@@ -96,6 +99,7 @@ export function InspectionScreen({
   const [loading, setLoading] = useState(true);
   const [setupOpen, setSetupOpen] = useState(false);
   const [storageDetailsOpen, setStorageDetailsOpen] = useState(false);
+  const storageHeader = useRef<HTMLDivElement>(null);
   const storageDetailsOpener = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const pinnedHistory = useRef(false);
@@ -222,11 +226,15 @@ export function InspectionScreen({
         if (!active(next)) {
           if (!pinnedHistory.current && ['completed', 'partial'].includes(next.state))
             await loadResults(next, ++resultEpoch.current);
-          setNotice(
-            next.state === 'completed'
-              ? 'Latest scan finished. Earlier versions remain available in history.'
-              : 'Scan stopped with an incomplete outcome. Review its status and coverage.',
-          );
+          if (next.state === 'completed') {
+            setNotice(
+              next.input.task.kind === 'storage'
+                ? null
+                : 'Latest scan finished. Earlier versions remain available in history.',
+            );
+          } else {
+            setNotice('Scan stopped with an incomplete outcome. Review its status and coverage.');
+          }
           return;
         }
       } catch (failure) {
@@ -704,8 +712,14 @@ export function InspectionScreen({
   );
   const versionLabel = viewedJob && (
     <Text>
-      Showing scan from {formatScanDate(viewedJob.startedAt)} ·{' '}
-      {viewedJob.state.replaceAll('_', ' ')}
+      {section === 'Storage' ? (
+        <>
+          Updated <RelativeTime value={viewedJob.updatedAt} />
+        </>
+      ) : (
+        `Showing scan from ${formatScanDate(viewedJob.startedAt)}`
+      )}{' '}
+      · {viewedJob.state.replaceAll('_', ' ')}
       {historical ? ' · Historical version' : ''}
       {section !== 'Storage' && (
         <>
@@ -745,27 +759,56 @@ export function InspectionScreen({
           }}
         >
           {navigationControl}
-          <Box minW="0">
-            <Heading as="h1" unstyled>
-              {section}
-            </Heading>
-          </Box>
+          <Heading as="h1" unstyled>
+            {section}
+          </Heading>
+          {section === 'Storage' && <Box ref={storageHeader} display="contents" />}
           <Box
             className="header-actions"
             css={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
             {section === 'Storage' ? (
               <>
-                <Button
+                <IconButton
                   ref={storageDetailsOpener}
                   aria-label="Storage measurement"
+                  title={viewedJob || job ? 'Measurement details' : 'Measure storage'}
                   aria-haspopup="dialog"
                   onClick={() => setStorageDetailsOpen(true)}
+                  css={{
+                    '& span': { paddingInline: '3' },
+                    '& svg': { display: 'none' },
+                    '@media (max-width: 980px)': {
+                      width: 'var(--control-height)',
+                      paddingInline: 0,
+                      '& svg': { display: 'block' },
+                      '& span': { display: 'none' },
+                    },
+                  }}
                 >
-                  {viewedJob || job ? 'Measurement details' : 'Measure storage'}
-                </Button>
+                  <AppIcon icon={HardDrive} />
+                  <span>{viewedJob || job ? 'Measurement details' : 'Measure storage'}</span>
+                </IconButton>
                 {(job?.limited || (report && !report.coverage.enumerationComplete)) && (
-                  <small role="status">Incomplete measurement</small>
+                  <chakra.small
+                    role="status"
+                    title="Incomplete measurement"
+                    css={{
+                      '& svg': { display: 'none' },
+                      '@media (max-width: 980px)': {
+                        '& svg': { display: 'block' },
+                        '& span': {
+                          position: 'absolute',
+                          clipPath: 'inset(50%)',
+                          boxSize: '1px',
+                          overflow: 'hidden',
+                        },
+                      },
+                    }}
+                  >
+                    <AppIcon icon={TriangleAlert} size={16} />
+                    <span>Incomplete measurement</span>
+                  </chakra.small>
                 )}
               </>
             ) : (
@@ -803,7 +846,7 @@ export function InspectionScreen({
           overflow: 'auto',
           minHeight: '0',
           padding: '24px',
-          '& > *': { maxWidth: '1440px' },
+          '& > *': { maxWidth: section === 'Storage' ? 'none' : '1440px' },
           '& h2:not(:where(.duplicate-studio *, .storage-explorer *))': {
             fontSize: '18px',
             margin: '24px 0 12px',
@@ -850,12 +893,7 @@ export function InspectionScreen({
           '@media (max-width: 760px)': { '&:has(.duplicate-controls)': { padding: '20px 16px' } },
         }}
       >
-        {section === 'Storage' && (
-          <>
-            {notice && <Text role="status">{notice}</Text>}
-            {versionLabel}
-          </>
-        )}
+        {section === 'Storage' && notice && <Text role="status">{notice}</Text>}
         {!loading && !history.length && (
           <UtilityWelcome
             title={
@@ -971,6 +1009,7 @@ export function InspectionScreen({
                     {error}
                   </Text>
                 )}
+                {versionLabel}
                 {inspectionDetails}
               </InspectionDialog>
             ) : (
@@ -979,6 +1018,7 @@ export function InspectionScreen({
             {viewedJob && report?.storage && files && (
               <StorageExplorer
                 key={viewedJob.id}
+                headerRef={storageHeader}
                 jobId={viewedJob.id}
                 summary={report.storage}
                 volumes={report.volumes}

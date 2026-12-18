@@ -1,3 +1,5 @@
+import { ChevronDown } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { chakra } from '@chakra-ui/react';
 import { Field, Box, List, Text } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
@@ -53,22 +55,7 @@ export function ScanOptions({
     >
       <summary>
         <Text as="span">Advanced</Text>
-        <svg
-          className="accordion-chevron"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="m7 10 5 5 5-5"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <AppIcon icon={ChevronDown} className="accordion-chevron" />
       </summary>
       <Box className="advanced-content" css={{ padding: '8px 16px 20px' }}>
         <Box

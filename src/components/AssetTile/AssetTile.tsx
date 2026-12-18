@@ -1,3 +1,5 @@
+import { Heart, Square, SquareCheck } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Text, chakra, Button } from '@chakra-ui/react';
 import {
   usePhotoAlbumMenu,
@@ -152,27 +154,10 @@ function ImageTile({
         css={[thumbnailControlStyles, { left: '2', pointerEvents: 'none' }]}
       >
         <Box as="span" className="thumbnail-control-mark" css={thumbnailMarkStyles}>
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-            <rect
-              x="3"
-              y="3"
-              width="18"
-              height="18"
-              rx="3"
-              stroke="currentColor"
-              strokeWidth="2"
-              fill={selected ? 'currentColor' : 'none'}
-            />
-            {selected && (
-              <path
-                className="selection-tick"
-                d="m7 12 3 3 7-7"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
-          </svg>
+          <AppIcon
+            icon={selected ? SquareCheck : Square}
+            className={selected ? 'selection-tick' : undefined}
+          />
         </Box>
       </Box>
       <Button
@@ -471,9 +456,7 @@ function PhotoBadges({
           title="Favorite"
           aria-label="Favorite"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z" />
-          </svg>
+          <AppIcon icon={Heart} size={14} filled />
         </Text>
       )}
     </>

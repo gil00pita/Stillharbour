@@ -143,6 +143,7 @@ pub enum MissingDatePolicy {
     Undated,
     Block,
     Skip,
+    Custom(String),
 }
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, TS, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -524,7 +525,11 @@ fn resolve(
         if !valid_component(stem) || !valid_component(ext) {
             return Err(InvalidPath);
         }
-        format!("Undated/{stem}.{ext}")
+        let folder = match &template.missing_date {
+            MissingDatePolicy::Custom(name) => name.as_str(),
+            _ => "Undated",
+        };
+        format!("{folder}/{stem}.{ext}")
     } else {
         let mut rendered = Vec::with_capacity(components.len());
         for component in components {
@@ -616,7 +621,9 @@ pub(crate) fn preview(
     sources.sort_by(|a, b| {
         (&a.root_id, &a.native_path, &a.id).cmp(&(&b.root_id, &b.native_path, &b.id))
     });
-    let policy = if requires_metadata(&template)
+    let policy = if matches!(template.missing_date, MissingDatePolicy::Custom(_)) {
+        "organization-preview-v3"
+    } else if requires_metadata(&template)
         || template.pattern.contains("{quarter}")
         || template.missing_date == MissingDatePolicy::Skip
     {
@@ -781,6 +788,13 @@ pub(crate) fn render_library_rows(
 }
 
 pub(crate) fn validate_template(template: &OrganizationTemplate) -> Result<()> {
+    if let MissingDatePolicy::Custom(name) = &template.missing_date
+        && (name.trim().is_empty() || !valid_component(name))
+    {
+        return Err(invalid(
+            "Use one valid folder name for missing dates (up to 255 bytes), not a path or reserved device name.",
+        ));
+    }
     if template.event.len() > 512 {
         return Err(invalid("Use an event of at most 512 bytes."));
     }

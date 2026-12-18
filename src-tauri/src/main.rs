@@ -2801,38 +2801,22 @@ fn main() {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o700))?;
             }
-            let startup_error = |error: AppError| {
-                app.dialog().message(format!(
-                    "Catalog recovery could not safely select a catalog. Existing catalogs, pre-restore copies and candidates remain retained.\n\n{}", error.message,
-                )).title("Stillharbour — catalog unavailable").blocking_show();
-                error
-            };
-            let activation = Arc::new(
-                stillharbour_core::catalog_restore::activation::ActivationStore::open(&data)
-                    .map_err(startup_error)?,
-            );
-            let catalog_selection = Arc::new(catalog_startup::select(
-                || activation.startup_selection(),
-                |message| app.dialog().message(format!(
+            let catalog_startup::OpenedCatalog { activation, selection: catalog_selection, catalog } =
+                match catalog_startup::open(&data, |message| app.dialog().message(format!(
                     "{message}\n\nAuthorize allows one macOS permission request for this catalog's existing Keychain record. Choose Always Allow in macOS if you trust this build. No backup password is needed and no catalog or credential will be reset."
                 )).title("Stillharbour — allow catalog access")
                     .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Authorize".into(), "Quit".into()))
-                    .blocking_show(),
-                || activation.authorize_startup_access(),
-            ).map_err(startup_error)?);
-            catalog_selection.revalidate().map_err(startup_error)?;
-            let catalog = Arc::new(if catalog_selection.creation_allowed {
-                Catalog::open_bound_seed(catalog_selection.path.clone(), catalog_selection.identity.clone(), catalog_selection.volume.clone())
-            } else {
-                Catalog::open_bound_existing(catalog_selection.path.clone(), catalog_selection.identity.clone(), catalog_selection.volume.clone())
-            }.map_err(startup_error)?);
-            catalog_selection.revalidate().map_err(startup_error)?;
-            if catalog.schema_fingerprint()? != stillharbour_core::catalog::current_schema_fingerprint()? {
-                return Err(startup_error(AppError::new(ErrorCode::InvalidInput,
-                    "The selected catalog schema does not match the compiled application schema; no library workers were started.")).into());
-            }
-            activation.confirm_initialized(&catalog_selection).map_err(startup_error)?;
-            catalog.retain_native_owner(Arc::new((activation.clone(), catalog_selection.clone())))?;
+                    .blocking_show()) {
+                    Ok(opened) => opened,
+                    Err(error) => {
+                        app.dialog().message(format!(
+                            "Stillharbour could not safely open the catalog. Keep all catalogs, pre-restore copies and candidates in place.\n\n{}", error.message,
+                        )).title("Stillharbour — catalog unavailable").blocking_show();
+                        // Tauri panics on setup errors. No Foundation or window exists yet.
+                        app.handle().exit(1);
+                        return Ok(());
+                    }
+                };
             let summary = catalog.summary()?;
             let packaged = app.path().resolve(
                 "helpers/exiftool/exiftool",
@@ -2974,7 +2958,8 @@ fn main() {
         .expect("Stillharbour could not start; catalog or native runtime is unavailable")
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { api, code, .. } = event
-                && app.state::<Foundation>().shutdown.load(Ordering::Acquire) != 2
+                && let Some(state) = app.try_state::<Foundation>()
+                && state.shutdown.load(Ordering::Acquire) != 2
             {
                 api.prevent_exit();
                 request_shutdown(app, code.unwrap_or(0));

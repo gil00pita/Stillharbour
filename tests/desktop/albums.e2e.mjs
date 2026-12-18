@@ -86,7 +86,7 @@ describe('Albums and photo menus · generated library only', () => {
       async () =>
         (await metadata({ kind: 'collections' })).find((c) => c.id === custom.id).memberCount === 3,
     );
-    await $('button=← All albums').click();
+    await $('button=All albums').click();
     await $('button[aria-label="New album"]').click();
     await $('dialog[open] input[required]').setValue('weekends');
     await $('dialog[open]').$('button=Create album').click();

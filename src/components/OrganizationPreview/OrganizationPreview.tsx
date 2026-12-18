@@ -266,7 +266,7 @@ export function OrganizationPreview({
               metadata fidelity and free space still need review. Sequence numbers follow library ID
               and native source path order.
             </Text>
-            {template.missingDate === 'skip' ? (
+            {template.missingDate === 'skip' || typeof template.missingDate === 'object' ? (
               <Text
                 className="help"
                 css={{
@@ -276,8 +276,8 @@ export function OrganizationPreview({
                   margin: '8px 0',
                 }}
               >
-                Skipping missing dates is supported in Structure Formater’s whole-library preview.
-                Destination and copy planning are unavailable for this saved rule.
+                This missing-date rule is available for preview in Structure Formater. Destination
+                and copy planning are unavailable for this saved rule.
               </Text>
             ) : (
               <OrganizationDestination
@@ -377,7 +377,7 @@ export function OrganizationPreview({
                                 <Text key={issue}>{issueLabels[issue]}</Text>
                               ))
                             : 'Destination checks pending'}
-                        {row.usedUndated && <Text>Undated fallback; no embedded capture date</Text>}
+                        {row.usedUndated && <Text>Fallback folder · no embedded capture date</Text>}
                         {row.companionCandidates > 0 && (
                           <Text>
                             {row.companionCandidates} indexed companion candidates; bundle review

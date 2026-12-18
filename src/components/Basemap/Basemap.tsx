@@ -1,3 +1,5 @@
+import { Globe, Plus, Minus } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton, Box, Text, Button as ChakraButton } from '@chakra-ui/react';
@@ -324,24 +326,26 @@ export default function Basemap({
           role="group"
           aria-label="Map zoom"
         >
-          <ChakraButton
-            unstyled
-            type="submit"
+          <IconButton
+            variant="outline"
+            appearance="none"
+            type="button"
             aria-label="Zoom in"
             disabled={zoom >= 16}
             onClick={(event) => map.zoomIn({ duration: 0 }, { originalEvent: event.nativeEvent })}
           >
-            +
-          </ChakraButton>
-          <ChakraButton
-            unstyled
-            type="submit"
+            <AppIcon icon={Plus} />
+          </IconButton>
+          <IconButton
+            variant="outline"
+            appearance="none"
+            type="button"
             aria-label="Zoom out"
             disabled={zoom <= 0}
             onClick={(event) => map.zoomOut({ duration: 0 }, { originalEvent: event.nativeEvent })}
           >
-            −
-          </ChakraButton>
+            <AppIcon icon={Minus} />
+          </IconButton>
         </Box>
       )}
       {map && (
@@ -356,17 +360,7 @@ export default function Basemap({
             onViewport({ west: -180, south: -90, east: 180, north: 90 }, 0);
           }}
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <ellipse cx="12" cy="12" rx="4" ry="9" />
-            <path d="M3 12h18M5 6.5h14M5 17.5h14" />
-          </svg>
+          <AppIcon icon={Globe} size={20} />
         </IconButton>
       )}
     </Box>
