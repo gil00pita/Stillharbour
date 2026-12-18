@@ -5,7 +5,7 @@ import { OrganizationPresets, type LayoutTab } from '@/components/OrganizationPr
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Input } from '@/components/Input';
 import type { OrganizationTemplate } from '../../../bindings';
-import { filenameChoice, withFilename } from '../structure-rules';
+import { customFolderError, filenameChoice, withFilename } from '../structure-rules';
 
 export function StructureRuleEditor({
   template,
@@ -21,6 +21,8 @@ export function StructureRuleEditor({
   onCategoryChange: (category: LayoutTab) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const policy = template.missingDate;
+  const folderError = customFolderError(policy);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
@@ -96,23 +98,44 @@ export function StructureRuleEditor({
       </Box>
       <SegmentedControl
         label="When capture date is missing"
-        value={template.missingDate}
+        value={typeof policy === 'string' ? policy : 'custom'}
         disabled={busy}
         choices={[
           { value: 'undated', label: 'Use Undated folder' },
           { value: 'skip', label: 'Skip photo' },
-          ...(template.missingDate === 'block'
+          { value: 'custom', label: 'Custom folder' },
+          ...(policy === 'block'
             ? [{ value: 'block' as const, label: 'Block photo (saved rule)' }]
             : []),
         ]}
-        onChange={(missingDate) => onChange({ missingDate })}
+        onChange={(choice) =>
+          onChange({ missingDate: choice === 'custom' ? { custom: '' } : choice })
+        }
       />
+      {typeof policy === 'object' && (
+        <Field.Root required invalid={Boolean(folderError)}>
+          <Field.Label>Folder name</Field.Label>
+          <Input
+            required
+            name="missing-date-folder"
+            value={policy.custom}
+            placeholder="For example, To sort"
+            maxLength={255}
+            spellCheck={false}
+            ref={(input) => {
+              input?.setCustomValidity(folderError);
+            }}
+            onChange={(event) => onChange({ missingDate: { custom: event.target.value } })}
+          />
+          <Field.ErrorText>{folderError}</Field.ErrorText>
+        </Field.Root>
+      )}
       <Text
         className="help"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
-        Applies when the rule needs a capture date. Undated uses the original filename; skipped
-        items stay in place.
+        When a rule needs a date, photos without one keep their original filename in the chosen
+        folder. Skipped photos stay in place.
       </Text>
       <SegmentedControl
         label="Filename stem case"
@@ -129,7 +152,7 @@ export function StructureRuleEditor({
         className="help"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
-        Letter case changes the filename stem only, including Undated names.
+        Letter case changes the filename stem only, including names in the fallback folder.
       </Text>
       <chakra.details className="structure-advanced">
         <chakra.summary>Advanced path rule</chakra.summary>

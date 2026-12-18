@@ -1,3 +1,5 @@
+import { ChevronDown } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { PageHeader } from '@/components/PageHeader';
 import { Box, Heading, List, Menu, Portal, Tabs, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
@@ -422,9 +424,7 @@ function ThumbnailJobAction({
             }
           >
             Generate Thumbnails
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
+            <AppIcon icon={ChevronDown} size={16} />
           </Button>
         </Menu.Trigger>
         <Portal>

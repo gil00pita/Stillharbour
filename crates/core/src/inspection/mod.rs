@@ -7,7 +7,9 @@ pub mod model;
 pub(crate) mod rules;
 pub(crate) mod storage;
 pub use keepers::{KeeperBlock, KeeperBlockReason, KeeperOrder, KeeperReview, KeeperReviewInput};
-pub use storage::{FolderSize, InspectionScope, InventoryCoverage, StorageReport};
+pub use storage::{
+    FolderSize, InspectionScope, InventoryCoverage, STORAGE_FILE_TYPES, StorageReport,
+};
 
 use crate::domain::{AppError, ErrorCode};
 pub(crate) fn invalid(message: &str) -> AppError {

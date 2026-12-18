@@ -3,6 +3,7 @@ import { defineRecipe, defineStyle } from '@chakra-ui/react';
 export const structureFormatterRecipe = defineRecipe({
   base: {
     '& .structure-content': { containerType: 'inline-size' },
+    '& .structure-examples, & .structure-notice': { overflowWrap: 'anywhere' },
     '& .structure-editor': {
       display: 'grid',
       gridTemplateColumns: 'minmax(0,1.2fr) minmax(0,0.8fr)',

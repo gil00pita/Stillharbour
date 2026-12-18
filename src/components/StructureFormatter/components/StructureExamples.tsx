@@ -4,6 +4,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { issueLabels } from '@/components/OrganizationPreview';
 import type { OrganizationExamplePreview, OrganizationTemplate } from '../../../bindings';
 import { errorMessage, libraryData } from '../../../ipc';
+import { customFolderError } from '../structure-rules';
 
 type Node = { children: Map<string, Node>; file: boolean };
 function tree(paths: string[]) {
@@ -41,16 +42,14 @@ function Tree({ node }: { node: Node }) {
     </List.Root>
   );
 }
-export function StructureExamples({ template }: { template: OrganizationTemplate }) {
-  const [view, setView] = useState<'tree' | 'paths'>('tree');
+function useExamplePreview(key: string | null) {
   const [result, setResult] = useState<{
     key: string;
     value: OrganizationExamplePreview | null;
     error: string | null;
   } | null>(null);
-  const key = JSON.stringify(template);
-  const latest = result?.key === key ? result : null;
   useEffect(() => {
+    if (!key) return;
     let closed = false;
     const timeout = window.setTimeout(() => {
       void libraryData(
@@ -73,13 +72,46 @@ export function StructureExamples({ template }: { template: OrganizationTemplate
       window.clearTimeout(timeout);
     };
   }, [key]);
+  return result?.key === key ? result : null;
+}
+
+function MissingDateExample({
+  rows,
+  policy,
+}: {
+  rows: OrganizationExamplePreview['rows'];
+  policy: OrganizationTemplate['missingDate'];
+}) {
+  const example = rows.find((row) => row.skipReason || row.usedUndated);
+  if (!example) return null;
+  return (
+    <Text
+      className="help"
+      css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
+    >
+      {example.skipReason ? (
+        'The example without a required date is skipped.'
+      ) : (
+        <>
+          The example without a capture date keeps its original filename in{' '}
+          <bdi>{typeof policy === 'object' ? policy.custom : 'Undated'}</bdi>.
+        </>
+      )}
+    </Text>
+  );
+}
+
+export function StructureExamples({ template }: { template: OrganizationTemplate }) {
+  const [view, setView] = useState<'tree' | 'paths'>('tree');
+  const key = customFolderError(template.missingDate) ? null : JSON.stringify(template);
+  const latest = useExamplePreview(key);
   const rows = latest?.value?.rows ?? [];
   return (
     <Box
       as="aside"
       className="structure-examples"
       aria-label="Example structure"
-      aria-busy={!latest}
+      aria-busy={Boolean(key && !latest)}
     >
       <Heading as="h2" fontSize="xl" mb="2">
         A place for every photo
@@ -97,7 +129,9 @@ export function StructureExamples({ template }: { template: OrganizationTemplate
         ]}
         onChange={setView}
       />
-      {!latest ? (
+      {!key ? (
+        <Text mt="5">Enter a valid folder name to see examples.</Text>
+      ) : !latest ? (
         <Text mt="5">Updating examples…</Text>
       ) : latest.error ? (
         <Text role="alert" mt="5">
@@ -145,32 +179,7 @@ export function StructureExamples({ template }: { template: OrganizationTemplate
             Four synthetic examples, including one without a capture date. No library files are
             inspected for these examples.
           </Text>
-          {rows.some((row) => row.skipReason) && (
-            <Text
-              className="help"
-              css={{
-                fontSize: '13px',
-                color: '{colors.fg.muted}',
-                lineHeight: '20px',
-                margin: '8px 0',
-              }}
-            >
-              The example without a required date is skipped.
-            </Text>
-          )}
-          {rows.some((row) => row.usedUndated) && (
-            <Text
-              className="help"
-              css={{
-                fontSize: '13px',
-                color: '{colors.fg.muted}',
-                lineHeight: '20px',
-                margin: '8px 0',
-              }}
-            >
-              The example without a capture date uses Undated and its original filename.
-            </Text>
-          )}
+          <MissingDateExample rows={rows} policy={template.missingDate} />
           {[...new Set(rows.flatMap((row) => row.issues))].map((issue) => (
             <Text
               key={issue}

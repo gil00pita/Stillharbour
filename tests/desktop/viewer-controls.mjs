@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
 
+export async function zoomToMaximum() {
+  await browser.execute(() => {
+    const range = document.querySelector('input[aria-label="Preview zoom"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, range.max);
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await $('button[aria-label="Zoom in"]').waitForEnabled({ reverse: true });
+}
+
 export async function assertViewerControlsOverlay(observations = {}) {
   const notification = $('[data-scope="toast"][data-part="root"]');
   if (await notification.isExisting()) {
@@ -56,8 +66,6 @@ export async function assertViewerControlsOverlay(observations = {}) {
     const bar = controls.getBoundingClientRect();
     const zoom = controls.querySelector('input[type="range"]');
     const range = zoom.getBoundingClientRect();
-    const output = controls.querySelector('output');
-    const readout = output.getBoundingClientRect();
     const photo = document.querySelector('.viewer-photo').getBoundingClientRect();
     const heart = controls.querySelector('.viewer-favorite');
     const buttons = [...controls.querySelectorAll('button')];
@@ -112,9 +120,7 @@ export async function assertViewerControlsOverlay(observations = {}) {
         zoom.contains(
           document.elementFromPoint(range.left + range.width / 2, range.top + range.height / 2),
         ) &&
-        readout.left >= bar.left &&
-        readout.right <= bar.right &&
-        output.scrollWidth <= output.clientWidth,
+        !controls.querySelector('output'),
       buttonBounds,
       navigationBounds,
     };

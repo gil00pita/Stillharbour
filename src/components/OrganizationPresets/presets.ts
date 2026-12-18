@@ -29,15 +29,16 @@ export const defaultPreset: OrganizationPreset = {
   example: ['2026', '2026-11-07', 'IMG_0421.jpg'],
   pattern: '{capture:%Y}/{capture:%Y-%m-%d}/{original_stem}.{ext}',
 };
+export const yearMonthPreset = layout(
+  'date',
+  'Year → Month',
+  ['{capture:%Y}', '{capture:%m}'],
+  ['2026', '11'],
+  'Group each year into months',
+);
 export const presets: OrganizationPreset[] = [
   layout('date', 'Year', ['{capture:%Y}'], ['2026'], 'One folder for each capture year'),
-  layout(
-    'date',
-    'Year → Month',
-    ['{capture:%Y}', '{capture:%m}'],
-    ['2026', '11'],
-    'Group each year into months',
-  ),
+  yearMonthPreset,
   layout(
     'date',
     'Year → Month → Day',

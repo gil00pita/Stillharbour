@@ -1,54 +1,12 @@
+import { ZoomOut, ZoomIn, Maximize, Info, Film } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Text, IconButton } from '@chakra-ui/react';
 import type { ReactNode, RefObject } from 'react';
+import type { usePhotoZoom } from '../../library/viewerMotion';
 
-const icons = {
-  out: (
-    <>
-      <circle cx="10" cy="10" r="6" />
-      <path d="m14.5 14.5 5 5M7 10h6" />
-    </>
-  ),
-  in: (
-    <>
-      <circle cx="10" cy="10" r="6" />
-      <path d="m14.5 14.5 5 5M7 10h6m-3-3v6" />
-    </>
-  ),
-  fit: <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />,
-  info: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v6m0-10v1" />
-    </>
-  ),
-  filmstrip: (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="1" />
-      <path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4" />
-    </>
-  ),
-} satisfies Record<string, ReactNode>;
-function ToolIcon({ name }: { name: keyof typeof icons }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {icons[name]}
-    </svg>
-  );
-}
 export function ViewerControls({
   zoom,
   canZoom,
-  onZoom,
   info,
   filmstrip,
   onInfo,
@@ -56,9 +14,8 @@ export function ViewerControls({
   infoButtonRef,
   favorite,
 }: {
-  zoom: number;
+  zoom: ReturnType<typeof usePhotoZoom>;
   canZoom: boolean;
-  onZoom: (zoom: number) => void;
   info: boolean;
   filmstrip: boolean;
   onInfo: () => void;
@@ -99,14 +56,6 @@ export function ViewerControls({
           background: 'transparent',
           accentColor: '{colors.brand.solid}',
         },
-        '& output': {
-          minWidth: '64px',
-          flexShrink: '0',
-          whiteSpace: 'nowrap',
-          fontSize: '12px',
-          color: '{colors.fg.muted}',
-          textAlign: 'center',
-        },
       }}
       role="group"
       aria-label="Photo controls"
@@ -116,40 +65,40 @@ export function ViewerControls({
         type="submit"
         aria-label="Zoom out"
         title="Zoom out"
-        disabled={zoom <= 1 || !canZoom}
-        onClick={() => onZoom(Math.max(1, zoom - 0.25))}
+        disabled={zoom.step === 0 || !canZoom}
+        onClick={() => zoom.setStep(zoom.step - 1)}
       >
-        <ToolIcon name="out" />
+        <AppIcon icon={ZoomOut} size={20} />
       </IconButton>
       <input
         type="range"
         aria-label="Preview zoom"
-        min="100"
-        max="400"
-        step="25"
-        value={zoom * 100}
+        aria-valuetext={zoom.step === 0 ? 'Fit image' : `${Number(zoom.scale.toFixed(2))}×`}
+        min="0"
+        max={zoom.maxStep}
+        step="1"
+        value={zoom.step}
         disabled={!canZoom}
-        onChange={(event) => onZoom(Number(event.target.value) / 100)}
+        onChange={(event) => zoom.setStep(Number(event.target.value))}
       />
-      <output>{Math.round(zoom * 100)}% of fit</output>
       <IconButton
         unstyled
         type="submit"
         aria-label="Zoom in"
         title="Zoom in"
-        disabled={zoom >= 4 || !canZoom}
-        onClick={() => onZoom(Math.min(4, zoom + 0.25))}
+        disabled={zoom.step === zoom.maxStep || !canZoom}
+        onClick={() => zoom.setStep(zoom.step + 1)}
       >
-        <ToolIcon name="in" />
+        <AppIcon icon={ZoomIn} size={20} />
       </IconButton>
       <IconButton
         unstyled
         type="submit"
         aria-label="Fit image"
         title="Fit image"
-        onClick={() => onZoom(1)}
+        onClick={() => zoom.setStep(0)}
       >
-        <ToolIcon name="fit" />
+        <AppIcon icon={Maximize} size={20} />
       </IconButton>
       <Text
         as="span"
@@ -167,7 +116,7 @@ export function ViewerControls({
         aria-pressed={info}
         onClick={onInfo}
       >
-        <ToolIcon name="info" />
+        <AppIcon icon={Info} size={20} />
       </IconButton>
       <IconButton
         unstyled
@@ -177,7 +126,7 @@ export function ViewerControls({
         aria-pressed={filmstrip}
         onClick={onFilmstrip}
       >
-        <ToolIcon name="filmstrip" />
+        <AppIcon icon={Film} size={20} />
       </IconButton>
     </Box>
   );

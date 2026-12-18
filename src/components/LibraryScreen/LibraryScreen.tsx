@@ -343,6 +343,7 @@ export function LibraryScreen({
         )}
         {viewerInitial && (
           <PhotoViewer
+            wheelAction={defaults.photoWheelAction}
             key={viewerInitial.id}
             initial={viewerInitial}
             origin={origin}

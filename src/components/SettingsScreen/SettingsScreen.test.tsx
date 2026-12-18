@@ -139,6 +139,24 @@ it('shows scan settings inline and uses existing library IDs without saving defa
   expect(c.onAddFolder).toHaveBeenCalledOnce();
   expect(c.onSave).not.toHaveBeenCalled();
 });
+it('defaults the photo wheel to Zoom and lets users discard or save Scroll', async () => {
+  const { onSave } = setup();
+  const zoom = screen.getByRole('radio', { name: 'Zoom' });
+  const scroll = screen.getByRole('radio', { name: 'Scroll' });
+  expect(zoom).toBeChecked();
+  fireEvent.click(scroll);
+  await waitFor(() => expect(scroll).toBeChecked());
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  await waitFor(() => expect(zoom).toBeChecked());
+  fireEvent.click(scroll);
+  await waitFor(() => expect(scroll).toBeChecked());
+  fireEvent.click(screen.getByRole('button', { name: 'Save defaults' }));
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ photoWheelAction: 'scroll' })),
+  );
+  expect(await screen.findByText(/Defaults saved/)).toBeVisible();
+});
 it('keeps view choices as a draft and saves pending tags with new-folder defaults', async () => {
   const c = setup();
   fireEvent.click(screen.getByRole('button', { name: 'Uniform grid' }));

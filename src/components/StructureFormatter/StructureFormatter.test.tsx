@@ -122,7 +122,10 @@ async function review() {
 it('opens on whole-library rules, working naming choices and labelled examples without selecting photos', async () => {
   render(<StructureFormatter status={status} />);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Structure Formater');
-  expect(screen.getByRole('heading', { name: 'Entire library' })).toBeVisible();
+  expect(screen.queryByText('Entire library')).not.toBeInTheDocument();
+  expect(screen.queryByText(/All indexed photos and videos/)).not.toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();
+  expect(rawRule()).toHaveValue('{capture:%Y}/{capture:%m}/{original_stem}.{ext}');
   expect(screen.getByRole('radio', { name: 'Original' })).toBeChecked();
   expect(screen.getByRole('radio', { name: 'Skip photo' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Choose photos' })).not.toBeInTheDocument();
@@ -158,6 +161,27 @@ it('keeps filenames independent from folder categories and submits missing-date/
       }),
     }),
   ]);
+});
+it('requires a single valid custom folder for missing dates in examples and review', async () => {
+  render(<StructureFormatter status={status} />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Custom folder' }));
+  const input = await screen.findByRole('textbox', { name: 'Folder name' });
+  expect(input).toBeRequired();
+  for (const name of ['', '../Escape', 'CON.txt', 'trailing.', 'é'.repeat(128)]) {
+    fireEvent.change(input, { target: { value: name } });
+    expect(input).toBeInvalid();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview restructure' }));
+  }
+  expect(requests('organization_library_start')).toHaveLength(0);
+  fireEvent.change(input, { target: { value: 'To sort' } });
+  expect(input).toBeValid();
+  const expected = { template: { missingDate: { custom: 'To sort' } } };
+  await waitFor(() =>
+    expect(requests('organization_template_examples').at(-1)).toMatchObject(expected),
+  );
+  await review();
+  expect(requests('organization_library_start')[0]).toMatchObject(expected);
+  expect(screen.getByText('To sort')).toBeVisible();
 });
 it('processes every native batch before opening review, then pages by the same native handle', async () => {
   start = report();
@@ -226,7 +250,7 @@ it('blocks stale review and invalidates the result after returning to edit rules
   expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Simulate plan' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Edit structure' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'By month' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'By day' }));
   await waitFor(() =>
     expect(library).toHaveBeenCalledWith({
       kind: 'organization_library_discard',
@@ -333,6 +357,10 @@ it('saves and reloads session rules across navigation without leaking into anoth
   const catalog = `session-${crypto.randomUUID()}`;
   const view = render(<StructureFormatter status={status} catalogId={catalog} />);
   fireEvent.click(screen.getByRole('radio', { name: 'Sequence number' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Custom folder' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Folder name' }), {
+    target: { value: 'Sort later' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Save preset' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Preset name' }), {
     target: { value: 'My archive' },
@@ -348,6 +376,9 @@ it('saves and reloads session rules across navigation without leaking into anoth
   fireEvent.click(screen.getByRole('button', { name: 'Saved presets' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Load preset My archive' }));
   await waitFor(() => expect(screen.getByRole('radio', { name: 'Sequence number' })).toBeChecked());
+  expect(screen.getByRole('textbox', { name: 'Folder name' })).toHaveValue('Sort later');
+  fireEvent.click(screen.getByRole('radio', { name: 'Skip photo' }));
+  await waitFor(() => expect(screen.queryByLabelText('Folder name')).not.toBeInTheDocument());
 });
 it('confirms a clearly labelled simulation with fresh native validation and no execution request', async () => {
   render(<StructureFormatter status={status} />);

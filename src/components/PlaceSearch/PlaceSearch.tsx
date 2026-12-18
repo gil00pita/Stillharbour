@@ -1,3 +1,5 @@
+import { Search, X } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import {
   Box,
   Button,
@@ -148,15 +150,7 @@ export function PlaceSearch({
               borderRadius="control"
             >
               <Box asChild flexShrink="0" color="fg.muted">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.5" />
-                  <path
-                    d="m16 16 4.5 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <AppIcon icon={Search} size={16} />
               </Box>
               {filterScope && (
                 <Tag.Root
@@ -195,20 +189,7 @@ export function PlaceSearch({
                           close();
                         }}
                       >
-                        <svg
-                          width="12"
-                          height="12"
-                          viewBox="0 0 16 16"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path
-                            d="m4 4 8 8m0-8-8 8"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                          />
-                        </svg>
+                        <AppIcon icon={X} size={14} />
                       </IconButton>
                     </Tag.CloseTrigger>
                   </Tag.EndElement>

@@ -1,24 +1,26 @@
-import type { InspectionFinding } from '../../bindings';
+import {
+  STORAGE_FILE_TYPES,
+  type InspectionFinding,
+  type InspectionVolume,
+  type VolumeFileType,
+} from '../../bindings';
 import { byteValue } from '../../inspection/treemap';
+import { colors } from '../../theme/colors';
 
-export const categories = [
-  'Videos',
-  'Photos & RAW',
-  'Audio',
-  'Documents',
-  'Archives',
-  'Design files',
-  'Other files',
-] as const;
+export const categories = STORAGE_FILE_TYPES.map(([label]) => label);
 export type Category = (typeof categories)[number];
+const extensions = new Map<string, Category>();
+for (const [label, suffixes] of STORAGE_FILE_TYPES) {
+  for (const suffix of suffixes) extensions.set(suffix, label);
+}
 export const categoryColors: Record<Category, string> = {
-  Videos: '#596e88',
-  'Photos & RAW': '#667c58',
-  Audio: '#896788',
-  Documents: '#8c7550',
-  Archives: '#756b91',
-  'Design files': '#487f79',
-  'Other files': '#646b70',
+  Videos: colors.prism.pink.value,
+  'Photos & RAW': colors.prism.orange.value,
+  Audio: colors.prism.yellow.value,
+  Documents: colors.prism.blue.value,
+  Archives: colors.prism.violet.value,
+  'Design files': colors.prism.green.value,
+  'Other files': colors.neutral[500].value,
 };
 export const ageColors = {
   'Last 30 days': '#507969',
@@ -40,18 +42,7 @@ export const emptyFilters: Filters = { search: '', category: '', minimum: '', ag
 
 export function categoryOf(file: InspectionFinding): Category {
   const extension = file.name.split('.').at(-1)?.toLowerCase() ?? '';
-  if (/^(mp4|mov|m4v|avi|mkv|webm|mts|m2ts)$/.test(extension)) return 'Videos';
-  if (
-    /^(jpg|jpeg|heic|heif|png|gif|webp|tiff?|avif|dng|raw|cr[23]|nef|arw|raf|orf|rw2)$/.test(
-      extension,
-    )
-  )
-    return 'Photos & RAW';
-  if (/^(mp3|wav|flac|aac|m4a|ogg|aiff)$/.test(extension)) return 'Audio';
-  if (/^(pdf|txt|md|docx?|xlsx?|pptx?|csv|rtf|xmp)$/.test(extension)) return 'Documents';
-  if (/^(zip|7z|rar|tar|gz|bz2)$/.test(extension)) return 'Archives';
-  if (/^(psd|psb|ai|eps|sketch|fig|svg|indd)$/.test(extension)) return 'Design files';
-  return 'Other files';
+  return extensions.get(extension) ?? 'Other files';
 }
 export function ageOf(file: InspectionFinding, now = Date.now()): keyof typeof ageColors {
   const time = file.filesystemModified ? Date.parse(file.filesystemModified) : NaN;
@@ -120,4 +111,53 @@ export function driveSegments(total: string | null, available: string | null) {
   const free = byteValue(available);
   if (capacity === 0n || free > capacity) return null;
   return { capacity: total, used: String(capacity - free), free: available };
+}
+
+function loadedFileTypes(files: InspectionFinding[], rootIds?: string[]): VolumeFileType[] {
+  const roots = rootIds && new Set(rootIds);
+  const groups = new Map<Category, InspectionFinding[]>();
+  for (const file of files) {
+    if (roots && !roots.has(file.rootId)) continue;
+    const category = categoryOf(file);
+    const group = groups.get(category) ?? [];
+    group.push(file);
+    groups.set(category, group);
+  }
+  return [...groups].map(([category, entries]) => ({
+    category,
+    files: entries.length,
+    logicalBytes: totalBytes(entries),
+    allocatedBytes: entries.every(
+      (entry) => entry.objectId && entry.links === '1' && entry.reportedAllocatedBytes !== null,
+    )
+      ? entries
+          .reduce((total, entry) => total + byteValue(entry.reportedAllocatedBytes!), 0n)
+          .toString()
+      : null,
+  }));
+}
+
+export function storageBreakdown(volume: InspectionVolume | undefined, files: InspectionFinding[]) {
+  const drive = volume && driveSegments(volume.totalBytes, volume.availableBytes);
+  const types = volume?.fileTypes ?? loadedFileTypes(files, volume?.rootIds);
+  const groups = categories.flatMap((category) => {
+    const group = types.find((item) => item.category === category);
+    return group ? [{ ...group, category }] : [];
+  });
+  const logical = groups.reduce((sum, group) => sum + byteValue(group.logicalBytes), 0n);
+  const allocated = groups.reduce((sum, group) => sum + byteValue(group.allocatedBytes ?? '0'), 0n);
+  const overcount = Boolean(drive && allocated > byteValue(drive.used));
+  const segments = groups.map((group) => ({
+    ...group,
+    bytes: !drive ? group.logicalBytes : overcount ? null : group.allocatedBytes,
+  }));
+  return {
+    drive: drive && {
+      ...drive,
+      other: String(byteValue(drive.used) - (overcount ? 0n : allocated)),
+    },
+    segments,
+    total: drive?.capacity ?? logical.toString(),
+    overcount,
+  };
 }

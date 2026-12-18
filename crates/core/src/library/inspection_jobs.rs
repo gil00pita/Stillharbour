@@ -503,6 +503,21 @@ fn run(
         .find(|folder| folder.id == "scope")
         .cloned()
         .ok_or_else(|| crate::inspection::invalid("Storage scope totals are missing."))?;
+    let mut usage = BTreeMap::new();
+    if matches!(job.input.task, InspectionTask::Storage {}) {
+        for (entry, finding) in inventory.sources.entries.iter().zip(&inventory.findings) {
+            let volume = &inventory.sources.roots[entry.root].volume;
+            usage
+                .entry(volume)
+                .or_insert_with(storage::VolumeUsage::default)
+                .add(
+                    &finding.name,
+                    (entry.identity.volume, entry.identity.file),
+                    entry.bytes,
+                    entry.allocated,
+                );
+        }
+    }
     let mut volumes = BTreeMap::<String, InspectionVolume>::new();
     for (index, root) in inventory.sources.roots.iter().enumerate() {
         inventory.sources.validate_root(index)?;
@@ -513,7 +528,17 @@ fn run(
         }
         let stats = fs2::statvfs(&root.path).ok();
         inventory.sources.validate_root(index)?;
-        volumes.insert(id.clone(),InspectionVolume {id,root_ids:vec![root.view.id.clone()],total_bytes:stats.as_ref().map(|stats|stats.total_space().to_string()),available_bytes:stats.as_ref().map(|stats|stats.available_space().to_string()),observed_at:super::store::now(),coverage:"Observed filesystem capacity for this actual volume; available bytes may change and shared pools, reservations, clones and snapshots affect capacity. Selected-scope logical totals are separate; this is no saving or destination reservation.".into()});
+        volumes.insert(id.clone(), InspectionVolume {
+            id,
+            root_ids: vec![root.view.id.clone()],
+            total_bytes: stats.as_ref().map(|stats| stats.total_space().to_string()),
+            available_bytes: stats.as_ref().map(|stats| stats.available_space().to_string()),
+            file_types: matches!(job.input.task, InspectionTask::Storage {}).then(|| {
+                usage.remove(&root.volume).unwrap_or_default().finish()
+            }),
+            observed_at: super::store::now(),
+            coverage:"Observed filesystem capacity for this actual volume; available bytes may change and shared pools, reservations, clones and snapshots affect capacity. Selected-scope logical totals are separate; this is no saving or destination reservation.".into()
+        });
     }
     let summary = InspectionReport {
         volumes: volumes.into_values().collect(),
@@ -837,16 +862,13 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["300", "200", "100", "100"]
         );
-        assert_eq!(
-            store::report(&catalog, sizes.id)
-                .unwrap()
-                .unwrap()
-                .storage
-                .unwrap()
-                .total
-                .logical_bytes,
-            "700"
-        );
+        let report = store::report(&catalog, sizes.id).unwrap().unwrap();
+        assert_eq!(report.storage.unwrap().total.logical_bytes, "700");
+        let types = report.volumes[0].file_types.as_ref().unwrap();
+        assert_eq!(types.len(), 1);
+        assert_eq!(types[0].category, "Other files");
+        assert_eq!(types[0].files, 4);
+        assert_eq!(types[0].logical_bytes, "700");
         let options = DuplicateOptions {
             mode: MatchMode::ExactContent,
             algorithm: ContentAlgorithm::Sha256,

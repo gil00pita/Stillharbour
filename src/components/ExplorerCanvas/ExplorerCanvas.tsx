@@ -1,3 +1,5 @@
+import { File as FileIcon, Folder } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Text, chakra, Button } from '@chakra-ui/react';
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -34,16 +36,7 @@ function itemStatus(item: ExplorerItem) {
   return `${fileSize(item.asset.bytes)} · ${item.media ? 'Photo / media' : 'File'}${item.asset.presence !== 'present' ? ` · ${item.asset.presence}` : ''}`;
 }
 export function FolderGlyph({ file = false }: { file?: boolean }) {
-  return (
-    <svg width="42" height="42" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path
-        d={file ? 'M12 5h17l9 9v29H12ZM29 5v10h9' : 'M5 14h15l5 5h18v23H5ZM5 14V8h15l5 6'}
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <AppIcon icon={file ? FileIcon : Folder} size={42} />;
 }
 export function ExplorerCanvas({
   items,

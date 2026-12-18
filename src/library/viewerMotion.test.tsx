@@ -1,7 +1,8 @@
+import { useRef } from 'react';
 import { act, render } from '../test/render';
 import { afterEach, expect, it, vi } from 'vitest';
 import { fixtureAsset } from './__tests__/fixtures';
-import { usePhotoMotion } from './viewerMotion';
+import { usePhotoMotion, usePhotoZoom } from './viewerMotion';
 
 const origin = { rect: new DOMRect(40, 160, 120, 80), src: 'thumbnail://fixture/32/policy' };
 afterEach(() => {
@@ -18,8 +19,8 @@ function scene(reduce = false) {
     },
   );
   vi.stubGlobal('matchMedia', () => ({ matches: reduce, addListener() {}, removeListener() {} }));
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(300, 100, 600, 400),
   );
@@ -50,10 +51,20 @@ function Harness({
   closeRef: { current: (() => void) | null };
   onClose: () => void;
 }) {
-  const frame = usePhotoMotion(fixtureAsset('motion'), origin, onClose, closeRef);
+  const canvas = useRef<HTMLDivElement>(null);
+  const zoom = usePhotoZoom('motion');
+  const frame = usePhotoMotion(
+    fixtureAsset('motion'),
+    origin,
+    onClose,
+    closeRef,
+    canvas,
+    zoom.scale,
+    zoom.measure,
+  );
   return (
     <div className="photo-viewer">
-      <div>
+      <div ref={canvas}>
         <div ref={frame} />
       </div>
     </div>

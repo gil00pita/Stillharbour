@@ -1,6 +1,13 @@
+import { X, ArrowLeft, ArrowRight } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Box, Heading, Text, chakra, IconButton } from '@chakra-ui/react';
-import { usePhotoMotion, type PhotoOrigin } from '../../library/viewerMotion';
+import {
+  usePhotoMotion,
+  usePhotoWheel,
+  usePhotoZoom,
+  type PhotoOrigin,
+} from '../../library/viewerMotion';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
 import {
   useCallback,
@@ -17,6 +24,7 @@ import {
   type AssetQuery,
   type AssetSummary,
   type LibraryStatus,
+  type PhotoWheelAction,
   type ThumbnailResult,
 } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
@@ -25,10 +33,12 @@ import { Inspector } from '@/components/Inspector';
 import { OriginalPhoto } from '@/components/OriginalPhoto';
 import { FavoriteHeart } from '@/components/FavoriteHeart';
 import { ViewerControls } from '@/components/ViewerControls';
+import { PhotoMinimap } from './components/PhotoMinimap';
 import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library/previews';
 
 export function PhotoViewer({
   initial,
+  wheelAction = 'zoom',
   pageAssets,
   query,
   status,
@@ -38,6 +48,7 @@ export function PhotoViewer({
   origin,
 }: {
   initial: AssetSummary;
+  wheelAction?: PhotoWheelAction;
   origin?: PhotoOrigin | undefined;
   pageAssets: AssetSummary[];
   query: AssetQuery;
@@ -55,8 +66,7 @@ export function PhotoViewer({
   const infoButton = useRef<HTMLButtonElement>(null);
   const [asset, setAsset] = useState(initial);
   const assetKey = `${asset.id}:${asset.revision}`;
-  const [zoomState, setZoom] = useState({ key: assetKey, value: 1 });
-  const zoom = zoomState.key === assetKey ? zoomState.value : 1;
+  const zoom = usePhotoZoom(assetKey);
   const [originalReadyKey, setOriginalReadyKey] = useState<string | null>(null);
   const originalReady = originalReadyKey === assetKey;
   const originalReadiness = useCallback(
@@ -75,7 +85,7 @@ export function PhotoViewer({
   function navigate(next: AssetSummary) {
     setCelebrate(null);
     setActionError(null);
-    setZoom({ key: `${next.id}:${next.revision}`, value: 1 });
+    zoom.setStep(0);
     setOriginalReadyKey(null);
     setAsset(next);
   }
@@ -98,6 +108,7 @@ export function PhotoViewer({
   const previews = usePreviews(keys, onError);
   const current = keys.slice(0, 3).map((key) => previews.results[previewKey(key)]);
   const ready = previewEdges(current).length > 0;
+  const canZoom = originalReady || ready;
   function closeInfo() {
     setInfo(false);
     infoButton.current?.focus();
@@ -183,6 +194,7 @@ export function PhotoViewer({
         "&[data-motion='closing'] .viewer-toolbar": { opacity: '0' },
         "&[data-motion='closing'] .viewer-status": { opacity: '0' },
         "&[data-motion='closing'] .viewer-zoom": { opacity: '0' },
+        "&[data-motion='closing'] .viewer-minimap": { visibility: 'hidden' },
         "&[data-motion='opening'] .viewer-image-frame": { willChange: 'transform, opacity' },
         "&[data-motion='closing'] .viewer-image-frame": { willChange: 'transform, opacity' },
         "&[data-motion='opening'] .viewer-canvas": { overflow: 'visible' },
@@ -255,17 +267,7 @@ export function PhotoViewer({
           aria-label="Close photo viewer"
           title="Back to gallery"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
+          <AppIcon icon={X} size={20} />
         </IconButton>
       </chakra.header>
       {notice && (
@@ -332,17 +334,7 @@ export function PhotoViewer({
                 if (context?.data?.previous) navigate(context.data.previous);
               }}
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                aria-hidden="true"
-              >
-                <path d="M19 12H5m6-6-6 6 6 6" />
-              </svg>
+              <AppIcon icon={ArrowLeft} size={20} />
             </IconButton>
             <PhotoStage
               key={`${asset.id}:${asset.revision}`}
@@ -351,6 +343,7 @@ export function PhotoViewer({
               closeHandleRef={close}
               onClose={onClose}
               zoom={zoom}
+              wheelZoom={canZoom && wheelAction === 'zoom'}
               onOriginalReady={originalReadiness}
               results={current}
               transportError={previews.error}
@@ -379,17 +372,7 @@ export function PhotoViewer({
                 if (context?.data?.next) navigate(context.data.next);
               }}
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14m-6-6 6 6-6 6" />
-              </svg>
+              <AppIcon icon={ArrowRight} size={20} />
             </IconButton>
             <Box
               className="viewer-actions"
@@ -433,8 +416,7 @@ export function PhotoViewer({
             >
               <ViewerControls
                 zoom={zoom}
-                canZoom={originalReady || ready}
-                onZoom={(value) => setZoom({ key: assetKey, value })}
+                canZoom={canZoom}
                 info={info}
                 filmstrip={filmstrip}
                 onInfo={() => setInfo((value) => !value)}
@@ -479,7 +461,8 @@ export function PhotoViewer({
 
 function PhotoStage({
   asset,
-  zoom,
+  zoom: controls,
+  wheelZoom,
   onOriginalReady,
   onRetry,
   results,
@@ -494,20 +477,16 @@ function PhotoStage({
   closeHandleRef: import('react').RefObject<(() => void) | null>;
   results: (ThumbnailResult | undefined)[];
   transportError: string | null;
-  zoom: number;
+  zoom: ReturnType<typeof usePhotoZoom>;
+  wheelZoom: boolean;
   onOriginalReady: (ready: boolean) => void;
   onRetry: () => void;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
-  const frame = usePhotoMotion(asset, origin, onClose, closeHandleRef);
+  const { scale: zoom, measure: measureZoom, setStep } = controls;
+  usePhotoWheel(canvas, wheelZoom, setStep);
+  const frame = usePhotoMotion(asset, origin, onClose, closeHandleRef, canvas, zoom, measureZoom);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const element = canvas.current;
-    if (element) {
-      element.scrollLeft = (element.scrollWidth - element.clientWidth) / 2;
-      element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
-    }
-  }, [zoom]);
   function pan(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current) return;
     event.currentTarget.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
@@ -557,11 +536,12 @@ function PhotoStage({
           css={{
             minWidth: '100%',
             minHeight: '100%',
+            width: 'max-content',
+            height: 'max-content',
             '& img': { width: '100%', height: '100%', objectFit: 'contain', display: 'block' },
             display: 'grid',
             placeItems: 'center',
           }}
-          style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
         >
           <Box
             className="viewer-image-frame"
@@ -579,6 +559,7 @@ function PhotoStage({
           </Box>
         </Box>
       </Box>
+      {zoom > 1 && <PhotoMinimap canvas={canvas} />}
     </Box>
   );
 }

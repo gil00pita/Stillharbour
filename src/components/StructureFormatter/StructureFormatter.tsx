@@ -1,6 +1,6 @@
 import { Box, Flex, Heading, useRecipe } from '@chakra-ui/react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { defaultPreset, type LayoutTab } from '@/components/OrganizationPresets';
+import { yearMonthPreset, type LayoutTab } from '@/components/OrganizationPresets';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/Button';
 import { SavedOrganizationPlans } from '@/components/SavedOrganizationPlans';
@@ -15,7 +15,7 @@ import { sessionPresets, simulationAvailable, type SessionPreset } from './struc
 import { StructureProtection } from './components/StructureProtection';
 import { StructureEditing } from './components/StructureEditing';
 import { StructureFlowFooter } from './components/StructureFlowFooter';
-import { StructureLibraryScope, StructureFeedback } from './components/StructureFeedback';
+import { StructureFeedback } from './components/StructureFeedback';
 import { StructureReview } from './components/StructureReview';
 import { SessionPresetsDialog } from './components/SessionPresetsDialog';
 import {
@@ -36,9 +36,9 @@ export function StructureFormatter({
   const fallbackScope = useId();
   const catalog = catalogId ?? fallbackScope;
   const [step, setStep] = useState<'edit' | 'review' | 'complete'>('edit');
-  const [category, setCategory] = useState<LayoutTab>('date');
+  const [category, setCategory] = useState<LayoutTab>(yearMonthPreset.group);
   const [template, setTemplate] = useState<OrganizationTemplate>({
-    pattern: defaultPreset.pattern,
+    pattern: yearMonthPreset.pattern,
     event: '',
     missingDate: 'undated',
   });
@@ -133,7 +133,6 @@ export function StructureFormatter({
         }}
         ref={content}
       >
-        <StructureLibraryScope editing={step === 'edit'} />
         <StructureFeedback error={workflow.error} stale={workflow.stale} />
         {step === 'edit' && (
           <StructureEditing

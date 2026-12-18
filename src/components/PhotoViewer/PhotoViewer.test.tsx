@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '../../test/render';
+import { act, fireEvent, render, screen, waitFor } from '../../test/render';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LibraryRoot, LibraryStatus } from '../../bindings';
 import { libraryData } from '../../ipc';
@@ -32,7 +32,10 @@ const status: LibraryStatus = {
   metadataAvailable: true,
   previewAvailable: true,
 };
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -103,30 +106,248 @@ it('opens an immersive read-only preview and navigates beyond the initial galler
   expect(screen.getByRole('heading', { name: c.name })).toBeVisible();
 });
 it('provides zoom, optional filmstrip, information panel and an explicit return to gallery', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
   const callbacks = props();
   render(<PhotoViewer {...callbacks} />);
   expect(screen.queryByRole('navigation', { name: 'Nearby photos' })).not.toBeInTheDocument();
   expect(screen.queryByRole('complementary', { name: 'Photo details' })).not.toBeInTheDocument();
   const controls = screen.getByRole('group', { name: 'Photo controls' });
+  expect(controls).toHaveTextContent(/^$/);
+  expect(screen.queryByRole('button', { name: 'Photo minimap' })).not.toBeInTheDocument();
   for (const name of ['Zoom out', 'Zoom in', 'Fit image', 'Favorite photo', 'Info', 'Filmstrip']) {
     const button = screen.getByRole('button', { name });
     expect(controls).toContainElement(button);
     expect(button).toHaveAttribute('title');
     expect(button.textContent).toBe('');
   }
-  await waitFor(() => expect(screen.getByRole('slider', { name: 'Preview zoom' })).toBeEnabled());
-  fireEvent.change(screen.getByRole('slider', { name: 'Preview zoom' }), {
-    target: { value: '200' },
-  });
-  expect(screen.getByText('200% of fit')).toBeVisible();
+  const zoom = screen.getByRole('slider', { name: 'Preview zoom' });
+  await waitFor(() => expect(zoom).toBeEnabled());
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  fireEvent.change(zoom, { target: { value: '3' } });
+  expect(zoom).toHaveAttribute('aria-valuetext', '2×');
+  expect(controls).toHaveTextContent(/^$/);
   fireEvent.click(screen.getByRole('button', { name: 'Fit image' }));
-  expect(screen.getByText('100% of fit')).toBeVisible();
+  expect(zoom).toHaveValue('0');
+  expect(screen.queryByRole('button', { name: 'Photo minimap' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Filmstrip' }));
   expect(screen.getByRole('navigation', { name: 'Nearby photos' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Info' }));
   expect(await screen.findByRole('heading', { name: 'Photo details' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Close photo viewer' }));
   expect(callbacks.onClose).toHaveBeenCalledOnce();
+});
+it('zooms only over the photo by default and leaves scrolling to the viewer in Scroll mode', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  const callbacks = props();
+  const view = render(<PhotoViewer {...callbacks} />);
+  const slider = screen.getByRole('slider', { name: 'Preview zoom' });
+  await waitFor(() => expect(slider).toBeEnabled());
+  const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+  const wheel = (deltaY: number, options: WheelEventInit = {}) =>
+    fireEvent.wheel(viewport, { cancelable: true, deltaY, ...options });
+  expect(wheel(-100, { ctrlKey: true })).toBe(true);
+  expect(wheel(-100, { metaKey: true })).toBe(true);
+  expect(wheel(-5, { deltaX: 60 })).toBe(true);
+  expect(fireEvent.wheel(slider, { cancelable: true, deltaY: -100 })).toBe(true);
+  expect(slider).toHaveValue('0');
+  expect(wheel(-100)).toBe(false);
+  expect(slider).toHaveValue('1');
+  expect(viewport).toHaveClass('is-zoomed');
+  expect(wheel(-1, { deltaMode: WheelEvent.DOM_DELTA_LINE })).toBe(false);
+  expect(slider).toHaveValue('2');
+  expect(wheel(100)).toBe(false);
+  expect(slider).toHaveValue('1');
+  view.rerender(<PhotoViewer {...callbacks} wheelAction="scroll" />);
+  expect(wheel(100)).toBe(true);
+  expect(slider).toHaveValue('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+  expect(slider).toHaveValue('0');
+  expect(wheel(-100)).toBe(true);
+  expect(slider).toHaveValue('0');
+});
+it('groups small wheel deltas and respects both zoom limits', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  render(<PhotoViewer {...props()} />);
+  const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Preview zoom' });
+  await waitFor(() => expect(slider).toBeEnabled());
+  const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+  for (let index = 0; index < 4; index++) fireEvent.wheel(viewport, { deltaY: -10 });
+  expect(slider).toHaveValue('1');
+  fireEvent.wheel(viewport, { deltaY: -10 });
+  expect(slider).toHaveValue('2');
+  fireEvent.change(slider, { target: { value: slider.max } });
+  fireEvent.wheel(viewport, { deltaY: -100 });
+  expect(slider).toHaveValue(slider.max);
+  fireEvent.click(screen.getByRole('button', { name: 'Fit image' }));
+  fireEvent.wheel(viewport, { deltaY: 100 });
+  expect(slider).toHaveValue('0');
+});
+it('uses more steps for a larger original and reaches the same pixel size on each photo', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
+  render(<PhotoViewer {...props()} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Next photo' })).toBeEnabled());
+  const slider = screen.getByRole('slider', { name: 'Preview zoom' });
+  const zoomIn = screen.getByRole('button', { name: 'Zoom in' });
+  function loadPhoto(width: number, height: number) {
+    const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+    const image = viewport.querySelector('.original-image')!;
+    Object.defineProperties(image, {
+      complete: { value: true },
+      naturalWidth: { value: width },
+      naturalHeight: { value: height },
+    });
+    fireEvent.load(image);
+    return viewport.querySelector<HTMLElement>('.viewer-image-frame')!;
+  }
+  const large = loadPhoto(6000, 4000);
+  const largeSteps = Number(slider.getAttribute('max'));
+  const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+  Object.defineProperties(large, {
+    clientWidth: { get: () => parseFloat(large.style.width) },
+    clientHeight: { get: () => parseFloat(large.style.height) },
+  });
+  Object.defineProperties(viewport, {
+    clientWidth: { value: 800 },
+    clientHeight: { value: 600 },
+    scrollWidth: { get: () => large.clientWidth },
+    scrollHeight: { get: () => large.clientHeight },
+  });
+  fireEvent.change(slider, { target: { value: '6' } });
+  viewport.scrollLeft = large.clientWidth * 0.75 - 400;
+  viewport.scrollTop = large.clientHeight * 0.25 - 300;
+  fireEvent.change(slider, { target: { value: String(largeSteps) } });
+  expect(viewport.scrollLeft).toBeCloseTo(48000 * 0.75 - 400);
+  expect(viewport.scrollTop).toBeCloseTo(32000 * 0.25 - 300);
+  expect(large).toHaveStyle({ width: '48000px', height: '32000px', imageRendering: 'pixelated' });
+  expect(zoomIn).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+  const small = loadPhoto(300, 600);
+  expect(slider).toHaveValue('0');
+  expect(small).toHaveStyle({ imageRendering: 'auto' });
+  const smallSteps = Number(slider.getAttribute('max'));
+  expect(smallSteps).toBeLessThan(largeSteps);
+  for (let index = 0; index < smallSteps; index++) fireEvent.click(zoomIn);
+  expect(small).toHaveStyle({ width: '2400px', height: '4800px', imageRendering: 'pixelated' });
+  expect(zoomIn).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+  expect(zoomIn).toBeEnabled();
+});
+it('adjusts maximum zoom for the loaded preview, viewport and later original', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  let resize = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: () => void) {}
+      observe(element: HTMLElement) {
+        if (element.classList.contains('viewer-canvas')) resize = this.callback;
+      }
+      disconnect() {}
+    },
+  );
+  render(<PhotoViewer {...props()} initial={{ ...a, width: 6000, height: 4000 }} />);
+  const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+  const width = vi.spyOn(viewport, 'offsetWidth', 'get').mockReturnValue(800);
+  vi.spyOn(viewport, 'offsetHeight', 'get').mockReturnValue(600);
+  await waitFor(() => expect(viewport.querySelector('.viewer-rendition-high')).toBeTruthy());
+  const preview = viewport.querySelector('.viewer-rendition-high')!;
+  Object.defineProperties(preview, {
+    complete: { value: true },
+    naturalWidth: { value: 400 },
+    naturalHeight: { value: 200 },
+  });
+  fireEvent.load(preview);
+  const slider = screen.getByRole('slider', { name: 'Preview zoom' });
+  expect(slider).toHaveAttribute('max', '6');
+  fireEvent.change(slider, { target: { value: '6' } });
+  const frame = viewport.querySelector('.viewer-image-frame')!;
+  expect(frame).toHaveStyle({ width: '3200px', height: '1600px' });
+  width.mockReturnValue(400);
+  act(() => resize());
+  expect(slider).toHaveAttribute('max', '9');
+  expect(slider).toHaveValue('9');
+  expect(frame).toHaveStyle({ width: '3200px', height: '1600px' });
+  const original = viewport.querySelector('.original-image')!;
+  Object.defineProperties(original, {
+    complete: { value: true },
+    naturalWidth: { value: 3200 },
+    naturalHeight: { value: 1600 },
+  });
+  fireEvent.load(original);
+  expect(slider).toHaveAttribute('max', '18');
+  expect(slider).toHaveValue('9');
+  expect(frame).toHaveStyle({ width: '3200px', height: '1600px', imageRendering: 'auto' });
+});
+it('tracks the visible photo on the minimap without navigating when panning with arrow keys', async () => {
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage,
+  } as unknown as CanvasRenderingContext2D);
+  render(<PhotoViewer {...props()} initial={{ ...a, width: null, height: null }} />);
+  const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+  const scrollBy = vi.fn();
+  const scrollTo = vi.fn();
+  Object.defineProperties(viewport, {
+    offsetWidth: { value: 600 },
+    offsetHeight: { value: 500 },
+    clientWidth: { value: 600 },
+    clientHeight: { value: 500 },
+    scrollWidth: { value: 1200 },
+    scrollHeight: { value: 800 },
+    scrollBy: { value: scrollBy },
+    scrollTo: { value: scrollTo },
+  });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Next photo' })).toBeEnabled());
+  const original = viewport.querySelector('.original-image')!;
+  Object.defineProperties(original, {
+    complete: { value: true },
+    naturalWidth: { value: 600 },
+    naturalHeight: { value: 400 },
+  });
+  fireEvent.load(original);
+  const zoom = screen.getByRole('slider', { name: 'Preview zoom' });
+  fireEvent.change(zoom, { target: { value: '3' } });
+  const minimap = screen.getByRole('button', { name: 'Photo minimap' });
+  expect(minimap).toBeVisible();
+  expect(viewport.querySelector('.viewer-image-frame')).toHaveStyle({
+    width: '1200px',
+    height: '800px',
+  });
+  expect(drawImage).toHaveBeenCalledWith(original, 0, 0, 320, 213);
+  const marker = minimap.querySelector('span')!;
+  fireEvent.scroll(viewport);
+  expect(marker).toHaveStyle({ left: '25%', top: '18.75%', width: '50%', height: '62.5%' });
+  minimap.setPointerCapture = vi.fn();
+  minimap.hasPointerCapture = () => true;
+  vi.spyOn(minimap, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 120, 80));
+  vi.spyOn(marker, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 35, 60, 50));
+  fireEvent.pointerDown(marker, { button: 0, clientX: 50, clientY: 40 });
+  expect(scrollTo).toHaveBeenLastCalledWith(300, 150);
+  fireEvent.pointerMove(minimap, { clientX: 80, clientY: 50 });
+  expect(scrollTo).toHaveBeenLastCalledWith(600, 250);
+  viewport.scrollLeft = 600;
+  fireEvent.scroll(viewport);
+  expect(marker).toHaveStyle({ left: '50%' });
+  expect(drawImage).toHaveBeenCalledOnce();
+  fireEvent.keyDown(minimap, { key: 'ArrowRight' });
+  expect(scrollBy).toHaveBeenCalledWith(150, 0);
+  expect(screen.getByRole('heading', { name: a.name })).toBeVisible();
+  fireEvent.click(minimap);
+  expect(viewport.scrollLeft).toBe(300);
+  fireEvent.click(screen.getByRole('button', { name: 'Fit image' }));
+  expect(minimap).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+  expect(screen.getByRole('button', { name: 'Photo minimap' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+  expect(screen.queryByRole('button', { name: 'Photo minimap' })).not.toBeInTheDocument();
+  expect(zoom).toHaveValue('0');
 });
 it('labels offline cached previews without equating them with an accessible original', async () => {
   render(

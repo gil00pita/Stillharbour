@@ -1,3 +1,23 @@
+import {
+  PanelLeftOpen,
+  PanelLeftClose,
+  Image as ImageIcon,
+  Folder,
+  Tags,
+  Map as MapIcon,
+  SlidersHorizontal,
+  Copy,
+  ShieldCheck,
+  HardDrive,
+  HardDriveDownload,
+  ArrowRightLeft,
+  FolderTree,
+  Settings,
+  LayoutGrid,
+  ArrowLeft,
+  type LucideIcon,
+} from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { PageHeader } from '@/components/PageHeader';
 import { metadata } from '../../metadata/ipc';
 import { AlbumsPage } from '@/components/AlbumsPage';
@@ -296,15 +316,7 @@ function NavigationToggle({ collapsed, onToggle }: { collapsed: boolean; onToggl
       aria-controls="app-sidebar"
       onClick={onToggle}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M9 4v16" stroke="currentColor" strokeWidth="1.5" />
-        <path
-          d={collapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'}
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-      </svg>
+      <AppIcon icon={collapsed ? PanelLeftOpen : PanelLeftClose} />
       <Text as="span" className="nav-label">
         {collapsed ? 'Expand' : 'Collapse'}
       </Text>
@@ -312,27 +324,23 @@ function NavigationToggle({ collapsed, onToggle }: { collapsed: boolean; onToggl
   );
 }
 
-function NavigationIcon({ section }: { section: AppSection | 'Map' | 'Utilities' }) {
-  const paths: Record<typeof section, string> = {
-    Photos: 'M4 4h16v16H4ZM4 15l5-5 5 5 3-3 3 3',
-    Folders: 'M3 7h7l2 2h9v11H3ZM3 7V4h7l2 3',
-    Tags: 'M3 3h8l10 10-8 8L3 11ZM7 7h.01',
-    Map: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16',
-    Utilities: 'M4 7h16M4 17h16M8 4v6M16 14v6',
-    Duplicates: 'M4 4h11v13H4ZM9 8h11v13H9',
-    Integrity: 'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6ZM8 12l3 3 5-6',
-    Storage: 'M4 4h16v16H4ZM4 11h16M12 11v9',
-    Backup: 'M4 6h16v14H4ZM8 6V3h8v3M8 13h8m-4-3v6',
-    Sync: 'M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4',
-    'Structure Formater': 'M4 4h6v5H4ZM14 15h6v5h-6ZM7 9v8h7M7 13h10V5h-3',
-    Settings:
-      'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z',
-  };
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d={paths[section]} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    </svg>
-  );
+const navigationIcons = {
+  Photos: ImageIcon,
+  Folders: Folder,
+  Tags,
+  Map: MapIcon,
+  Utilities: SlidersHorizontal,
+  Duplicates: Copy,
+  Integrity: ShieldCheck,
+  Storage: HardDrive,
+  Backup: HardDriveDownload,
+  Sync: ArrowRightLeft,
+  'Structure Formater': FolderTree,
+  Settings,
+} satisfies Record<AppSection | 'Map' | 'Utilities', LucideIcon>;
+
+function NavigationIcon({ section }: { section: keyof typeof navigationIcons }) {
+  return <AppIcon icon={navigationIcons[section]} />;
 }
 
 function Sidebar({
@@ -578,20 +586,7 @@ function Sidebar({
             onClick={() => onNavigate('Photos')}
             aria-current={!jobsOpen && section === 'Photos' ? 'page' : undefined}
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <rect x="14" y="14" width="7" height="7" rx="1" />
-            </svg>
+            <AppIcon icon={LayoutGrid} />
             <Text as="span" className="nav-label">
               Library
             </Text>
@@ -659,14 +654,7 @@ function LibraryWelcome({
       aria-labelledby="welcome-title"
     >
       <Box className="folder-mark" css={{ color: '{colors.brand.solid}', marginBottom: '24px' }}>
-        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-          <path
-            d="M5 12a3 3 0 0 1 3-3h9l4 4h11a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V12Z"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          />
-          <path d="M5 18h30" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
+        <AppIcon icon={Folder} size={40} />
       </Box>
       <Heading as="h2" unstyled id="welcome-title">
         {hasLibrary ? 'Add another library folder.' : 'A home for the moments you keep.'}
@@ -937,6 +925,7 @@ function WorkspaceContent({
   if (section === 'Map')
     return status ? (
       <MapScreen
+        photoWheelAction={preferences.photoWheelAction}
         status={status}
         state={mapState}
         onState={onMapState}
@@ -958,6 +947,7 @@ function WorkspaceContent({
   if (section === 'Folders' && status)
     return (
       <FolderExplorer
+        photoWheelAction={preferences.photoWheelAction}
         jobsControl={jobsControl}
         status={status}
         onError={showError}
@@ -1002,7 +992,9 @@ function WorkspaceContent({
                   '& span': { fontSize: '12px', color: '{colors.fg.muted}' },
                 }}
               >
-                <Button onClick={() => setActiveAlbum(null)}>← All albums</Button>
+                <Button onClick={() => setActiveAlbum(null)}>
+                  <AppIcon icon={ArrowLeft} size={16} /> All albums
+                </Button>
                 <Box>
                   <Heading as="h2" unstyled>
                     {album.name}

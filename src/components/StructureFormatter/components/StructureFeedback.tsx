@@ -1,40 +1,5 @@
-import { Box, Heading, Text } from '@chakra-ui/react';
+import { Text } from '@chakra-ui/react';
 
-export function StructureLibraryScope({ editing }: { editing: boolean }) {
-  if (!editing) return null;
-  return (
-    <Box
-      as="section"
-      aria-label="Library scope"
-      className="structure-source"
-      css={{
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '24px',
-        paddingBlock: '0 24px',
-        marginBlock: '0 24px',
-        borderBottom: '1px solid {colors.border}',
-        '& h2': { fontSize: '16px', fontWeight: '600', margin: '0 0 8px' },
-        '& p': { margin: '0', maxWidth: '65ch' },
-        '@media (max-width: 760px)': {
-          alignItems: 'flex-start',
-          flexDirection: 'column',
-          gap: '16px',
-        },
-      }}
-    >
-      <Box>
-        <Heading as="h2" fontSize="md">
-          Entire library
-        </Heading>
-        <Text color="fg.muted">
-          All indexed photos and videos across every library location. Gallery filters, albums and
-          photo selections do not limit this scope.
-        </Text>
-      </Box>
-    </Box>
-  );
-}
 export function StructureFeedback({ error, stale }: { error: string | null; stale: boolean }) {
   return (
     <>

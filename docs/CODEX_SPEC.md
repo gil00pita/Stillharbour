@@ -11,23 +11,60 @@ Chakra UI v3 styling, a Rust core and a local SQLite catalog. Originals remain i
 their selected folders. Catalog annotations and derived previews live outside
 source roots. No account, telemetry or cloud library integration is enabled.
 
+Navigation, standard controls and Storage file categories use bundled Lucide
+icons. Interactive controls retain accessible names in both themes. The
+Stillharbour logo and product illustrations keep their original artwork.
+
 | Area                    | Implemented behavior                                                                                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                   |
 | Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                         |
 | Presentation            | Bundled Inter, neutral Chakra styles, system appearance on first use, saved light/dark override, separate Display options and Filter panels, thumbnail scale and floating selection actions |
-| Viewer                  | Admitted original bytes or explicit preview fallback, neutral viewer buttons, zoom/pan, filmstrip, Info, filtered navigation and return to the invoking photo                               |
+| Viewer                  | Admitted original bytes or explicit preview fallback, neutral viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo   |
 | Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                   |
 | Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                    |
-| Map                     | Bundled offline world geometry, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                                           |
+| Map                     | Bundled offline world geometry, neutral zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                    |
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
-| Structure               | Whole-library paged path preview, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files                                 |
+| Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files           |
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
 | Jobs and Settings       | Content-sized Current Jobs/Past Jobs tabs with a bottom border, job controls, a library thumbnail-generation menu, library settings, preview-cache maintenance and saved preferences        |
 
 The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field
 is not filled with invented metadata or production sample data.
+
+Viewer zoom adjusts to the decoded image and available space. The buttons and
+slider use three steps per doubling, with the final step set to eight CSS
+pixels per image pixel or at least 1.25 times fit for tiny images. At high
+magnification the viewer shows pixel edges. The same rules apply to cached
+previews without changing original-image access limits.
+
+Browsing defaults include a photo viewer wheel action. New and older preferences
+without a stored choice use Zoom. Scroll preserves native scrolling within an
+enlarged photo. This setting applies to the viewer opened from any browsing
+surface and leaves gallery and map input unchanged. The native preferences
+writer retains its existing platform restrictions.
+
+Storage results fill the available page width. The title bar provides live
+filename and folder search and a Filter button with an active count. A right
+sidebar stages file type, camera, modification age and minimum size as radio
+cards until applied. Colour mode and grouping stay with the map.
+Measurement details show the selected report's update time and status.
+Report updates and file modifications show short relative times that refresh
+while open. For fully loaded results without warnings, the results toolbar
+follows the drive overview directly. Map and List share one folder navigator
+and inspector. Neither view includes a separate folder totals accordion or
+instructions below the map.
+Storage presents one drive at a time. The bar spans its observed capacity
+and distinguishes reported file-type allocations, other used space and
+available space. Each storage scan retains per-volume type totals independent
+of paging. Selected-scope logical bytes remain separate from drive usage.
+The existing scan scope and original-file protections are unchanged.
+
+Structure Formater supports Undated (default), Skip photo or a single custom
+folder name for missing capture dates. A date-dependent rule falls back to the
+original filename with the selected stem case in either folder. Custom folder
+rules persist in presets and versioned templates and grant no planning authority.
 
 ## Closed execution gates
 
@@ -48,6 +85,12 @@ a responsive page or an enabled experimental compile flag.
 
 ## Binding constraints
 
+- On macOS, a changed device number after restart can be reconciled for
+  a confirmed default catalog on one volume. The native owner record must
+  match the original path and directory IDs, and the existing Keychain record
+  must verify the catalog path, volume UUID, file ID and link count. Only live
+  identities are used to open SQLite. This check grants no creation permission
+  and leaves restore descriptors and library root approvals unchanged.
 - Follow the [preservation contract](PRESERVATION_CONTRACT.md). Read-only work
   leaves original bytes, names and descriptive metadata unchanged.
 - Rust owns filesystem authority, database writes, credentials, worker admission

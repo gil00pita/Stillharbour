@@ -19,6 +19,18 @@ export function filenameChoice(pattern: string): FilenameChoice | 'custom' {
 export function withFilename(pattern: string, choice: FilenameChoice) {
   return withFolders(pathParts(pattern).folders, filenamePatterns[choice]);
 }
+export function customFolderError(policy: OrganizationTemplate['missingDate']) {
+  if (typeof policy === 'string') return '';
+  const name = policy.custom;
+  if (!name.trim()) return 'Enter a folder name.';
+  if (/[/\\:*?"<>|\p{Cc}]/u.test(name) || /[. ]$/.test(name))
+    return 'Use one folder name without path separators, forbidden characters or a trailing dot or space.';
+  const base = name.split('.')[0]?.trimEnd() ?? '';
+  if (/^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³])$/i.test(base))
+    return 'Choose a name that is not reserved by Windows.';
+  if (new TextEncoder().encode(name).length > 255) return 'Use at most 255 UTF-8 bytes.';
+  return '';
+}
 export type SessionPreset = {
   id: string;
   name: string;
@@ -30,6 +42,8 @@ export function sessionPresets(catalog: string): SessionPreset[] {
   return sessions.get(catalog) ?? [];
 }
 export function saveSessionPreset(catalog: string, preset: SessionPreset) {
+  const error = customFolderError(preset.template.missingDate);
+  if (error) throw new Error(error);
   const presets = sessionPresets(catalog);
   if (presets.length >= 20)
     throw new Error('This session already has 20 presets. Remove one before saving another.');
@@ -41,7 +55,7 @@ export function saveSessionPreset(catalog: string, preset: SessionPreset) {
     throw new Error(
       'Session preset storage is full. Remove presets in another catalog before saving here.',
     );
-  const next = [...presets, { ...preset, name, template: { ...preset.template } }];
+  const next = [...presets, { ...preset, name, template: structuredClone(preset.template) }];
   sessions.set(catalog, next);
   return next;
 }

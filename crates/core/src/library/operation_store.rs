@@ -118,9 +118,12 @@ impl Library {
         path: PathBuf,
         expected: (FileIdentity, String),
     ) -> Result<OrganizationPlanDetail> {
-        if input.template.missing_date == organization::MissingDatePolicy::Skip {
+        if matches!(
+            input.template.missing_date,
+            organization::MissingDatePolicy::Skip | organization::MissingDatePolicy::Custom(_)
+        ) {
             return Err(invalid(
-                "Skipping missing dates is a whole-library preview policy; executable selected-photo plans do not support it.",
+                "This missing-date rule is a whole-library preview policy; executable selected-photo plans do not support it.",
             ));
         }
         let destination = self.organization_destination_for_root(
@@ -278,7 +281,12 @@ fn save_template(db: &mut Connection, save: TemplateSave) -> Result<SavedTemplat
         (uuid::Uuid::new_v4().to_string(), 1)
     };
     let stem_case = save.template.filename_stem_case.unwrap_or_default();
-    let skip_policy = save.template.missing_date == organization::MissingDatePolicy::Skip;
+    let schema_version = match save.template.missing_date {
+        organization::MissingDatePolicy::Custom(_) => 3,
+        organization::MissingDatePolicy::Skip => 2,
+        _ if stem_case != organization::FilenameStemCase::Preserve => 2,
+        _ => 1,
+    };
     let result = SavedTemplate {
         reference: TemplateRef { id, version },
         name: save.name.trim().into(),
@@ -286,12 +294,7 @@ fn save_template(db: &mut Connection, save: TemplateSave) -> Result<SavedTemplat
         created_at: store::now(),
         template: save.template,
         policies: TemplatePolicies {
-            schema_version: if stem_case == organization::FilenameStemCase::Preserve && !skip_policy
-            {
-                1
-            } else {
-                2
-            },
+            schema_version,
             filename_case_policy: match stem_case {
                 organization::FilenameStemCase::Preserve => "preserve",
                 organization::FilenameStemCase::Lowercase => "lowercase_stem",
@@ -439,6 +442,15 @@ mod tests {
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn skip_policy_refuses_executable_plan_before_destination_access() {
+        assert_preview_only(MissingDatePolicy::Skip);
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn custom_missing_date_folder_refuses_plans_before_destination_access() {
+        assert_preview_only(MissingDatePolicy::Custom("To sort".into()));
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    fn assert_preview_only(missing_date: MissingDatePolicy) {
         let owned = tempfile::tempdir().unwrap();
         let data = owned.path().canonicalize().unwrap();
         let catalog = std::sync::Arc::new(
@@ -465,7 +477,7 @@ mod tests {
                     template: OrganizationTemplate {
                         pattern: "{capture:%Y}/{original_stem}.{ext}".into(),
                         event: String::new(),
-                        missing_date: MissingDatePolicy::Skip,
+                        missing_date,
                         filename_stem_case: None,
                     },
                     preview_fingerprint: "no-preview-authority".into(),
@@ -497,6 +509,32 @@ mod tests {
             })
             .unwrap();
         assert_eq!(counts, (0, 0));
+    }
+    #[test]
+    fn custom_missing_date_template_round_trips_with_a_new_policy_version() {
+        let mut db = Connection::open_in_memory().unwrap();
+        migrate(&db).unwrap();
+        let input = TemplateSave {
+            previous: None,
+            name: "Custom folder".into(),
+            description: String::new(),
+            samples: Vec::new(),
+            template: OrganizationTemplate {
+                pattern: "{capture:%Y}/{original_stem}.{ext}".into(),
+                event: String::new(),
+                missing_date: MissingDatePolicy::Custom("To sort".into()),
+                filename_stem_case: None,
+            },
+        };
+        save_template(&mut db, input.clone()).unwrap();
+        let payload: String = db
+            .query_row("SELECT payload FROM organization_templates", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        let saved: SavedTemplate = decode(&payload, 8192).unwrap();
+        assert_eq!(saved.policies.schema_version, 3);
+        assert_eq!(saved.template.missing_date, input.template.missing_date);
     }
     #[test]
     fn saved_skip_policy_is_explicitly_versioned_without_execution_authority() {

@@ -1,3 +1,5 @@
+import { Plus } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { CatalogActions } from '@/components/CatalogActions';
 import { PageHeader } from '@/components/PageHeader';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -138,9 +140,7 @@ export function AlbumsPage({
             {jobsControl}
             <CatalogActions status={status} onBrowse={onBrowse} onRefresh={onRefresh} />
             <Button className="primary" aria-label="New album" onClick={() => setCreating(true)}>
-              <Text as="span" aria-hidden="true">
-                +
-              </Text>{' '}
+              <AppIcon icon={Plus} size={16} />
               <Text as="span" className="toolbar-action-label">
                 New album
               </Text>

@@ -1,3 +1,5 @@
+import { Copy } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { useRef, useState, type MouseEvent } from 'react';
 import { Box, Field, useRecipe, Heading, Text, chakra } from '@chakra-ui/react';
 import type { DuplicatePage, FindingPage, InspectionJob, LibraryStatus } from '../../bindings';
@@ -248,9 +250,7 @@ export function DuplicateStudio({
             />
           ) : (
             <Box className="duplicate-empty">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 4h11v13H4ZM9 8h11v13H9" stroke="currentColor" strokeWidth="1" />
-              </svg>
+              <AppIcon icon={Copy} size={48} />
               <Heading as="h3" unstyled>
                 Every version has a story
               </Heading>

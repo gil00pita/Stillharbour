@@ -444,3 +444,243 @@ sessions with ready/focused fixture activation. No production picker cause is
 established. Theme-class rendering checks do not requalify OS preference persistence.
 Windows/full desktop and transport CI are not run locally; current-head checks on
 both target platforms and all preservation/release gates remain required.
+
+## 2026-12-16 — Show a minimap while zoomed
+
+**Request and scope:** replace the visible zoom percentage and “of fit” readout
+with a photo minimap. `PhotoViewer`, its private `PhotoMinimap`, `ViewerControls`
+and `viewerMotion` use the loaded image, bound scrolling to the zoomed frame and
+track the viewport without another image request. Support click, drag and keyboard
+panning; keep the slider value accessible. Update viewer/motion tests, Foundation
+and viewer-controls desktop checks, the guide, capabilities and acceptance table.
+
+**Validation:** initial helper downloads failed TLS verification; system Python
+with the Homebrew CA bundle succeeded with pinned hashes verified. Corrected
+lint/format findings and a native compact-layout failure (button border and Next
+overlap). All 18 focused Vitest cases, types, lint, changed-file Prettier, whitespace
+and changed-scope React Doctor pass. The rebuilt macOS viewer-controls spec passes
+with generated fixtures and source verification. WDIO logged hook and session
+shutdown errors despite the passing spec. Restored the production frontend build
+(chunk-size warning); release preflight passes.
+
+**Next gate:** full Foundation, Windows and current-head native/transport CI remain
+pending. No original-file operations or release gates changed.
+
+## 2026-12-16 — Sync the update-packages workspace
+
+Fast-forwarded to `5346ab6` and restored the uncommitted viewer minimap. Merged
+the neutral control and minimap descriptions in the spec and acceptance table,
+retained both log histories and verified the local source/test patch was unchanged.
+After `npm ci`, 55 focused tests, types, lint, formatting, whitespace and the
+rebuilt macOS viewer-controls spec passed. WDIO still logged a hook error.
+Restored the production frontend (chunk-size warning) and passed release preflight.
+Full native and transport CI on both platforms remains pending.
+
+## 2026-12-16 — Keep map zoom buttons neutral after photo selection
+
+Replaced Basemap's unstyled +/− buttons with the neutral outline IconButton
+and disabled native appearance. Retained zoom handlers, limits and focus rings.
+Added a post-marker style check to the desktop map spec and updated the guide,
+capabilities and acceptance mapping.
+
+All 22 Basemap/MapScreen cases, types, lint, formatting and whitespace pass.
+An isolated macOS probe ran the new assertion with generated photos, verified
+both theme classes, 36×36 controls, zoom in/out and nine unchanged files.
+Corrected the probe's initial Tauri resource path and nonunique strip selector;
+waited for theme transitions to settle. WDIO logged hook and shutdown errors
+despite the pass. Production build (chunk warning) and preflight pass. Full map
+suite and both-platform CI remain pending.
+
+## 2026-12-16 — Start Structure Formater on Year → Month
+
+Removed the introductory scope section from StructureFormatter and StructureFeedback.
+Reused the Year → Month card from OrganizationPresets with original filenames.
+Whole-catalog scope, saved rules and selected-photo defaults are unchanged.
+Updated the guide, specification, acceptance mapping, App and formatter tests.
+
+All 65 focused cases, types, lint, changed-file formatting, whitespace and
+changed-scope React Doctor pass. The isolated macOS structure spec passed with
+981 generated catalog items, session preset restoration and no mutation requests.
+WDIO logged hook and shutdown errors despite the pass. Production build (chunk
+warning) and preflight pass. Both-platform CI remains pending.
+
+## 2026-12-16 — Custom folder for missing capture dates
+
+Added **Custom folder** to Structure Formater. The rule editor, examples, review
+and presets use one validated folder name. Date-dependent rules keep the original
+filename and apply the chosen stem case. Updated the core organization resolver,
+operation store, generated bindings, selected-photo preview, tests, guide,
+specification and acceptance criteria. Custom templates use policy version 3
+and cannot authorize selected-photo plans. The Undated default is unchanged.
+
+All 126 focused frontend and 58 Rust cases passed, along with type checking,
+lint, bindings, Rust formatting, core library Clippy, changed-file Prettier,
+whitespace and changed-scope React Doctor after simplifying example rendering.
+The rebuilt macOS structure spec verified custom paths, preset reload and no
+mutation requests across 981 generated items. WDIO logged hook and shutdown
+errors despite the pass. Production build (chunk-size warning) and release
+preflight passed. Full CI on both target platforms remains pending.
+
+## 2026-12-16 — Adapt maximum zoom to each photo
+
+Updated viewerMotion, PhotoViewer and ViewerControls to use the decoded image
+and viewport dimensions. Maximum zoom gives each source pixel eight CSS pixels
+per side, with at least one step for tiny images. Zoom steps preserve the panned
+centre and show sharp pixel edges at high magnification. Updated viewer tests,
+the Foundation and viewer-controls desktop checks, guide, spec and acceptance criteria.
+
+All 37 focused tests passed after correcting the pan test's layout mocks. The
+macOS viewer-controls spec exposed scrollbar-dependent sizing on a 24 × 16
+fixture. Measuring the full viewport fixed it. The rebuilt spec and a second
+generated 450 × 600 portrait check passed, including fixture verification.
+WDIO logged hook and shutdown errors despite both passes. Types, lint,
+changed-scope React Doctor, formatting, whitespace, production build (chunk
+warning) and preflight passed. Full Foundation and both-platform CI remain pending.
+
+## 2026-12-16 — Choose mouse wheel behaviour in the photo viewer
+
+Added Zoom (default) and Scroll to Settings → Browsing defaults. The native
+preferences schema and generated bindings support older settings with no
+wheel choice. App, LibraryScreen, MapScreen and FolderExplorer pass the saved
+choice to PhotoViewer. The viewerMotion wheel handler uses the existing zoom
+steps and leaves native scroll, modifier keys and horizontal gestures alone.
+Updated the guide, specification, acceptance criteria, fixtures and tests.
+
+All 71 focused frontend cases and five Rust preference cases passed after
+correcting a test that expected a visible minimap with no canvas context.
+The macOS viewer-controls test verified default wheel zoom, saving and reading
+Scroll, and uncancelled wheel events in a reopened viewer using generated
+photos. WDIO logged hook and shutdown errors despite the pass. Type checking,
+lint, bindings, core library Clippy, formatting, whitespace, React Doctor,
+production build (chunk warning) and release preflight passed. Windows saving
+remains gated. Full CI on both platforms is pending.
+
+## 2026-12-16 — Show the folder’s full drive in one Storage bar
+
+StorageExplorer shows used and total capacity, scanned file types, other used
+space and available space in a single bar. Opening a folder selects its drive.
+The inspection model, storage aggregation, job runner and generated bindings
+retain per-drive totals across pages. Hard links count once for allocation.
+Unknown or conflicting allocation stays in other used space. Older reports
+may cover only loaded rows. Updated the guide, spec, acceptance criteria and
+Storage tests.
+
+Passed 44 frontend and 31 core cases, bindings, core library Clippy, type
+checking, lint, React Doctor, formatting, whitespace, production build (chunk
+warning) and release preflight. Two macOS desktop runs with generated files
+checked the bar at wide and compact widths, light and dark themes, filtering,
+navigation and unchanged originals. WDIO logged setup and shutdown errors
+despite both passing. Full macOS and Windows CI remains pending.
+
+## 2026-12-16 — Full-width Storage and relative times
+
+Removed the Storage width limit in InspectionScreen. RelativeTime now shows
+the selected report's update time, the drive measurement in StorageOverview
+and the file modification in StorageExplorer. Labels refresh while open and
+expose the local date and time on hover. Scan history keeps local timestamps
+to distinguish nearby scans. Updated the guide, spec and acceptance tests.
+
+All 50 focused frontend cases passed after fixing refreshes across multiple
+minute boundaries. The macOS Storage desktop test with generated files
+verified full available width at 2048 and 660 px, the update label and
+unchanged originals. WDIO logged setup and shutdown errors despite passing.
+Type checking, lint, React Doctor, formatting, whitespace, production build
+(chunk warning) and release preflight passed. Full CI on both platforms
+remains pending.
+
+## 2026-12-16 — Remove the two lines above completed Storage results
+
+InspectionScreen clears the Storage completion notice and shows the selected
+report's time and status in Measurement details. Background checks, incomplete
+scan warnings and errors remain visible. Updated the guide, spec, acceptance
+criteria and component and desktop tests.
+
+Passed 50 focused frontend cases and the macOS Storage test with generated
+files. WDIO logged hook and shutdown errors despite the pass. Types, lint,
+formatting, whitespace, production build (chunk warning) and release preflight
+passed. Full macOS and Windows CI remains pending.
+
+## 2026-12-16 — Storage title bar search and filter sidebar
+
+InspectionScreen and StorageExplorer put live search and Filter in the title
+bar. Photos and Storage share FilterButton and FilterSidebar. StorageFilters
+uses InspectionChoiceCards for file type, camera, modification age and minimum
+size. Applying changes filters loaded files and preserves drive totals. The
+map keeps its display and grouping controls. Updated the guide, specification,
+acceptance criteria, component tests and desktop Storage test.
+
+All 60 focused frontend cases passed after waiting for radio selection and
+distinguishing the result count from camera totals in tests. The macOS smoke
+test used generated files and checked Photos, search, applying and resetting
+cards, Escape, focus return, compact and wide layouts and unchanged originals.
+WDIO logged hook and shutdown errors despite the pass. Types, lint, React
+Doctor, formatting, whitespace, production build (chunk warning) and release
+preflight passed. Full macOS and Windows CI remains pending.
+
+## 2026-12-16 — Simplify the Storage overview
+
+Removed the counting accordion and loaded-file explanation from StorageOverview
+and StorageExplorer. Kept conditional warnings and paging controls. Updated the
+recipe, component tests, guide, spec and acceptance criteria. All 51 focused
+frontend cases, type checking, changed-file lint, formatting and whitespace
+checks passed. Native tests were not rerun for this display change. Full CI
+on both platforms remains pending.
+
+## 2026-12-16 — Use Lucide for interface icons
+
+Pinned Lucide React 1.93.0 in the npm manifest and lockfile and bundled its
+licence. Replaced hand-drawn controls and text symbols in navigation, title
+bars, photo, map, Storage and utility components. AppIcon shares sizing and
+colour, the favourite heart keeps its animation and global CSS uses Lucide's
+generated chevron for native selects. Preserved the logo and illustrations.
+Updated icon, Storage and album tests, dependency notes, guide, spec and
+acceptance criteria.
+
+All 681 frontend and 15 release tests passed. Type checking, lint, React
+Doctor, formatting, whitespace, npm audit, production build and release
+preflight passed. Verified the shipped chevron and licence. Chakra type
+generation succeeded in a temporary directory despite an engine warning
+from a CLI dependency. Vite warned about chunk size.
+
+Five macOS desktop checks passed on generated fixtures covering Storage,
+control consistency, favourites, viewer controls and albums. A temporary
+Storage check verified the chevron loads in both themes. WDIO logged hook
+and shutdown errors despite passing assertions. Full macOS and Windows CI
+remains pending.
+
+## 2026-12-17 — Remove the Storage map footer and folder totals accordion
+
+Removed the instructions and redundant StorageReview browser from
+StorageExplorer. Kept folder navigation in the main map and left native
+accounting unchanged. Updated component tests, both desktop specs, the
+guide, spec and acceptance checks.
+
+All 28 focused frontend tests passed. A generated-fixture macOS Storage
+run included the revised Foundation folder checks and verified the displayed
+count, logical bytes, navigation and originals. WDIO logged setup and shutdown
+errors despite the pass. Type checking, focused lint, formatting, whitespace,
+production build (chunk warning) and release preflight passed. Full macOS
+and Windows CI remains pending.
+
+## 2026-12-18 — Recover catalog startup after macOS device renumbering
+
+Reproduced the owner mismatch from read-only directory metadata after reboot.
+The v1 scope matched the original path and all directory IDs using the saved
+device number. In core catalog_restore/activation.rs the macOS compatibility
+check reconstructs that scope for one device and verifies the default file
+against the existing Keychain seal, including its volume UUID. SQLite gets
+the live identity. Missing or initializing authority cannot seed a catalog on
+this path. No marker, credential or restore descriptor migration was needed.
+In src-tauri catalog_startup.rs and main.rs, blocked catalog opens show the
+error and request exit before workers start, avoiding a Tauri setup panic.
+Updated activation tests, specification, acceptance criteria and user guide.
+
+Passed five startup tests, 20 default recovery tests (two gated), all 26
+feature-enabled catalog_restore cases including both gated native tests,
+two session-owner tests and the three-launch macOS generated recovery suite.
+WDIO logged hook and shutdown errors despite passing receipts. Rust formatting,
+Clippy for both packages, whitespace, production build (chunk warning) and
+release preflight passed. Device renumbering was simulated on test data.
+The development app reloaded past the owner check. User Keychain approval
+and a successful live catalog open were not verified. Full macOS and Windows
+CI and packaged recovery gates remain pending.

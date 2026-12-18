@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { warmPhotoForScroll } from './warmPhoto.mjs';
-import { assertViewerControlsOverlay } from './viewer-controls.mjs';
+import { assertViewerControlsOverlay, zoomToMaximum } from './viewer-controls.mjs';
 import { createEvidenceDirectory } from './evidence.mjs';
 import { managedDestinationReady } from './managed-destination.mjs';
 
@@ -428,13 +428,9 @@ async function reviewReadOnlyInspections(evidence) {
     }
     let folderEvidence = null;
     if (section === 'Storage') {
-      await $('.inspection-storage').scrollIntoView({ block: 'start' });
-      await $('summary=Complete retained folder totals').click();
-      await $('.inspection-storage p[data-bytes]').waitForExist();
-      assert.equal(
-        await $('.inspection-storage p[data-bytes]').getAttribute('data-bytes'),
-        report.storage.total.logicalBytes,
-      );
+      await $('.storage-toolbar').$('button=Map').click();
+      const totals = await $('.storage-toolbar strong');
+      assert.equal(await totals.getAttribute('data-bytes'), report.storage.total.logicalBytes);
       const scope = (
         await native({
           kind: 'inspection_folders',
@@ -443,12 +439,9 @@ async function reviewReadOnlyInspections(evidence) {
           after: null,
         })
       ).data;
-      const tiles = await $$('.inspection-map button:not(:disabled)');
-      assert.ok(tiles.length > 0);
-      await tiles[0].click();
-      await browser.waitUntil(
-        async () => (await $$('.inspection-breadcrumbs button')).length === 2,
-      );
+      await $('.storage-map-group > button', { strict: false }).click();
+      await $('.storage-inspector').$('button=Open folder').click();
+      await $('.storage-breadcrumbs').$('button=Parent folder').waitForEnabled();
       const folder = (
         await native({
           kind: 'inspection_folders',
@@ -457,25 +450,15 @@ async function reviewReadOnlyInspections(evidence) {
           after: null,
         })
       ).data;
-      await browser.waitUntil(async () =>
-        (await $('.inspection-storage .inspection-table-wrap table caption').getText()).includes(
-          folder.parent.name,
-        ),
-      );
-      const shown = await browser.execute(() => {
-        const row = document.querySelector(
-          '.inspection-storage .inspection-table-wrap table tbody tr',
-        );
-        return {
-          files: row.children[1].textContent.replace(/\D/g, ''),
-          bytes: row.children[2].getAttribute('data-bytes'),
-        };
-      });
+      const shown = {
+        files: (await totals.getText()).split(' files')[0].replace(/\D/g, ''),
+        bytes: await totals.getAttribute('data-bytes'),
+      };
       assert.deepEqual(shown, {
         files: String(folder.parent.files),
         bytes: folder.parent.logicalBytes,
       });
-      await $('.inspection-map').scrollIntoView({ block: 'center' });
+      await $('.storage-map').scrollIntoView({ block: 'center' });
       await browser.saveScreenshot(`.context/screenshots/m3-storage-zoom-${process.platform}.png`);
       folderEvidence = { scope, folder, shown };
     }
@@ -5243,14 +5226,10 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       async () => (await $('.viewer-favorite').getAttribute('aria-pressed')) === initialFavorite,
     );
     await browser.saveScreenshot('.context/screenshots/viewer-overlay-loaded.png');
-    await browser.execute(() => {
-      const range = document.querySelector('input[aria-label="Preview zoom"]');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '200');
-      range.dispatchEvent(new Event('input', { bubbles: true }));
-      range.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    assert.equal(await $('.viewer-zoom output').getText(), '200% of fit');
+    await zoomToMaximum();
+    await $('.viewer-minimap').waitForDisplayed();
     await $('button[aria-label="Fit image"]').click();
+    await $('.viewer-minimap').waitForExist({ reverse: true });
     const initialName = await $('.viewer-toolbar h2').getText();
     await $('.viewer-next').waitForEnabled();
     await $('.viewer-next').click();

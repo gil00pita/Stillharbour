@@ -11,6 +11,7 @@ import type {
   LibraryStatus,
   LibraryRoot,
   DirectoryPage,
+  PhotoWheelAction,
 } from '../../bindings';
 import { libraryData } from '../../ipc';
 import { defaultQuery } from '../../library/model';
@@ -23,6 +24,7 @@ import { useDirectoryPage, type FolderLocation } from '@/hooks/use-directory-pag
 const HOME: FolderLocation = { rootId: null, directoryId: 'd', cursor: null, search: '' };
 type Position = { location: FolderLocation; offset: number; focus: string | null };
 type FolderExplorerProps = {
+  photoWheelAction?: PhotoWheelAction;
   jobsControl?: ReactNode;
   navigationControl?: ReactNode;
   status: LibraryStatus;
@@ -31,6 +33,7 @@ type FolderExplorerProps = {
 };
 
 export function FolderExplorer({
+  photoWheelAction = 'zoom',
   jobsControl,
   navigationControl,
   status,
@@ -434,6 +437,7 @@ export function FolderExplorer({
       </Box>
       {viewer && (
         <PhotoViewer
+          wheelAction={photoWheelAction}
           initial={viewer}
           origin={origin}
           pageAssets={photos}

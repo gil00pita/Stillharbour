@@ -29,6 +29,81 @@ fn run(pattern: &str, sources: Vec<PreviewSource>) -> OrganizationPreview {
 }
 
 #[test]
+fn custom_missing_date_folder_is_literal_and_only_replaces_date_dependent_paths() {
+    let mut rules = template("{capture:%Y}/{quarter}/{sequence:04}.{ext}");
+    rules.missing_date = MissingDatePolicy::Custom("À trier".into());
+    rules.filename_stem_case = Some(FilenameStemCase::Lowercase);
+    let examples = template_examples(rules.clone()).unwrap();
+    assert_eq!(
+        examples.rows[3].target_relative_path.as_deref(),
+        Some("À trier/img_0424.JPG")
+    );
+    let mut missing = source("A/Mixed.JpG");
+    missing.capture = None;
+    let rows = render_library_rows(&rules, &[missing.clone(), source("B.JPG")], 1).unwrap();
+    assert!(rows[0].used_undated);
+    assert_eq!(rows[0].capture_missing, Some(true));
+    assert_eq!(
+        rows[0].target_relative_path.as_deref(),
+        Some("À trier/mixed.JpG")
+    );
+    assert_eq!(
+        rows[1].target_relative_path.as_deref(),
+        Some("2024/Q1/0002.JPG")
+    );
+    rules.pattern = "Keep/{original_stem}.{ext}".into();
+    let rows = render_library_rows(&rules, &[missing], 1).unwrap();
+    assert!(!rows[0].used_undated);
+    assert_eq!(
+        rows[0].target_relative_path.as_deref(),
+        Some("Keep/mixed.JpG")
+    );
+}
+
+#[test]
+fn custom_missing_date_folder_rejects_nonportable_names_before_rendering() {
+    let mut rules = template("{capture:%Y}/{original_stem}.{ext}");
+    for name in [
+        "",
+        "   ",
+        ".",
+        "..",
+        "../Photos",
+        "/Photos",
+        "A/B",
+        "A\\B",
+        "C:Photos",
+        "NUL",
+        "COM1.jpg",
+        "Bad?",
+        "Bad.",
+        "Bad ",
+        "line\nbreak",
+        &"é".repeat(128),
+    ] {
+        rules.missing_date = MissingDatePolicy::Custom(name.into());
+        assert!(validate_template(&rules).is_err(), "{name:?}");
+    }
+}
+
+#[test]
+fn custom_missing_date_folder_binds_preview_identity_and_checks_collisions() {
+    let mut rules = template("{capture:%Y}/{original_stem}.{ext}");
+    let mut missing = source("A/Mixed.JPG");
+    missing.capture = None;
+    let sources = vec![missing, source("B/Mixed.JPG")];
+    rules.missing_date = MissingDatePolicy::Custom("2024".into());
+    let first = preview("1".into(), rules.clone(), sources.clone()).unwrap();
+    assert_eq!(first.policy, "organization-preview-v3");
+    assert_eq!(first.blocked, 2);
+    rules.missing_date = MissingDatePolicy::Custom("Unsorted".into());
+    let second = preview("1".into(), rules, sources).unwrap();
+    assert_ne!(first.fingerprint, second.fingerprint);
+    assert_eq!(second.blocked, 0);
+    assert!(!second.execution_available);
+}
+
+#[test]
 fn skip_missing_dates_retains_rows_without_proposing_a_target_or_renumbering() {
     let mut rules = template("{capture:%Y}/{sequence:04}.{ext}");
     rules.missing_date = MissingDatePolicy::Skip;

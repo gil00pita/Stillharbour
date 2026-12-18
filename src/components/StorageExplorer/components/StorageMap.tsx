@@ -71,6 +71,7 @@ export function StorageMap({
             <Box className="storage-map-files">
               {children.map((child) => {
                 const file = visible.find((file) => file.id === child.id);
+                const color = file ? colorOf(file, mode, cameras) : 'var(--muted)';
                 return (
                   <Button
                     key={child.id}
@@ -83,7 +84,10 @@ export function StorageMap({
                       top: `${child.y * 2}%`,
                       width: `${child.width}%`,
                       height: `${child.height * 2}%`,
-                      background: file ? colorOf(file, mode, cameras) : 'var(--muted)',
+                      background:
+                        file && mode === 'File type'
+                          ? `color-mix(in srgb, ${color} 30%, var(--surface))`
+                          : color,
                     }}
                     title={`${child.label} · ${displayBytes(child.bytes)}${file ? ` · ${file.displayPath}` : ''}`}
                     onClick={() => (file ? select(file) : openGroup(group))}

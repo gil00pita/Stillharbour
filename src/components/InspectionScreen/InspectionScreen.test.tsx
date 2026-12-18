@@ -234,6 +234,7 @@ it('keeps saved results visible during actual reconciliation and lets history st
     id: 'saved',
     state: 'completed',
     filesChecked: 7,
+    updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     finishedAt: '2026-11-01',
   };
   let state: InspectionJob['state'] = 'running';
@@ -241,15 +242,16 @@ it('keeps saved results visible during actual reconciliation and lets history st
     if (request.kind === 'inspection_jobs') return [saved];
     if (request.kind === 'inspection_start') return { ...job, id: 'refresh' };
     if (request.kind === 'inspection_job') return { ...job, id: 'refresh', state };
-    if (request.kind === 'inspection_report') return savedReport(request.job_id);
+    if (request.kind === 'inspection_report')
+      return { ...savedReport(request.job_id), storage: storageSummary };
     if (request.kind === 'inspection_findings')
       return { jobId: request.job_id, rows: [], next: null };
     throw new Error('Unexpected request');
   });
-  setup();
-  expect(await screen.findByText(/Showing scan from/)).toHaveTextContent('completed');
+  const { container } = setup();
+  const overview = await screen.findByRole('region', { name: 'Storage overview' });
   expect(await screen.findByText(/Checking for changes in the background/)).toBeVisible();
-  expect(screen.getByText(/Showing scan from/)).toBeVisible();
+  expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
   expect(libraryData).toHaveBeenCalledWith(
     { kind: 'inspection_start', input: saved.input },
     'inspection_job',
@@ -258,10 +260,19 @@ it('keeps saved results visible during actual reconciliation and lets history st
   const versions = await screen.findByLabelText('Saved scan versions');
   fireEvent.click(within(versions).getByRole('button', { name: /Storage usage.*completed/ }));
   state = 'completed';
-  expect(
-    await screen.findByText('Latest scan finished. Earlier versions remain available in history.'),
-  ).toBeVisible();
-  expect(screen.getByText(/Showing scan from/)).toHaveTextContent('Historical version');
+  await waitFor(() =>
+    expect(screen.queryByText(/Checking for changes in the background/)).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByText(/Latest scan finished/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
+  expect(container.querySelector('.inspection-content')?.firstElementChild).toContainElement(
+    overview,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Storage measurement' }));
+  const dialog = screen.getByRole('dialog', { name: 'Storage measurement' });
+  expect(within(dialog).getByText(/^Updated/)).toHaveTextContent(
+    'Updated 5 min ago · completed · Historical version',
+  );
   expect(libraryData).not.toHaveBeenCalledWith(
     { kind: 'inspection_report', job_id: 'refresh' },
     'inspection_report',
@@ -337,7 +348,7 @@ it('requires explicitly removing a previously registered missing root from the n
   );
 });
 
-it('starts Storage results at the filters and keeps retained controls, issues and coverage in the header dialog', async () => {
+it('places Storage search and filters in the title bar and keeps retained controls, issues and coverage in the header dialog', async () => {
   vi.mocked(libraryData).mockImplementation(async (request) => {
     if (request.kind === 'inspection_jobs')
       return [{ ...job, state: 'completed', message: 'Retained generated measurement' }];
@@ -366,14 +377,18 @@ it('starts Storage results at the filters and keeps retained controls, issues an
     throw new Error('Unexpected request');
   });
   const { container } = setup();
-  await screen.findByRole('region', { name: 'Storage filters' });
+  const search = await screen.findByRole('searchbox', { name: 'Search storage' });
+  const header = container.querySelector('.app-page-header');
+  expect(header).toContainElement(search);
+  expect(header).toContainElement(screen.getByRole('button', { name: 'Filter' }));
   expect(container.querySelector('.inspection-content > .storage-explorer')).toBeInTheDocument();
   const content = container.querySelector('.inspection-page > .inspection-content');
   const explorer = content?.querySelector('.storage-explorer');
   expect(explorer?.parentElement).toBe(content);
-  expect(explorer?.firstElementChild).toBe(screen.getByRole('region', { name: 'Storage filters' }));
-  expect(content).toContainElement(screen.getByText(/Showing scan from/));
-  expect(screen.getByText(/Showing scan from/)).toHaveTextContent('completed');
+  expect(explorer?.firstElementChild).toBe(
+    screen.getByRole('region', { name: 'Storage overview' }),
+  );
+  expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
   expect(container.querySelector('.app-page-header')).not.toHaveTextContent(
     'Retained generated measurement',
   );
@@ -384,6 +399,7 @@ it('starts Storage results at the filters and keeps retained controls, issues an
   const opener = screen.getByRole('button', { name: 'Storage measurement' });
   fireEvent.click(opener);
   const dialog = screen.getByRole('dialog', { name: 'Storage measurement' });
+  expect(within(dialog).getByText(/^Updated/)).toHaveTextContent('completed');
   expect(within(dialog).getByText('Storage measurement settings')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Scan history' })).toBeInTheDocument();
   expect(within(dialog).getByText('Reading generated scope')).toBeVisible();

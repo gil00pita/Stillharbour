@@ -1,3 +1,5 @@
+import { ChevronUp, ChevronDown } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Text, chakra, Button } from '@chakra-ui/react';
 import {
   usePhotoAlbumMenu,
@@ -224,15 +226,7 @@ export function TextListHeader({
                 }}
               >
                 {column.label}
-                {active && (
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d={sort === 'name' ? 'm4 10 4-4 4 4' : 'm4 6 4 4 4-4'}
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    />
-                  </svg>
-                )}
+                {active && <AppIcon icon={sort === 'name' ? ChevronUp : ChevronDown} size={14} />}
               </Button>
             ) : (
               column.label

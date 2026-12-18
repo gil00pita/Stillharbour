@@ -305,11 +305,22 @@ pub struct StorageSummary {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct VolumeFileType {
+    pub category: String,
+    pub files: u32,
+    pub logical_bytes: String,
+    pub allocated_bytes: Option<String>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct InspectionVolume {
     pub id: String,
     pub root_ids: Vec<String>,
     pub total_bytes: Option<String>,
     pub available_bytes: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub file_types: Option<Vec<VolumeFileType>>,
     pub observed_at: String,
     pub coverage: String,
 }
