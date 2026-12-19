@@ -4,6 +4,27 @@ Records after the current-documentation cleanup belong here. The complete earlie
 history, including failed checks and incomplete gates, is preserved in the
 [2026-11-09 archive](changelog/2026-11-09/docs/IMPLEMENTATION_LOG.md).
 
+## 2026-12-19 — Resolve GitHub Actions npm audit failure
+
+**Request:** fix the GitHub workspace errors.
+
+**Finding and change:** the 2026-12-18 Foundation run stopped at `npm audit`
+because the lockfile resolved Vite 8.3.5, within the reported critical advisory
+range 8.3.0–8.3.6. Updated the Vite and compatible Rolldown dependency
+resolutions to Vite 8.4.4 and recorded the current pin in
+`docs/DEPENDENCIES.md`. No application behavior or runtime feature gates changed.
+
+**Checks:** `npm update vite --package-lock-only --ignore-scripts` completed and
+reported zero vulnerabilities; a separate `npm audit --audit-level=low` also
+reported zero vulnerabilities. `git diff --check` and Prettier checks for the
+two updated documentation files passed. No application tests were run because
+the dependency change only updates the locked build tool graph.
+
+**Limitations and next gate:** the matching Foundation workflow has not been
+rerun. The related transport run had Windows pass and macOS canceled; it does
+not provide a macOS pass. Require current-head macOS and Windows Foundation and
+transport runs before merge.
+
 ## 2026-11-09 — Accept settled partial discovery in the page-chrome fixture
 
 **Request:** fix Windows run 42649858582, which timed out in page-chrome setup
