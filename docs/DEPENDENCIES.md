@@ -22,6 +22,7 @@ Direct declarations are in [package.json](../package.json),
 | image                        | 0.25.10                | Baseline decoder with only JPEG/PNG/WebP features enabled |
 | Tokio / ts-rs                | 1.54.2 / 12.0.1        | Native work orchestration and generated IPC types         |
 | WebdriverIO / Tauri service  | 10.1.0 / 1.5.1         | Development-only native automation                        |
+| yaml                         | 2.9.1                  | Parse Foundation workflow jobs and aliases in tests       |
 
 The [viewer adapter](../src-tauri/src/viewer_actions.rs) uses the locked
 image PNG codec, base64 0.22.1 and tempfile 3.27.0 for preview copies.

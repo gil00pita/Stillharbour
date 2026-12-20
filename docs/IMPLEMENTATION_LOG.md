@@ -1572,6 +1572,16 @@ generated-fixture viewer-controls test passed using the freshly linked
 desktop-test binary under a separate name. The app stayed open. Full
 Windows and macOS Foundation CI remains the merge gate.
 
+### 2026-12-20 — Stabilize the Foundation clipboard and zoom checks
+
+The Windows job on 5ef0747 still showed the first clipboard confirmation
+after the test reopened More options. The PhotoViewer tests now wait for
+the previous menu to unmount before selecting a new clipboard or zoom
+action. They verify both clipboard writes in order and reject extra writes.
+All 33 focused tests passed. The two affected cases also passed with 19
+additional repeats each. TypeScript, focused ESLint, Prettier and Git
+whitespace checks passed. The new commit still needs both native CI jobs.
+
 ## 2026-12-20 — Full screen reminder, preview colours and development scans
 
 PhotoViewer and ViewerHeader show a three-second Esc reminder on successful
@@ -1611,6 +1621,43 @@ verification, lint, Clippy, formatting, Git whitespace checks, frontend
 build and release preflight passed. Vite warned
 about large chunks. Full Foundation and macOS checks remain for CI.
 
+## 2026-12-20 — Run independent Foundation checks in parallel
+
+Investigated slow GitHub checks. [Foundation run 50636810549](https://github.com/gil00pita/Stillharbour/actions/runs/50636810549)
+took 53 minutes. The macOS core unit tests alone took 21 minutes. Split
+`.github/workflows/check.yml` into workspace, quality, preservation and
+desktop jobs per platform. Keep the required check names, unfiltered workspace
+tests, explicit recovery cases, evidence paths and separate transport workflow.
+Each suite uploads under its own job ID. The workspace uses the previous
+native dependency cache. Parallel jobs use more runners.
+
+Updated package scripts, the Rust check dispatcher, development and dependency
+docs. Pinned the existing yaml package directly for the new workflow tests.
+On Windows, Actionlint 1.7.12 passed. Local shell simulations accepted only
+all-success among 256 result combinations per gate. Checked the original
+workflow commands and evidence paths and simulated Rust argument dispatch.
+The frontend checks passed 764 Vitest and 17 policy tests. Both Clippy modes,
+rustfmt, bindings, production frontend build, release preflight, npm audit,
+lockfile dry run, formatting and Git whitespace checks passed. Vite warned
+about large chunks.
+
+The full Rust, recovery, desktop and transport suites were not rerun locally.
+Measure elapsed and queue times on GitHub. Both platforms and both transport
+jobs must pass before merge.
+
+## 2026-12-20 — Resolve PR #39 conflicts with main
+
+Merged main at efadc78 after the PR #38 squash. Kept the viewer, development
+catalog, MOV and CI changes, both log histories and main's clipboard and zoom
+assertions. Removed an automatic duplicate of the viewer dependency notes.
+The merged PhotoViewer tests timed out waiting for two menus to unmount.
+Both passed alone. Flushing pending timers before restoring the real clock
+lets jsdom finish the render frame needed by later menu tests.
+
+All 35 viewer and motion tests passed. Seven related cases passed three more
+runs. TypeScript, focused ESLint, Prettier, Actionlint, both workflow tests
+and Git whitespace checks passed. Full current-head CI remains required.
+
 ## 2026-12-20 — Improve Jobs card readability
 
 Audited the supplied scan and queued thumbnail example. Updated JobCard,
@@ -1634,3 +1681,11 @@ end of this log and verified all eight uncommitted Jobs edits against the
 saved patch. All 81 JobsPage, ScanJobProgress, PhotoViewer and RootSetup
 tests passed, as did Git whitespace checks. Native and full CI checks remain
 pending.
+
+## 2026-12-20 — Merge wet-fox at bf05482
+
+Fetched and merged the Foundation workflow and viewer test updates into
+shaggy-stingray, retaining the Jobs changes from 91c9526. Combined both
+histories in this log, the only conflict. All 17 release and workflow tests
+and 81 JobsPage, ScanJobProgress, PhotoViewer and RootSetup tests passed.
+Git whitespace checks passed. Full two-platform CI remains pending.
