@@ -1,8 +1,16 @@
-//! Opt-in fixture worker. Derived HEVC observations never authorize playback.
+//! Opt-in fixture worker. Experimental observations never authorize playback.
 use super::*;
 use std::ffi::c_void;
 
+pub(super) mod ebml;
+
 pub(super) const HEVC_POLICY: &str = "ffmpeg-hevc-fixture-v1";
+
+pub(super) enum Target<'a> {
+    Hevc(&'a Track),
+    Ebml(ebml::Container),
+    StandaloneIso,
+}
 
 #[derive(Default)]
 #[repr(C)]
@@ -13,6 +21,7 @@ struct Info {
     thumb_width: i32,
     thumb_height: i32,
     orientation: i32,
+    bit_depth: i32,
     duration: f64,
     fps: f64,
 }
@@ -59,7 +68,7 @@ unsafe extern "C" {
         source: *mut c_void,
         read: unsafe extern "C" fn(*mut c_void, i64, *mut u8, i32) -> i32,
         size: i64,
-        ebml: i32,
+        container: i32,
         expected: *const Expected,
         info: *mut Info,
         edge: i32,
@@ -95,19 +104,13 @@ unsafe extern "C" fn read_at(ctx: *mut c_void, offset: i64, out: *mut u8, count:
 fn probe(
     source: &mut Source<File>,
     edge: Option<u32>,
-    track: Option<&Track>,
-) -> Result<(Info, Vec<u8>, &'static str)> {
-    let expected = track
-        .map(|t| Expected::from_track(t, edge.is_some()))
-        .transpose()?;
-    let head = source.bytes(0, 12)?;
-    let ebml = expected.is_none() && head.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]);
-    let container = if ebml {
-        "Matroska/WebM"
-    } else if expected.is_some() || &head[4..8] == b"ftyp" {
-        "ISO BMFF/QuickTime"
-    } else {
-        return Err(invalid());
+    target: Target<'_>,
+) -> Result<(Info, Vec<u8>)> {
+    let (container, expected) = match target {
+        Target::Hevc(track) => (0, Some(Expected::from_track(track, edge.is_some())?)),
+        Target::Ebml(kind) => (kind as i32, None),
+        Target::StandaloneIso if source.bytes(4, 4)? == b"ftyp" => (0, None),
+        Target::StandaloneIso => return Err(invalid()),
     };
     let size = i64::try_from(source.size).map_err(|_| limit())?;
     let mut input = Input {
@@ -129,7 +132,7 @@ fn probe(
             std::ptr::from_mut(&mut input).cast(),
             read_at,
             size,
-            i32::from(ebml),
+            container,
             expected
                 .as_ref()
                 .map_or(std::ptr::null(), std::ptr::from_ref),
@@ -146,29 +149,42 @@ fn probe(
         return Err(error);
     }
     match success {
-        1 => Ok((info, rgba, container)),
+        1 => Ok((info, rgba)),
         -1 => Err(codec()),
+        -2 => Err(AppError::new(
+            ErrorCode::Unsupported,
+            "HDR video previews require tone mapping, which is unavailable in this build.",
+        )),
         _ => Err(invalid()),
     }
 }
 
 pub(super) fn is_hevc(source: &mut Source<File>, track: &Track) -> Result<bool> {
-    let (info, _, _) = probe(source, None, Some(track))?;
+    let (info, _) = probe(source, None, Target::Hevc(track))?;
     Ok(info.codec == 2)
 }
 
-fn metadata() -> Result<Value> {
-    #[cfg(windows)]
-    let _budget = memory_budget()?;
-    let (info, _, family) = probe(&mut Source::new(inherited()?)?, None, None)?;
+pub(super) fn metadata(
+    source: &mut Source<File>,
+    container: Option<ebml::Container>,
+) -> Result<Value> {
+    let (family, policy) = match container {
+        Some(ebml::Container::Matroska) => ("MKV", "ffmpeg-ebml-fixture-v1"),
+        Some(ebml::Container::WebM) => ("WebM", "ffmpeg-ebml-fixture-v1"),
+        None => ("ISO BMFF/QuickTime", "ffmpeg-fixture-v1"),
+    };
+    let target = container.map_or(Target::StandaloneIso, Target::Ebml);
+    let (info, _) = probe(source, None, target)?;
     let codec = match info.codec {
         1 => "H.264",
         2 => "HEVC",
         3 => "VP9",
+        4 => "VP8",
+        5 => "AV1",
         _ => return Err(invalid()),
     };
     let mut tags = json!({
-        "StillharbourMetadataPolicy":"ffmpeg-fixture-v1",
+        "StillharbourMetadataPolicy":policy,
         "FileType":family,"VideoCodec":codec,"ImageWidth":info.width,"ImageHeight":info.height
     });
     if info.orientation != 0 {
@@ -186,9 +202,9 @@ fn metadata() -> Result<Value> {
 pub(super) fn poster(
     mut source: Source<File>,
     edge: u32,
-    track: Option<&Track>,
+    target: Target<'_>,
 ) -> Result<MediaReport> {
-    let (info, data, _) = probe(&mut source, Some(edge), track)?;
+    let (info, data) = probe(&mut source, Some(edge), target)?;
     if !(1..=edge as i32).contains(&info.thumb_width)
         || !(1..=edge as i32).contains(&info.thumb_height)
     {
@@ -204,20 +220,35 @@ pub(super) fn poster(
     result.source_width = info.width as u32;
     result.source_height = info.height as u32;
     result.input_read_bytes = source.read;
-    result.color_policy = "FFmpeg fixture, 8-bit YUV 4:2:0 SDR approximation".into();
+    result.color_policy = match info.bit_depth {
+        8 => "FFmpeg fixture, 8-bit YUV 4:2:0 SDR approximation",
+        10 => "FFmpeg fixture, 10-bit BT.709 YUV 4:2:0 SDR to 8-bit RGBA",
+        _ => return Err(invalid()),
+    }
+    .into();
     Ok(result)
+}
+
+fn fixture_metadata() -> Result<Value> {
+    #[cfg(windows)]
+    let _budget = memory_budget()?;
+    let mut source = Source::new(inherited()?)?;
+    let container = ebml::identify(&mut source)?;
+    metadata(&mut source, container)
 }
 
 fn fixture_poster() -> Result<MediaReport> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
-    poster(Source::new(inherited()?)?, 256, None)
+    let mut source = Source::new(inherited()?)?;
+    let target = ebml::identify(&mut source)?.map_or(Target::StandaloneIso, Target::Ebml);
+    poster(source, 256, target)
 }
 
 pub fn run_probe(want_poster: bool) -> Result<()> {
     if want_poster {
         crate::rendition::write_frame(std::io::stdout().lock(), fixture_poster(), 256)
     } else {
-        super::super::metadata::write_result(metadata())
+        super::super::metadata::write_result(fixture_metadata())
     }
 }

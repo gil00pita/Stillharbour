@@ -1,5 +1,5 @@
 //! Exercise the normal Windows scanner, preview queue and persistent cache.
-use super::{HEVC, PORTRAIT};
+use super::{AV1, HEVC, HEVC_MKV, HLG, MAIN10, MKV, PORTRAIT, PQ, VP8, WEBM};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -73,6 +73,119 @@ fn key(item: &AssetSummary) -> ThumbnailKey {
 }
 
 #[test]
+fn explicit_filter_indexes_matroska_and_webm_by_content_without_granting_playback() {
+    let data = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    let worker = stage_worker(data.path());
+    // Deliberately swap the first and fourth suffixes.
+    let clips = [
+        ("avc.WeBM", MKV, "MKV", "H.264"),
+        ("hevc.MKV", HEVC_MKV, "MKV", "HEVC"),
+        ("vp8.webm", VP8, "WebM", "VP8"),
+        ("vp9.mKv", WEBM, "WebM", "VP9"),
+        ("av1.WEBM", AV1, "WebM", "AV1"),
+    ];
+    for (name, bytes, _, _) in clips {
+        fs::write(source.path().join(name), bytes).unwrap();
+    }
+    fs::write(source.path().join("incomplete.mkv"), &MKV[..24]).unwrap();
+    fs::write(source.path().join("excluded.mov"), HEVC).unwrap();
+    let library = open(data.path(), &worker);
+    let filter = ScanFilter {
+        extensions: vec!["mkv".into(), "webm".into()],
+        ..Default::default()
+    };
+    let scan = library
+        .register(
+            source.path().to_owned(),
+            None,
+            "Generated Matroska and WebM".into(),
+            RootMode::Referenced,
+            filter.clone(),
+        )
+        .unwrap();
+    settle(&library);
+    let scan = library.job_details(scan.id).unwrap().job;
+    assert_eq!((scan.indexed, scan.errors), (5, 1));
+    let page = library.query(AssetQuery::default(), None, 64).unwrap();
+    assert_eq!(page.assets.len(), clips.len() + 1);
+    let bad = page
+        .assets
+        .iter()
+        .find(|item| item.name == "incomplete.mkv")
+        .unwrap();
+    assert_eq!(bad.metadata_state, "unavailable");
+    assert_eq!(bad.preview_state, "unavailable");
+    assert!(
+        library
+            .cached_thumbnail(key(bad), THUMBNAIL_POLICY)
+            .is_err()
+    );
+    let mut cached = Vec::new();
+    for (name, bytes, container, codec) in clips {
+        let item = page.assets.iter().find(|item| item.name == name).unwrap();
+        assert_eq!(
+            item.metadata_state, "ready",
+            "{name}: {:?}",
+            item.metadata_error
+        );
+        assert_eq!(
+            item.preview_state, "ready",
+            "{name}: {:?}",
+            item.preview_error
+        );
+        let detail = library.detail(item.id.clone()).unwrap();
+        assert_eq!(detail.root.filter, filter);
+        let raw: serde_json::Value = serde_json::from_str(&detail.raw_metadata.unwrap()).unwrap();
+        let tags = &raw[0];
+        assert_eq!(tags["FileType"], container);
+        assert_eq!(tags["VideoCodec"], codec);
+        assert_eq!(tags["StillharbourMetadataPolicy"], "ffmpeg-ebml-fixture-v1");
+        assert_eq!(tags["Duration"], 1.0);
+        assert_eq!(tags["VideoFrameRate"], 2.0);
+        assert_eq!(
+            item.detected_format.as_deref(),
+            Some(container.to_ascii_lowercase().as_str())
+        );
+        assert!(
+            library
+                .video_chunk(
+                    &item.id,
+                    &item.revision,
+                    VIDEO_PLAYBACK_POLICY,
+                    Some("bytes=0-7"),
+                    false
+                )
+                .is_err()
+        );
+        let png = library
+            .cached_thumbnail(key(item), THUMBNAIL_POLICY)
+            .unwrap();
+        let image = image::load_from_memory(&png).unwrap().into_rgb8();
+        assert_eq!(
+            image.dimensions(),
+            if codec == "VP9" { (256, 192) } else { (64, 48) }
+        );
+        assert!(image.pixels().any(|p| p[0] > 150 && p[1] < 100));
+        cached.push((key(item), png));
+        assert_eq!(fs::read(source.path().join(name)).unwrap(), bytes);
+    }
+    drop(library);
+    let library = open(data.path(), &worker);
+    for (key, png) in cached {
+        assert_eq!(
+            library.cached_thumbnail(key, THUMBNAIL_POLICY).unwrap(),
+            png
+        );
+    }
+    assert_eq!(
+        fs::read(source.path().join("incomplete.mkv")).unwrap(),
+        &MKV[..24]
+    );
+    assert_eq!(fs::read(source.path().join("excluded.mov")).unwrap(), HEVC);
+}
+
+#[test]
 fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata() {
     let data = tempfile::tempdir().unwrap();
     let source = tempfile::tempdir().unwrap();
@@ -84,6 +197,9 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
     let clips = [
         ("landscape.MoV", HEVC),
         ("portrait.MP4", PORTRAIT),
+        ("main10.mov", MAIN10),
+        ("pq.mov", PQ),
+        ("hlg.mov", HLG),
         ("damaged.mov", &damaged),
         (
             "ordinary.mp4",
@@ -111,7 +227,7 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
         .unwrap();
     settle(&library);
     let scan = library.job_details(job.id).unwrap().job;
-    assert_eq!((scan.indexed, scan.errors), (4, 0));
+    assert_eq!((scan.indexed, scan.errors), (7, 0));
     let previews = library
         .status()
         .unwrap()
@@ -119,7 +235,7 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
         .into_iter()
         .find(|job| matches!(job.kind, Some(JobKind::Thumbnails)))
         .unwrap();
-    assert_eq!((previews.indexed, previews.errors), (3, 1));
+    assert_eq!((previews.indexed, previews.errors), (4, 3));
     let page = library.query(AssetQuery::default(), None, 64).unwrap();
     assert_eq!(page.assets.len(), clips.len());
     let mut ready = Vec::new();
@@ -160,9 +276,10 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
         );
         assert_eq!(chunk.is_ok(), ordinary);
         let png = library.cached_thumbnail(key(item), THUMBNAIL_POLICY);
-        if name == "damaged.mov" {
+        let hdr = matches!(name, "pq.mov" | "hlg.mov");
+        if name == "damaged.mov" || hdr {
             assert_eq!(item.preview_state, "unavailable");
-            assert!(item.preview_error.is_some());
+            assert_eq!(item.preview_error.as_deref().unwrap().contains("HDR"), hdr);
             assert!(png.is_err());
         } else {
             assert_eq!(item.preview_state, "ready", "{:?}", item.preview_error);
@@ -170,7 +287,11 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
             let image = image::load_from_memory(&png).unwrap();
             assert_eq!(
                 (image.width(), image.height()),
-                if portrait { (192, 256) } else { (64, 48) }
+                match name {
+                    "portrait.MP4" => (192, 256),
+                    "main10.mov" => (128, 96),
+                    _ => (64, 48),
+                }
             );
             ready.push((key(item), png));
         }
@@ -193,7 +314,7 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
     let warm = library.generate_thumbnails(job.root_id.clone()).unwrap();
     settle(&library);
     let reused = library.job_details(warm.id).unwrap().job;
-    assert_eq!((reused.indexed, reused.skipped, reused.errors), (0, 3, 1));
+    assert_eq!((reused.indexed, reused.skipped, reused.errors), (0, 4, 3));
     for (name, bytes) in clips {
         assert_eq!(fs::read(source.path().join(name)).unwrap(), bytes);
     }

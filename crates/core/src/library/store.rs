@@ -508,8 +508,17 @@ pub fn discover_batch(
         let source=if item.modified.is_some(){"filesystem_modified"}else if item.born.is_some(){"filesystem_birth"}else{"undated"};
         let mut previous:Option<(String,String,String,Vec<u8>)>=tx.query_row("SELECT relative_path,revision,presence,relative_native FROM assets WHERE root_id=? AND relative_native=?",params![root_id,relative],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional()?;
         if previous.as_ref().is_some_and(|(_,revision,presence,_)|revision==&item.revision && presence=="present") {
-            tx.execute("UPDATE assets SET seen_scan=? WHERE root_id=? AND relative_native=?",params![job_id,root_id,relative])?;
-            let id=tx.query_row("SELECT id FROM assets WHERE root_id=? AND relative_native=?",params![root_id,relative],|r|r.get(0))?;
+            // A newly recognized format can become media without the file changing.
+            let (id, was_media): (String, bool) = tx.query_row(
+                "SELECT id,is_media FROM assets WHERE root_id=? AND relative_native=?",
+                params![root_id, relative], |r| Ok((r.get(0)?, r.get(1)?))
+            )?;
+            if was_media == item.media {
+                tx.execute("UPDATE assets SET seen_scan=? WHERE id=?", params![job_id, id])?;
+            } else {
+                changed = true;
+                tx.execute("UPDATE assets SET seen_scan=?,is_media=? WHERE id=?", params![job_id, item.media, id])?;
+            }
             ids.push((id,item.revision));continue;
         }
         changed=true;
@@ -654,6 +663,7 @@ pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) 
                    WHEN 'video-v1' THEN ?3 AND json_extract(raw_metadata,'$[0].VideoCodec')='Unknown'
                      AND json_extract(raw_metadata,'$[0].FileType') IN ('MP4','MOV')
                    WHEN 'ffmpeg-hevc-fixture-v1' THEN NOT ?3
+                   WHEN 'ffmpeg-ebml-fixture-v1' THEN NOT ?3
                  END
                END
              END,0) FROM assets WHERE id=?1 AND revision=?2",
@@ -1879,6 +1889,47 @@ mod preview_policy_tests {
     }
 
     #[test]
+    fn rescanning_an_unchanged_file_refreshes_media_eligibility_without_replacing_its_id() {
+        let owned = tempfile::tempdir().unwrap();
+        let catalog = fixture_catalog(&owned);
+        let discover = |media| {
+            let item = Discovery {
+                relative: "clip.webm".into(),
+                revision: "unchanged".into(),
+                native_file: "video".into(),
+                links: 1,
+                bytes: 123,
+                modified: None,
+                born: None,
+                detected: None,
+                media,
+                placeholder: false,
+            };
+            discover_batch(&catalog, "root".into(), "scan".into(), vec![item]).unwrap()
+        };
+        let visible = || {
+            catalog
+                .call(|db| {
+                    Ok(db.query_row(
+                        "SELECT is_media FROM assets WHERE name='clip.webm'",
+                        [],
+                        |r| r.get::<_, bool>(0),
+                    )?)
+                })
+                .unwrap()
+        };
+        let original = discover(false);
+        assert!(!visible());
+        let before = revision(&catalog).unwrap();
+        assert_eq!(discover(true), original);
+        assert!(visible());
+        let updated = revision(&catalog).unwrap();
+        assert_ne!(updated, before);
+        assert_eq!(discover(true), original);
+        assert_eq!(revision(&catalog).unwrap(), updated);
+    }
+
+    #[test]
     fn cache_keeps_entries_until_full_then_evicts_only_the_oldest_needed() {
         let owned = tempfile::tempdir().unwrap();
         let catalog = fixture_catalog(&owned);
@@ -1948,6 +1999,10 @@ mod preview_policy_tests {
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"ffmpeg-hevc-fixture-v1","FileType":"MP4","VideoCodec":"HEVC"}]"#,
+                !cfg!(feature = "ffmpeg-probe"),
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"ffmpeg-ebml-fixture-v1","FileType":"WebM","VideoCodec":"AV1"}]"#,
                 !cfg!(feature = "ffmpeg-probe"),
             ),
             ("not JSON", false),

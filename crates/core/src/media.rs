@@ -79,6 +79,8 @@ impl PreviewFormat {
             "crw" => Self::Crw,
             "pef" => Self::Pef,
             "mp4" | "m4v" | "mov" | "avi" | "3gp" | "3g2" => Self::Video,
+            #[cfg(feature = "ffmpeg-probe")]
+            "mkv" | "webm" => Self::Video,
             _ => Self::Auto,
         }
     }

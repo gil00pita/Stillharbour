@@ -1786,3 +1786,28 @@ links, Prettier and Git whitespace checks passed. Only disposable generated
 media was used. Shipping still requires reviewed minimal SDKs, licensing
 review, macOS and packaged Windows evidence and full CI. Playback fallback,
 10-bit and HDR rendering remain open.
+
+## 2026-12-20 — Extend the gallery experiment to MKV, WebM and Main 10
+
+Continued [video compatibility](decisions/ADR-0103-video-compatibility.md)
+in the Windows fixture build. Updated the scanner, catalog, cache policy,
+Rust file worker and C adapter. Added a bounded EBML header reader, six
+generated clips and worker and catalog tests. Updated the fixture guide,
+spec, acceptance checks, development instructions, format guide and ADR.
+Explicit filters now exercise H.264 and HEVC in MKV and VP8, VP9 and AV1
+in WebM. Rescans refresh media eligibility while retaining asset identity.
+The default video preset and playback authorization remain unchanged.
+
+The HEVC Main 10 test produced an 8-bit thumbnail from BT.709 SDR.
+Verified the decoded transfer tags on the generated PQ and HLG clips.
+Both kept metadata, reported an HDR error and left no cached thumbnail.
+The catalog tests checked swapped suffixes, malformed inputs, reopened
+previews and unchanged source bytes using only disposable fixtures.
+
+Passed 25 default core tests, 26 probe core tests, five Windows library
+tests, eight tests through the pinned SDK runner and 17 release and
+dependency checks. Rustfmt, default and probe Clippy, bindings drift,
+release preflight, all 16 fixture hashes, documentation links, Prettier
+and Git whitespace checks passed. HDR tone mapping, playback fallback,
+minimal reviewed platform builds, licensing review, packaged Windows and
+macOS checks and full CI remain open.

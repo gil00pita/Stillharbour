@@ -645,6 +645,7 @@ fn indexing_time(processed: u32, total: u32, elapsed: Duration) -> String {
 #[cfg(any(unix, windows))]
 fn is_media_extension(extension: &str) -> bool {
     super::model::DEFAULT_PHOTO_EXTENSIONS.contains(&extension)
+        || (cfg!(feature = "ffmpeg-probe") && extension == "webm")
         || matches!(
             extension,
             "mp4" | "mov" | "m4v" | "avi" | "mts" | "m2ts" | "mkv"

@@ -167,7 +167,10 @@ on generated inputs only. The [catalog test](../crates/core/tests/ffmpeg_probe/c
 stages the worker and its five runtime DLLs together in a private temporary
 directory so the supervisor can clear the environment as usual. It scans
 a separate disposable folder, reopens the catalog, checks thumbnail reuse
-and simulates an external replacement. Keep the experimental libraries and
+and simulates an external replacement. The MKV and WebM cases use an explicit
+filter and deliberately swap two filename suffixes. The HEVC scan includes
+[Main 10 samples](../crates/core/tests/fixtures/README.md#hevc-main-10)
+with SDR, PQ and HLG frame tags. Keep the experimental libraries and
 `ffmpeg-probe` feature out of desktop builds. No SDK is needed for
 default builds or the regular fixture suite.
 

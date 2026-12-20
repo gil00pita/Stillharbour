@@ -282,8 +282,15 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   and stale revision rejection after replacement. Verify exact quarter turns,
   all five preview sizes, refusal of mirrored and skewed transforms, the
   shared read limit and denied playback for experimental metadata. Confirm
-  ordinary H.264 still follows its existing route. The production graph must
-  reject the probe feature.
+  ordinary H.264 still follows its existing route.
+  Use an explicit MKV and WebM filter. Check H.264 and HEVC in MKV and VP8,
+  VP9 and AV1 in WebM, including mixed case and swapped suffixes. Confirm
+  the catalog follows the actual document type, keeps the saved filter and
+  can recognize a previously skipped file on rescan without changing its ID.
+  Reject duplicate, oversized and unknown document headers and H.264
+  mislabeled as WebM inside the file. Check 10-bit BT.709 HEVC color bars.
+  PQ and HLG clips must retain metadata and report an HDR preview error
+  without caching a frame. The production graph must reject the probe feature.
   Exercise invalid sample offsets, truncated headers,
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck

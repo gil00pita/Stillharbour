@@ -26,7 +26,8 @@ Stored filters and existing motion companion classifications stay intact.
 The viewer checks the current mobile container header before serving bytes.
 
 The [standalone tests](../../crates/core/tests/ffmpeg_probe.rs) exercise
-HEVC MOV, VP9 WebM and H.264 MKV through two fixture-only worker commands.
+HEVC MOV, H.264 and HEVC in MKV and VP8, VP9 and AV1 in WebM through two
+fixture-only worker commands.
 Both receive a read-only regular file as standard input. Rust meters seeks
 and reads. The [C adapter](../../crates/core/native/ffmpeg_probe.c)
 chooses only the MOV or Matroska demuxer, refuses secondary opens, sets an
@@ -43,12 +44,27 @@ budget. Both readers must agree on the track ID and dimensions. Posters
 also require matching orientation, first sample position and byte count
 inside the media payload. Exact quarter turns are applied once, even when
 the decoder repeats the track's [display matrix](https://ffmpeg.org/doxygen/trunk/display_8h_source.html)
-on the frame. Unsupported transforms
-and damaged frames leave metadata available. The experiment renders 8-bit
-4:2:0 SDR at the five existing preview sizes with approximate color.
+on the frame. Unsupported transforms and damaged frames leave metadata
+available.
 
-The fixture catalog uses `ffmpeg-hevc-fixture-v1` metadata, which cannot
-authorize playback. On Windows, the experimental build rechecks older
+The MKV and WebM cases use an explicit scan filter. The
+[header reader](../../crates/core/src/media/video/ffmpeg/ebml.rs) bounds
+the EBML header to 64 KiB and requires one [DocType](https://www.rfc-editor.org/rfc/rfc8794.html#section-11.2.6)
+of `matroska` or `webm`. It skips unrelated element values by length. The
+shared Matroska demuxer admits VP8, VP9 and AV1 in the WebM path. A file
+with a swapped suffix keeps its detected type. On rescan, the catalog
+updates media eligibility even if the source revision is unchanged, keeping
+the asset ID. The six default video extensions stay unchanged.
+
+The experiment renders 8-bit 4:2:0 SDR at the five existing sizes with
+approximate color. For 10-bit 4:2:0, the decoded frame must declare BT.709
+transfer, primaries and matrix with no conflicting stream tags. The scaler
+uses BT.709 coefficients for the 8-bit RGBA output. Check stream and frame
+signals separately because a transfer tag can appear only on decoded
+frames. PQ and HLG return a typed HDR preview error and retain metadata.
+
+The fixture catalog uses `ffmpeg-hevc-fixture-v1` and `ffmpeg-ebml-fixture-v1`
+metadata. Neither authorizes playback. On Windows, the experimental build rechecks older
 unknown MOV and MP4 observations on rescan. The ordinary build rechecks
 experimental observations. The experimental cache uses its own processing
 policy, can reuse previous ready previews and retries older failures.
@@ -67,12 +83,14 @@ See the [fixture procedure](../DEVELOPMENT.md#ffmpeg-fixture-probe).
    mixed-case names, saved filters, malformed inputs, external references,
    misleading extensions, very large payloads and offline roots. Verify
    catalog reuse and version metadata before enabling another scan preset.
-2. **Posters.** The Windows fixture tests reach the gallery cache for HEVC.
+2. **Posters.** The Windows fixture tests reach the gallery cache for MOV,
+   MP4, MKV and WebM.
    Before desktop integration, review a minimal pinned build for each target,
    disable network and unused protocols at build time, record source, flags,
    checksums and notices, and review licensing and security maintenance.
-   Extend coverage to cancellation, timeout, memory exhaustion, 10-bit and
-   HDR handling, retained older previews and device-generated layouts.
+   Extend coverage to cancellation, timeout, memory exhaustion, additional
+   10-bit color spaces, HDR tone mapping, retained older previews and
+   device-generated layouts.
    Bound any later search for a nonblack frame. Require
    packaged Windows and macOS evidence for each advertised combination.
 3. **Playback.** Try the original first. Distinguish unavailable sources from

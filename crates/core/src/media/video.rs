@@ -138,6 +138,10 @@ pub(super) fn metadata() -> Result<Value> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
     let mut source = Source::new(inherited()?)?;
+    #[cfg(feature = "ffmpeg-probe")]
+    if let Some(container) = ffmpeg::ebml::identify(&mut source)? {
+        return ffmpeg::metadata(&mut source, Some(container));
+    }
     let track = source.track(false)?;
     let mut raw = json!({
         "StillharbourMetadataPolicy":"video-v1","FileType":track.container,
@@ -167,26 +171,30 @@ pub(super) fn metadata() -> Result<Value> {
 pub(super) fn file_poster(edge: u32) -> Result<MediaReport> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
-    let (source, track) = poster_track(inherited()?, edge)?;
+    let mut source = poster_source(inherited()?, edge)?;
     // Only the supervised file worker can enter the native fallback.
     #[cfg(feature = "ffmpeg-probe")]
+    if let Some(container) = ffmpeg::ebml::identify(&mut source)? {
+        return ffmpeg::poster(source, edge, ffmpeg::Target::Ebml(container));
+    }
+    let track = source.track(true)?;
+    #[cfg(feature = "ffmpeg-probe")]
     if track.probe_track_id.is_some() {
-        return ffmpeg::poster(source, edge, Some(&track));
+        return ffmpeg::poster(source, edge, ffmpeg::Target::Hevc(&track));
     }
     builtin_poster(source, track, edge)
 }
 pub(super) fn poster(input: impl Read + Seek, edge: u32) -> Result<MediaReport> {
-    let (source, track) = poster_track(input, edge)?;
+    let mut source = poster_source(input, edge)?;
+    let track = source.track(true)?;
     builtin_poster(source, track, edge)
 }
 
-fn poster_track<R: Read + Seek>(input: R, edge: u32) -> Result<(Source<R>, Track)> {
+fn poster_source<R: Read + Seek>(input: R, edge: u32) -> Result<Source<R>> {
     if !crate::rendition::supported_edge(edge) {
         return Err(limit());
     }
-    let mut source = Source::new(input)?;
-    let track = source.track(true)?;
-    Ok((source, track))
+    Source::new(input)
 }
 
 fn builtin_poster(

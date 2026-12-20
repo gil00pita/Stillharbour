@@ -15,7 +15,7 @@ typedef struct {
 } Input;
 
 typedef struct {
-    int width, height, codec, thumb_width, thumb_height, orientation;
+    int width, height, codec, thumb_width, thumb_height, orientation, bit_depth;
     double duration, fps;
 } Info;
 
@@ -73,12 +73,35 @@ static int deny_open(AVFormatContext *ctx, AVIOContext **pb, const char *url,
     return AVERROR(EACCES);
 }
 
+static int hdr_transfer(enum AVColorTransferCharacteristic transfer) {
+    return transfer == AVCOL_TRC_SMPTE2084 || transfer == AVCOL_TRC_ARIB_STD_B67;
+}
+
+static int hdr_frame(const AVFrame *frame) {
+    return hdr_transfer(frame->color_trc) ||
+        av_frame_get_side_data(frame, AV_FRAME_DATA_DOVI_RPU_BUFFER) ||
+        av_frame_get_side_data(frame, AV_FRAME_DATA_DOVI_METADATA) ||
+        av_frame_get_side_data(frame, AV_FRAME_DATA_DYNAMIC_HDR_PLUS) ||
+        av_frame_get_side_data(frame, AV_FRAME_DATA_DYNAMIC_HDR_VIVID);
+}
+
+// A 10-bit pixel layout alone establishes neither SDR nor its color space.
+static int bt709_sdr(const AVFrame *frame, const AVCodecParameters *p) {
+    return frame->color_trc == AVCOL_TRC_BT709 && frame->colorspace == AVCOL_SPC_BT709 &&
+        frame->color_primaries == AVCOL_PRI_BT709 &&
+        (p->color_trc == AVCOL_TRC_UNSPECIFIED || p->color_trc == AVCOL_TRC_BT709) &&
+        (p->color_space == AVCOL_SPC_UNSPECIFIED || p->color_space == AVCOL_SPC_BT709) &&
+        (p->color_primaries == AVCOL_PRI_UNSPECIFIED || p->color_primaries == AVCOL_PRI_BT709);
+}
+
 static int poster(AVFormatContext *format, AVStream *stream, Info *info,
                   const Expected *expected, int edge, uint8_t *rgba) {
-    int ok = 0;
+    int ok = -1;
     AVCodecParameters *params = stream->codecpar;
+    if (hdr_transfer(params->color_trc) || av_packet_side_data_get(params->coded_side_data,
+        params->nb_coded_side_data, AV_PKT_DATA_DOVI_CONF)) return -2;
     const AVCodec *codec = avcodec_find_decoder(params->codec_id);
-    if (!codec || !info->orientation || edge < 1 || edge > 2048) return 0;
+    if (!codec || !info->orientation || edge < 1 || edge > 2048) return -1;
     AVCodecContext *decoder = avcodec_alloc_context3(codec);
     AVFrame *frame = av_frame_alloc();
     AVPacket *packet = av_packet_alloc();
@@ -105,9 +128,15 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info,
     if (result == AVERROR(EAGAIN) && avcodec_send_packet(decoder, NULL) >= 0)
         result = avcodec_receive_frame(decoder, frame);
     if (result < 0 || frame->decode_error_flags || frame->flags & AV_FRAME_FLAG_CORRUPT ||
-        frame->width != info->width || frame->height != info->height ||
-        frame->format != AV_PIX_FMT_YUV420P || frame->color_trc == AVCOL_TRC_SMPTE2084 ||
-        frame->color_trc == AVCOL_TRC_ARIB_STD_B67) goto done;
+        frame->width != info->width || frame->height != info->height) goto done;
+    if (hdr_frame(frame)) {
+        ok = -2;
+        goto done;
+    }
+    if (frame->format == AV_PIX_FMT_YUV420P) info->bit_depth = 8;
+    else if (frame->format == AV_PIX_FMT_YUV420P10LE && bt709_sdr(frame, params))
+        info->bit_depth = 10;
+    else goto done;
     // A decoder can propagate the stream matrix to its frames. Apply it
     // exactly once, in Rust, and refuse conflicting per-frame transforms.
     const AVFrameSideData *matrix = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
@@ -115,13 +144,20 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info,
     int longest = FFMAX(edge, FFMAX(frame->width, frame->height));
     info->thumb_width = FFMAX(1, frame->width * edge / longest);
     info->thumb_height = FFMAX(1, frame->height * edge / longest);
-    scale = sws_getContext(frame->width, frame->height, AV_PIX_FMT_YUV420P,
+    scale = sws_getContext(frame->width, frame->height, (enum AVPixelFormat)frame->format,
                            info->thumb_width, info->thumb_height, AV_PIX_FMT_RGBA,
                            SWS_BILINEAR, NULL, NULL, NULL);
+    if (!scale) goto done;
+    if (info->bit_depth == 10) {
+        const int *coefficients = sws_getCoefficients(SWS_CS_ITU709);
+        if (!coefficients || sws_setColorspaceDetails(scale, coefficients,
+            frame->color_range == AVCOL_RANGE_JPEG, coefficients, 1, 0, 1 << 16, 1 << 16) < 0)
+            goto done;
+    }
     uint8_t *planes[4] = {rgba, NULL, NULL, NULL};
     int strides[4] = {edge * 4, 0, 0, 0};
-    ok = scale && sws_scale(scale, (const uint8_t *const *)frame->data,
-                            frame->linesize, 0, frame->height, planes, strides) == info->thumb_height;
+    if (sws_scale(scale, (const uint8_t *const *)frame->data, frame->linesize,
+                  0, frame->height, planes, strides) == info->thumb_height) ok = 1;
 done:
     sws_freeContext(scale);
     av_packet_free(&packet);
@@ -130,12 +166,15 @@ done:
     return ok;
 }
 
-int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int ebml,
+enum Container { ISO = 0, MATROSKA = 1, WEBM = 2 };
+
+int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int container,
                      const Expected *expected, Info *info, int edge, uint8_t *rgba) {
+    if (container < ISO || container > WEBM || (expected && container != ISO)) return 0;
     av_log_set_level(AV_LOG_QUIET);
     av_max_alloc(64 * 1024 * 1024);
     Input input = {read_at, source, size, 0};
-    const AVInputFormat *demuxer = av_find_input_format(ebml ? "matroska" : "mov");
+    const AVInputFormat *demuxer = av_find_input_format(container == ISO ? "mov" : "matroska");
     if (!demuxer) return 0;
     uint8_t *buf = av_malloc(32768);
     if (!buf) return 0;
@@ -166,10 +205,20 @@ int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int ebml,
         }
         if (p->width < 1 || p->height < 1 || p->width > 8192 || p->height > 8192 ||
             p->width * p->height > 16777216 || p->extradata_size > 65536) goto done;
+        if (container == WEBM && p->codec_id != AV_CODEC_ID_VP8 &&
+            p->codec_id != AV_CODEC_ID_VP9 && p->codec_id != AV_CODEC_ID_AV1) goto done;
         switch (p->codec_id) {
             case AV_CODEC_ID_H264: info->codec = 1; break;
             case AV_CODEC_ID_HEVC: info->codec = 2; break;
             case AV_CODEC_ID_VP9: info->codec = 3; break;
+            case AV_CODEC_ID_VP8:
+                if (container == ISO) goto done;
+                info->codec = 4;
+                break;
+            case AV_CODEC_ID_AV1:
+                if (container == ISO) goto done;
+                info->codec = 5;
+                break;
             default: goto done;
         }
         info->width = p->width;
@@ -182,7 +231,7 @@ int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int ebml,
         if (stream->duration > 0) info->duration = stream->duration * av_q2d(stream->time_base);
         else if (format->duration > 0) info->duration = (double)format->duration / AV_TIME_BASE;
         if (stream->avg_frame_rate.den > 0) info->fps = av_q2d(stream->avg_frame_rate);
-        ok = (!rgba || poster(format, stream, info, expected, edge, rgba)) ? 1 : -1;
+        ok = rgba ? poster(format, stream, info, expected, edge, rgba) : 1;
         break;
     }
 done:

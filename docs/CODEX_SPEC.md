@@ -105,8 +105,11 @@ extension case. Keep stored filters and same-stem video companion handling
 for metadata export unchanged. Keep the [FFmpeg probe](decisions/ADR-0103-video-compatibility.md)
 out of the default app and playback authorization. In the Windows fixture
 build, test HEVC MOV and MP4 through the supervised metadata and thumbnail
-jobs. Share the existing read limits, honor quarter turns and isolate the
-experimental cache policy. A failed poster must preserve readable metadata.
+jobs. Exercise MKV and WebM through an explicit filter and identify their
+container from the EBML header. Share the existing read limits, honor
+quarter turns and isolate the experimental cache policy. Permit 10-bit
+4:2:0 BT.709 SDR previews in the experiment. An unsupported HDR preview
+must explain the limitation and preserve readable metadata.
 
 For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
