@@ -71,6 +71,13 @@ export function FilterSidebar({
         '& .availability-note': { marginTop: '10px' },
       }}
       aria-labelledby={`${id}-title`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!busy) onClose();
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onClose();

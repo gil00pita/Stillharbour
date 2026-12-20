@@ -35,10 +35,16 @@ export async function reviewCatalogMetadata(directory) {
   await $('button=Add to album').click();
   await $('.catalog-organizer').waitForDisplayed();
   await browser.waitUntil(async () => $('button=Create collection').isEnabled());
-  const theme = await browser.execute(() => {
+  const theme = await browser.execute(async () => {
     const button = document.querySelector('.catalog-organizer .chakra-button');
     const input = document.querySelector('.catalog-organizer .chakra-input');
     const select = document.querySelector('.catalog-organizer .chakra-native-select');
+    const arrow = new Image();
+    const arrowLoaded = new Promise((resolve) => {
+      arrow.onload = () => resolve(arrow.naturalWidth > 0);
+      arrow.onerror = () => resolve(false);
+    });
+    arrow.src = '/icons/lucide-chevron-down.svg';
     return {
       dark: document.documentElement.classList.contains('dark'),
       canvas: getComputedStyle(document.documentElement)
@@ -52,7 +58,9 @@ export async function reviewCatalogMetadata(directory) {
           }
         : null,
       selectHasArrow: Boolean(
-        select && getComputedStyle(select).backgroundImage.includes('data:image/svg+xml'),
+        select &&
+        getComputedStyle(select).backgroundImage.includes('/icons/lucide-chevron-down.svg') &&
+        (await arrowLoaded),
       ),
     };
   });

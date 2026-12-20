@@ -238,6 +238,16 @@ it('discards draft and reset on cancel and applies reset only on confirmation', 
   expect(trigger).toHaveAccessibleName('Filter');
   expect(screen.getByText('3 files · 9.6 GB')).toBeVisible();
 });
+it('closes the filter on Escape from a child and restores trigger focus', async () => {
+  setup();
+  const trigger = await screen.findByRole('button', { name: 'Filter' });
+  fireEvent.click(trigger);
+  const close = screen.getByRole('button', { name: 'Close filters' });
+  close.focus();
+  fireEvent.keyDown(close, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
 it('discloses partial paging, loads more observations, and preserves failures as unknown cameras', async () => {
   vi.mocked(libraryData).mockImplementation(async (request) => {
     if (request.kind === 'detail') throw new Error('Root offline');

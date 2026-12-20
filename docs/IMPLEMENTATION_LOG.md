@@ -4,6 +4,19 @@ Records after the current-documentation cleanup belong here. The complete earlie
 history, including failed checks and incomplete gates, is preserved in the
 [2026-11-09 archive](changelog/2026-11-09/docs/IMPLEMENTATION_LOG.md).
 
+## 2026-12-19 — Fix Windows desktop test failures
+
+The Windows Foundation job failed in two metadata tests because the select-arrow
+assertion still expected a data URI after the switch to a bundled Lucide SVG.
+Updated the shared desktop helper to check the SVG URL and load. The Storage
+filter also depended solely on native dialog cancellation; aligned its Escape
+handler with InspectionDialog and added coverage for focus return, busy state,
+nested controls and event propagation. No preservation gates changed.
+
+Focused frontend tests passed (26 cases), as did TypeScript and ESLint. Windows
+native desktop tests cannot run on this Linux host; the Windows and macOS CI
+gates remain required for the new head.
+
 ## 2026-12-19 — Resolve GitHub Actions npm audit failure
 
 **Request:** fix the GitHub workspace errors.
@@ -872,3 +885,15 @@ build and release preflight passed. Vite warned about large chunks.
 Clippy passed for both the default and desktop-test app configurations.
 Prettier and whitespace checks passed. No personal library was used.
 The full foundation suite and macOS checks remain for CI before merge.
+
+## 2026-12-20 — Resolve main conflicts for PR #35
+
+Merged main at `a266cbc` into `naughty-tiger`. Compared the squashed
+baseline with `b30d893` to resolve 13 conflicts while retaining the branch's
+UI, tests and documentation. Kept main's FilterSidebar Escape handling,
+StorageExplorer focus test, metadata select-arrow check and development notes.
+
+All 122 focused frontend tests passed. The TypeScript and Vite build,
+focused ESLint, desktop helper syntax, Prettier and Git whitespace checks
+passed. Vite warned about large chunks. No native suites were rerun locally.
+Windows and macOS CI remain required before merging the PR.
