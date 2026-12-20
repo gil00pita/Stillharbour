@@ -9,11 +9,15 @@ use stillharbour_core::{
     catalog::Catalog,
     domain::ErrorCode,
     filesystem,
-    library::{Library, LibraryOptions, WorkerPaths, model::*},
+    library::{Library, LibraryOptions, THUMBNAIL_POLICY, WorkerPaths, model::*},
 };
 
 fn wait(library: &Arc<Library>, job: &str) {
-    let deadline = Instant::now() + Duration::from_secs(30);
+    wait_for_scan(library, job, Duration::from_secs(30));
+}
+
+fn wait_for_scan(library: &Arc<Library>, job: &str, timeout: Duration) {
+    let deadline = Instant::now() + timeout;
     loop {
         let status = library.status().unwrap();
         if let Some(item) = status.jobs.iter().find(|j| j.id == job)
@@ -73,6 +77,215 @@ fn settle(library: &Arc<Library>) {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+#[cfg(feature = "fixture-probes")]
+#[test]
+#[ignore = "manual timing of a first scan, with preview work held"]
+fn generated_indexing_without_previews() {
+    const COUNT: u32 = 8;
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let mut jpeg = Vec::new();
+    let photo = image::RgbImage::from_fn(4000, 3000, |x, y| {
+        image::Rgb([x as u8, y as u8, (x ^ y) as u8])
+    });
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&photo)
+        .unwrap();
+    drop(photo);
+    let path = |i| source.path().join(format!("generated-{i}.jpg"));
+    for i in 0..COUNT {
+        fs::write(path(i), &jpeg).unwrap();
+    }
+    let (_catalog, library) = open(data.path());
+    library.hold_initial_previews_for_probe(true);
+    let root = filesystem::open_directory_readonly(source.path()).unwrap();
+    let identity = filesystem::identity(&root).unwrap();
+    drop(root);
+    let start = Instant::now();
+    let job = library
+        .register(
+            source.path().to_owned(),
+            Some(identity),
+            "Generated indexing probe".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+    wait_for_scan(&library, &job.id, Duration::from_secs(120));
+    let elapsed = start.elapsed();
+    let scan = library.job_details(job.id.clone()).unwrap().job;
+    assert_eq!((scan.indexed, scan.errors), (COUNT, 0));
+    let page = library.query(AssetQuery::default(), None, 240).unwrap();
+    assert_eq!(page.assets.len(), COUNT as usize);
+    assert!(page.assets.iter().all(|asset| {
+        asset.metadata_state == "ready"
+            && asset.preview_state == "pending"
+            && asset.width == Some(4000)
+            && asset.height == Some(3000)
+    }));
+    assert_eq!(
+        fs::read_dir(data.path().join("thumbnails"))
+            .unwrap()
+            .count(),
+        0
+    );
+    let preview_start = Instant::now();
+    library.hold_initial_previews_for_probe(false);
+    settle(&library);
+    let preview_elapsed = preview_start.elapsed();
+    let previews = library
+        .job_details(format!("thumbnail:initial:{}", job.root_id))
+        .unwrap()
+        .job;
+    assert_eq!((previews.indexed, previews.errors), (COUNT, 0));
+    let warm_start = Instant::now();
+    let warm = library.generate_thumbnails(job.root_id).unwrap();
+    settle(&library);
+    let warm_elapsed = warm_start.elapsed();
+    let reused = library.job_details(warm.id).unwrap().job;
+    assert_eq!(
+        (reused.indexed, reused.skipped, reused.errors),
+        (0, COUNT, 0)
+    );
+    for i in 0..COUNT {
+        assert!(fs::read(path(i)).unwrap() == jpeg);
+    }
+    eprintln!(
+        "First scan: {COUNT} 12 MP JPEGs ({} bytes each), {elapsed:.3?} total, {:.3?} per file",
+        jpeg.len(),
+        elapsed / COUNT
+    );
+    eprintln!("256 px previews: {preview_elapsed:.3?} cold, {warm_elapsed:.3?} cached");
+}
+
+#[test]
+fn first_pass_publishes_gallery_thumbnails_and_larger_requests_reuse_them() {
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let path = source.path().join("generated.jpg");
+    image::RgbImage::from_pixel(800, 600, image::Rgb([70, 160, 100]))
+        .save(&path)
+        .unwrap();
+    let before = fs::read(&path).unwrap();
+    let (_catalog, library) = open(data.path());
+    let job = library
+        .register(
+            source.path().to_owned(),
+            None,
+            "Generated".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+    wait(&library, &job.id);
+    settle(&library);
+    let asset = library
+        .query(AssetQuery::default(), None, 64)
+        .unwrap()
+        .assets
+        .remove(0);
+    let key = ThumbnailKey {
+        asset_id: asset.id,
+        revision: asset.revision,
+        edge: 256,
+    };
+    let bytes = library
+        .cached_thumbnail(key.clone(), THUMBNAIL_POLICY)
+        .unwrap();
+    let image = image::load_from_memory(&bytes).unwrap();
+    assert_eq!((image.width(), image.height()), (256, 192));
+    let large = ThumbnailKey {
+        edge: 1024,
+        ..key.clone()
+    };
+    let lookup = library
+        .cached_thumbnails(vec![large; 64], "1".into())
+        .unwrap();
+    assert!(
+        lookup
+            .iter()
+            .all(|r| r.state == "pending" && r.fallback_edge == Some(256))
+    );
+    let warm = library.generate_thumbnails(job.root_id).unwrap();
+    settle(&library);
+    let reused = library.job_details(warm.id).unwrap().job;
+    assert_eq!((reused.indexed, reused.skipped, reused.errors), (0, 1, 0));
+    assert_eq!(
+        fs::read_dir(data.path().join("thumbnails"))
+            .unwrap()
+            .count(),
+        1
+    );
+    assert_eq!(fs::read(path).unwrap(), before);
+}
+
+#[test]
+fn maintenance_retains_a_locked_library_then_clears_previews_and_forgets_only_the_catalog_root() {
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let photo = source.path().join("one.png");
+    image::RgbImage::from_pixel(64, 32, image::Rgb([30, 80, 120]))
+        .save(&photo)
+        .unwrap();
+    let original = fs::read(&photo).unwrap();
+    let sidecar = source.path().join("one.xmp");
+    fs::write(&sidecar, b"generated sidecar").unwrap();
+    let (_catalog, library) = open(data.path());
+    let root = filesystem::open_directory_readonly(source.path()).unwrap();
+    let job = library
+        .register(
+            source.path().to_owned(),
+            Some(filesystem::identity(&root).unwrap()),
+            "Generated cleanup".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+    wait(&library, &job.id);
+    settle(&library);
+    let target = MaintenanceTarget::Library {
+        root_id: job.root_id.clone(),
+    };
+    let review = library.prepare_maintenance(target.clone()).unwrap();
+    assert_eq!(review.cached_previews, 1);
+    let cache = data.path().join("thumbnails");
+    let preview = fs::read_dir(&cache)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "png"))
+        .unwrap();
+    let neighbor = cache.join(format!("{}.png", "f".repeat(64)));
+    fs::write(&neighbor, &original).unwrap();
+    let lock = fs::File::open(&preview).unwrap();
+    assert!(library.apply_maintenance(review.id.clone()).is_err());
+    assert!(preview.exists());
+    assert!(library.root_exists(job.root_id.clone()).unwrap());
+    drop(lock);
+    assert_eq!(
+        library.apply_maintenance(review.id).unwrap_err().code,
+        ErrorCode::InvalidInput
+    );
+
+    let clear = library
+        .prepare_maintenance(MaintenanceTarget::PreviewCache)
+        .unwrap();
+    assert_eq!(clear.cached_previews, 1);
+    assert_eq!(
+        library.apply_maintenance(clear.id).unwrap().cleared_entries,
+        1
+    );
+    assert!(!preview.exists());
+    assert!(library.root_exists(job.root_id.clone()).unwrap());
+    let removal = library.prepare_maintenance(target).unwrap();
+    assert_eq!(removal.cached_previews, 0);
+    let done = library.apply_maintenance(removal.id).unwrap();
+    assert_eq!(done.removed_root_id.as_ref(), Some(&job.root_id));
+    assert!(!library.root_exists(job.root_id).unwrap());
+    assert_eq!(fs::read(&neighbor).unwrap(), original);
+    assert_eq!(fs::read(&photo).unwrap(), original);
+    assert_eq!(fs::read(&sidecar).unwrap(), b"generated sidecar");
 }
 
 #[test]
@@ -508,6 +721,42 @@ fn local_ntfs_scan_indexes_filters_reconciles_and_preserves_generated_sources() 
 }
 
 #[test]
+fn indexing_reads_headers_and_leaves_pixel_failures_to_the_preview_job() {
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let path = source.path().join("damaged-pixels.png");
+    image::RgbImage::from_pixel(64, 32, image::Rgb([12, 34, 56]))
+        .save(&path)
+        .unwrap();
+    let mut bytes = fs::read(&path).unwrap();
+    // Keep the container and dimensions intact, but break the zlib stream.
+    let idat = bytes.windows(4).position(|part| part == b"IDAT").unwrap();
+    bytes[idat + 4] = 0;
+    fs::write(&path, &bytes).unwrap();
+    let (_catalog, library) = open(data.path());
+    let scan = library
+        .register(
+            source.path().to_owned(),
+            None,
+            "Generated damaged pixels".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+    wait(&library, &scan.id);
+    settle(&library);
+    let result = library.job_details(scan.id).unwrap().job;
+    assert_eq!((result.indexed, result.errors), (1, 0));
+    let page = library.query(AssetQuery::default(), None, 240).unwrap();
+    let asset = &page.assets[0];
+    assert_eq!((asset.width, asset.height), (Some(64), Some(32)));
+    assert_eq!(asset.metadata_state, "ready");
+    assert_eq!(asset.preview_state, "unavailable");
+    assert!(asset.preview_error.is_some());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+}
+
+#[test]
 fn media_failures_keep_specific_reasons_in_scan_details_and_on_retry() {
     let source = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
@@ -547,6 +796,159 @@ fn media_failures_keep_specific_reasons_in_scan_details_and_on_retry() {
     check(&retry.id);
 }
 
+#[cfg(feature = "fixture-probes")]
+#[test]
+fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only() {
+    use stillharbour_core::library::VIDEO_PLAYBACK_POLICY;
+    let fixture = stillharbour_core::library_fixture::LibraryFixture::generate_media().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let (_catalog, library) = open(data.path());
+    let job = library
+        .register(
+            fixture.path().to_owned(),
+            None,
+            "Generated video".into(),
+            RootMode::Referenced,
+            ScanFilter {
+                extensions: DEFAULT_PHOTO_EXTENSIONS
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    wait(&library, &job.id);
+    settle(&library);
+    let page = library.query(AssetQuery::default(), None, 240).unwrap();
+    assert_eq!(page.total, 3);
+    for asset in page.assets {
+        assert_eq!(
+            asset.metadata_state, "ready",
+            "{} {:?}",
+            asset.name, asset.metadata_error
+        );
+        assert_eq!(
+            asset.preview_state, "ready",
+            "{} {:?}",
+            asset.name, asset.preview_error
+        );
+        assert_eq!((asset.width, asset.height), (Some(64), Some(48)));
+        let read = |range, head| {
+            library.video_chunk(
+                &asset.id,
+                &asset.revision,
+                VIDEO_PLAYBACK_POLICY,
+                range,
+                head,
+            )
+        };
+        let detail = library.detail(asset.id.clone()).unwrap();
+        let raw: serde_json::Value =
+            serde_json::from_str(detail.raw_metadata.as_ref().unwrap()).unwrap();
+        let tags = &raw[0];
+        if asset.name == "Camera.jpg" {
+            assert!(read(None, false).is_err());
+            assert_eq!(asset.camera.as_deref(), Some("Canon Test"));
+            assert_eq!(tags["ExposureTime"], 0.008);
+            assert_eq!(tags["FNumber"], 2.8);
+            assert_eq!(tags["ISO"], 400);
+            assert_eq!(tags["LensModel"], "Prime 50mm");
+            assert_eq!(tags["FocalLength"], 50.0);
+            assert!(
+                tags["ProfileDescription"]
+                    .as_str()
+                    .is_some_and(|name| !name.is_empty())
+            );
+        } else {
+            let file = fs::read(fixture.path().join(&asset.name)).unwrap();
+            let head = read(None, true).unwrap();
+            assert_eq!(head.total, file.len() as u64);
+            assert!(head.bytes.is_empty());
+            let end = read(Some("bytes=-16"), false).unwrap();
+            assert_eq!(end.bytes, file[file.len() - 16..]);
+            assert_eq!(read(Some("bytes=1-5"), false).unwrap().bytes, file[1..6]);
+            assert!(read(Some("bytes=200-1"), false).unwrap().span.is_none());
+            assert!(
+                library
+                    .video_chunk(&asset.id, &asset.revision, "wrong", None, false)
+                    .is_err()
+            );
+            assert!(
+                library
+                    .video_chunk(
+                        &asset.id,
+                        &"0".repeat(64),
+                        VIDEO_PLAYBACK_POLICY,
+                        None,
+                        false
+                    )
+                    .is_err()
+            );
+            assert_eq!(tags["Duration"], 1.0);
+            assert_eq!(tags["VideoFrameRate"], 2.0);
+            if asset.name == "Pattern.MP4" {
+                assert_eq!(end.mime, "video/mp4");
+                assert_eq!(
+                    read(Some("bytes=0-"), false).unwrap().bytes,
+                    file[..2 * 1024 * 1024]
+                );
+                assert_eq!(tags["VideoCodec"], "H.264");
+                assert_eq!(asset.date, "2020-02-29T12:34:56");
+            } else {
+                assert_eq!(end.mime, "video/x-msvideo");
+                assert_eq!(tags["VideoCodec"], "Motion JPEG");
+            }
+        }
+    }
+    assert_eq!(fixture.verify_unchanged().unwrap(), 3);
+}
+
+#[test]
+fn playback_rejects_changed_and_disconnected_video_sources_between_reads() {
+    use stillharbour_core::library::VIDEO_PLAYBACK_POLICY;
+    let fixture = tempfile::tempdir().unwrap();
+    let source = fixture.path().join("generated");
+    fs::create_dir(&source).unwrap();
+    let path = source.join("clip.MP4");
+    fs::write(&path, include_bytes!("fixtures/generated-avc.mp4")).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let (_catalog, library) = open(data.path());
+    let job = library
+        .register(
+            source.clone(),
+            None,
+            "Generated movie".into(),
+            RootMode::Referenced,
+            ScanFilter {
+                extensions: vec!["mp4".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    wait(&library, &job.id);
+    settle(&library);
+    let page = library.query(AssetQuery::default(), None, 240).unwrap();
+    let asset = &page.assets[0];
+    let read = || {
+        library.video_chunk(
+            &asset.id,
+            &asset.revision,
+            VIDEO_PLAYBACK_POLICY,
+            Some("bytes=0-1"),
+            false,
+        )
+    };
+    assert_eq!(read().unwrap().bytes.len(), 2);
+    let offline = fixture.path().join("offline");
+    fs::rename(&source, &offline).unwrap();
+    assert!(read().is_err());
+    fs::rename(&offline, &source).unwrap();
+    fs::write(&path, b"generated replacement").unwrap();
+    assert!(read().is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"generated replacement");
+}
+
 #[test]
 fn default_media_scan_keeps_uppercase_mp4_with_unsupported_content() {
     let source = tempfile::tempdir().unwrap();
@@ -573,6 +975,17 @@ fn default_media_scan_keeps_uppercase_mp4_with_unsupported_content() {
     let page = library.query(AssetQuery::default(), None, 240).unwrap();
     assert_eq!(page.total, 1);
     assert_eq!(page.assets[0].name, "clip.MP4");
+    assert!(
+        library
+            .video_chunk(
+                &page.assets[0].id,
+                &page.assets[0].revision,
+                stillharbour_core::library::VIDEO_PLAYBACK_POLICY,
+                None,
+                false
+            )
+            .is_err()
+    );
     settle(&library);
     assert_eq!(fs::read(source.path().join("clip.MP4")).unwrap(), bytes);
 }
@@ -601,6 +1014,30 @@ fn missing_and_replaced_ntfs_roots_retain_inventory_and_require_identity_match()
     wait(&library, &job.id);
     settle(&library);
     let root_id = library.status().unwrap().roots[0].id.clone();
+    let expected_path = source.canonicalize().unwrap();
+    let mut opened = false;
+    library
+        .open_library_folder(root_id.clone(), |path| {
+            assert_eq!(path, expected_path);
+            opened = true;
+            Ok(())
+        })
+        .unwrap();
+    assert!(opened);
+    let must_not_open = |_: &Path| -> stillharbour_core::domain::Result<()> {
+        panic!("Unverified library reached the folder opener")
+    };
+    assert!(
+        library
+            .open_library_folder("unknown".into(), must_not_open)
+            .is_err()
+    );
+    assert!(
+        serde_json::from_value::<LibraryRequest>(serde_json::json!({
+            "kind": "open_library_folder", "root_id": root_id, "path": expected_path,
+        }))
+        .is_err()
+    );
     let destination = tempfile::tempdir().unwrap();
     let destination_review = || {
         let ids = library
@@ -635,6 +1072,11 @@ fn missing_and_replaced_ntfs_roots_retain_inventory_and_require_identity_match()
     };
     // External fixture changes only, under this run's owned parent.
     fs::rename(&source, &offline).unwrap();
+    assert!(
+        library
+            .open_library_folder(root_id.clone(), must_not_open)
+            .is_err()
+    );
     assert_eq!(library.status().unwrap().roots[0].availability, "offline");
     assert!(destination_review().is_err());
     assert_eq!(
@@ -650,6 +1092,13 @@ fn missing_and_replaced_ntfs_roots_retain_inventory_and_require_identity_match()
             .is_err()
     );
     fs::create_dir(&source).unwrap();
+    assert_eq!(
+        library
+            .open_library_folder(root_id.clone(), must_not_open)
+            .unwrap_err()
+            .code,
+        ErrorCode::Conflict
+    );
     assert_eq!(
         library.status().unwrap().roots[0].availability,
         "needs_relink"

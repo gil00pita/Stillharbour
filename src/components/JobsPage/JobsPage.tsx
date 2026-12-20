@@ -1,13 +1,26 @@
-import { ChevronDown, CircleAlert, RotateCw, SkipForward } from 'lucide-react';
+import { ChevronDown, CircleAlert, Pause, Play, RotateCw, SkipForward, Square } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
+import { JobCard } from '@/components/JobCard';
 import { PageHeader } from '@/components/PageHeader';
-import { Box, Flex, Heading, List, Menu, Portal, Tabs, Text, chakra } from '@chakra-ui/react';
+import {
+  Badge,
+  Box,
+  Flex,
+  Heading,
+  List,
+  Menu,
+  Portal,
+  Tabs,
+  Text,
+  chakra,
+} from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { JobDetail, JobDetailKind, LibraryStatus, ScanJob } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 import { ScanJobProgress } from '@/components/ScanJobProgress';
+import { scanJobTitle } from '../../library/jobProgress';
 import { LibraryChanges } from '@/components/LibraryChanges';
 import { CopyJobProgress, CopyIoControls } from '@/components/CopyJobProgress';
 import { copyJobActive } from '../../library/copyJobs';
@@ -18,6 +31,14 @@ import { OriginalHistoryReview } from '@/components/OriginalHistoryReview';
 import { InspectionJobProgress } from '@/components/InspectionJobProgress';
 
 import { activeJobCount, activeScanJob } from '../../utils/job-activity';
+
+function currentJobOrder(state: string) {
+  if (state === 'running') return 0;
+  if (state === 'queued') return 3;
+  if (state === 'paused') return 2;
+  return 1; // Work still reaching a pause or cancellation boundary.
+}
+
 export function JobsPage({
   initialIssueJobId = null,
   status,
@@ -48,22 +69,44 @@ export function JobsPage({
   const originalJobs = status?.originalJobs ?? [];
   const inspections = status?.inspectionJobs ?? [];
   const activeCount = activeJobCount(status);
-  const entries = (jobs: ScanJob[]) =>
-    jobs.map((job) => (
-      <JobEntry
-        key={job.id}
-        job={job}
-        showIssues={job.id === view.issueJobId}
-        onCloseIssues={() => selectTab(tab)}
-        label={status?.roots.find((root) => root.id === job.rootId)?.label ?? 'Library'}
-        onRefresh={onRefresh}
-        onRetried={(id) => {
-          setRetryId(id);
-          selectTab('current');
-          currentTab.current?.focus();
-        }}
-      />
-    ));
+  const scanCard = (job: ScanJob) => (
+    <JobEntry
+      key={`scan-${job.id}`}
+      job={job}
+      showIssues={job.id === view.issueJobId}
+      onCloseIssues={() => selectTab(tab)}
+      label={status?.roots.find((root) => root.id === job.rootId)?.label ?? 'Library'}
+      onRefresh={onRefresh}
+      onRetried={(id) => {
+        setRetryId(id);
+        selectTab('current');
+        currentTab.current?.focus();
+      }}
+    />
+  );
+  // Sort a new list, keeping the backend order for ties and the same card
+  // keys through queue handoffs. Past Jobs retains its original chronology.
+  const currentCards = [
+    ...active.map((job) => ({ state: job.state, card: scanCard(job) })),
+    ...activeCopies.map((job) => ({
+      state: job.state,
+      card: <CopyJobProgress collapsible key={`copy-${job.id}`} job={job} onRefresh={onRefresh} />,
+    })),
+    ...inspections
+      .filter((job) => ['queued', 'running', 'cancel_requested'].includes(job.state))
+      .map((job) => ({
+        state: job.state,
+        card: (
+          <InspectionJobProgress key={`inspection-${job.id}`} job={job} onRefresh={onRefresh} />
+        ),
+      })),
+    ...originalJobs
+      .filter((job) => ['queued', 'running'].includes(job.state))
+      .map((job) => ({
+        state: job.state,
+        card: <OriginalJobProgress collapsible key={`original-${job.id}`} job={job} />,
+      })),
+  ].sort((left, right) => currentJobOrder(left.state) - currentJobOrder(right.state));
   return (
     <chakra.section
       className="jobs-page"
@@ -73,7 +116,6 @@ export function JobsPage({
         minWidth: '0',
         padding: '0',
         '@media (max-width: 760px)': { padding: '0' },
-        '& h3': { margin: '0', fontSize: '13px', fontWeight: '550', overflowWrap: 'anywhere' },
         '& p': { overflowWrap: 'anywhere' },
         '& li': { overflowWrap: 'anywhere' },
         '& > .help': { margin: '8px 0 0' },
@@ -153,11 +195,15 @@ export function JobsPage({
                 <Tabs.Trigger
                   ref={currentTab}
                   value="current"
+                  aria-label={activeCount > 0 ? `Current Jobs (${activeCount})` : 'Current Jobs'}
+                  display="inline-flex"
+                  alignItems="center"
                   bg="transparent"
                   color="fg.muted"
                   borderRadius="0"
                   flex="0 0 auto"
                   justifyContent="center"
+                  gap="2"
                   px="6"
                   py="3"
                   border="0"
@@ -165,6 +211,22 @@ export function JobsPage({
                   _selected={{ color: 'fg', borderBottomColor: 'fg' }}
                 >
                   Current Jobs
+                  {activeCount > 0 && (
+                    <Badge
+                      display="inline-flex"
+                      justifyContent="center"
+                      bg="brand.solid"
+                      color="brand.contrast"
+                      borderRadius="panel"
+                      minW="20px"
+                      lineHeight="control"
+                      px="1.5"
+                      fontSize="xs"
+                      fontWeight="600"
+                    >
+                      {activeCount}
+                    </Badge>
+                  )}
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="past"
@@ -183,31 +245,18 @@ export function JobsPage({
                 </Tabs.Trigger>
               </Tabs.List>
               <Tabs.Content value="current" p={{ base: '4', md: '6' }}>
-                <Text color="fg.muted" my="4">
-                  {activeCount
-                    ? `${activeCount} running ${activeCount === 1 ? 'job' : 'jobs'}`
-                    : 'No running jobs.'}
-                </Text>
+                {activeCount === 0 && (
+                  <Text color="fg.muted" my="4">
+                    No running jobs.
+                  </Text>
+                )}
                 {recent.some((job) => job.id === retryId) && (
                   <Text role="status">
                     The retry has finished. Open Past Jobs to see the result.
                   </Text>
                 )}
-                {entries(active)}
-                {activeCopies.map((job) => (
-                  <CopyJobProgress key={job.id} job={job} onRefresh={onRefresh} />
-                ))}
+                {currentCards.map(({ card }) => card)}
                 {activeCopies.some((job) => job.action === 'copy_files') && <CopyIoControls />}
-                {inspections
-                  .filter((job) => ['queued', 'running', 'cancel_requested'].includes(job.state))
-                  .map((job) => (
-                    <InspectionJobProgress key={job.id} job={job} onRefresh={onRefresh} />
-                  ))}
-                {originalJobs
-                  .filter((job) => ['queued', 'running'].includes(job.state))
-                  .map((job) => (
-                    <OriginalJobProgress key={job.id} job={job} />
-                  ))}
               </Tabs.Content>
               <Tabs.Content value="past" p={{ base: '4', md: '6' }}>
                 {recent.length === 0 &&
@@ -220,19 +269,18 @@ export function JobsPage({
                       No past jobs.
                     </Text>
                   )}
-                {entries(recent)}
+                {recent.map(scanCard)}
                 {copyJobs
                   .filter((job) => !copyJobActive(job))
                   .map((job) => (
-                    <Box key={job.id}>
-                      <CopyJobProgress job={job} onRefresh={onRefresh} />
+                    <CopyJobProgress key={job.id} collapsible job={job} onRefresh={onRefresh}>
                       {job.action === 'prepare_names' && !job.readyReviewId && (
                         <ReopenPreparedCopy job={job} />
                       )}
                       {(job.action === 'copy_files' || job.readyReviewId) && (
                         <RetainedCopyInspection job={job} onRefresh={onRefresh} />
                       )}
-                    </Box>
+                    </CopyJobProgress>
                   ))}
                 {inspections
                   .filter((job) => !['queued', 'running', 'cancel_requested'].includes(job.state))
@@ -243,10 +291,9 @@ export function JobsPage({
                 {originalJobs
                   .filter((job) => !['queued', 'running'].includes(job.state))
                   .map((job) => (
-                    <Box key={job.id}>
-                      <OriginalJobProgress job={job} />
+                    <OriginalJobProgress key={job.id} job={job} collapsible>
                       <OriginalHistoryReview job={job} />
-                    </Box>
+                    </OriginalJobProgress>
                   ))}
               </Tabs.Content>
             </Tabs.Root>
@@ -282,7 +329,10 @@ function JobEntry({
   const pending = pendingAction !== null;
   const retryPending = useRef(false);
   const isActive = activeScanJob(job);
-  const detailId = useId();
+  const thumbnails = job.kind === 'thumbnails';
+  const hasProgress =
+    job.state === 'running' && (thumbnails ? job.discovered : (job.totalFiles ?? 0)) > 0;
+  const indexing = hasProgress && !thumbnails;
   useEffect(() => {
     if (!expanded) return;
     let active = true;
@@ -301,6 +351,7 @@ function JobEntry({
     };
   }, [expanded, job.id, job.skipped, job.errors, job.state]);
   async function action(kind: 'cancel' | 'pause' | 'resume') {
+    if (pending || !isActive || job.state === 'cancel_requested') return;
     setPendingAction(kind);
     setActionError(null);
     try {
@@ -350,112 +401,98 @@ function JobEntry({
           : 'Retry scan'}
     </Button>
   );
+  const paused = job.state === 'paused';
+  const stopping = pendingAction === 'cancel' || job.state === 'cancel_requested';
+  const pausing = pendingAction === 'pause' || job.state === 'pause_requested';
   return (
-    <chakra.section
-      data-job-kind={job.kind ?? 'scan'}
-      className="job-row"
-      css={{
-        padding: '20px 0',
-        borderBottom: '1px solid {colors.border}',
-        '&:last-child': { borderBottom: '0', paddingBottom: '0' },
-        '& p': { fontSize: '13px', lineHeight: '20px' },
+    <JobCard
+      kind={job.kind ?? 'scan'}
+      running={job.state === 'running'}
+      label={`${thumbnails ? 'Thumbnail' : 'Scan'} job for ${label}`}
+      title={scanJobTitle(job)}
+      timing={
+        hasProgress && (
+          <Text className="job-remaining" color="fg.muted" fontVariantNumeric="tabular-nums">
+            {job.message}
+          </Text>
+        )
+      }
+      expanded={expanded}
+      onExpandedChange={(next) => {
+        if (!next && showIssues) onCloseIssues();
+        setExpanded(next);
+        setDetail(null);
+        setDetailError(null);
       }}
-      aria-label={`${job.kind === 'thumbnails' ? 'Thumbnail' : 'Scan'} job for ${label}`}
+      summary={
+        <>
+          <ScanJobProgress job={job} label={label} showLibrary />
+          <JobCounts job={job} />
+          {actionError && (
+            <Text
+              role="alert"
+              className="error"
+              bg="danger.bg"
+              color="danger.fg"
+              p="3"
+              borderRadius="control"
+            >
+              {actionError}
+            </Text>
+          )}
+        </>
+      }
     >
-      <Heading as="h3" unstyled>
-        <bdi>{label}</bdi>
-      </Heading>
-      <ScanJobProgress job={job} label={label} />
-      <JobCounts job={job} />
-      <Text
-        className="help"
-        css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
-      >
-        {job.message}
-      </Text>
-      <Box
-        className="job-actions"
-        css={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' }}
-      >
-        <Button
-          aria-expanded={expanded}
-          aria-controls={detailId}
-          onClick={() => {
-            if (expanded && showIssues) onCloseIssues();
-            setExpanded(!expanded);
-            setDetail(null);
-            setDetailError(null);
-          }}
-        >
-          {expanded ? 'Hide details' : 'Details'}
-        </Button>
-        {['queued', 'running', 'pause_requested', 'paused'].includes(job.state) && (
-          <Button
-            disabled={pending || job.state === 'pause_requested'}
-            onClick={() => void action(job.state === 'paused' ? 'resume' : 'pause')}
-          >
-            {pendingAction === 'resume'
-              ? 'Resuming…'
-              : pendingAction === 'pause'
-                ? 'Pausing…'
-                : job.state === 'paused'
-                  ? 'Resume'
-                  : job.state === 'pause_requested'
-                    ? 'Pausing…'
-                    : 'Pause'}
-          </Button>
-        )}
-        {!retryInDetails && retryButton}
-        {isActive && (
-          <Button
-            disabled={pendingAction === 'cancel' || job.state === 'cancel_requested'}
-            onClick={() => void action('cancel')}
-          >
-            {pendingAction === 'cancel' || job.state === 'cancel_requested'
-              ? 'Stopping…'
-              : job.kind === 'thumbnails'
-                ? 'Cancel thumbnails'
-                : 'Cancel scan'}
-          </Button>
-        )}
-      </Box>
-      {actionError && (
-        <Text
-          className="error"
-          css={{
-            border: '1px solid {colors.border.control}',
-            borderRadius: 'var(--control-radius)',
-            background: '{colors.danger.bg}',
-            color: '{colors.danger.fg}',
-            padding: '16px 20px',
-            margin: '24px 0 0',
-            fontSize: '13px',
-            lineHeight: '1.6',
-            '& p': { margin: '0' },
-            '& button': {
-              marginTop: '12px',
-              border: '1px solid currentColor',
-              background: 'transparent',
-              color: 'inherit',
-              borderRadius: '4px',
-              padding: '7px 12px',
-            },
-          }}
-          role="alert"
-        >
-          {actionError}
+      <Flex align="center" wrap="wrap" gap="3" justify="space-between">
+        <Text className="help" color="fg.muted" flex="1 1 16rem">
+          {indexing
+            ? 'Originals unchanged. The file count is an estimate.'
+            : thumbnails && hasProgress
+              ? 'Previews are generated without changing your originals.'
+              : job.message}
         </Text>
-      )}
-      {expanded && (
-        <JobDetails
-          id={detailId}
-          showIssues={showIssues}
-          detail={detail}
-          error={detailError}
-          retry={retryInDetails ? retryButton : null}
-        />
-      )}
-    </chakra.section>
+        {(isActive || !retryInDetails) && (
+          <Flex className="job-actions" align="center" gap="2" wrap="wrap">
+            {isActive && !stopping && (
+              <Button
+                type="button"
+                borderColor="border.control"
+                disabled={pending || pausing}
+                onClick={() => void action(paused ? 'resume' : 'pause')}
+              >
+                <AppIcon icon={paused ? Play : Pause} size={16} />
+                {pendingAction === 'resume'
+                  ? 'Resuming…'
+                  : pausing
+                    ? 'Pausing…'
+                    : paused
+                      ? 'Resume'
+                      : 'Pause'}
+              </Button>
+            )}
+            {isActive ? (
+              <Button
+                type="button"
+                borderColor="border.control"
+                disabled={pending || stopping}
+                onClick={() => void action('cancel')}
+              >
+                <AppIcon icon={Square} size={15} />
+                {stopping ? 'Stopping…' : thumbnails ? 'Cancel thumbnails' : 'Cancel scan'}
+              </Button>
+            ) : (
+              retryButton
+            )}
+          </Flex>
+        )}
+      </Flex>
+      <JobDetails
+        showIssues={showIssues}
+        detail={detail}
+        error={detailError}
+        retry={retryInDetails ? retryButton : null}
+      />
+    </JobCard>
   );
 }
 
@@ -574,13 +611,11 @@ function JobCounts({ job }: { job: ScanJob }) {
 }
 
 function JobDetails({
-  id,
   showIssues,
   detail,
   error,
   retry,
 }: {
-  id: string;
   showIssues: boolean;
   retry: ReactNode;
   detail: JobDetail | null;
@@ -600,7 +635,6 @@ function JobDetails({
     <Box
       ref={group}
       tabIndex={-1}
-      id={id}
       className="job-details"
       scrollMarginTop="16"
       outlineOffset="1"

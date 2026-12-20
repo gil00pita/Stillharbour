@@ -174,13 +174,13 @@ pub(super) fn job_message(error: &AppError) -> &str {
 
 enum WorkerInput {
     Bytes(Vec<u8>),
-    #[cfg(target_os = "macos")]
     File(File),
 }
 
 #[derive(Clone, Copy)]
 enum WorkerKind {
     Metadata,
+    VideoMetadata,
     Preview,
     Inspection,
 }
@@ -188,15 +188,15 @@ enum WorkerKind {
 impl WorkerKind {
     fn action(self) -> &'static str {
         match self {
-            Self::Metadata => "Reading metadata",
+            Self::Metadata | Self::VideoMetadata => "Reading metadata",
             Self::Preview => "Creating the preview",
             Self::Inspection => "Inspecting the image",
         }
     }
 
     fn failed(self, status: Option<i32>, output: &[u8]) -> AppError {
-        if matches!(self, Self::Metadata) {
-            if cfg!(windows) {
+        if matches!(self, Self::Metadata | Self::VideoMetadata) {
+            if cfg!(windows) || matches!(self, Self::VideoMetadata) {
                 if status == Some(1)
                     && let Some(mut error) = crate::media::read_metadata_failure(output)
                 {
@@ -249,7 +249,6 @@ async fn run(
             command.stdin(std::process::Stdio::piped());
             Some(bytes)
         }
-        #[cfg(target_os = "macos")]
         WorkerInput::File(file) => {
             command.stdin(std::process::Stdio::from(file));
             None
@@ -388,6 +387,32 @@ pub async fn metadata(
         cancel,
     )
     .await?;
+    parse_metadata(output, Some(digest))
+}
+
+pub(super) async fn video_metadata(
+    paths: &WorkerPaths,
+    file: File,
+    cancel: Arc<AtomicBool>,
+) -> Result<Metadata> {
+    let mut command = Command::new(&paths.executable);
+    command
+        .arg("--video-metadata-file-v1")
+        .env_clear()
+        .current_dir(&paths.working_directory);
+    let output = run(
+        command,
+        WorkerInput::File(file),
+        1024 * 1024,
+        WorkerKind::VideoMetadata,
+        cancel,
+    )
+    .await?;
+    // The worker seeks over media payloads. Never store a partial file digest.
+    parse_metadata(output, None)
+}
+
+fn parse_metadata(output: Vec<u8>, digest: Option<String>) -> Result<Metadata> {
     let raw: String =
         String::from_utf8(output).map_err(|_| invalid("Metadata output is not UTF-8."))?;
     let values: Vec<Value> = serde_json::from_str(&raw)
@@ -400,8 +425,22 @@ pub async fn metadata(
     }
     let field = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
     let captured = capture_date(value);
-    let camera = match (field("Make"), field("Model")) {
-        (Some(a), Some(b)) => Some(format!("{} {}", a.trim(), b.trim())),
+    let camera_part = |key| {
+        field(key)
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    };
+    let camera = match (camera_part("Make"), camera_part("Model")) {
+        (Some(make), Some(model))
+            if model
+                .get(..make.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(&make))
+                && model[make.len()..].starts_with([' ', '-']) =>
+        {
+            Some(model)
+        }
+        (Some(a), Some(b)) if a.eq_ignore_ascii_case(&b) => Some(b),
+        (Some(a), Some(b)) => Some(format!("{a} {b}")),
         (a, b) => a.or(b),
     };
     Ok(Metadata {
@@ -427,7 +466,7 @@ pub async fn metadata(
         camera,
         format: field("FileType").map(|s| s.to_ascii_lowercase()),
         raw,
-        digest: Some(digest),
+        digest,
     })
 }
 
@@ -520,10 +559,14 @@ pub async fn thumbnail_file(
     #[cfg(target_os = "macos")]
     let (mode, input) = ("--media-worker-file-v2", WorkerInput::File(file));
     #[cfg(not(target_os = "macos"))]
-    let (mode, input) = (
-        "--media-worker-stdin-v2",
-        WorkerInput::Bytes(read_input_cancellable(file, &cancel)?),
-    );
+    let (mode, input) = if matches!(format, crate::media::PreviewFormat::Video) {
+        ("--media-worker-file-v2", WorkerInput::File(file))
+    } else {
+        (
+            "--media-worker-stdin-v2",
+            WorkerInput::Bytes(read_input_cancellable(file, &cancel)?),
+        )
+    };
     let mut command = Command::new(&paths.executable);
     command
         .arg(mode)

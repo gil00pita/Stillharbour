@@ -19,13 +19,15 @@ pub(crate) fn read_failure(output: &[u8]) -> Option<AppError> {
     }
     let error: AppError = serde_json::from_slice(output).ok()?;
     match (&error.code, error.message.as_str()) {
-        (ErrorCode::InvalidInput, INVALID_EXIF | INVALID_KEYWORDS)
+        (ErrorCode::InvalidInput, INVALID_EXIF | INVALID_KEYWORDS | video::INVALID)
         | (ErrorCode::WorkerFailed, EMPTY_FILE | UNKNOWN_FORMAT | INVALID_IMAGE)
         | (
             ErrorCode::Unsupported,
             UNSUPPORTED_FORMAT
             | HEIF_HEADER
             | VIDEO_HEADER
+            | video::LIMIT
+            | video::CODEC
             | ICC_POLICY_UNSUPPORTED
             | IMAGE_LIMIT
             | INPUT_TOO_LARGE,
@@ -38,18 +40,27 @@ fn text(exif: &exif::Exif, tag: Tag) -> Result<Option<String>> {
     let Some(field) = exif.get_field(tag, In::PRIMARY) else {
         return Ok(None);
     };
-    let Value::Ascii(values) = &field.value else {
-        return Err(invalid());
+    let camera = matches!(tag, Tag::Make | Tag::Model | Tag::LensMake | Tag::LensModel);
+    let bytes = match &field.value {
+        Value::Ascii(parts) if !parts.is_empty() && parts[1..].iter().all(Vec::is_empty) => {
+            &parts[0]
+        }
+        Value::Undefined(data, _) | Value::Byte(data) if camera => data,
+        _ => return Err(invalid()),
     };
-    if values.len() != 1 || values[0].len() > 4096 {
+    if bytes.len() > 4096 {
         return Err(invalid());
     }
-    let bytes = values[0].strip_suffix(&[0]).unwrap_or(&values[0]);
-    Ok(Some(
-        std::str::from_utf8(bytes)
-            .map_err(|_| invalid())?
-            .to_owned(),
-    ))
+    let text = match std::str::from_utf8(bytes) {
+        Ok(s) => s.to_owned(),
+        Err(_) if camera => bytes.iter().map(|&b| char::from(b)).collect(),
+        Err(_) => return Err(invalid()),
+    };
+    let value = text.trim_matches(|c: char| c.is_whitespace() || c == '\0');
+    if value.chars().any(char::is_control) {
+        return Err(invalid());
+    }
+    Ok((!value.is_empty()).then(|| value.to_owned()))
 }
 fn coordinate(
     exif: &exif::Exif,
@@ -92,24 +103,52 @@ fn extract(bytes: &[u8]) -> Result<Json> {
     if bytes.len() as u64 > MAX_INPUT_BYTES {
         return Err(AppError::new(ErrorCode::Unsupported, INPUT_TOO_LARGE));
     }
-    let report = decode_bytes(bytes, 32, PreviewFormat::Auto)?;
-    // Catalog projection applies the observed orientation to source geometry;
-    // preview-normalized display dimensions are a separate representation.
-    let (width, height) = (report.source_width, report.source_height);
+    // Indexing observes the unrotated header dimensions. Leave pixel decoding,
+    // rotation and rendering to the separate preview job.
+    let reader = image_reader(bytes)?;
+    let mut decoder = checked_decoder(reader)?;
+    let (width, height) = decoder.dimensions();
     let mut value = Map::new();
     value.insert("ImageWidth".into(), width.into());
     value.insert("ImageHeight".into(), height.into());
     value.insert(
         "StillharbourMetadataPolicy".into(),
-        "windows-exif-v3".into(),
+        "windows-exif-v4".into(),
     );
-    let exif = match exif::Reader::new().read_from_container(&mut Cursor::new(bytes)) {
+    match color::embedded(&mut decoder) {
+        Ok(Some(profile)) => {
+            value.insert(
+                "ProfileDescription".into(),
+                color::description(&profile).into(),
+            );
+        }
+        Ok(None) => {}
+        Err(_) => {
+            value.insert(
+                "ICCProfileStatus".into(),
+                "Invalid or unsupported ICC profile".into(),
+            );
+        }
+    }
+    let mut partial = false;
+    let exif = match exif::Reader::new()
+        .continue_on_error(true)
+        .read_from_container(&mut Cursor::new(bytes))
+        .or_else(|error| error.distill_partial_result(|_| partial = true))
+    {
         Ok(exif) => Some(exif),
         Err(exif::Error::NotFound(_)) => None,
         Err(_) => return Err(invalid()),
     };
-    let keywords = keywords::extract(bytes, exif.as_ref())
+    let keywords = keywords::extract(&mut decoder, exif.as_ref())
         .map_err(|_| AppError::new(ErrorCode::InvalidInput, INVALID_KEYWORDS))?;
+    if partial
+        && exif
+            .as_ref()
+            .is_none_or(|exif| exif.fields().next().is_none())
+    {
+        return Err(invalid());
+    }
     if !keywords.is_empty() {
         value.insert(
             "Keywords".into(),
@@ -120,14 +159,49 @@ fn extract(bytes: &[u8]) -> Result<Json> {
         for (key, tag) in [
             ("Make", Tag::Make),
             ("Model", Tag::Model),
+            ("LensMake", Tag::LensMake),
             ("LensModel", Tag::LensModel),
+            ("SubSecTimeOriginal", Tag::SubSecTimeOriginal),
+            ("SubSecTimeDigitized", Tag::SubSecTimeDigitized),
+            ("OffsetTimeDigitized", Tag::OffsetTimeDigitized),
             ("DateTimeOriginal", Tag::DateTimeOriginal),
             ("CreateDate", Tag::DateTimeDigitized),
             ("OffsetTimeOriginal", Tag::OffsetTimeOriginal),
         ] {
-            if let Some(text) = text(&exif, tag)? {
-                value.insert(key.into(), text.into());
+            match text(&exif, tag) {
+                Ok(Some(text)) => {
+                    value.insert(key.into(), text.into());
+                }
+                Ok(None) => {}
+                Err(_) => partial = true,
             }
+        }
+        for (key, tag) in [
+            ("FNumber", Tag::FNumber),
+            ("FocalLength", Tag::FocalLength),
+            ("ExposureTime", Tag::ExposureTime),
+        ] {
+            if let Some(field) = exif.get_field(tag, In::PRIMARY) {
+                match &field.value {
+                    Value::Rational(r) if r.len() == 1 && r[0].num > 0 && r[0].denom > 0 => {
+                        value.insert(key.into(), r[0].to_f64().into());
+                    }
+                    _ => partial = true,
+                }
+            }
+        }
+        let uint = |tag| {
+            exif.get_field(tag, In::PRIMARY)
+                .and_then(|f| f.value.get_uint(0))
+        };
+        if let Some(iso) = uint(Tag::ISOSpeed)
+            .filter(|n| *n > 0)
+            .or_else(|| uint(Tag::PhotographicSensitivity).filter(|n| (1..65535).contains(n)))
+        {
+            value.insert("ISO".into(), iso.into());
+        }
+        if let Some(space) = uint(Tag::ColorSpace) {
+            value.insert("ColorSpace".into(), space.into());
         }
         for (key, tag, reference, positive, negative) in [
             (
@@ -145,8 +219,12 @@ fn extract(bytes: &[u8]) -> Result<Json> {
                 "W",
             ),
         ] {
-            if let Some(number) = coordinate(&exif, tag, reference, positive, negative)? {
-                value.insert(key.into(), Json::from(number));
+            match coordinate(&exif, tag, reference, positive, negative) {
+                Ok(Some(number)) => {
+                    value.insert(key.into(), Json::from(number));
+                }
+                Ok(None) => {}
+                Err(_) => partial = true,
             }
         }
         if let Some(orientation) = exif
@@ -155,6 +233,9 @@ fn extract(bytes: &[u8]) -> Result<Json> {
         {
             value.insert("Orientation".into(), orientation.into());
         }
+    }
+    if partial {
+        value.insert("ExifPartial".into(), true.into());
     }
     Ok(Json::Array(vec![Json::Object(value)]))
 }
@@ -165,7 +246,11 @@ pub(super) fn worker() -> Result<()> {
         .lock()
         .take(MAX_INPUT_BYTES + 1)
         .read_to_end(&mut bytes)?;
-    let value = match extract(&bytes) {
+    write_result(extract(&bytes))
+}
+
+pub(super) fn write_result(result: Result<Json>) -> Result<()> {
+    let value = match result {
         Ok(value) => value,
         Err(error) => {
             // Keep the nonzero exit and the success array unchanged. AppError
@@ -224,6 +309,19 @@ mod tests {
         let invalid = extract(&std::fs::read(fixture.path().join("Invalid.jpg")).unwrap()).unwrap();
         assert_eq!(invalid[0]["GPSLatitude"], 91.0);
         assert_eq!(fixture.verify_unchanged().unwrap(), 9);
+    }
+    #[test]
+    fn bad_optional_exposure_keeps_camera_lens_and_other_observations() {
+        let fixture = crate::library_fixture::LibraryFixture::generate_media().unwrap();
+        let mut jpeg = std::fs::read(fixture.path().join("Camera.jpg")).unwrap();
+        let start = jpeg.windows(6).position(|s| s == b"Exif\0\0").unwrap() + 6;
+        jpeg[start + 140..start + 144].fill(0);
+        let raw = extract(&jpeg).unwrap();
+        assert_eq!(raw[0]["Make"], "Canon");
+        assert_eq!(raw[0]["LensModel"], "Prime 50mm");
+        assert_eq!(raw[0]["ExifPartial"], true);
+        assert!(raw[0].get("ExposureTime").is_none());
+        assert_eq!(fixture.verify_unchanged().unwrap(), 3);
     }
     #[test]
     fn malformed_metadata_and_input_overflow_are_explicit_failures() {

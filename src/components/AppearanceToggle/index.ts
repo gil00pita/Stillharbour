@@ -1,1 +1,0 @@
-export { AppearanceToggle } from './AppearanceToggle';

@@ -331,6 +331,37 @@ impl GeneratedRenameController {
 mod tests {
     use super::*;
     use crate::operations::original_jobs::OriginalJobState;
+    use std::time::{Duration, Instant};
+
+    // A slow runner may take more than 30 seconds for the whole plan. Only a
+    // new durable move resets this timer. The parent still bounds the entire
+    // scenario, including catalog setup, reopens and worker shutdown.
+    #[derive(Default)]
+    struct MoveProgress {
+        completed: u32,
+        last_advance: Duration,
+    }
+
+    impl MoveProgress {
+        fn stalled(&mut self, completed: u32, elapsed: Duration) -> bool {
+            if completed > self.completed {
+                self.completed = completed;
+                self.last_advance = elapsed;
+            }
+            elapsed - self.last_advance >= Duration::from_secs(30)
+        }
+    }
+
+    #[test]
+    fn only_new_moves_extend_the_worker_stall_deadline() {
+        let mut progress = MoveProgress::default();
+        assert!(!progress.stalled(1, Duration::from_secs(15)));
+        assert!(!progress.stalled(9, Duration::from_secs(35)));
+        assert!(!progress.stalled(9, Duration::from_secs(64)));
+        assert!(progress.stalled(9, Duration::from_secs(65)));
+        assert!(MoveProgress::default().stalled(0, Duration::from_secs(30)));
+    }
+
     fn approve(controller: &GeneratedRenameController) -> GeneratedRenameReview {
         let view = controller
             .request(GeneratedRenameRequest::Inspect {})
@@ -351,27 +382,35 @@ mod tests {
             ticket: view.ticket.unwrap(),
         })
     }
+    #[track_caller]
     fn wait(
         controller: &GeneratedRenameController,
         condition: impl Fn(&GeneratedWorkerStatus) -> bool,
     ) -> GeneratedWorkerStatus {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            let status = controller
+        let started = Instant::now();
+        let mut progress = MoveProgress::default();
+        let read_status = || {
+            controller
                 .worker(GeneratedWorkerRequest::Status {})
-                .unwrap();
+                .unwrap()
+        };
+        loop {
+            let status = read_status();
             if condition(&status) {
-                return status;
+                // Status reads the catalog before sampling busy. Once idle,
+                // read again so the job reflects the worker's final commit.
+                return if status.busy { status } else { read_status() };
             }
             assert!(
-                std::time::Instant::now() < deadline,
-                "Generated worker did not reach its bounded condition: busy={}, moves={}, state={:?}, error={:?}",
+                !progress.stalled(status.completed_moves, started.elapsed()),
+                "No generated worker progress for 30s: busy={}, moves={}/{}, state={:?}, error={:?}",
                 status.busy,
                 status.completed_moves,
+                status.total_moves,
                 status.job.as_ref().map(|job| job.state),
                 status.error
             );
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(100));
         }
     }
     #[test]
@@ -381,7 +420,7 @@ mod tests {
         // their pacing is not a worker liveness deadline for this scenario.
         if crate::test_process::isolated(
             "executor::rename_fixture::controller::tests::generated_controller_bounds_queue_stops_at_a_durable_step_and_requires_fresh_approval",
-            45,
+            90,
         ) {
             return;
         }
@@ -463,7 +502,7 @@ mod tests {
      {
         if crate::test_process::isolated(
             "executor::rename_fixture::controller::tests::generated_controller_reopen_revokes_unused_approval_and_retains_forward_and_reverse_identity",
-            45,
+            120,
         ) {
             return;
         }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
+import { changeThemeFromAnotherWindow } from './appearance-helpers.mjs';
 
 async function openDisplay() {
   await browser.execute(() =>
@@ -97,8 +98,7 @@ describe('Separate display and filter panels — generated native fixture', () =
     ]) {
       await browser.setWindowSize(width, height);
       for (const appearance of ['light', 'dark']) {
-        if (await $(`button[aria-label="Switch to ${appearance} appearance"]`).isExisting())
-          await $(`button[aria-label="Switch to ${appearance} appearance"]`).click();
+        await changeThemeFromAnotherWindow(appearance);
         await openDisplay();
         const metrics = await browser.execute(() => {
           const panel = document.querySelector('#library-display-panel');

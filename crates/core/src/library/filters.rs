@@ -240,7 +240,7 @@ mod tests {
             ..Default::default()
         })
         .unwrap();
-        assert_eq!(filter.spec.extensions.len(), 34);
+        assert_eq!(filter.spec.extensions.len(), 35);
         for ext in super::super::model::DEFAULT_PHOTO_EXTENSIONS {
             for suffix in [ext.to_string(), ext.to_ascii_uppercase()] {
                 assert!(

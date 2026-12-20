@@ -26,19 +26,26 @@ it('uses rendered size and DPR, accounts for panorama crop, and caps gallery tie
 it('admits at most240 images and bounds decoded-pixel estimates rather than allocating all high-DPI tiers', () => {
   const plan = galleryRenditions(rows(300), 3, false);
   expect(plan.size).toBe(240);
-  const bytes = [...plan.values()].reduce((sum, edge) => sum + edge * edge * 4 + 32 * 32 * 4, 0);
+  const bytes = [...plan.values()].reduce((sum, edge) => {
+    const fallback = edge === 256 ? 32 : edge / 2;
+    return sum + (edge * edge + fallback * fallback) * 4;
+  }, 0);
   expect(bytes).toBeLessThanOrEqual(GALLERY_DECODED_BYTES);
   expect(new Set(plan.values())).toContain(256);
   expect(new Set(plan.values())).not.toContain(2048);
 });
 
-it('includes clear cache lookup keys while retaining bounded visible-first admission', () => {
+it('requests a single useful tier per visible asset and avoids upscaling small sources', () => {
+  const small = rows(1);
+  small[0]!.assets[0]!.width = 160;
+  small[0]!.assets[0]!.height = 120;
+  expect(galleryRenditions(small, 3, true).get('0')).toBe(256);
   const assets = Array.from({ length: 300 }, (_, i) => fixtureAsset(String(i)));
   const keys = galleryPreviewKeys(assets, new Map([['0', 1024]]));
-  expect(keys).toHaveLength(480);
+  expect(keys).toHaveLength(240);
   expect(keys.slice(0, 3).map((key) => [key.assetId, key.edge])).toEqual([
-    ['0', 32],
     ['0', 1024],
-    ['1', 32],
+    ['1', 256],
+    ['2', 256],
   ]);
 });

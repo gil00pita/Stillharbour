@@ -606,7 +606,7 @@ pub struct Metadata {
 pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
     catalog.call(move |db| {
         Ok(db.query_row(
-            "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN CASE WHEN json_valid(raw_metadata) THEN json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy') END END IN ('windows-basic-v1','windows-exif-v2'),0) FROM assets WHERE id=? AND revision=?",
+            "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN CASE WHEN json_valid(raw_metadata) THEN json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy') END END IN ('windows-basic-v1','windows-exif-v2','windows-exif-v3'),0) FROM assets WHERE id=? AND revision=?",
             params![id, revision], |r| r.get(0),
         )?)
     })
@@ -697,6 +697,38 @@ pub fn asset_native(catalog: &Catalog, id: String) -> Result<(String, PathBuf, S
         Ok((root, native::decode_path(&raw)?, revision))
     })
 }
+// Only the video worker's successful track probe authorizes playback. A file
+// extension or a format guessed during enumeration is insufficient.
+pub(super) fn playback_source(
+    catalog: &Catalog,
+    id: String,
+    revision: String,
+) -> Result<(String, PathBuf, String)> {
+    catalog.call(move |db| {
+        let (root, raw, kind): (String, Vec<u8>, String) = db
+            .query_row(
+                "SELECT a.root_id,a.relative_native,json_extract(a.raw_metadata,'$[0].FileType')
+             FROM assets a JOIN roots r ON r.id=a.root_id
+             WHERE a.id=? AND a.revision=? AND a.presence='present' AND a.is_media=1
+             AND r.availability IN ('online','scanning') AND a.metadata_state='ready'
+             AND CASE WHEN length(CAST(a.raw_metadata AS BLOB))<=1048576 THEN
+               CASE WHEN json_valid(a.raw_metadata) THEN
+                 json_extract(a.raw_metadata,'$[0].StillharbourMetadataPolicy')='video-v1'
+               END END",
+                params![id, revision],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::Unsupported,
+                    "Video unavailable. Reconnect or rescan the folder.",
+                )
+            })?;
+        Ok((root, native::decode_path(&raw)?, kind))
+    })
+}
+
 pub fn detail(catalog: &Catalog, id: String) -> Result<AssetDetail> {
     let item = asset(catalog, id.clone())?;
     let root = root(catalog, item.root_id.clone())?.view;
@@ -1516,7 +1548,7 @@ pub fn cache_lookup(
     catalog: &Catalog,
     keys: Vec<String>,
 ) -> Result<std::collections::HashSet<String>> {
-    if keys.len() > 1280
+    if keys.len() > super::service::MAX_CACHE_CANDIDATES
         || keys
             .iter()
             .any(|key| key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -1581,13 +1613,30 @@ pub fn cache_add(
     edge: u32,
     bytes: i64,
 ) -> Result<Vec<String>> {
-    catalog.call(move|db|{
-    db.execute("INSERT INTO thumbnail_cache VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET last_used=excluded.last_used",params![key,id,revision,edge,bytes,now()])?;
-    let mut total:i64=db.query_row("SELECT coalesce(sum(bytes),0) FROM thumbnail_cache",[],|r|r.get(0))?;
-    let candidates=db.prepare("SELECT key,bytes FROM thumbnail_cache ORDER BY last_used,key")?.query_map([],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
-    let mut removed=Vec::new();
-    for (key,size) in candidates {if total<=256*1024*1024{break}db.execute("DELETE FROM thumbnail_cache WHERE key=?",[&key])?;total-=size;removed.push(key);}
-    Ok(removed)
+    const CACHE_BYTES: i64 = 256 * 1024 * 1024;
+    catalog.call(move |db| {
+        let tx = db.transaction()?;
+        tx.execute(
+            "INSERT INTO thumbnail_cache VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET last_used=excluded.last_used",
+            params![key, id, revision, edge, bytes, now()],
+        )?;
+        let mut total: i64 = tx.query_row("SELECT coalesce(sum(bytes),0) FROM thumbnail_cache", [], |r| r.get(0))?;
+        let mut removed = Vec::new();
+        // Avoid sorting and copying the entire index on every cache insert.
+        if total > CACHE_BYTES {
+            let mut oldest = tx.prepare("SELECT key,bytes FROM thumbnail_cache ORDER BY last_used,key")?;
+            let mut rows = oldest.query([])?;
+            while total > CACHE_BYTES {
+                let Some(row) = rows.next()? else { break };
+                removed.push(row.get::<_, String>(0)?);
+                total -= row.get::<_, i64>(1)?;
+            }
+        }
+        for obsolete in &removed {
+            tx.execute("DELETE FROM thumbnail_cache WHERE key=?", [obsolete])?;
+        }
+        tx.commit()?;
+        Ok(removed)
 })
 }
 pub fn sample_assets(catalog: &Catalog, root_id: String) -> Result<Vec<(PathBuf, String)>> {
@@ -1663,7 +1712,7 @@ pub fn begin_thumbnail_job(catalog: &Catalog, root_id: String) -> Result<ScanJob
         let initial = format!("thumbnail:initial:{root_id}");
         let unfinished:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM scans WHERE id=? AND state NOT IN ('completed','partial'))",[&initial],|r|r.get(0))?;
         let id = if unfinished {initial} else {format!("thumbnail:{}", uuid::Uuid::new_v4())};
-        db.execute("INSERT INTO scans(id,root_id,state,message,started_at) VALUES(?,?,'queued','Waiting to generate tiny previews',?) ON CONFLICT(id) DO UPDATE SET state='queued',discovered=0,indexed=0,skipped=0,errors=0,message=excluded.message", params![id,root_id,now()])?;
+        db.execute("INSERT INTO scans(id,root_id,state,message,started_at) VALUES(?,?,'queued','Waiting to generate thumbnails',?) ON CONFLICT(id) DO UPDATE SET state='queued',discovered=0,indexed=0,skipped=0,errors=0,message=excluded.message", params![id,root_id,now()])?;
         db.execute("DELETE FROM scan_issues WHERE job_id=?",[&id])?;
         bump(db)?;
         Ok(db.query_row("SELECT * FROM scans WHERE id=?",[id],job_row)?)
@@ -1709,7 +1758,7 @@ pub fn thumbnail_page(
     after: i64,
     high: i64,
 ) -> Result<Vec<(i64, ThumbnailKey)>> {
-    catalog.call(move |db| Ok(db.prepare("SELECT rowid,id,revision FROM assets WHERE root_id=?1 AND is_media=1 AND presence NOT IN ('excluded','missing') AND rowid>?2 AND rowid<=?3 ORDER BY rowid LIMIT 64")?.query_map(params![root_id,after,high],|row|Ok((row.get(0)?,ThumbnailKey {asset_id:row.get(1)?,revision:row.get(2)?,edge:32})))?.collect::<rusqlite::Result<_>>()?))
+    catalog.call(move |db| Ok(db.prepare("SELECT rowid,id,revision FROM assets WHERE root_id=?1 AND is_media=1 AND presence NOT IN ('excluded','missing') AND rowid>?2 AND rowid<=?3 ORDER BY rowid LIMIT 64")?.query_map(params![root_id,after,high],|row|Ok((row.get(0)?,ThumbnailKey {asset_id:row.get(1)?,revision:row.get(2)?,edge:256})))?.collect::<rusqlite::Result<_>>()?))
 }
 pub fn thumbnail_job_state(
     catalog: &Catalog,
@@ -1748,15 +1797,55 @@ pub fn preview_dimensions(
 #[cfg(test)]
 mod preview_policy_tests {
     use super::*;
-    #[test]
-    fn legacy_metadata_refresh_is_revision_bound_and_preserves_observations() {
-        let owned = tempfile::tempdir().unwrap();
+    fn fixture_catalog(owned: &tempfile::TempDir) -> Catalog {
         let catalog = Catalog::open(owned.path().join("Fixture.stillharbour")).unwrap();
         catalog.call(|db| {
             db.execute("INSERT INTO roots(id,label,native_path,display_path,mode,is_base,platform,volume,device,inode,availability,filter) VALUES('root','Fixture',x'01','Fixture','referenced',1,'fixture','fixture','fixture','fixture','offline','{}')", [])?;
             db.execute("INSERT INTO assets(id,root_id,relative_native,relative_path,folder_native,folder,name,stem,extension,native_file,bytes,revision,added_at,date,date_source,metadata_state,preview_state,presence,is_media,seen_scan) VALUES('fixture','root',x'01','photo.jpg',x'','','photo.jpg','photo','jpg','fixture',1,'revision','2026-11-02','','unavailable','ready','ready','present',1,'fixture')", [])?;
             Ok(())
         }).unwrap();
+        catalog
+    }
+
+    #[test]
+    fn cache_keeps_entries_until_full_then_evicts_only_the_oldest_needed() {
+        let owned = tempfile::tempdir().unwrap();
+        let catalog = fixture_catalog(&owned);
+        let add = |key: &str, mib: i64| {
+            cache_add(
+                &catalog,
+                key.into(),
+                "fixture".into(),
+                "revision".into(),
+                256,
+                mib * 1024 * 1024,
+            )
+            .unwrap()
+        };
+        assert!(add("old", 1).is_empty());
+        assert!(add("next", 2).is_empty());
+        assert!(add("keep", 253).is_empty());
+        catalog.call(|db| {
+            db.execute("UPDATE thumbnail_cache SET last_used=CASE key WHEN 'old' THEN '1900' WHEN 'next' THEN '1901' ELSE '1902' END", [])?;
+            Ok(())
+        }).unwrap();
+        assert_eq!(add("new", 2), ["old", "next"]);
+        let retained = catalog
+            .call(|db| {
+                Ok(db.query_row(
+                    "SELECT count(*) FROM thumbnail_cache WHERE key IN ('keep','new')",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(retained, 2);
+    }
+
+    #[test]
+    fn legacy_metadata_refresh_is_revision_bound_and_preserves_observations() {
+        let owned = tempfile::tempdir().unwrap();
+        let catalog = fixture_catalog(&owned);
         for (raw, legacy) in [
             (
                 r#"[{"StillharbourMetadataPolicy":"windows-basic-v1"}]"#,
@@ -1768,6 +1857,10 @@ mod preview_policy_tests {
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"windows-exif-v3"}]"#,
+                true,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"windows-exif-v4"}]"#,
                 false,
             ),
             ("not JSON", false),

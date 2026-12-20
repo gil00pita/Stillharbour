@@ -122,16 +122,31 @@ const result = (edge: number, state: string): ThumbnailResult => ({
   error: state === 'unavailable' ? 'Decode budget reached' : null,
 });
 const props = { asset, imageHeight: 180, edge: 256, fit: 'contain' as const, offline: false };
+it('displays the prepared thumbnail without a blur or transition until a larger version loads', () => {
+  const preview = { ...result(512, 'pending'), fallbackEdge: 256 };
+  const { container, rerender } = render(<TileImage {...props} edge={512} preview={preview} />);
+  const prepared = container.querySelector('img')!;
+  expect(prepared).toHaveAttribute('src', expect.stringContaining('/256/'));
+  expect(getComputedStyle(prepared).filter).not.toContain('blur');
+  rerender(<TileImage {...props} edge={512} preview={{ ...preview, state: 'ready' }} />);
+  expect(container.querySelector('img')).toBe(prepared);
+  const larger = container.querySelector('.t-skel-content')!;
+  fireEvent.load(larger);
+  expect(prepared).not.toBeInTheDocument();
+  expect(getComputedStyle(larger).filter).not.toContain('blur');
+  expect(getComputedStyle(larger).transition).not.toContain('opacity');
+  expect(larger).toHaveStyle({ opacity: '1' });
+});
 it('keeps the tiny preview until the clear image actually loads, then reveals without changing geometry', () => {
   const { container, rerender } = render(
-    <TileImage {...props} tinyPreview={result(32, 'ready')} preview={result(256, 'pending')} />,
+    <TileImage {...props} smallerPreview={result(32, 'ready')} preview={result(256, 'pending')} />,
   );
   expect(container.querySelectorAll('img')).toHaveLength(1);
   expect(container.querySelector('img')).toHaveClass('photo-tiny-preview');
   expect(container.querySelector('.photo-area')).toHaveStyle({ height: '180px' });
   expect(container.querySelector('.t-skel')).not.toHaveClass('is-revealed');
   rerender(
-    <TileImage {...props} tinyPreview={result(32, 'ready')} preview={result(256, 'ready')} />,
+    <TileImage {...props} smallerPreview={result(32, 'ready')} preview={result(256, 'ready')} />,
   );
   expect(container.querySelectorAll('img')).toHaveLength(2);
   expect(container.querySelector('.t-skel-content')).not.toHaveClass('photo-tiny-preview');
@@ -149,7 +164,7 @@ it('retains a tiny cached image when clear decoding fails and keeps offline stat
     <TileImage
       {...props}
       offline
-      tinyPreview={result(32, 'ready')}
+      smallerPreview={result(32, 'ready')}
       preview={result(256, 'unavailable')}
     />,
   );
@@ -168,7 +183,7 @@ it('uses an indexed smaller clear rendition while a larger tier is loading or un
     <TileImage
       {...props}
       edge={1024}
-      tinyPreview={result(32, 'ready')}
+      smallerPreview={result(32, 'ready')}
       preview={{ ...result(1024, 'pending'), fallbackEdge: 512 }}
     />,
   );
@@ -182,7 +197,7 @@ it('uses an indexed smaller clear rendition while a larger tier is loading or un
     <TileImage
       {...props}
       edge={1024}
-      tinyPreview={result(32, 'ready')}
+      smallerPreview={result(32, 'ready')}
       preview={{ ...result(1024, 'unavailable'), fallbackEdge: 512 }}
     />,
   );
@@ -193,17 +208,18 @@ it('reveals immediately when an occluded native window suspends transitions', ()
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
   const { container } = render(<TileImage {...props} preview={result(256, 'ready')} />);
   fireEvent.load(container.querySelector('.t-skel-content')!);
-  expect(container.querySelector('.photo-layers')).toHaveClass('without-motion', 'is-revealed');
+  expect(container.querySelector('.photo-layers')).toHaveClass('is-revealed');
+  expect(container.querySelector('img.t-skel-content')).toHaveStyle({ opacity: '1' });
   vi.restoreAllMocks();
 });
 
 it('retains an already-loaded clear image while scroll-generation status refreshes', () => {
   const { container, rerender } = render(
-    <TileImage {...props} tinyPreview={result(32, 'ready')} preview={result(256, 'ready')} />,
+    <TileImage {...props} smallerPreview={result(32, 'ready')} preview={result(256, 'ready')} />,
   );
   const clear = container.querySelector('.t-skel-content')!;
   fireEvent.load(clear);
-  rerender(<TileImage {...props} tinyPreview={result(32, 'ready')} preview={undefined} />);
+  rerender(<TileImage {...props} smallerPreview={result(32, 'ready')} preview={undefined} />);
   expect(container.querySelector('.t-skel-content')).toBe(clear);
   expect(container.querySelector('.t-skel')).toHaveClass('is-revealed');
 });

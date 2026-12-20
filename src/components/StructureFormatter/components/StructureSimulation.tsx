@@ -1,7 +1,7 @@
 import { CircleCheck } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Dialog, Heading, Portal, Text } from '@chakra-ui/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import type { LibraryOrganizationPreview } from '../../../bindings';
 import { errorMessage } from '../../../ipc';
@@ -128,7 +128,9 @@ export function StructureSimulationComplete({
   onReview: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  // The dialog and its trigger both unmount on success. Give the new view
+  // keyboard focus in the same commit, before the browser paints it.
+  useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
   return (

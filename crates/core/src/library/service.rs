@@ -31,18 +31,23 @@ use std::{
 mod catalog_quiescence;
 #[path = "original.rs"]
 pub mod original;
+#[path = "playback.rs"]
+pub mod playback;
 #[path = "rendition_jobs.rs"]
 mod rendition_jobs;
 pub use catalog_quiescence::CatalogRestoreLease;
 
-pub const THUMBNAIL_POLICY: &str = "p2-v3-tall-jpeg-srgb8-preview";
+pub const THUMBNAIL_POLICY: &str = "p2-v4-video-icc-srgb8-preview";
 const CACHE_POLICIES: &[&str] = &[
     THUMBNAIL_POLICY,
+    "p2-v3-tall-jpeg-srgb8-preview",
     "p2-v2-bounded-pyramid-srgb8-preview",
     "p2-v1-file-backed-progressive-srgb8-preview",
     "m5-v2-oriented-native-srgb8-preview",
     "m1-v1-oriented-assumed-srgb-no-icc",
 ];
+pub(super) const MAX_CACHE_CANDIDATES: usize =
+    64 * crate::rendition::EDGES.len() * CACHE_POLICIES.len();
 
 #[derive(Clone)]
 pub struct LibraryOptions {
@@ -112,6 +117,7 @@ pub struct Library {
     scan_gate: JobScheduler,
     pub(super) resources: ResourceScheduler,
     original_gate: JobScheduler,
+    playback_gate: JobScheduler,
     original_cancel: Mutex<Option<Arc<AtomicBool>>>,
     #[cfg(feature = "fixture-probes")]
     pub(super) initial_previews_hold: AtomicBool,
@@ -194,6 +200,35 @@ impl Library {
     }
     pub fn root_exists(&self, id: String) -> Result<bool> {
         store::root_exists(&self.catalog, id)
+    }
+
+    /// Keep the validated directory chain open through the native file-manager
+    /// handoff. Only the catalog's native path may reach the platform adapter.
+    pub fn open_library_folder(
+        &self,
+        root_id: String,
+        open: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<()> {
+        self.ensure_work_admission()?;
+        let root = store::root(&self.catalog, root_id)?;
+        let chain = filesystem::DirectoryChain::open(&root.path).map_err(|error| {
+            AppError::new(
+                error.code,
+                "Couldn’t reach this library folder. Check the drive and folder permissions, or use Change location.",
+            )
+            .caused_by(error.message)
+        })?;
+        let identity = chain.identity();
+        if identity.volume != root.identity.volume
+            || identity.file != root.identity.file
+            || native::volume_token(chain.leaf())? != root.volume
+        {
+            return Err(AppError::new(
+                ErrorCode::Conflict,
+                "The folder or drive has changed. Use Change location to reconnect this library.",
+            ));
+        }
+        open(&root.path)
     }
     pub fn prepare_maintenance(&self, target: MaintenanceTarget) -> Result<MaintenancePreview> {
         let (_maintenance, _scan) = self.maintenance_context(&target)?;
@@ -521,6 +556,7 @@ impl Library {
             scan_gate: JobScheduler::new(1)?,
             resources: ResourceScheduler::default(),
             original_gate: JobScheduler::new(1)?,
+            playback_gate: JobScheduler::new(4)?,
             original_cancel: Mutex::new(None),
             #[cfg(feature = "fixture-probes")]
             initial_previews_hold: AtomicBool::new(false),
@@ -813,6 +849,7 @@ impl Library {
                     paused,
                     total_files: None,
                     processed_files: 0,
+                    indexing_started: None,
                     canceled: cancel.clone(),
                     resources: owner.resources.clone(),
                     discovered: 0,
@@ -1508,9 +1545,6 @@ impl Library {
         if self.maintenance.load(Ordering::Acquire) || cancel.load(Ordering::Relaxed) {
             return Ok(());
         }
-        if self.existing_preview(key)?.is_some() {
-            return Ok(());
-        }
         let (root_id, relative, revision) =
             store::asset_native(&self.catalog, key.asset_id.clone())?;
         if revision != key.revision {
@@ -1527,7 +1561,9 @@ impl Library {
             Work::Rendition,
             &cancel,
         )?;
-        if cancel.load(Ordering::Relaxed) {
+        // The gallery and the background job can ask for the same size.
+        // Check under the volume lease, after any earlier publisher finishes.
+        if cancel.load(Ordering::Relaxed) || self.existing_preview(key)?.is_some() {
             return Ok(());
         }
         if native::revision(&file)? != revision {
@@ -2183,9 +2219,9 @@ mod maintenance_tests {
             ErrorCode::Busy
         );
         drop(permit);
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         library.apply_maintenance(preview.id).unwrap();
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             let revision = store::revision(&library.catalog).unwrap();
             assert_eq!(

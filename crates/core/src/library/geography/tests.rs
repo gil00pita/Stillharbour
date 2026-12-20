@@ -41,6 +41,37 @@ fn view(db: &Connection, query: AssetQuery, bounds: MapBounds, zoom: u8) -> MapV
 }
 
 #[test]
+fn scanning_keeps_the_first_matching_photo_in_each_cell() {
+    let db = database();
+    point(&db, "z-first", 10.0, 20.0);
+    let first = view(&db, AssetQuery::default(), world(), 3);
+    point(&db, "a-later", 11.0, 21.0);
+    point(&db, "new-cell", -10.0, -20.0);
+    let updated = view(&db, AssetQuery::default(), world(), 3);
+    assert_eq!(updated.clusters.len(), 2);
+    let added = &updated.clusters[0];
+    assert_eq!(added.count, 1);
+    assert_eq!(added.representative.id, "new-cell");
+    let existing = &updated.clusters[1];
+    assert_eq!(existing.key, first.clusters[0].key);
+    assert_eq!(existing.count, 2);
+    assert_eq!(existing.representative.id, "z-first");
+    assert_eq!((existing.latitude, existing.longitude), (10.0, 20.0));
+
+    let filtered = view(
+        &db,
+        AssetQuery {
+            name: "later".into(),
+            ..Default::default()
+        },
+        world(),
+        3,
+    );
+    assert_eq!(filtered.clusters[0].representative.id, "a-later");
+    assert_eq!(filtered.clusters[0].count, 1);
+}
+
+#[test]
 fn zero_missing_invalid_and_signed_coordinates_keep_distinct_membership() {
     let db = database();
     point(&db, "zero", 0.0, 0.0);

@@ -49,12 +49,22 @@ pub(crate) fn checked(file: File) -> Result<File> {
 }
 
 pub fn open_root(path: &Path) -> Result<File> {
+    // Scanned directories refuse concurrent write and delete handles, including
+    // reparse conversion handles. This is not a snapshot of child entries.
+    open_directory(path, FILE_SHARE_READ)
+}
+
+// App-owned data receives catalog snapshots while the preview cache is open.
+// Allow directory writers but keep rename and deletion blocked.
+pub(crate) fn open_owned_data_directory(path: &Path) -> Result<File> {
+    open_directory(path, FILE_SHARE_READ | FILE_SHARE_WRITE)
+}
+
+fn open_directory(path: &Path, sharing: u32) -> Result<File> {
     let file = checked(
         OpenOptions::new()
             .access_mode(FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE)
-            // Refuse concurrent directory write/delete handles, including reparse
-            // conversion handles. This is not a snapshot of child entries.
-            .share_mode(FILE_SHARE_READ)
+            .share_mode(sharing)
             .custom_flags(
                 FILE_FLAG_BACKUP_SEMANTICS
                     | FILE_FLAG_OPEN_REPARSE_POINT

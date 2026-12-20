@@ -9,7 +9,9 @@ vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
   libraryData: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: () => 'thumbnail://cache/' }));
+vi.mock('@tauri-apps/api/core', () => ({
+  convertFileSrc: (_path: string, scheme: string) => `${scheme}://cache/`,
+}));
 const a = fixtureAsset('a');
 const b = fixtureAsset('b');
 const c = fixtureAsset('c');
@@ -83,6 +85,59 @@ function props() {
     onError: vi.fn(),
   };
 }
+it('leaves seeking to the player and releases its stream when navigating to a photo', async () => {
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  const movie = { ...a, extension: 'MP4', detectedFormat: 'mp4', name: 'Clip.mp4' };
+  const callbacks = props();
+  const { container } = render(
+    <PhotoViewer {...callbacks} initial={movie} pageAssets={[movie, b]} />,
+  );
+  const player = screen.getByLabelText(movie.name);
+  expect(player).toHaveAttribute('controls');
+  expect(player).not.toHaveAttribute('autoplay');
+  expect(player).toHaveAttribute(
+    'src',
+    expect.stringContaining(`playback://cache/${a.id}/${a.revision}/`),
+  );
+  expect(screen.queryByLabelText('Preview zoom')).toBeNull();
+  expect(container.querySelector('.original-image')).toBeNull();
+  const next = screen.getByRole('button', { name: 'Next photo' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.keyDown(player, { key: 'ArrowRight' });
+  expect(screen.getByLabelText(movie.name)).toBe(player);
+  fireEvent.click(screen.getByRole('button', { name: 'Filmstrip' }));
+  expect(screen.getByLabelText(movie.name)).toBe(player);
+  expect(pause).not.toHaveBeenCalled();
+  fireEvent.click(next);
+  expect(player).not.toHaveAttribute('src');
+  expect(pause).toHaveBeenCalled();
+  expect(load).toHaveBeenCalled();
+  expect(screen.getByLabelText('Preview zoom')).toBeVisible();
+});
+
+it('keeps the poster and offers retry when a video cannot play', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  const movie = { ...a, extension: 'avi', detectedFormat: 'avi', name: 'Clip.avi' };
+  const callbacks = props();
+  const { container, unmount } = render(<PhotoViewer {...callbacks} initial={movie} />);
+  const player = screen.getByLabelText(movie.name);
+  await waitFor(() => expect(player).toHaveAttribute('poster', expect.stringContaining('/512/')));
+  fireEvent.error(player);
+  expect(screen.getByText(/Can’t play this video/)).toBeVisible();
+  expect(container.querySelector('.video-preview img')).toHaveAttribute(
+    'src',
+    expect.stringContaining('thumbnail://cache/'),
+  );
+  expect(screen.queryByText(/Cached preview failed/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry playback' }));
+  expect(screen.getByLabelText(movie.name)).toHaveAttribute('controls');
+  fireEvent.keyDown(screen.getByLabelText(movie.name), { key: 'Escape' });
+  expect(callbacks.onClose).toHaveBeenCalledOnce();
+  unmount();
+});
+
 it('opens an immersive read-only preview and navigates beyond the initial gallery page in the same filtered query', async () => {
   const callbacks = props();
   render(<PhotoViewer {...callbacks} />);

@@ -40,12 +40,150 @@ beforeEach(() => {
     },
   );
   vi.mocked(library).mockReset().mockResolvedValue({ kind: 'done' });
-  vi.mocked(libraryData).mockReset();
+  vi.mocked(libraryData).mockReset().mockResolvedValue({ job, entries: [] });
   refresh.mockReset().mockResolvedValue();
 });
 function open() {
   return screen.getByRole('region', { name: 'Jobs' });
 }
+it('keeps progress visible on the collapsed card and the controls expanded through a pause', async () => {
+  const root = {
+    id: job.rootId,
+    label: 'Photo library',
+    displayPath: '/generated/photos',
+    mode: 'referenced' as const,
+    isBase: true,
+    availability: 'online' as const,
+    filter: defaultFilter,
+    lastScan: null,
+    fileCount: 40,
+  };
+  const scan = { ...job, totalFiles: 40, processedFiles: 12, message: 'About 2 minutes remaining' };
+  const page = (item: ScanJob) => (
+    <JobsPage status={{ ...status, roots: [root], jobs: [item] }} onRefresh={refresh} />
+  );
+  const { rerender } = render(page(scan));
+  const row = within(screen.getByRole('region', { name: 'Scan job for Photo library' }));
+  const title = row.getByRole('heading', { name: 'Indexing files' });
+  expect(title).toBeVisible();
+  const dots = title.querySelector('.job-activity');
+  expect(dots).toHaveAttribute('aria-hidden', 'true');
+  expect(row.getByText('About 2 minutes remaining')).toBeVisible();
+  const bar = row.getByRole('progressbar', { name: 'Scan progress for Photo library' });
+  expect(bar).toHaveAccessibleDescription('Photo library · 12 of 40 · 30%');
+  expect(bar).toHaveAttribute('aria-valuetext', 'Indexing files · 12 of 40 · 30%');
+  const toggle = row.getByRole('button', { name: 'Details' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(row.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
+  expect(row.queryByRole('button', { name: 'Cancel scan' })).not.toBeInTheDocument();
+  expect(libraryData).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const controls = within(document.getElementById(toggle.getAttribute('aria-controls')!)!);
+  expect(controls.getByRole('button', { name: 'Pause' })).toBeEnabled();
+  expect(controls.getByRole('button', { name: 'Cancel scan' })).toBeEnabled();
+  expect(await controls.findByText(/file count is an estimate/)).toBeVisible();
+  rerender(page({ ...scan, totalFiles: 100000, processedFiles: 13 }));
+  expect(title.querySelector('.job-activity')).toBe(dots);
+  expect(bar).toHaveAttribute('aria-valuenow', '0');
+  rerender(page({ ...scan, state: 'paused', message: 'Paused at a safe boundary' }));
+  expect(dots).not.toBeInTheDocument();
+  expect(row.queryByText(/remaining/)).not.toBeInTheDocument();
+  expect(row.getByRole('heading', { name: 'Scan paused' })).toBeVisible();
+  expect(bar).toHaveAttribute('aria-valuetext', 'Scan paused');
+  expect(bar).toHaveAccessibleDescription('Photo library');
+  expect(row.getByRole('button', { name: 'Resume' })).toBeEnabled();
+  fireEvent.click(toggle);
+  expect(row.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
+  expect(bar).toBeVisible();
+});
+
+it('puts the running first scan above queued thumbnails and keeps their expanded card through handoff', async () => {
+  const queued = {
+    ...job,
+    id: 'previews',
+    kind: 'thumbnails' as const,
+    state: 'queued',
+    discovered: 0,
+    indexed: 0,
+    skipped: 0,
+    errors: 0,
+    message: 'Waiting for discovery to finish',
+  };
+  const scan = { ...job, totalFiles: 40, processedFiles: 12, message: 'About 2 minutes remaining' };
+  const view = (jobs: ScanJob[]) => <JobsPage status={{ ...status, jobs }} onRefresh={refresh} />;
+  const { rerender } = render(view([queued, scan]));
+  const cards = () => within(open()).getAllByRole('region', { name: /job for Library/ });
+  const [first, second] = cards();
+  expect(first).toHaveAccessibleName('Scan job for Library');
+  expect(first).toHaveTextContent('About 2 minutes remaining');
+  expect(second).toHaveAccessibleName('Thumbnail job for Library');
+  expect(second!.querySelector('.job-activity')).toBeNull();
+  const waiting = within(second!);
+  expect(waiting.getByRole('heading', { name: 'Thumbnail generation queued' })).toBeVisible();
+  expect(waiting.getByRole('progressbar')).toHaveAccessibleDescription('Library');
+  expect(waiting.getByText('Library')).toBeVisible();
+  expect(waiting.getByRole('progressbar')).toHaveAttribute(
+    'aria-valuetext',
+    'Thumbnail generation queued',
+  );
+  expect(waiting.getByRole('progressbar').querySelector('.job-progress-fill')).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Current Jobs (2)' })).toBeVisible();
+  fireEvent.click(waiting.getByRole('button', { name: 'Details' }));
+  expect(await waiting.findByText('Waiting for discovery to finish')).toBeVisible();
+
+  rerender(
+    view([
+      { ...scan, state: 'completed' },
+      {
+        ...queued,
+        state: 'running',
+        discovered: 40,
+        indexed: 10,
+        message: 'About 1 minute remaining',
+      },
+    ]),
+  );
+  expect(cards()).toEqual([second]);
+  expect(second!.querySelector('.job-activity')).toBeInTheDocument();
+  expect(waiting.getByRole('button', { name: 'Hide details' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(waiting.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+  expect(waiting.getByRole('heading', { name: 'Preparing thumbnails' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Current Jobs (1)' })).toBeVisible();
+  await waitFor(() => expect(libraryData).toHaveBeenCalledTimes(2));
+});
+
+it('shows only one set of activity dots while counting thumbnails and removes them on pause or stop requests', () => {
+  const page = (state: string) => (
+    <JobsPage
+      status={{ ...status, jobs: [{ ...job, kind: 'thumbnails', state, discovered: 0 }] }}
+      onRefresh={refresh}
+    />
+  );
+  const { rerender } = render(page('running'));
+  const title = screen.getByRole('heading', { name: 'Counting photos for preview preparation' });
+  expect(title.querySelector('.job-activity')).toBeInTheDocument();
+  for (const state of ['pause_requested', 'cancel_requested']) {
+    rerender(page(state));
+    expect(open().querySelector('.job-activity')).toBeNull();
+  }
+});
+
+it('keeps thumbnail timing and labels the progress with the library', () => {
+  const thumbnails = {
+    ...job,
+    kind: 'thumbnails' as const,
+    message: 'About 5 hours and 55 minutes remaining',
+  };
+  render(<JobsPage status={{ ...status, jobs: [thumbnails] }} onRefresh={refresh} />);
+  expect(screen.getByRole('heading', { name: 'Preparing thumbnails' })).toBeVisible();
+  expect(screen.getByRole('progressbar')).toHaveAccessibleDescription('Library · 15 of 40 · 37%');
+  expect(screen.getByText('About 5 hours and 55 minutes remaining')).toBeVisible();
+});
+
 it('includes durable generated organization jobs without exposing a replay control', async () => {
   render(
     <JobsPage
@@ -97,7 +235,9 @@ it('lists every active job with truthful counts and stopping state; keeps histor
       onRefresh={refresh}
     />,
   );
-  expect(screen.getByText('2 running jobs')).toBeVisible();
+  const current = screen.getByRole('tab', { name: 'Current Jobs (2)' });
+  expect(within(current).getByText('2')).toBeVisible();
+  expect(screen.queryByText('2 running jobs')).not.toBeInTheDocument();
   const panel = open();
   expect(
     within(panel)
@@ -105,24 +245,33 @@ it('lists every active job with truthful counts and stopping state; keeps histor
       .filter((bar) => !bar.hasAttribute('aria-valuenow')),
   ).toHaveLength(2);
   expect(within(panel).getByText('Stopping scan…')).toBeVisible();
+  fireEvent.click(within(panel).getAllByRole('button', { name: 'Details' })[1]!);
   expect(within(panel).getByRole('button', { name: 'Stopping…' })).toBeDisabled();
   expect(within(panel).getAllByText('40 found · 12 indexed · 1 skipped · 2 issues')).toHaveLength(
     2,
   );
   expect(within(panel).queryByText('Scan complete')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
-  expect(await within(panel).findByText('Scan complete')).toBeVisible();
+  expect(await within(panel).findByRole('heading', { name: 'Scan complete' })).toBeVisible();
+  expect(panel.querySelector('.job-activity')).toBeNull();
+  expect(within(panel).getByRole('progressbar')).toHaveAccessibleDescription('Library');
+  expect(within(current).getByText('2')).toBeVisible();
 });
 it('distinguishes connecting from no jobs, and moves completed work to history without navigation', () => {
   const { rerender } = render(<JobsPage status={null} onRefresh={refresh} />);
   const panel = open();
   expect(within(panel).getByText('Connecting to jobs…')).toBeVisible();
   rerender(<JobsPage status={status} onRefresh={refresh} />);
+  const current = within(panel).getByRole('tab', { name: 'Current Jobs (1)' });
+  expect(within(current).getByText('1')).toBeVisible();
+  expect(within(panel).queryByText('1 running job')).not.toBeInTheDocument();
   expect(within(panel).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
   rerender(
     <JobsPage status={{ ...status, jobs: [{ ...job, state: 'completed' }] }} onRefresh={refresh} />,
   );
   expect(within(panel).getByText('No running jobs.')).toBeVisible();
+  expect(current).toHaveAccessibleName('Current Jobs');
+  expect(current).toHaveTextContent(/^Current Jobs$/);
   expect(screen.getByRole('heading', { name: 'Jobs' })).toBeVisible();
 });
 it('focuses its heading and stays open on Escape or outside interaction without a Back button', () => {
@@ -144,6 +293,7 @@ it('cancels by validated job identity, refreshes status and exposes native failu
   render(<JobsPage status={status} onRefresh={refresh} />);
   open();
   vi.mocked(library).mockRejectedValueOnce(new Error('Scan could not be stopped. Try again.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Scan could not be stopped');
   expect(refresh).not.toHaveBeenCalled();
@@ -221,7 +371,7 @@ it('opens only the requested issues, follows completion and releases the shortcu
   const { rerender } = render(view(job));
   expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
   await waitFor(() => expect(screen.getByRole('radio', { name: 'Issues' })).toHaveFocus());
-  expect(screen.getByRole('tab', { name: 'Current Jobs' })).toHaveAttribute(
+  expect(screen.getByRole('tab', { name: 'Current Jobs (2)' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
@@ -238,9 +388,24 @@ it('opens only the requested issues, follows completion and releases the shortcu
     expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true'),
   );
   expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
-  fireEvent.click(screen.getByRole('tab', { name: 'Current Jobs' }));
-  expect(await screen.findByRole('button', { name: 'Details' })).toBeVisible();
-  expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument();
+  const pastDetails = screen.getByRole('group', { name: 'Job details' });
+  const current = screen.getByRole('tab', { name: 'Current Jobs (1)' });
+  fireEvent.click(current);
+  // The incoming panel can mount before the outgoing panel finishes exiting.
+  await waitFor(() => {
+    expect(current).toHaveAttribute('aria-selected', 'true');
+    expect(pastDetails).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument();
+  });
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  const past = await screen.findByRole('tabpanel', { name: 'Past Jobs' });
+  expect(within(past).getByRole('button', { name: 'Details' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  expect(libraryData).toHaveBeenCalledTimes(2);
   expect(library).not.toHaveBeenCalled();
 });
 
@@ -438,6 +603,8 @@ it('starts a separate thumbnail job for a selected saved library and exposes thu
   await waitFor(() =>
     expect(library).toHaveBeenCalledWith({ kind: 'generate_thumbnails', root_id: 'fixture-root' }),
   );
+  expect(screen.queryByRole('button', { name: 'Cancel thumbnails' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel thumbnails' }));
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'cancel', job_id: job.id }));
 });
@@ -489,6 +656,12 @@ it('shows and cancels a durable inspection outside its results screen', async ()
   );
   const panel = open();
   expect(within(panel).getByText('Inspecting generated files')).toBeVisible();
+  expect(panel.querySelector('h3 .job-activity')).toBeInTheDocument();
+  expect(
+    within(panel).queryByRole('button', { name: 'Cancel inspection' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(panel).getByRole('button', { name: 'Details' }));
+  expect(within(panel).queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
   fireEvent.click(within(panel).getByRole('button', { name: 'Cancel inspection' }));
   await waitFor(() =>
     expect(libraryData).toHaveBeenCalledWith(
@@ -502,6 +675,7 @@ it('shows and cancels a durable inspection outside its results screen', async ()
 it('pauses and resumes the same job and retries terminal work by native identity', async () => {
   const { rerender } = render(<JobsPage status={status} onRefresh={refresh} />);
   open();
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'pause', job_id: job.id }));
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
@@ -515,6 +689,7 @@ it('pauses and resumes the same job and retries terminal work by native identity
     <JobsPage status={{ ...status, jobs: [{ ...job, state: 'partial' }] }} onRefresh={refresh} />,
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
   vi.mocked(libraryData).mockResolvedValueOnce({ ...job, id: 'new-scan' });
   fireEvent.click(await screen.findByRole('button', { name: 'Retry scan' }));
   await waitFor(() =>

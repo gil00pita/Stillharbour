@@ -34,6 +34,7 @@ mod search;
 pub mod snapshots;
 mod sync_workflow;
 pub use service::original::{ORIGINAL_IMAGE_POLICY, OriginalImage};
+pub use service::playback::{VIDEO_PLAYBACK_POLICY, VideoChunk};
 pub(crate) mod inspection_inventory;
 pub(crate) mod inspection_jobs;
 pub(crate) mod inspection_sources;

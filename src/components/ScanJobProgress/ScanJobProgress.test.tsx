@@ -16,6 +16,25 @@ const job: ScanJob = {
 };
 
 describe('scan job progress', () => {
+  it.each(['scan', 'thumbnails'] as const)(
+    'keeps queued %s progress still until work starts',
+    (kind) => {
+      const waiting = { ...job, kind, state: 'queued', totalFiles: 20 };
+      const { rerender } = render(<ScanJobProgress job={waiting} label="Library" />);
+      const track = screen.getByRole('progressbar');
+      expect(track).toHaveAccessibleDescription(/queued$/);
+      expect(track).not.toHaveAttribute('aria-valuenow');
+      expect(track).not.toHaveClass('is-active');
+      expect(track.querySelector('.job-progress-fill')).toBeNull();
+      rerender(
+        <ScanJobProgress
+          job={{ ...job, kind, state: 'running', discovered: 0, indexed: 0 }}
+          label="Library"
+        />,
+      );
+      expect(screen.getByRole('progressbar')).toHaveClass('is-active');
+    },
+  );
   it('does not claim a percentage while discovery can still find more files', () => {
     const { rerender } = render(<ScanJobProgress job={job} label="Generated library" />);
     const progress = screen.getByRole('progressbar', {

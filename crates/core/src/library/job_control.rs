@@ -7,6 +7,22 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+pub(super) fn format_remaining(seconds: u64) -> String {
+    if seconds < 60 {
+        return "Less than a minute remaining".into();
+    }
+    // Round once before splitting so 59 minutes and 59 seconds reads as an hour.
+    let total_minutes = seconds.div_ceil(60);
+    let (hours, minutes) = (total_minutes / 60, total_minutes % 60);
+    let hour_unit = if hours == 1 { "hour" } else { "hours" };
+    let minute_unit = if minutes == 1 { "minute" } else { "minutes" };
+    match (hours, minutes) {
+        (0, _) => format!("About {minutes} {minute_unit} remaining"),
+        (_, 0) => format!("About {hours} {hour_unit} remaining"),
+        _ => format!("About {hours} {hour_unit} and {minutes} {minute_unit} remaining"),
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct PauseControl {
     requested: Mutex<bool>,
@@ -66,4 +82,27 @@ pub(super) fn state(catalog: &Catalog, id: &str, state: &str, message: &str) -> 
         db.execute("UPDATE scans SET state=?,message=? WHERE id=? AND state IN ('queued','running','pause_requested','paused')", rusqlite::params![state,message,id])?;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_remaining;
+
+    #[test]
+    fn estimates_use_whole_hours_and_the_remaining_minutes() {
+        for (seconds, expected) in [
+            (59, "Less than a minute remaining"),
+            (60, "About 1 minute remaining"),
+            (61, "About 2 minutes remaining"),
+            (59 * 60, "About 59 minutes remaining"),
+            (3599, "About 1 hour remaining"),
+            (3600, "About 1 hour remaining"),
+            (3601, "About 1 hour and 1 minute remaining"),
+            (7200, "About 2 hours remaining"),
+            (7260, "About 2 hours and 1 minute remaining"),
+            (355 * 60, "About 5 hours and 55 minutes remaining"),
+        ] {
+            assert_eq!(format_remaining(seconds), expected, "{seconds} seconds");
+        }
+    }
 }

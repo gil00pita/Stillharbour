@@ -1,9 +1,8 @@
 import { Box, useRecipe } from '@chakra-ui/react';
-import { cloneElement, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { pageHeaderRecipe } from './PageHeader.recipe';
-import { AppearanceToggle } from '@/components/AppearanceToggle';
 
-export function PageHeader({ children }: { children: ReactElement<{ children?: ReactNode }> }) {
+export function PageHeader({ children }: { children: ReactElement }) {
   const styles = useRecipe({ recipe: pageHeaderRecipe })();
   return (
     <Box
@@ -38,11 +37,9 @@ export function PageHeader({ children }: { children: ReactElement<{ children?: R
             paddingBlock: '0',
           },
           '& .primary': { margin: '0' },
-          '& > .appearance-action:only-child': { marginInlineStart: 'auto' },
           '&:has(.fixed-search) > h1': { flex: '0 0 136px' },
           '& > .header-actions': { marginInlineStart: 'auto' },
           '& > .explorer-views': { marginInlineStart: 'auto' },
-          '& > .appearance-action:last-child': { marginInlineStart: '0' },
           '& > :first-child:not(button):not(.fixed-search)': { marginInlineEnd: 'auto' },
           '&:has(.fixed-search) > :first-child': { marginInlineEnd: '0' },
           '& .header-actions': {
@@ -76,16 +73,7 @@ export function PageHeader({ children }: { children: ReactElement<{ children?: R
         if (event.target instanceof Element && event.target.closest('h1')) event.preventDefault();
       }}
     >
-      {cloneElement(
-        children,
-        {},
-        <>
-          {children.props.children}
-          <Box display="flex" flexShrink="0" className="appearance-action">
-            <AppearanceToggle />
-          </Box>
-        </>,
-      )}
+      {children}
     </Box>
   );
 }

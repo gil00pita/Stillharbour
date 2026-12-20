@@ -215,18 +215,25 @@ describe('M5 generated map and catalog metadata desktop slice', () => {
       });
       await $('.map-filter-trigger').click();
       const filtersSelector = '[role="dialog"][aria-label="Map filters"]';
+      // The trigger collapses before the popover restores focus on the next
+      // animation frame. Wait for the entire dismissal before resizing or reopening.
+      const waitForFiltersClosed = () =>
+        browser.waitUntil(
+          () =>
+            browser.execute((selector) => {
+              const trigger = document.querySelector('.map-filter-trigger');
+              return (
+                trigger?.getAttribute('aria-expanded') === 'false' &&
+                !document.querySelector(selector) &&
+                document.activeElement === trigger
+              );
+            }, filtersSelector),
+          { timeoutMsg: 'Map filters must close and return keyboard focus to the Filters button.' },
+        );
       await $(filtersSelector).waitForDisplayed();
       await browser.saveScreenshot(`${directory}/toolbar-filters.png`);
       await $('button[aria-label="Close filters"]').click();
-      await browser.waitUntil(
-        async () => (await $('.map-filter-trigger').getAttribute('aria-expanded')) === 'false',
-      );
-      assert.equal(
-        await browser.execute(
-          () => document.activeElement === document.querySelector('.map-filter-trigger'),
-        ),
-        true,
-      );
+      await waitForFiltersClosed();
       await browser.setWindowSize(660, 560);
       await $('.map-filter-trigger').click();
       await $(filtersSelector).waitForDisplayed();
@@ -257,9 +264,7 @@ describe('M5 generated map and catalog metadata desktop slice', () => {
       await browser.execute(() => document.querySelector('[aria-label="Close filters"]').focus());
       assert.equal(await $('button[aria-label="Close filters"]').isFocused(), true);
       await browser.keys('Escape');
-      await browser.waitUntil(
-        async () => (await $('.map-filter-trigger').getAttribute('aria-expanded')) === 'false',
-      );
+      await waitForFiltersClosed();
       await browser.setWindowSize(1180, 780);
       await browser.saveScreenshot(`${directory}/toolbar-collapsed.png`);
       assert.equal(await $('.map-basemap canvas').isDisplayed(), true);

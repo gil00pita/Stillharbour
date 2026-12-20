@@ -296,7 +296,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         LibraryResponse::decl(&config),
     ];
     let mut output = String::from(
-        "// Generated from crates/core/src/{contract,domain,preferences,organization,library/{model,original},rendition}.rs. Run npm run bindings.\n",
+        "// Generated from crates/core/src/{contract,domain,preferences,organization,library/{model,original,playback},rendition}.rs. Run npm run bindings.\n",
     );
     output.push_str(&format!(
         "export const FOUNDATION_COMMAND = {FOUNDATION_COMMAND:?};\n"
@@ -305,6 +305,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     output.push_str(&format!(
         "export const ORIGINAL_IMAGE_POLICY = {:?};\n",
         stillharbour_core::library::ORIGINAL_IMAGE_POLICY
+    ));
+    output.push_str(&format!(
+        "export const VIDEO_PLAYBACK_POLICY = {:?};\n",
+        stillharbour_core::library::VIDEO_PLAYBACK_POLICY
     ));
     output.push_str(&format!(
         "export const DEFAULT_PHOTO_EXTENSIONS: string[] = {};\n",

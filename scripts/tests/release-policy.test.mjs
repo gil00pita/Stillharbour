@@ -94,7 +94,7 @@ test('map CSP permits only the compiled NASA imagery path, retaining all other r
     app: { security },
   } = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
   assert.doesNotThrow(() => assertMapNetworkPolicy(security));
-  for (const directive of ['img-src', 'connect-src', 'script-src', 'default-src']) {
+  for (const directive of ['img-src', 'media-src', 'connect-src', 'script-src', 'default-src']) {
     assert.throws(() =>
       assertMapNetworkPolicy({
         ...security,

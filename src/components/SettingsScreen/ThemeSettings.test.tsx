@@ -1,6 +1,19 @@
-import { act, fireEvent, render, screen } from '../../test/render';
+import { act, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { afterEach, expect, it, vi } from 'vitest';
-import { AppearanceToggle } from '@/components/AppearanceToggle';
+import { ThemeSettings } from './components/ThemeSettings';
+
+function option(name: string) {
+  return within(screen.getByRole('radiogroup', { name: 'Theme' })).getByRole('radio', { name });
+}
+
+async function select(name: string) {
+  fireEvent.click(option(name));
+  const system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  await waitFor(() => {
+    expect(option(name)).toBeChecked();
+    expect(document.documentElement).toHaveClass(name === 'System' ? system : name.toLowerCase());
+  });
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -8,8 +21,8 @@ afterEach(() => {
 });
 
 it.each([false, true])(
-  'follows the system appearance until explicitly overridden (dark=%s)',
-  (initialDark) => {
+  'follows OS changes, honours a fixed theme and resumes following System (dark=%s)',
+  async (initialDark) => {
     let dark = initialDark;
     const listeners = new Set<NonNullable<Parameters<MediaQueryList['addListener']>[0]>>();
     const media: MediaQueryList = {
@@ -37,35 +50,47 @@ it.each([false, true])(
     }
     vi.spyOn(window, 'matchMedia').mockReturnValue(media);
     localStorage.removeItem('stillharbour-appearance');
-    render(<AppearanceToggle />);
+    const view = render(<ThemeSettings />);
+    expect(option('System')).toBeChecked();
     expect(document.documentElement).toHaveClass(dark ? 'dark' : 'light');
     expect(localStorage.getItem('stillharbour-appearance')).toBeNull();
     changeSystem();
     expect(document.documentElement).toHaveClass(dark ? 'dark' : 'light');
-    fireEvent.click(
-      screen.getByRole('button', { name: `Switch to ${dark ? 'light' : 'dark'} appearance` }),
-    );
+    expect(option('System')).toBeChecked();
+    await select(dark ? 'Light' : 'Dark');
     const saved = dark ? 'light' : 'dark';
     expect(localStorage.getItem('stillharbour-appearance')).toBe(saved);
     changeSystem();
     expect(document.documentElement).toHaveClass(saved);
     changeSystem();
     expect(document.documentElement).toHaveClass(saved);
+    await select('System');
+    expect(localStorage.getItem('stillharbour-appearance')).toBe('system');
+    expect(document.documentElement).toHaveClass(dark ? 'dark' : 'light');
+    changeSystem();
+    expect(document.documentElement).toHaveClass(dark ? 'dark' : 'light');
+    expect(option('System')).toBeChecked();
+    view.unmount();
+    render(<ThemeSettings />);
+    expect(option('System')).toBeChecked();
+    changeSystem();
+    expect(document.documentElement).toHaveClass(dark ? 'dark' : 'light');
   },
 );
 
-it('switches the document appearance and remembers it when the app remounts', () => {
+it('respects existing choices and remembers changes across app restarts', async () => {
   localStorage.setItem('stillharbour-appearance', 'dark');
-  const view = render(<AppearanceToggle />);
-  fireEvent.click(screen.getByRole('button', { name: 'Switch to light appearance' }));
+  const view = render(<ThemeSettings />);
+  expect(option('Dark')).toBeChecked();
+  await select('Light');
   expect(document.documentElement).toHaveClass('light');
   expect(localStorage.getItem('stillharbour-appearance')).toBe('light');
   // The client-rendered desktop must not need an executable inline bootstrap.
   expect(document.querySelector('script:not([type="application/json"])')).toBeNull();
   view.unmount();
-  render(<AppearanceToggle />);
-  fireEvent.click(screen.getByRole('button', { name: 'Switch to dark appearance' }));
+  render(<ThemeSettings />);
+  expect(option('Light')).toBeChecked();
+  await select('Dark');
   expect(document.documentElement).toHaveClass('dark');
   expect(localStorage.getItem('stillharbour-appearance')).toBe('dark');
-  localStorage.removeItem('stillharbour-appearance');
 });

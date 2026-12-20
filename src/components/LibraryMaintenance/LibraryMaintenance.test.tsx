@@ -17,7 +17,7 @@ beforeEach(() => {
           id: 'native-plan',
           target: request.target,
           rootLabel: 'Generated library',
-          rootDisplayPath: 'Generated folder',
+          rootDisplayPath: '\\\\?\\E:\\2011',
           assetCount: 20,
           cachedPreviews: 4,
           cacheBytes: '1000',
@@ -34,6 +34,11 @@ function setup(value = target, onComplete = vi.fn(async () => {})) {
 it('previews scope and warns about lost catalog notes without removing anything before confirmation', async () => {
   const c = setup();
   await screen.findByText('Generated library');
+  const dialog = screen.getByRole('dialog', { name: 'Remove this library?' });
+  expect(dialog).toContainElement(screen.getByText('Generated library'));
+  expect(dialog).toContainElement(screen.getByText('E:\\2011'));
+  expect(dialog).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
+  expect(dialog).toHaveTextContent('20 catalog records · 4 cached previews');
   expect(screen.getByText(/catalog favorites, ratings, tags and scan history/)).toBeVisible();
   expect(libraryData).not.toHaveBeenCalledWith(
     expect.objectContaining({ kind: 'apply_maintenance' }),
@@ -92,7 +97,7 @@ it('does not claim jobs have stopped when preparing removal fails', async () => 
   vi.mocked(libraryData).mockRejectedValueOnce(new Error('Jobs are still stopping. Try again.'));
   setup();
   expect(await screen.findByRole('alert')).toHaveTextContent('Jobs are still stopping');
-  expect(screen.queryByText(/active jobs are stopped before review/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Jobs for this library have stopped/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Remove library and its previews' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Review again' })).toBeEnabled();
 });
@@ -104,6 +109,7 @@ it('rejects stale/failed execution without success and requires another review b
   );
   fireEvent.click(screen.getByRole('button', { name: 'Remove library and its previews' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The catalog changed');
+  expect(screen.getByRole('dialog')).toContainElement(screen.getByRole('alert'));
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(c.onComplete).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Remove library and its previews' })).toBeDisabled();
@@ -120,6 +126,7 @@ it('keeps successful cleanup distinct from a subsequent refresh failure', async 
     }),
   );
   await screen.findByText('Generated library');
+  expect(screen.getByRole('dialog', { name: 'Clear preview cache?' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Clear all cached previews' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('The action completed');
   expect(screen.getByRole('status')).toHaveTextContent('Libraries and catalog notes are unchanged');

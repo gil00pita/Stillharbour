@@ -23,6 +23,20 @@ Direct declarations are in [package.json](../package.json),
 | Tokio / ts-rs                | 1.54.2 / 12.0.1        | Native work orchestration and generated IPC types         |
 | WebdriverIO / Tauri service  | 10.1.0 / 1.5.1         | Development-only native automation                        |
 
+The [video worker](../crates/core/src/media/video.rs) uses mp4parse 0.17.0
+(MPL-2.0) and rust_h264 0.6.1 (MIT or Apache-2.0). The pinned `dev-internals`
+feature exposes the sequence header for checking coded size before decoding.
+The debug profile optimizes that decoder. The [ICC adapter](../crates/core/src/media/color.rs)
+uses moxcms 0.8.2 (BSD-3-Clause or Apache-2.0), already used by image. Sources
+and checksums are pinned in Cargo.lock. No external video executable is shipped.
+See [fixture provenance](../crates/core/tests/fixtures/README.md).
+
+The [folder viewer adapter](../src-tauri/src/open_folder.rs) uses windows-sys
+0.61.2 and dunce 1.0.5 on Windows, and objc2 0.6.5 with objc2-app-kit and
+objc2-foundation 0.3.2 on macOS. These are direct uses of packages already
+in Cargo.lock. The adapter invokes the system folder viewer without a new
+renderer permission or an external helper binary.
+
 Rust release builds use thin LTO and stripped symbols. Test fixture and workflow
 features are nondefault; release preflight checks the resolved feature graph.
 Do not install a second styling/state framework or change native helpers without

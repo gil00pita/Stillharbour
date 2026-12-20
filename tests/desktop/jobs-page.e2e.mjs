@@ -214,6 +214,26 @@ describe('Jobs page — generated native fixture', () => {
         );
       }, previousIds),
     );
+    // The job can finish between driver calls. Compare the tab and sidebar
+    // in a single render, including the empty state on faster machines.
+    assert.equal(
+      await browser.execute(() => {
+        const count = document.querySelector('.jobs-trigger .jobs-count')?.textContent;
+        const tab = document.querySelector('.jobs-page [role="tab"][data-value="current"]');
+        if (!count) return tab.textContent === 'Current Jobs';
+        const badge = tab.querySelector('span');
+        if (badge?.textContent !== count) return false;
+        const style = getComputedStyle(badge);
+        const rect = badge.getBoundingClientRect();
+        return (
+          tab.getAttribute('aria-label') === `Current Jobs (${count})` &&
+          parseFloat(style.borderRadius) >= rect.height / 2 &&
+          rect.width >= rect.height &&
+          rect.height > 0
+        );
+      }),
+      true,
+    );
     await browser.saveScreenshot('.context/screenshots/jobs-current.png');
     await back();
     await $('.asset-viewport').waitForDisplayed();

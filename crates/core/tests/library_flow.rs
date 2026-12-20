@@ -165,7 +165,7 @@ fn first_import_reveals_only_published_previews_and_preserves_sources() {
                         ThumbnailKey {
                             asset_id: asset.id,
                             revision: asset.revision,
-                            edge: 32,
+                            edge: 256,
                         },
                         THUMBNAIL_POLICY,
                     )
@@ -965,7 +965,7 @@ fn photo_extension_preset_discovers_all_requested_suffixes_without_requiring_a_d
         .unwrap();
     wait(&library, &job.id);
     let page = library.query(AssetQuery::default(), None, 240).unwrap();
-    assert_eq!(page.total, 34);
+    assert_eq!(page.total, DEFAULT_PHOTO_EXTENSIONS.len() as u32);
     for (name, bytes) in baseline {
         assert!(page.assets.iter().any(|asset| asset.name == name));
         assert_eq!(std::fs::read(source.path().join(name)).unwrap(), bytes);
@@ -1272,7 +1272,7 @@ fn ready_preview(library: &Arc<Library>, asset: &AssetSummary, generation: &str)
     let key = ThumbnailKey {
         asset_id: asset.id.clone(),
         revision: asset.revision.clone(),
-        edge: 256,
+        edge: 512,
     };
     let start = Instant::now();
     loop {
@@ -1356,7 +1356,7 @@ fn reviewed_removal_clears_only_its_indexed_cache_and_promotes_another_root_with
     let preview = library.prepare_maintenance(target).unwrap();
     assert!(
         preview.cached_previews > 1,
-        "tiny and clear previews must both be reviewed"
+        "prepared and larger previews must both be reviewed"
     );
     assert!(preview.asset_count >= 20);
     assert!(library.apply_maintenance("invented".into()).is_err());
@@ -1792,7 +1792,7 @@ fn compatible_m1_positive_previews_remain_available_in_catalog_offline_state() {
 }
 
 #[test]
-fn tiny_previews_are_a_separate_durable_job_with_warm_resume_and_no_inventory_reconciliation() {
+fn gallery_previews_are_a_separate_durable_job_with_warm_resume_and_no_inventory_reconciliation() {
     let fixture = LibraryFixture::generate().unwrap();
     let data = tempfile::tempdir().unwrap();
     let (_catalog, library) = open(data.path());
@@ -1834,7 +1834,10 @@ fn tiny_previews_are_a_separate_durable_job_with_warm_resume_and_no_inventory_re
     };
     let warm = wait(&library, &warm.id);
     assert!(warm.skipped > 0, "{warm:?}");
-    assert_eq!(warm.indexed, 0, "successful tiny previews should be reused");
+    assert_eq!(
+        warm.indexed, 0,
+        "successful gallery previews should be reused"
+    );
     assert_eq!(library.status().unwrap().roots[0].last_scan, last_scan);
     assert_eq!(
         library
@@ -1850,20 +1853,20 @@ fn tiny_previews_are_a_separate_durable_job_with_warm_resume_and_no_inventory_re
         .into_iter()
         .find(|asset| asset.extension == "png")
         .unwrap();
-    let tiny = library
-        .thumbnails(
+    let prepared = library
+        .cached_thumbnails(
             vec![ThumbnailKey {
                 asset_id: asset.id,
                 revision: asset.revision,
-                edge: 32,
+                edge: 256,
             }],
             "999".into(),
         )
         .unwrap();
-    assert_eq!(tiny[0].state, "ready");
+    assert_eq!(prepared[0].state, "ready");
     let clear = ThumbnailKey {
-        asset_id: tiny[0].asset_id.clone(),
-        revision: tiny[0].revision.clone(),
+        asset_id: prepared[0].asset_id.clone(),
+        revision: prepared[0].revision.clone(),
         edge: 512,
     };
     let start = Instant::now();

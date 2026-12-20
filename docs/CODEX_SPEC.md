@@ -27,7 +27,7 @@ Stillharbour logo and product illustrations keep their original artwork.
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
 | Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files           |
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
-| Jobs and Settings       | Content-sized Current Jobs/Past Jobs tabs with a bottom border, job controls, a library thumbnail-generation menu, library settings, preview-cache maintenance and saved preferences        |
+| Jobs and Settings       | Content-sized tabs with a bottom border and an active count badge on Current Jobs, job controls, thumbnail generation by library, library settings, cache maintenance and saved preferences |
 
 The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field
@@ -38,12 +38,101 @@ An explicit session toggle takes precedence. Startup connection and preference
 failures share a persistent retry panel. In-session error notifications leave
 the sidebar available. Jobs requires a loaded library status.
 
+Place the Theme segmented control at the top of Settings. The three options
+are System, Light and Dark. System is the default and follows OS changes
+while the app is open. Keep System selected as the appearance changes.
+Save the preference immediately on this device, independently of catalog
+defaults. Preserve existing light and dark choices. Page headers have no
+theme button.
+
 In the Photos progress banner, show the issue count with an alert icon
 before the icon-only Pause and Stop scan controls. Hide the count at zero.
 Each control has an accessible name and a tooltip. Selecting the count opens
 the matching job by ID, expands its details and selects Issues for scans.
 Keep the linked details open in Past Jobs when the job finishes. Normal
 sidebar navigation opens Current Jobs without preselecting a job.
+
+Show current and past jobs as individually expandable cards. Keep status,
+progress, counts and available estimates visible when collapsed. Details
+reveals the job's controls and saved information. Scans and thumbnail jobs
+allow Pause or Resume and cancellation while active. Other jobs expose
+only supported actions. Preserve aggregate copy I/O controls outside the
+individual cards. Expanding a card does not change job state.
+
+In Current Jobs put running work first, followed by jobs reaching a pause
+or stop boundary, paused jobs, then queued jobs. Preserve order within each
+group and keep expansion tied to the job ID. A queued scan or thumbnail job
+has a static empty track and a queue label without a percentage. Other queued
+cards also avoid animated progress. Keep queued work in the tab count.
+
+While a job reports `running`, cycle up to three dots beside its card title
+even when the displayed percentage stays the same. Keep the title and controls
+in place and exclude the dots from the accessible name. Show static dots for
+reduced motion. Remove the indicator whenever the job leaves the running state.
+
+In both Jobs tabs, scan and thumbnail cards use the current action or outcome
+as the heading in every state. Put the library name below the progress track.
+While running with a known total, add the processed count and percentage
+beside the library name.
+The native indexing estimate uses elapsed work time after filename discovery,
+excluding pauses. Show it next to the task after at least three processed files
+and one second of indexing. Never predict completion from an exhausted or
+unavailable inventory. Only a completed scan can report 100 percent.
+For indexing and thumbnail preparation, spell out hours and minutes in
+remaining-time estimates. Round up to whole minutes before splitting into
+hours, omit zero units and use “Less than a minute remaining” for shorter waits.
+
+On Windows, index JPEG, PNG and WebP dimensions and embedded metadata
+without decoding pixels or rendering a thumbnail. Retain the bounded source
+read, content digest, worker isolation and revision checks. Report header and
+metadata errors during indexing and pixel decoding failures during preview
+generation. Successful indexing alone cannot establish image integrity.
+
+Include AVI alongside MP4 in new scan defaults. Keep stored filters unchanged.
+For MP4, MOV, M4V and AVI, read video track metadata through a supervised
+seekable file worker. Show a film marker and a still frame in the gallery for
+compatible H.264 and Motion JPEG tracks. Report duration, frame rate, codec,
+dimensions and available creation time in Info. A frame is a derived preview
+and never establishes whole-video integrity.
+
+Open videos paused in the large viewer with native playback controls. Support
+play, pause, seeking, volume and fullscreen where the desktop media engine
+permits. Keep the player mounted when opening Info or the filmstrip. Stop
+playback on navigation or close. If playback fails, retain the available
+poster and metadata, explain the failure and offer retry. Serve bounded,
+read-only ranges of the current scanned video by ID and revision only.
+
+Read camera and lens details, focal length, aperture, shutter time and ISO
+when present. Accept padded camera names. Retain usable tags after optional
+EXIF field failures and flag partial results. Convert eligible tagged RGB and
+grayscale previews to sRGB. Report invalid or incompatible profiles without
+silently assigning a different color space or changing originals. See
+[format limits](FORMAT_SUPPORT.md).
+
+Library locations, folder setup, scan settings and the removal dialog display
+ordinary Windows drive and network paths without the extended-length prefix.
+Preserve volume and device namespaces, stored paths and native IDs unchanged.
+In Library locations and Scan settings, make the saved path a keyboard-accessible
+link that opens the folder itself in File Explorer or Finder. Send only the root
+ID. Check the native directory chain, folder identity and volume before opening
+it. Report failures without starting a scan, relinking or submitting a form.
+Keep picker and removal review paths informational.
+
+Settings reviews library removal and preview cleanup in a modal dialog.
+Keep preparation, scope, confirmation, errors and completion in the dialog.
+Reviewing removal stops the selected library's work. Require a fresh native
+plan after a failed confirmation. Removal forgets the selected catalog
+records and their indexed previews. Cache-only cleanup spans all libraries
+and retains their catalog records. Neither action changes originals or sidecars.
+
+On Windows, validate the app-owned local NTFS cache and exact indexed PNG
+names. Check file identity, type, size, signature and single-link ownership.
+Request deletion on the validated handle and verify absence after close
+before committing catalog changes. Missing previews are already clear.
+Unverified files or a substituted directory block completion. Never sweep
+unindexed files or use a source path for cache cleanup. Holding the cache
+open must allow independent catalog snapshots to be published in the
+app data directory without replacing any existing file.
 
 The native window title starts with `[Testing]` in desktop-test builds.
 Ordinary development and production windows retain the configured title.
@@ -65,6 +154,13 @@ filename or an unsuccessful read. For older records without a reason,
 explain that a retry can check again. Opening details does not read
 originals or change the recorded job.
 
+Thumbnail jobs prepare a gallery preview up to 256 pixels on its long edge.
+Photos and Folders use the available rendition without a blur or timed reveal.
+During gallery scrolling, look up cached previews for visible photos only.
+Once settled, request one display tier per photo, including bounded overscan.
+Keep a smaller cached image visible until the larger one loads. Reuse older
+cached tiers when available and keep offline and failure states explicit.
+
 Photos distinguishes a completed empty library from unavailable folders and
 unmatched searches. The empty library links to scan settings. Unmatched results
 offer filter review and, when text is present, clearing just the search text.
@@ -73,6 +169,12 @@ Folders shows library search counts, location-specific navigation and a clear
 action for unsuccessful searches. Pagination appears for multi-page results.
 Structure Formatter keeps its layout labels visible by stacking icons above
 the text in narrow controls. Compact folder examples use larger labels.
+
+Map clusters use the lowest matching catalog sequence in each visible cell.
+Appending matches updates the count without replacing that cell's preview.
+Catalog revision changes refresh markers and the selected photo strip in place.
+Only matching map and photo revisions enable handoff. Filter changes invalidate
+previous results and a different asset revision uses a new preview URL.
 
 Viewer zoom adjusts to the decoded image and available space. The buttons and
 slider use three steps per doubling, with the final step set to eight CSS

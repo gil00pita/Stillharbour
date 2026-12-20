@@ -10,6 +10,8 @@ mod catalog_startup;
 #[cfg(feature = "desktop-test")]
 mod catalog_test_session;
 mod native_credentials;
+mod open_folder;
+mod playback;
 
 use std::{
     path::PathBuf,
@@ -1387,6 +1389,10 @@ async fn library_request(
                 library.inspection_folders(job_id, parent_id, after)?,
             ),
             LibraryRequest::Status {} => LibraryResponse::Status(library.status()?),
+            LibraryRequest::OpenLibraryFolder { root_id } => {
+                library.open_library_folder(root_id, open_folder::show)?;
+                LibraryResponse::Done
+            }
             LibraryRequest::SaveAndScan {
                 label,
                 mode,
@@ -1562,12 +1568,12 @@ fn test_scroll_catalog(window: tauri::WebviewWindow, state: State<'_, Foundation
 #[tauri::command]
 fn test_library_fixture(
     window: tauri::WebviewWindow,
-    state: State<'_, Foundation>,
     verify: bool,
     native_formats: Option<bool>,
     geographic: Option<bool>,
     tagged: Option<bool>,
     job_issues: Option<bool>,
+    media: Option<bool>,
 ) -> Result<serde_json::Value> {
     if window.label() != "main" {
         return Err(AppError::new(
@@ -1575,6 +1581,12 @@ fn test_library_fixture(
             "Invalid test window.",
         ));
     }
+    let state = window.try_state::<Foundation>().ok_or_else(|| {
+        AppError::new(
+            ErrorCode::WorkerFailed,
+            "Test application state unavailable.",
+        )
+    })?;
     let mut fixture = state
         .fixture
         .lock()
@@ -1592,7 +1604,7 @@ fn test_library_fixture(
             "A generated fixture already exists.",
         ));
     }
-    if [tagged, geographic, native_formats, job_issues]
+    if [tagged, geographic, native_formats, job_issues, media]
         .into_iter()
         .filter(|kind| *kind == Some(true))
         .count()
@@ -1605,6 +1617,8 @@ fn test_library_fixture(
     }
     let generated = if job_issues.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_for_jobs()?
+    } else if media.unwrap_or(false) {
+        stillharbour_core::library_fixture::LibraryFixture::generate_media()?
     } else if tagged.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_tagged()?
     } else if geographic.unwrap_or(false) {
@@ -2447,27 +2461,18 @@ async fn test_performance(
                         )
                     })?
                     .clone();
-                #[cfg(windows)]
-                {
-                    return Ok(
-                        serde_json::json!({"retainedRoot":root,"catalogRegistrationRetained":true,"reason":"Windows cache cleanup still requires its native validation gate.","sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"sourceFilesRemoved":false}),
-                    );
-                }
-                #[cfg(not(windows))]
-                {
-                    let preview = state.library.prepare_maintenance(
-                        stillharbour_core::library::model::MaintenanceTarget::Library {
-                            root_id: root.clone(),
-                        },
-                    )?;
-                    state.library.apply_maintenance(preview.id)?;
-                    *root_id = None;
-                    fixture.verify_unchanged()?;
-                    source.verify_unchanged()?;
-                    return Ok(
-                        serde_json::json!({"removedRoot":root,"sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"sourceFilesRemoved":false}),
-                    );
-                }
+                let preview = state.library.prepare_maintenance(
+                    stillharbour_core::library::model::MaintenanceTarget::Library {
+                        root_id: root.clone(),
+                    },
+                )?;
+                state.library.apply_maintenance(preview.id)?;
+                *root_id = None;
+                fixture.verify_unchanged()?;
+                source.verify_unchanged()?;
+                return Ok(
+                    serde_json::json!({"removedRoot":root,"sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"sourceFilesRemoved":false}),
+                );
             }
             Ok(
                 serde_json::json!({"sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"rootId":root_id}),
@@ -2553,6 +2558,15 @@ fn main() {
         std::process::exit(code);
     }
     let args: Vec<_> = std::env::args_os().collect();
+    if args
+        .get(1)
+        .is_some_and(|arg| arg == "--video-metadata-file-v1")
+    {
+        if args.len() != 2 || stillharbour_core::media::video_metadata_worker().is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
     if args
         .get(1)
         .is_some_and(|arg| arg == "--metadata-worker-stdin-v1")
@@ -2673,6 +2687,17 @@ fn main() {
         library_request
     ]);
     builder
+        .register_asynchronous_uri_scheme_protocol("playback", |context, request, responder| {
+            let foundation = context.app_handle().state::<Foundation>();
+            let library = foundation.library.clone();
+            let admission = foundation.catalog_admission.enter();
+            let main = context.webview_label() == "main";
+            tauri::async_runtime::spawn_blocking(move || {
+                let response = playback::respond(&library, &request, main && admission.is_ok());
+                responder.respond(response);
+                drop(admission);
+            });
+        })
         .register_asynchronous_uri_scheme_protocol("original", |context, request, responder| {
             let library = context.app_handle().state::<Foundation>().library.clone();
             let admission = context

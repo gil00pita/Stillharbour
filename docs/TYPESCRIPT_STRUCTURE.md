@@ -22,7 +22,9 @@ same provider for component tests. Vite and TypeScript both resolve `@` to `src`
 `src/theme/index.ts` composes the system from `defaultBaseConfig` and the product
 configuration. Raw colors/fonts live in their own files; semantic colors in
 `semantic-tokens.ts` define light/dark meaning. Use tokens before inventing values.
-Appearance follows the system until a saved manual choice takes precedence.
+The [Theme control](../src/components/SettingsScreen/components/ThemeSettings.tsx)
+uses the saved next-themes preference under `stillharbour-appearance`. Keep
+System selected when the OS changes the resolved light or dark appearance.
 
 Use inline Chakra props, local `css` objects and colocated recipes. Register
 component recipes in the system rather than centralizing implementation in a

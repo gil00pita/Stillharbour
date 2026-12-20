@@ -115,7 +115,7 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
     let data: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(data[0]["ImageWidth"], 64);
     assert_eq!(data[0]["ImageHeight"], 32);
-    assert_eq!(data[0]["StillharbourMetadataPolicy"], "windows-exif-v3");
+    assert_eq!(data[0]["StillharbourMetadataPolicy"], "windows-exif-v4");
     assert!(data[0].get("GPSLatitude").is_none());
     // Real JPEG data lets us distinguish tag failures from image failures.
     use image::ImageEncoder;
@@ -129,13 +129,41 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
         bytes
     };
     let invalid_exif = jpeg(b"private-test-data".to_vec());
+    let mut tagged_color = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new(&mut tagged_color);
+    encoder.set_icc_profile(vec![42; 128]).unwrap();
+    encoder
+        .write_image(&[0; 3], 1, 1, image::ExtendedColorType::Rgb8)
+        .unwrap();
+    let mut oversized = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(1, 12001)
+        .write_to(&mut oversized, image::ImageFormat::Png)
+        .unwrap();
     // A one-byte XPKeywords field cannot contain complete UTF-16 code units.
     let invalid_tags = jpeg(vec![
         73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 0x9e, 0x9c, 1, 0, 1, 0, 0, 0, 65, 0, 0, 0, 0, 0, 0, 0,
     ]);
+    let tagged = invoke(&tagged_color, false).await;
+    assert!(tagged.status.success());
+    let tags: serde_json::Value = serde_json::from_slice(&tagged.stdout).unwrap();
+    assert_eq!(tags[0]["ImageWidth"], 1);
+    assert!(
+        tags[0]["ICCProfileStatus"]
+            .as_str()
+            .unwrap()
+            .contains("ICC")
+    );
     let mut failures: Vec<(&[u8], &str)> = vec![
         (b"", "0 bytes"),
         (&original[..12], "image data"),
+        (
+            oversized.get_ref(),
+            if cfg!(target_os = "macos") {
+                "preview dimension or memory budget"
+            } else {
+                "12,000-pixel width or height limit"
+            },
+        ),
         (&invalid_exif, "EXIF"),
         (&invalid_tags, "embedded keywords"),
     ];

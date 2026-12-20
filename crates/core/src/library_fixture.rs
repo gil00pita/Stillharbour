@@ -10,6 +10,78 @@ pub struct LibraryFixture {
     baseline: BTreeMap<PathBuf, String>,
 }
 impl LibraryFixture {
+    /// Generated video test patterns and a tagged wide-gamut camera JPEG.
+    pub fn generate_media() -> Result<Self> {
+        use image::ImageEncoder;
+        let directory = tempfile::Builder::new()
+            .prefix("stillharbour-media-")
+            .tempdir()?;
+        let root = directory.path();
+        // Move the final movie index beyond the first playback chunk without
+        // moving the sample data. The desktop test must seek to start playing.
+        let mp4 = include_bytes!("../tests/fixtures/generated-playback.mp4");
+        let index = mp4.windows(4).rposition(|v| v == b"moov").unwrap() - 4;
+        const PADDING: u32 = 3 * 1024 * 1024;
+        let mut movie = mp4[..index].to_vec();
+        movie.extend(PADDING.to_be_bytes());
+        movie.extend(b"free");
+        movie.resize(index + PADDING as usize, 0);
+        movie.extend(&mp4[index..]);
+        std::fs::write(root.join("Pattern.MP4"), movie)?;
+        std::fs::write(
+            root.join("Motion.AVI"),
+            include_bytes!("../tests/fixtures/generated-mjpeg.avi"),
+        )?;
+        let mut exif = b"II\x2a\0\x08\0\0\0\x03\0".to_vec();
+        fn field(data: &mut Vec<u8>, tag: u16, kind: u16, count: u32, value: u32) {
+            data.extend(tag.to_le_bytes());
+            data.extend(kind.to_le_bytes());
+            data.extend(count.to_le_bytes());
+            data.extend(value.to_le_bytes());
+        }
+        field(&mut exif, 0x10f, 2, 8, 50);
+        field(&mut exif, 0x110, 2, 11, 58);
+        field(&mut exif, 0x8769, 4, 1, 70);
+        exif.extend(b"\0\0\0\0Canon\0\0\0Canon Test\0\0\x05\0");
+        field(&mut exif, 0x829a, 5, 1, 136);
+        field(&mut exif, 0x829d, 5, 1, 144);
+        field(&mut exif, 0x8827, 3, 1, 400);
+        field(&mut exif, 0x920a, 5, 1, 152);
+        field(&mut exif, 0xa434, 2, 11, 160);
+        for n in [0u32, 1, 125, 28, 10, 50, 1] {
+            exif.extend(n.to_le_bytes());
+        }
+        exif.extend(b"Prime 50mm\0");
+        let mut bytes = Vec::new();
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new(&mut bytes);
+        let failure = || {
+            AppError::new(
+                ErrorCode::WorkerFailed,
+                "Could not create a tagged camera fixture.",
+            )
+        };
+        encoder.set_exif_metadata(exif).map_err(|_| failure())?;
+        encoder
+            .set_icc_profile(
+                moxcms::ColorProfile::new_display_p3()
+                    .encode()
+                    .map_err(|_| failure())?,
+            )
+            .map_err(|_| failure())?;
+        encoder
+            .encode_image(&image::RgbImage::from_pixel(
+                64,
+                48,
+                image::Rgb([180, 90, 50]),
+            ))
+            .map_err(|_| failure())?;
+        std::fs::write(root.join("Camera.jpg"), bytes)?;
+        let baseline = manifest(root)?;
+        Ok(Self {
+            directory,
+            baseline,
+        })
+    }
     /// Closed GPS fixture with real EXIF references; no supplied paths or bytes.
     pub fn generate_geographic() -> Result<Self> {
         use image::ImageEncoder;

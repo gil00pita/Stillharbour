@@ -25,6 +25,10 @@ thiserror.workspace = true
 tokio.workspace = true
 rusqlite = { version = "=0.41.0", features = ["bundled", "backup", "functions"] }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+moxcms = "=0.8.2"
+mp4parse = "=0.17.0"
+# The pinned SPS parser exposes coded dimensions before frame allocation.
+rust_h264 = { version = "=0.6.1", features = ["dev-internals"] }
 globset = "=0.4.22"
 blake3 = "=1.8.9"
 crc32fast = "=1.5.6"

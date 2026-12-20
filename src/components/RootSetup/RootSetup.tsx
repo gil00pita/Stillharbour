@@ -7,6 +7,8 @@ import { defaultFilter, normalizeFileExtensions } from '../../library/model';
 import { Switch } from '@/components/Switch';
 import { ScanOptions } from '@/components/ScanOptions';
 import { scanFilterFromForm } from '../../library/scanForm';
+import { folderDisplayPath } from '../../utils/folder-display-path';
+import { LibraryFolderLink } from '@/components/LibraryFolderLink';
 
 export function RootSetup({
   selected,
@@ -82,19 +84,21 @@ export function RootSetup({
             {root ? 'Scan settings' : 'Selected folder'}
           </Heading>
         )}
-        <Text
-          className="path"
-          css={{
-            fontSize: '13px',
-            lineHeight: '1.6',
-            overflowWrap: 'anywhere',
-            whiteSpace: 'pre-wrap',
-            margin: '8px 0 0',
-            color: '{colors.fg.muted}',
-          }}
-        >
-          <bdi>{selected?.displayPath ?? root?.displayPath}</bdi>
-        </Text>
+        {root && !selected ? (
+          <LibraryFolderLink root={root} busy={busy} onError={onError} />
+        ) : (
+          <Text
+            className="path"
+            fontSize="sm"
+            lineHeight="1.6"
+            overflowWrap="anywhere"
+            whiteSpace="pre-wrap"
+            mt="2"
+            color="fg.muted"
+          >
+            <bdi>{folderDisplayPath(selected?.displayPath ?? '')}</bdi>
+          </Text>
+        )}
       </Box>
       {!root && (
         <Text

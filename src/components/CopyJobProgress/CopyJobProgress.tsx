@@ -1,7 +1,8 @@
+import { JobCard } from '@/components/JobCard';
 import { Field, Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CopyWorkflowJob, CopyIoStatus, CopyJobState } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
 import { copyJobActive } from '../../library/copyJobs';
@@ -20,7 +21,11 @@ const labels: Record<CopyJobState, string> = {
 export function CopyJobProgress({
   job,
   onRefresh,
+  collapsible = false,
+  children,
 }: {
+  collapsible?: boolean;
+  children?: ReactNode;
   job: CopyWorkflowJob;
   onRefresh?: () => Promise<void>;
 }) {
@@ -42,24 +47,24 @@ export function CopyJobProgress({
     }
   }
   return (
-    <chakra.section
-      className="job-row"
-      css={{
-        padding: '20px 0',
-        borderBottom: '1px solid {colors.border}',
-        '&:last-child': { borderBottom: '0', paddingBottom: '0' },
-        '& p': { fontSize: '13px', lineHeight: '20px' },
-      }}
-      aria-label={job.action === 'prepare_names' ? 'Output preparation job' : 'Verified copy job'}
+    <JobCard
+      kind="copy"
+      running={job.state === 'running'}
+      collapsible={collapsible}
+      label={job.action === 'prepare_names' ? 'Output preparation job' : 'Verified copy job'}
+      title={
+        collapsible
+          ? `${job.action === 'prepare_names' ? 'Output preparation' : 'Verified copy'} · ${labels[job.state]}`
+          : labels[job.state]
+      }
+      summary={
+        <Text>
+          {job.action === 'prepare_names'
+            ? 'Preparing native names; no source bytes copied.'
+            : `${job.verifiedFiles} of ${job.totalFiles} files byte-verified.`}
+        </Text>
+      }
     >
-      <Heading as="h3" unstyled>
-        {labels[job.state]}
-      </Heading>
-      <Text>
-        {job.action === 'prepare_names'
-          ? 'Preparing native names; no source bytes copied.'
-          : `${job.verifiedFiles} of ${job.totalFiles} files byte-verified.`}
-      </Text>
       <Text
         className="help"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
@@ -129,7 +134,8 @@ export function CopyJobProgress({
           {error}
         </Text>
       )}
-    </chakra.section>
+      {children}
+    </JobCard>
   );
 }
 export function CopyIoControls() {
