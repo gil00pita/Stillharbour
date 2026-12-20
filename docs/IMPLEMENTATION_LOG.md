@@ -1323,3 +1323,23 @@ and their acceptance criteria merged cleanly alongside the Jobs queue fix.
 All 45 focused Jobs, status hook and Structure Formatter tests passed.
 Prettier and Git whitespace checks passed. Full Windows and macOS CI remains
 required before merging into main.
+
+## 2026-12-20 — Wait for Map filter dismissal in Foundation checks
+
+Windows passed run 50611749017. On macOS the Map desktop test checked
+focus as soon as the trigger collapsed, before the popover's scheduled
+focus return. Updated tests/desktop/map.e2e.mjs and the acceptance criteria
+to require a collapsed trigger, an unmounted dialog and focus back on
+Filters after both Close and Escape. Application behavior is unchanged.
+
+All 18 Map component tests, focused ESLint and two consecutive Windows
+desktop Map runs with generated fixtures passed. Fresh hosted checks on
+both platforms remain required before merge.
+
+## 2026-12-20 — Integrate the Map test update from mundane-rat
+
+Merged `186d01c` into `peachy-insect`. Kept both implementation log entries
+and verified that the desktop Map spec matches the incoming commit. The Map
+acceptance criteria merged cleanly. All 18 Map component tests and focused
+ESLint passed. Native desktop tests were not rerun. Windows and macOS CI
+remain required before merging into main.
