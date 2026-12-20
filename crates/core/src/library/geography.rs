@@ -224,8 +224,10 @@ fn query_connection(
         let cells = 1_u32 << zoom;
         // Fixed world-aligned angular grid; zoom is coarsened to bound markers.
         // No raw metadata or individual library-wide point list leaves SQLite.
+        // Prefer the first indexed match. New scan rows append to the catalog,
+        // but their random IDs can sort ahead of an existing marker's photo.
         let sql = format!(
-            "SELECT min({cells}-1,CAST((p.longitude+180)/360*{cells} AS INTEGER)) AS x,min({cells}-1,CAST((p.latitude+90)/180*{cells} AS INTEGER)) AS y,count(*),min(id) FROM assets JOIN asset_locations p ON p.sequence=assets.sequence WHERE {where_sql} GROUP BY x,y ORDER BY x,y LIMIT {}",
+            "SELECT min({cells}-1,CAST((p.longitude+180)/360*{cells} AS INTEGER)) AS x,min({cells}-1,CAST((p.latitude+90)/180*{cells} AS INTEGER)) AS y,count(*),min(assets.sequence) FROM assets JOIN asset_locations p ON p.sequence=assets.sequence WHERE {where_sql} GROUP BY x,y ORDER BY x,y LIMIT {}",
             MAX_CLUSTERS + 1
         );
         let groups = db
@@ -235,7 +237,7 @@ fn query_connection(
                     row.get::<_, u32>(0)?,
                     row.get::<_, u32>(1)?,
                     row.get::<_, u32>(2)?,
-                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(3)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -246,14 +248,15 @@ fn query_connection(
     };
     let mut clusters = Vec::with_capacity(groups.len());
     let mut asset_statement = db.prepare(&format!(
-        "SELECT {} FROM assets WHERE id=?",
+        "SELECT {} FROM assets WHERE sequence=?",
         store::ASSET_COLUMNS
     ))?;
-    let mut point_statement = db.prepare("SELECT latitude,longitude FROM asset_locations WHERE sequence=(SELECT sequence FROM assets WHERE id=?)")?;
-    for (x, y, count, id) in groups {
-        let representative = asset_statement.query_row([&id], store::asset_row)?;
+    let mut point_statement =
+        db.prepare("SELECT latitude,longitude FROM asset_locations WHERE sequence=?")?;
+    for (x, y, count, sequence) in groups {
+        let representative = asset_statement.query_row([sequence], store::asset_row)?;
         let (latitude, longitude) =
-            point_statement.query_row([&id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            point_statement.query_row([sequence], |row| Ok((row.get(0)?, row.get(1)?)))?;
         clusters.push(MapCluster {
             cell: MapCell { zoom, x, y },
             key: format!("v1:{zoom}:{x}:{y}"),

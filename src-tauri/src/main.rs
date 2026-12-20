@@ -10,6 +10,7 @@ mod catalog_startup;
 #[cfg(feature = "desktop-test")]
 mod catalog_test_session;
 mod native_credentials;
+mod open_folder;
 
 use std::{
     path::PathBuf,
@@ -1387,6 +1388,10 @@ async fn library_request(
                 library.inspection_folders(job_id, parent_id, after)?,
             ),
             LibraryRequest::Status {} => LibraryResponse::Status(library.status()?),
+            LibraryRequest::OpenLibraryFolder { root_id } => {
+                library.open_library_folder(root_id, open_folder::show)?;
+                LibraryResponse::Done
+            }
             LibraryRequest::SaveAndScan {
                 label,
                 mode,
@@ -1567,6 +1572,7 @@ fn test_library_fixture(
     native_formats: Option<bool>,
     geographic: Option<bool>,
     tagged: Option<bool>,
+    media: Option<bool>,
 ) -> Result<serde_json::Value> {
     if window.label() != "main" {
         return Err(AppError::new(
@@ -1591,7 +1597,16 @@ fn test_library_fixture(
             "A generated fixture already exists.",
         ));
     }
-    let generated = if tagged.unwrap_or(false) {
+    let generated = if media.unwrap_or(false) {
+        if geographic.unwrap_or(false) || native_formats.unwrap_or(false) || tagged.unwrap_or(false)
+        {
+            return Err(AppError::new(
+                ErrorCode::InvalidInput,
+                "Choose one generated fixture kind.",
+            ));
+        }
+        stillharbour_core::library_fixture::LibraryFixture::generate_media()?
+    } else if tagged.unwrap_or(false) {
         if geographic.unwrap_or(false) || native_formats.unwrap_or(false) {
             return Err(AppError::new(
                 ErrorCode::InvalidInput,
@@ -2445,27 +2460,18 @@ async fn test_performance(
                         )
                     })?
                     .clone();
-                #[cfg(windows)]
-                {
-                    return Ok(
-                        serde_json::json!({"retainedRoot":root,"catalogRegistrationRetained":true,"reason":"Windows cache cleanup still requires its native validation gate.","sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"sourceFilesRemoved":false}),
-                    );
-                }
-                #[cfg(not(windows))]
-                {
-                    let preview = state.library.prepare_maintenance(
-                        stillharbour_core::library::model::MaintenanceTarget::Library {
-                            root_id: root.clone(),
-                        },
-                    )?;
-                    state.library.apply_maintenance(preview.id)?;
-                    *root_id = None;
-                    fixture.verify_unchanged()?;
-                    source.verify_unchanged()?;
-                    return Ok(
-                        serde_json::json!({"removedRoot":root,"sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"sourceFilesRemoved":false}),
-                    );
-                }
+                let preview = state.library.prepare_maintenance(
+                    stillharbour_core::library::model::MaintenanceTarget::Library {
+                        root_id: root.clone(),
+                    },
+                )?;
+                state.library.apply_maintenance(preview.id)?;
+                *root_id = None;
+                fixture.verify_unchanged()?;
+                source.verify_unchanged()?;
+                return Ok(
+                    serde_json::json!({"removedRoot":root,"sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"sourceFilesRemoved":false}),
+                );
             }
             Ok(
                 serde_json::json!({"sourceVerifiedEntries":source_count,"comparisonVerifiedEntries":compared,"rootId":root_id}),
@@ -2551,6 +2557,15 @@ fn main() {
         std::process::exit(code);
     }
     let args: Vec<_> = std::env::args_os().collect();
+    if args
+        .get(1)
+        .is_some_and(|arg| arg == "--video-metadata-file-v1")
+    {
+        if args.len() != 2 || stillharbour_core::media::video_metadata_worker().is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
     if args
         .get(1)
         .is_some_and(|arg| arg == "--metadata-worker-stdin-v1")

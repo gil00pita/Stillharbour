@@ -634,7 +634,7 @@ mod tests {
             ThumbnailKey {
                 asset_id: original.id.clone(),
                 revision: original.revision.clone(),
-                edge: 32,
+                edge: 256,
             },
             None,
         )

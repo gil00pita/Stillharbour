@@ -31,6 +31,20 @@ A failed process never yields successful metadata. Raw diagnostics, stderr
 and embedded values do not become issue messages. Older generic messages
 are clarified on display without rewriting the catalog.
 
+The [video reader](../crates/core/src/media/video.rs) receives an inherited
+read-only handle in a dedicated worker. It seeks to track headers and a
+single video sample. The catalog keeps a null content digest for these partial
+reads. The renderer receives normal cached PNG tiers and observed metadata.
+See [ADR 0099](decisions/ADR-0099-video-posters.md).
+
+The [background preview job](../crates/core/src/library/rendition_jobs.rs)
+prepares the 256-pixel tier. The [gallery plan](../src/library/renditionPlan.ts)
+requests a single tier per visible or admitted overscan item. The native cache
+lookup includes smaller tiers and compatible processing policies. After
+acquiring the source-volume lease the worker checks for publication by
+another request before decoding. The 256 MiB cache only orders entries for
+eviction when over budget. Existing 32-pixel previews remain readable.
+
 ## Catalog and source ownership
 
 The catalog is a local SQLite database. The backend owns writes, bounded request

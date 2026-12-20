@@ -51,6 +51,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   and Keychain generation. Reject a missing record, wrong volume UUID,
   changed path or byte-identical replacement. A blocked selection must show
   the native error and quit without a setup panic or library startup.
+- Check the [Theme control](../src/components/SettingsScreen/ThemeSettings.test.tsx)
+  at the top of Settings. System, Light and Dark form one labelled radio group
+  at both window widths. Verify live OS changes in System, fixed overrides,
+  switching back to System, and saved choices after reopening. Changing theme
+  must leave unsaved defaults intact. Check that headers have no theme button
+  and that the desktop keeps its inline script restrictions.
 - Check [shared icons](../src/components/AppIcon/AppIcon.test.tsx) in light
   and dark mode. Verify sidebar and title bar icons, dropdown chevrons,
   selected thumbnails, favourites and viewer controls remain legible. Check
@@ -80,6 +86,14 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   minute boundaries and expose local dates on hover. Missing or invalid file
   times must stay unknown.
 
+- **Gallery previews** must publish a 256 × 192 thumbnail for a generated
+  800 × 600 image before a gallery request. The [Windows library tests](../crates/core/tests/windows_library.rs)
+  check a full batch of larger cache lookups, reuse on a second job and
+  unchanged originals. Check [tile rendering](../src/components/AssetTile/AssetTile.test.tsx)
+  for immediate unfiltered display, retention during a larger fetch, fallback
+  failures and retry. During scrolling allow only cache lookups. After settling,
+  request one tier per photo and poll only outstanding keys. Confirm that
+  cache pressure evicts the oldest entries needed to stay within budget.
 - **Viewer zoom** must reach the same pixel scale in fewer steps for a smaller
   image in the same viewport. Check sharp pixels at maximum, a cached preview
   replaced by its original, resize at maximum, pan position across steps and
@@ -133,12 +147,92 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   [worker tests](../crates/core/tests/media_process.rs) must preserve success
   data, reject extra arguments and keep raw input and private diagnostics
   out of errors. Distinguish malformed EXIF and keyword fields in generated
-  JPEGs. Check that unknown helper output cannot become user text and
+  JPEGs. Reject unsupported ICC profiles for previews and over-limit dimensions.
+  Keep readable camera fields when the color profile is invalid. Index a
+  generated PNG with readable headers and a damaged pixel stream. Require
+  correct dimensions and a successful scan, a separate unavailable preview
+  with a reason, and unchanged source bytes. Use the [Windows indexing
+  probe](DEVELOPMENT.md#windows-indexing-probe) to time first scans with
+  thumbnail work held. Check that unknown helper output cannot become user text and
   known access errors identify permissions, storage or connection problems.
+  Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
+  generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
+  35-extension defaults, mixed-case names, film markers, frames in the gallery
+  and viewer, codec, duration, frame rate and camera settings. Compare original
+  bytes after the test. Exercise invalid sample offsets, truncated headers,
+  unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
+  conversions, alpha preservation, padded EXIF and partial fields. Recheck
+  existing scan filters and old cache policy failures on rescan.
+  The Current Jobs badge stays visible when Past Jobs is selected, with no
+  duplicate summary above the list. At zero the badge disappears and Current
+  Jobs shows its empty message. The native test compares the tab with the
+  sidebar count in a single render.
+  Supply the initial thumbnail job first in the status response, followed by
+  a running scan. The scan must appear first in Current Jobs. Both jobs count
+  toward the badge. Queued jobs show no moving fill or percentage. Expand
+  the queued card, finish the scan and start the thumbnail job. Verify the
+  same card stays expanded with live progress and the count drops to one.
+  Hold the count steady on a running card. Check that the dots beside its
+  title cycle without shifting the heading or changing its accessible name.
+  Check for static dots with reduced motion. Only running jobs show the dots.
+  Pause and resume the job and confirm the dots disappear and return.
+  Check that **Thumbnail generation queued** is the heading and the library
+  is the caption. Running, paused, stopping and past cards must also lead
+  with the action or result. Check the status in accessible progress text.
+  For running jobs with known totals, verify the task above the bar and the
+  library name, counts and percentage below. Check the indexing estimate and
+  pause state alongside the [scan timing cases](../crates/core/src/library/scan.rs).
+  Unknown totals, insufficient samples, exhausted inventories and paused scans
+  must not show a numeric time estimate. Check that a new status refresh cannot
+  replace pause or stop messages with a running estimate.
+  For indexing and thumbnail preparation, check the [shared time formatter](../crates/core/src/library/job_control.rs).
+  Verify that 355 minutes reads “About 5 hours and 55 minutes remaining”
+  and that 59 minutes and 59 seconds rounds to “About 1 hour remaining”.
+  Cover singular units, whole hours, waits under a minute and the thumbnail
+  estimate in the preparation banner.
   The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks both tab views,
   scan detail filters, keyboard library selection, actual thumbnail-job creation, both window widths
   with content-sized tabs flush below the header, a bottom border only and no introductory copy,
   preserved gallery state on sidebar Jobs return and the generated-source audit.
+
+- In [Settings](../src/components/SettingsScreen/SettingsScreen.test.tsx),
+  check that both links for a saved library display its readable path and
+  send only its root ID. Verify keyboard activation, repeat-click protection,
+  error reporting and no form submission. Reject unknown IDs and added paths
+  at the native boundary. The [Windows library tests](../crates/core/tests/windows_library.rs)
+  must keep missing and replaced folders out of the platform adapter. On each
+  target, manually confirm a generated folder opens directly in Explorer or
+  Finder with the originals unchanged.
+- The [Jobs and Settings desktop test](../tests/desktop/library-maintenance.e2e.mjs)
+  uses a generated library and a held thumbnail job. Verify the collapsed card
+  shows progress without action buttons. Expand it to pause and resume the
+  same job, then collapse it without canceling. Verify independent expansion,
+  lazy scan details, issue shortcuts and supported controls in component tests.
+  Check the removal dialog's target and nonzero preview count. Escape must
+  retain the library and return focus. Confirm at 660 × 560, require completion
+  inside the dialog, check the other library and its indexed preview count
+  and verify all nine source files. The generated comparison fixture must
+  also finish with its catalog registration removed and its source intact.
+  [Dialog tests](../src/components/LibraryMaintenance/LibraryMaintenance.test.tsx)
+  cover preparation, cache-only scope, errors, fresh review and refresh failures.
+  [Native cache tests](../crates/core/src/library/cache_cleanup.rs) must preserve
+  unrelated files and reject malformed names, hard links, unexpected content,
+  Windows sharing conflicts and redirected directories. Also verify repeat
+  cleanup, empty caches and maintenance admission during active jobs. The
+  [Windows library tests](../crates/core/tests/windows_library.rs) require a
+  fresh review after a sharing conflict and verify the photo, its sidecar
+  and an unindexed neighbor byte for byte after cache and library removal.
+  Verify that Library locations, Scan settings and the dialog show
+  `\\?\E:\2011` as `E:\2011` and preserve the server and share in UNC paths.
+  Ordinary paths, volume GUIDs and macOS locations must stay intact.
+  Relinking and removal must keep using native IDs.
+
+- The [map scan regression](../tests/desktop/map-scan.e2e.mjs) expands a generated
+  scan while Map is open. The first marker and strip image keep their DOM nodes
+  and sources, the existing count increases and a new location gains a preview.
+  Verify all nine fixture files are unchanged. [Geography tests](../crates/core/src/library/geography/tests.rs)
+  cover a later ID sorting before the first and a filter excluding the first.
+  MapScreen must withhold stale actions until matching revisions arrive.
 
 - The [map handoff readiness regressions](../tests/desktop/map-photo-handoff.test.mjs)
   cover invalidation after an earlier enabled observation, disabled/missing Map

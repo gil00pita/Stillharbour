@@ -21,6 +21,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    time::{Duration, Instant},
 };
 
 pub struct ScanContext {
@@ -36,6 +37,7 @@ pub struct ScanContext {
     pub paused: Arc<super::job_control::PauseControl>,
     pub total_files: Option<u32>,
     pub processed_files: u32,
+    pub indexing_started: Option<Instant>,
     pub canceled: Arc<AtomicBool>,
     pub resources: ResourceScheduler,
     pub discovered: u32,
@@ -45,21 +47,30 @@ pub struct ScanContext {
     pub batch: Vec<Discovery>,
 }
 impl ScanContext {
-    fn boundary(&self) -> Result<()> {
-        super::job_control::boundary(&self.catalog, &self.job.id, &self.paused, &self.canceled)
+    fn boundary(&mut self) -> Result<()> {
+        // A pause blocks here until resume. Exclude the wait from indexing speed.
+        let before = self.indexing_started.map(|_| Instant::now());
+        super::job_control::boundary(&self.catalog, &self.job.id, &self.paused, &self.canceled)?;
+        if let (Some(start), Some(before)) = (&mut self.indexing_started, before) {
+            *start += before.elapsed();
+        }
+        Ok(())
     }
     fn progress(&self) -> Result<()> {
         let (id, total, processed) = (self.job.id.clone(), self.total_files, self.processed_files);
         let (discovered, indexed, skipped, errors) =
             (self.discovered, self.indexed, self.skipped, self.errors);
-        let message = match total {
-            Some(total) => format!(
-                "Indexing files · {processed} of {total} · originals unchanged (filename total is an estimate)"
-            ),
-            None => "Discovering filenames; total not yet known".into(),
+        let message = match (total, self.indexing_started) {
+            (Some(total), Some(start)) => indexing_time(processed, total, start.elapsed()),
+            _ => "Discovering filenames; total not yet known".into(),
         };
         self.catalog.call(move |db| {
-            db.execute("UPDATE scans SET total_files=?,processed_files=?,discovered=?,indexed=?,skipped=?,errors=?,message=? WHERE id=?", rusqlite::params![total,processed,discovered,indexed,skipped,errors,message,id])?;
+            // Keep a pause or stop message if the request arrived during this file.
+            db.execute(
+                "UPDATE scans SET total_files=?,processed_files=?,discovered=?,indexed=?,skipped=?,errors=?,
+                 message=CASE WHEN state='running' THEN ? ELSE message END WHERE id=?",
+                rusqlite::params![total,processed,discovered,indexed,skipped,errors,message,id],
+            )?;
             Ok(())
         })
     }
@@ -172,12 +183,27 @@ impl ScanContext {
                         "The original changed before metadata extraction.",
                     ));
                 }
-                let bytes = workers::read_input_cancellable(file, &self.canceled)?;
-                let result = runtime.block_on(workers::metadata(
-                    &self.paths,
-                    bytes,
-                    self.canceled.clone(),
-                ))?;
+                let format = crate::media::PreviewFormat::from_extension(
+                    entry
+                        .relative
+                        .extension()
+                        .and_then(|v| v.to_str())
+                        .unwrap_or_default(),
+                );
+                let result = if matches!(format, crate::media::PreviewFormat::Video) {
+                    runtime.block_on(workers::video_metadata(
+                        &self.paths,
+                        file,
+                        self.canceled.clone(),
+                    ))?
+                } else {
+                    let bytes = workers::read_input_cancellable(file, &self.canceled)?;
+                    runtime.block_on(workers::metadata(
+                        &self.paths,
+                        bytes,
+                        self.canceled.clone(),
+                    ))?
+                };
                 let current = native::open_asset(
                     &self.root.path,
                     &self.root.identity,
@@ -261,6 +287,7 @@ impl ScanContext {
         // Failure leaves the total unknown; the authoritative scan records issues.
         self.progress()?;
         self.total_files = self.count_names(&root, PathBuf::new(), 0).ok();
+        self.indexing_started = self.total_files.map(|_| Instant::now());
         self.progress()?;
         self.walk(root, PathBuf::new(), 0, &runtime)?;
         self.flush(&runtime)?;
@@ -601,6 +628,20 @@ impl ScanContext {
     }
 }
 
+fn indexing_time(processed: u32, total: u32, elapsed: Duration) -> String {
+    // The inventory is advisory. A growing folder can exceed it before the
+    // scan has finished, so never infer completion from the counter.
+    if processed >= total {
+        return "Time remaining unavailable".into();
+    }
+    if processed < 3 || elapsed < Duration::from_secs(1) {
+        return "Estimating time remaining…".into();
+    }
+    let seconds =
+        (elapsed.as_secs_f64() * f64::from(total - processed) / f64::from(processed)).ceil() as u64;
+    super::job_control::format_remaining(seconds)
+}
+
 #[cfg(any(unix, windows))]
 fn is_media_extension(extension: &str) -> bool {
     super::model::DEFAULT_PHOTO_EXTENSIONS.contains(&extension)
@@ -614,8 +655,33 @@ fn is_media_extension(extension: &str) -> bool {
 #[path = "scan_windows.rs"]
 mod windows;
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
+    use super::{Duration, indexing_time};
+
+    #[test]
+    fn indexing_estimate_waits_for_progress_and_never_promises_completion() {
+        let elapsed = Duration::from_secs(60);
+        assert_eq!(indexing_time(0, 10, elapsed), "Estimating time remaining…");
+        assert_eq!(indexing_time(2, 10, elapsed), "Estimating time remaining…");
+        assert_eq!(
+            indexing_time(5, 10, Duration::ZERO),
+            "Estimating time remaining…"
+        );
+        assert_eq!(indexing_time(5, 15, elapsed), "About 2 minutes remaining");
+        assert_eq!(
+            indexing_time(9, 10, elapsed),
+            "Less than a minute remaining"
+        );
+        assert_eq!(
+            indexing_time(5, 320, elapsed),
+            "About 1 hour and 3 minutes remaining"
+        );
+        assert_eq!(indexing_time(10, 10, elapsed), "Time remaining unavailable");
+        assert_eq!(indexing_time(11, 10, elapsed), "Time remaining unavailable");
+    }
+
+    #[cfg(unix)]
     #[test]
     fn all_default_photo_formats_remain_media_when_headers_are_unsupported() {
         for extension in super::super::model::DEFAULT_PHOTO_EXTENSIONS {

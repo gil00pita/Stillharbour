@@ -943,10 +943,7 @@ async function compareGeneratedImportScope(manifest, evidence, outputAudit) {
     const removed = await browser.tauri.execute(async ({ core }) =>
       core.invoke('test_performance', { action: 'import_comparison_finish', rows: null }),
     );
-    if (process.platform === 'win32') {
-      assert.equal(removed.retainedRoot, fixture.job.rootId);
-      assert.equal(removed.catalogRegistrationRetained, true);
-    } else assert.equal(removed.removedRoot, fixture.job.rootId);
+    assert.equal(removed.removedRoot, fixture.job.rootId);
     assert.equal(removed.sourceFilesRemoved, false);
     await writeFile(
       `${evidence}/import-comparison-root-state-${process.platform}.json`,
@@ -1220,7 +1217,7 @@ async function verifyAllExistingImport(sourceRootId, destination, evidence, outp
       core.invoke('test_performance', { action: 'import_skip_finish', rows: null }),
     );
     assert.equal(finished.sourceFilesRemoved, false);
-    if (process.platform === 'win32') assert.equal(finished.catalogRegistrationRetained, true);
+    assert.equal(finished.removedRoot, fixture.job.rootId);
     await writeFile(
       `${evidence}/import-skip-root-state-${process.platform}.json`,
       JSON.stringify(finished),
@@ -1702,12 +1699,23 @@ async function pauseResumePreparation(receipt) {
   assert.deepEqual(after.jobs.map(({ id }) => id).sort(), before.jobs.map(({ id }) => id).sort());
   await writeFile(receipt, JSON.stringify({ before: job, paused, stillPaused, resumed }));
 }
+async function expandPastCopyJobs() {
+  const cards = '.jobs-page .job-row[data-job-kind="copy"]';
+  await browser.waitUntil(async () => (await $$(cards)).length >= 2);
+  for (const card of await $$(cards)) {
+    await card.$('button=Details').scrollIntoView();
+    await card.$('button=Details').click();
+  }
+}
 async function pauseResumeJob(receipt) {
   const before = (await native({ kind: 'status' })).data;
   const job = before.jobs.find((job) => job.kind === 'thumbnails' && job.state === 'running');
   assert.ok(job, 'Held thumbnail job must be running');
   await $('button[aria-label="Jobs"]').click();
   const row = await $('.job-row[data-job-kind="thumbnails"]');
+  assert.equal(await row.$('button=Pause').isExisting(), false);
+  await row.$('button=Details').click();
+  await row.$('button=Cancel thumbnails').waitForDisplayed();
   await row.$('button=Pause').click();
   await browser.waitUntil(
     async () => (await native({ kind: 'job_details', job_id: job.id })).data.job.state === 'paused',
@@ -1961,7 +1969,7 @@ async function explorerLayoutReady() {
 const observations = {};
 let generatedSelection;
 const expectedExtensions =
-  'jpg jpeg jfif heic heif hif png tif tiff webp avif gif bmp dng cr3 cr2 crw nef nrw arw sr2 srf raf orf rw2 raw pef srw x3f 3fr fff iiq rwl mp4'.split(
+  'jpg jpeg jfif heic heif hif png tif tiff webp avif gif bmp dng cr3 cr2 crw nef nrw arw sr2 srf raf orf rw2 raw pef srw x3f 3fr fff iiq rwl mp4 avi'.split(
     ' ',
   );
 describe('native read-only library', () => {
@@ -3090,6 +3098,7 @@ describe('native read-only library', () => {
         await native({ kind: 'organization_copy_discard', review_id: completedCopy.reviewId });
         await $('button[aria-label="Jobs"]').click();
         await $('.jobs-page button[data-value="past"]').click();
+        await expandPastCopyJobs();
         await browser.waitUntil(
           async () =>
             (await $$('.jobs-page section[aria-label="Retained copy inspection"]')).length === 2,
@@ -3978,8 +3987,8 @@ describeMac('macOS M1 library — generated native fixtures', () => {
           clippedPreviews: [...document.querySelectorAll('.photo-layers')].every(
             (element) => getComputedStyle(element).overflow === 'hidden',
           ),
-          blurredTinyPreviews: [...document.querySelectorAll('.photo-tiny-preview')].every(
-            (element) => getComputedStyle(element).filter === 'blur(8px)',
+          unfilteredPreviews: [...document.querySelectorAll('.photo-layers img')].every(
+            (element) => getComputedStyle(element).filter === 'none',
           ),
         };
       });
@@ -3988,7 +3997,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         sticky: true,
         separateDays: true,
         clippedPreviews: true,
-        blurredTinyPreviews: true,
+        unfilteredPreviews: true,
       });
       await browser.saveScreenshot(`.context/screenshots/gallery-dates-sticky-${size}.png`);
       await browser.saveScreenshot(`.context/screenshots/photo-canvas-timeline-${size}.png`);
@@ -4484,12 +4493,10 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         [...document.querySelectorAll('.photo-toolbar button')].map((button) =>
           button.getAttribute('aria-controls') === 'library-filter-panel'
             ? 'Filter'
-            : /^Switch to (light|dark) appearance$/.test(button.getAttribute('aria-label') ?? '')
-              ? 'Appearance'
-              : (button.getAttribute('aria-label') ?? button.textContent.trim()),
+            : (button.getAttribute('aria-label') ?? button.textContent.trim()),
         ),
       ),
-      ['Display options', 'Filter', 'Select', 'Appearance'],
+      ['Display options', 'Filter', 'Select'],
     );
     assert.equal((await $$('.pagination')).length, 0);
     assert.equal((await $$('.view-switch')).length, 0);
@@ -4905,6 +4912,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       await native({ kind: 'organization_copy_discard', review_id: completed.reviewId });
       await $('button[aria-label="Jobs"]').click();
       await $('.jobs-page button[data-value="past"]').click();
+      await expandPastCopyJobs();
       await browser.waitUntil(
         async () =>
           (await $$('.jobs-page section[aria-label="Retained copy inspection"]')).length === 2,
@@ -5335,10 +5343,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         ),
         '100',
       );
-      assert.equal(
-        await $('.job-row[data-job-kind="scan"] .job-progress .help').getText(),
-        'Scan complete',
-      );
+      assert.equal(await $('.job-row[data-job-kind="scan"] h3').getText(), 'Scan complete');
     } else {
       assert.equal(['partial', 'canceled', 'failed', 'interrupted'].includes(finalJob.state), true);
       assert.equal(
@@ -6233,7 +6238,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       Number((await $('.maintenance-review').getText()).match(/(\d+) cached previews/)[1]) > 0,
     );
     await $('button=Clear all cached previews').click();
-    await $('.maintenance-review [role="status"]').waitForDisplayed();
+    await $('.maintenance-review').$('button=Done').waitForEnabled();
     const cleared = await native({
       kind: 'prepare_maintenance',
       target: { kind: 'preview_cache' },
@@ -6247,11 +6252,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await $('button[aria-label="Remove library ' + root.label + '"]').click();
     await $('button=Remove library and its previews').waitForEnabled();
     await browser.setWindowSize(1180, 780);
-    if (await $('button[aria-label="Expand navigation"]').isExisting())
-      await $('button[aria-label="Expand navigation"]').click();
-    await browser.execute(() =>
-      document.querySelector('.maintenance-review').scrollIntoView({ block: 'center' }),
-    );
+    await $('.maintenance-review[role="dialog"]').waitForDisplayed();
     await browser.saveScreenshot('.context/screenshots/remove-library-review-desktop.png');
     await browser.setWindowSize(660, 560);
     await browser.execute(() =>

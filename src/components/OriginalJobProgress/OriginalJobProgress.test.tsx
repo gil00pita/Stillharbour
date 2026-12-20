@@ -18,9 +18,10 @@ function job(state: OriginalOperationJob['state']): OriginalOperationJob {
     generatedFixtureOnly: true,
   };
 }
-it('keeps queued and running movement indeterminate until verification commits', () => {
+it('shows queued work without motion and starts indeterminate progress when running', () => {
   const view = render(<OriginalJobProgress job={job('queued')} />);
-  expect(screen.getByRole('progressbar')).not.toHaveAttribute('value');
+  expect(screen.getByText('Queued')).toBeVisible();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   view.rerender(<OriginalJobProgress job={job('running')} />);
   expect(screen.getByRole('progressbar')).not.toHaveAttribute('value');
   expect(screen.getByText('0 / 10 verified moves')).toBeInTheDocument();

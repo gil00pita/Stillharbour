@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { fixturePreferences } from '../../library/__tests__/fixtures';
+import * as ipc from '../../ipc';
 import type { LibraryStatus } from '../../bindings';
 const status: LibraryStatus = {
   roots: [
@@ -124,6 +125,24 @@ it.each(['disk failure', 'foreign catalog'])(
     expect(c.onSave).not.toHaveBeenCalled();
   },
 );
+it.each([
+  ['\\\\?\\E:\\2011', 'E:\\2011'],
+  ['\\\\?\\UNC\\server\\shared\\Photos', '\\\\server\\shared\\Photos'],
+  ['\\\\?\\Volume{abc}\\Photos', '\\\\?\\Volume{abc}\\Photos'],
+  ['C:\\Pictures\\Family', 'C:\\Pictures\\Family'],
+  ['/Volumes/Photos/2011', '/Volumes/Photos/2011'],
+])(
+  'shows a readable location for %s in both Settings sections without changing the root',
+  (path, display) => {
+    const root = { ...status.roots[0]!, displayPath: path };
+    const c = setup(undefined, { status: { ...status, roots: [root] } });
+    expect(screen.getAllByRole('link', { name: display })).toHaveLength(2);
+    expect(root.displayPath).toBe(path);
+    fireEvent.click(screen.getByRole('button', { name: 'Change location for Generated photos' }));
+    expect(c.onRelink).toHaveBeenCalledWith(root.id);
+  },
+);
+
 it('shows scan settings inline and uses existing library IDs without saving defaults', () => {
   const c = setup();
   expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus();
@@ -138,6 +157,58 @@ it('shows scan settings inline and uses existing library IDs without saving defa
   fireEvent.click(screen.getByRole('button', { name: 'Add photo folder' }));
   expect(c.onAddFolder).toHaveBeenCalledOnce();
   expect(c.onSave).not.toHaveBeenCalled();
+});
+it('opens both saved paths by root ID and keeps folder errors separate from scan and relink', async () => {
+  const onError = vi.fn();
+  const open = vi.spyOn(ipc, 'library');
+  try {
+    const root = { ...status.roots[0]!, availability: 'online', displayPath: 'E:\\2011' };
+    const c = setup(undefined, { status: { ...status, roots: [root] }, onError });
+    const [location, scan] = screen.getAllByRole('link', { name: root.displayPath });
+    let finish!: () => void;
+    open.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ kind: 'done' });
+      }),
+    );
+    fireEvent.click(location!);
+    expect(location).toBeDisabled();
+    fireEvent.click(location!);
+    expect(open).toHaveBeenCalledExactlyOnceWith({ kind: 'open_library_folder', root_id: root.id });
+    finish();
+    await waitFor(() => expect(location).toBeEnabled());
+    expect(onError).not.toHaveBeenCalled();
+    const offline = { code: 'IO', message: 'Check the drive and folder permissions.' };
+    open.mockRejectedValueOnce(offline);
+    fireEvent.click(scan!);
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+    expect(scan).toBeEnabled();
+    expect(open).toHaveBeenLastCalledWith({ kind: 'open_library_folder', root_id: root.id });
+    expect(c.onRescan).not.toHaveBeenCalled();
+    expect(c.onRelink).not.toHaveBeenCalled();
+    expect(c.onSave).not.toHaveBeenCalled();
+  } finally {
+    open.mockRestore();
+  }
+});
+it('applies the theme independently of the application defaults form', async () => {
+  const { onSave } = setup();
+  expect(screen.queryByRole('button', { name: /Switch to .* appearance/ })).toBeNull();
+  const themes = screen.getByRole('radiogroup', { name: 'Theme' });
+  expect(themes.closest('form')).toBeNull();
+  const scroll = screen.getByRole('radio', { name: 'Scroll' });
+  fireEvent.click(scroll);
+  await waitFor(() => expect(scroll).toBeChecked());
+  const dark = within(themes).getByRole('radio', { name: 'Dark' });
+  fireEvent.click(dark);
+  await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
+  expect(scroll).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  await waitFor(() => expect(scroll).not.toBeChecked());
+  expect(document.documentElement).toHaveClass('dark');
+  expect(dark).toBeChecked();
+  expect(onSave).not.toHaveBeenCalled();
+  localStorage.removeItem('stillharbour-appearance');
 });
 it('defaults the photo wheel to Zoom and lets users discard or save Scroll', async () => {
   const { onSave } = setup();
@@ -252,6 +323,16 @@ it.each([
   expect(destination).toHaveAccessibleDescription(reason);
   expect(screen.getByText(reason)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Save import destination' })).toBeDisabled();
+});
+
+it('allows a removal review during a scan while keeping relinking disabled', () => {
+  setup(undefined, {
+    status: { ...status, roots: [{ ...status.roots[0]!, availability: 'scanning' }] },
+  });
+  expect(screen.getByRole('button', { name: 'Remove library Generated photos' })).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: 'Change location for Generated photos' }),
+  ).toBeDisabled();
 });
 
 it('returns focus after cancel even when animation frames are suspended', async () => {

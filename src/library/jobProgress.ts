@@ -12,25 +12,39 @@ export function thumbnailProgress(job: ScanJob) {
   };
 }
 
-export function thumbnailDescription(
-  job: ScanJob,
-  processed: number,
-  percentage: number | undefined,
-) {
-  const descriptions: Record<string, string> = {
-    queued: 'Thumbnail generation queued',
-    running:
-      percentage === undefined
-        ? 'Counting photos for preview preparation…'
-        : `Preparing thumbnails · ${processed.toLocaleString()} of ${job.discovered.toLocaleString()} · ${percentage}%`,
-    paused: 'Thumbnail generation paused',
-    pause_requested: 'Pausing thumbnail generation…',
-    cancel_requested: 'Stopping thumbnail generation…',
-    completed: 'Thumbnails complete',
-    partial: 'Thumbnails finished with unavailable items',
-    canceled: 'Thumbnail generation canceled',
-    interrupted: 'Thumbnail generation interrupted',
-    failed: 'Thumbnail generation failed',
-  };
-  return descriptions[job.state] ?? 'Thumbnail generation not running';
+const scanTitles: Record<string, string> = {
+  queued: 'Scan queued',
+  pause_requested: 'Pausing scan…',
+  paused: 'Scan paused',
+  cancel_requested: 'Stopping scan…',
+  completed: 'Scan complete',
+  partial: 'Scan finished with issues',
+  canceled: 'Scan canceled',
+  interrupted: 'Scan interrupted',
+  failed: 'Scan failed',
+};
+
+const thumbnailTitles: Record<string, string> = {
+  queued: 'Thumbnail generation queued',
+  paused: 'Thumbnail generation paused',
+  pause_requested: 'Pausing thumbnail generation…',
+  cancel_requested: 'Stopping thumbnail generation…',
+  completed: 'Thumbnails complete',
+  partial: 'Thumbnails finished with unavailable items',
+  canceled: 'Thumbnail generation canceled',
+  interrupted: 'Thumbnail generation interrupted',
+  failed: 'Thumbnail generation failed',
+};
+
+export function scanJobTitle(job: ScanJob) {
+  if (job.kind === 'thumbnails') {
+    if (job.state === 'running')
+      return job.discovered > 0
+        ? 'Preparing thumbnails'
+        : 'Counting photos for preview preparation…';
+    return thumbnailTitles[job.state] ?? 'Thumbnail generation not running';
+  }
+  if (job.state === 'running')
+    return (job.totalFiles ?? 0) > 0 ? 'Indexing files' : 'Scanning · total files not yet known';
+  return scanTitles[job.state] ?? 'Scan not running';
 }

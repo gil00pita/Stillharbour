@@ -40,24 +40,31 @@ export function MapScreen({
 }) {
   const photoQuery = useMemo(() => mapPhotoQuery(state), [state]);
   const viewerScope = JSON.stringify(photoQuery);
-  const mapScope = JSON.stringify([state.query, status.revision]);
-  const mapKey = JSON.stringify([mapScope, state.bounds, state.zoom]);
+  const mapScope = JSON.stringify(state.query);
+  const mapKey = JSON.stringify([mapScope, state.bounds, state.zoom, status.revision]);
   const [mapResponse, setMapResponse] = useState<{
     key: string;
     scope: string;
     view: MapView;
   } | null>(null);
   const currentMap = mapResponse?.key === mapKey ? mapResponse.view : null;
-  // Retain markers through camera updates, but never across filter/catalog changes.
+  // Revisions refresh counts without unmounting markers. Filters change the
+  // visible scope immediately. The application remounts this tree per catalog.
   const visibleMap = mapResponse?.scope === mapScope ? mapResponse.view : null;
   const [allPhotosScope, setAllPhotosScope] = useState<string | null>(null);
 
-  const scope = JSON.stringify([photoQuery, state.zoom, status.revision]);
+  const scope = JSON.stringify([viewerScope, state.zoom, status.revision]);
   const [cursor, setCursor] = useState<{ scope: string; value: string } | null>(null);
   const pageCursor = cursor?.scope === scope ? cursor.value : null;
-  const key = JSON.stringify([scope, pageCursor]);
+  const pageScope = JSON.stringify([viewerScope, state.zoom, pageCursor]);
+  const key = JSON.stringify([pageScope, status.revision]);
   const [attempt, setAttempt] = useState(0);
-  const [response, setResponse] = useState<{ key: string; page: AssetPage } | null>(null);
+  const [response, setResponse] = useState<{
+    key: string;
+    scope: string;
+    page: AssetPage;
+    located: number;
+  } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const photosRequested = Boolean(
@@ -98,7 +105,7 @@ export function MapScreen({
           if (currentMap.revision !== page.revision)
             throw new Error('The catalog changed while the map loaded. Retry photos.');
           if (active) {
-            setResponse({ key, page });
+            setResponse({ key, scope: pageScope, page, located: currentMap.located });
             setFailure(null);
           }
         })
@@ -110,7 +117,7 @@ export function MapScreen({
       active = false;
       clearTimeout(timer);
     };
-  }, [key, attempt, photosRequested, currentMap, photoQuery, pageCursor]);
+  }, [key, pageScope, attempt, photosRequested, currentMap, photoQuery, pageCursor]);
   const current =
     photosRequested && response?.key === key && response.page.revision === currentMap?.revision
       ? response
@@ -119,7 +126,10 @@ export function MapScreen({
     (mapFailure?.key === mapKey ? mapFailure.message : null) ??
     (photosRequested && failure?.key === key ? failure.message : null);
   const previewFailure = useCallback((error: unknown) => setPreviewError(errorMessage(error)), []);
-  const assets = current?.page.assets ?? [];
+  // Keep the last matching strip painted during a refresh. Only a matching
+  // map/page revision can open a photo, page forward or hand off to Photos.
+  const visiblePage = photosRequested && response?.scope === pageScope ? response : null;
+  const assets = visiblePage?.page.assets ?? [];
   const clusters = visibleMap?.clusters ?? [];
   const keys = [...clusters.map((c) => c.representative), ...assets].map((asset) => ({
     assetId: asset.id,
@@ -201,6 +211,7 @@ export function MapScreen({
         },
         '& .photo-toolbar h1': { display: 'block' },
         '& .map-filmstrip button:hover:enabled': { background: '{colors.bg.hover}' },
+        '& .map-filmstrip button:disabled': { opacity: '1' },
       }}
     >
       <Box
@@ -374,11 +385,13 @@ export function MapScreen({
               </Heading>
               <Text role="status">
                 {error
-                  ? 'Photos could not be loaded.'
-                  : current
+                  ? visiblePage
+                    ? 'Showing the last photos loaded. Refresh failed.'
+                    : 'Photos could not be loaded.'
+                  : visiblePage
                     ? state.unlocated
-                      ? `${current.page.total.toLocaleString()} ${current.page.total === 1 ? 'photo' : 'photos'} without usable location`
-                      : `${current.page.total.toLocaleString()} photos in view · ${(currentMap?.located ?? 0).toLocaleString()} located in these folders`
+                      ? `${visiblePage.page.total.toLocaleString()} ${visiblePage.page.total === 1 ? 'photo' : 'photos'} without usable location`
+                      : `${visiblePage.page.total.toLocaleString()} photos in view · ${visiblePage.located.toLocaleString()} located in these folders`
                     : photosRequested
                       ? 'Loading photos…'
                       : 'Click a photo marker to show photos from that location.'}
@@ -470,6 +483,7 @@ export function MapScreen({
                 <List.Item unstyled key={asset.id}>
                   <Button
                     aria-label={`Open ${asset.name}`}
+                    disabled={!current}
                     onClick={() => setViewer({ scope: viewerScope, asset })}
                   >
                     {edge ? (

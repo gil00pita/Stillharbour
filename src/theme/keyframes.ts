@@ -22,6 +22,10 @@ export const keyframes = {
       transform: 'translateY(-4px)',
     },
   },
+  'job-dots': {
+    from: { clipPath: 'inset(0 100% 0 0)' },
+    to: { clipPath: 'inset(0 0% 0 0)' },
+  },
   'scan-activity': {
     from: {
       transform: 'translateX(0)',

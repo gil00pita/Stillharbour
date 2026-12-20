@@ -2,6 +2,54 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
 
+async function chooseTheme(theme, width) {
+  await $('.sidebar button[aria-label="Settings"]').click();
+  const group = '.settings-page .segmented-control[aria-labelledby="theme-title"]';
+  await $(group).waitForDisplayed();
+  await $(`${group} label:has(input[value="${theme}"])`).click();
+  await browser.waitUntil(() =>
+    browser.execute(
+      (group, theme) => {
+        const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        return (
+          document.querySelector(group).querySelector('input:checked')?.value === theme &&
+          localStorage.getItem('stillharbour-appearance') === theme &&
+          document.documentElement.classList.contains(theme === 'system' ? system : theme)
+        );
+      },
+      group,
+      theme,
+    ),
+  );
+  const labels = await browser.execute((group) => {
+    const control = document.querySelector(group);
+    return [...control.querySelectorAll('label')].map((label) => {
+      const bounds = label.getBoundingClientRect();
+      return {
+        text: label.textContent.trim(),
+        top: bounds.top,
+        fits:
+          bounds.left >= 0 && bounds.right <= innerWidth && label.scrollWidth <= label.clientWidth,
+      };
+    });
+  }, group);
+  assert.deepEqual(
+    labels.map((label) => label.text),
+    ['System', 'Light', 'Dark'],
+  );
+  assert.ok(
+    labels.every((label) => label.fits && label.top === labels[0].top),
+    JSON.stringify(labels),
+  );
+  if (width)
+    await browser.saveScreenshot(
+      `.context/redesign-native/screenshots/settings-${theme}-${width}.png`,
+    );
+  await $('.sidebar button[aria-label="Photos"]').click();
+  await $('.asset-open', { strict: false }).waitForDisplayed();
+  assert.equal(await $('.app-page-header button[aria-label$=" appearance"]').isExisting(), false);
+}
+
 describe('Neutral gallery appearance', () => {
   it('themes the real gallery, saves a thumbnail favorite and preserves generated originals', async function () {
     this.timeout(120000);
@@ -50,17 +98,7 @@ describe('Neutral gallery appearance', () => {
     ]) {
       await browser.setWindowSize(width, height);
       for (const appearance of ['dark', 'light']) {
-        const current = await browser.execute(() =>
-          document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-        );
-        if (current !== appearance)
-          await $(`button[aria-label="Switch to ${appearance} appearance"]`).click();
-        await browser.waitUntil(() =>
-          browser.execute(
-            (appearance) => document.documentElement.classList.contains(appearance),
-            appearance,
-          ),
-        );
+        await chooseTheme(appearance, width);
         const geometry = await browser.execute(() => {
           const header = document.querySelector('.app-page-header');
           const rail = document.querySelector('.sidebar');
@@ -115,6 +153,7 @@ describe('Neutral gallery appearance', () => {
           };
         });
         measurements.push(geometry);
+        assert.equal(geometry.appearance, appearance);
         await browser.saveScreenshot(
           `.context/redesign-native/screenshots/gallery-${appearance}-${width}.png`,
         );
@@ -134,8 +173,8 @@ describe('Neutral gallery appearance', () => {
       }
     }
     await browser.setWindowSize(1180, 780);
-    if (await $('button[aria-label="Switch to dark appearance"]').isExisting())
-      await $('button[aria-label="Switch to dark appearance"]').click();
+    await chooseTheme('system', 1180);
+    await chooseTheme('dark');
     const focusAvailable = await browser.execute(() => !document.hidden && document.hasFocus());
     if (focusAvailable) {
       await browser.execute(() => document.querySelector('.asset-open').focus());

@@ -18,9 +18,17 @@ Settings lets you add folders, change scan scope or reconnect a moved folder
 through native identity checks. A different disk at the same path is not
 automatically trusted.
 
+In **Settings**, click a saved path such as `E:\2011` under **Library locations**
+or **Scan settings** to open the folder in File Explorer on Windows or Finder
+on macOS. If the folder is unavailable, check the drive or use **Change
+location** to reconnect it. Opening the folder does not start a scan.
+
 Advanced settings include extensions, hidden files/folders, exclusions, dates and
 size limits. Minimum and maximum sizes each contain an amount and unit selector.
-Discovery of a video or RAW extension does not imply preview/playback support.
+New scan defaults include MP4 and AVI. Existing libraries keep their saved
+extensions. In **Settings → Scan settings**, add any missing extensions
+and rescan to pick up those files or refresh older camera details. Include
+`mov` or `m4v` there if needed.
 Scan filters do not establish complete backup coverage.
 
 Follow discovery and preview preparation in the progress banner and **Jobs**.
@@ -35,12 +43,50 @@ Discovery can have no known total. Pause, resume, cancellation and retry use
 the actual job state. Offline roots retain earlier observations and available
 cached previews.
 
+## Video previews and camera details
+
+A film icon marks video files. Open one to see a still frame. Stillharbour
+can prepare a frame from compatible H.264 clips in MP4, MOV and M4V files
+and Motion JPEG clips in AVI files. For playback, use your video player.
+The file extension alone cannot tell you which codec a movie uses.
+
+Select **Info** in the viewer to see available dimensions, codec, duration
+and frame rate. The video may still have details even if its preview is
+unavailable. For photos, **Info** includes the camera, lens, focal length,
+aperture, exposure, ISO and color profile when recorded. Compatible profiles
+are converted to sRGB for previews. The embedded profile stays in the original.
+
+## Remove a library or clear previews
+
+In **Settings**, select **Remove library** beside the folder. Opening the
+review stops that library’s jobs. Check the folder, catalog record count and
+cached previews in the dialog. **Cancel** or **Escape** keeps the library.
+Stopped jobs stay stopped.
+
+**Remove library and its previews** removes the library from Stillharbour.
+Your photos and sidecars stay on disk. Adding the folder again won’t restore
+catalog favorites, ratings, tags or scan history. Library change history,
+including previous paths, stays in the catalog.
+
+To keep every library and its notes, choose **Clear preview cache** instead.
+This clears indexed previews across all libraries. Previews regenerate when
+you view accessible photos. If cleanup fails, read the message in the dialog,
+resolve the problem and select **Review again**.
+
 ## Browse and select photos
 
 Use **Photos** for the chronological canvas and **Folders** for indexed immediate
 children. **Display options** contains Timeline, Uniform grid, Text list,
 thumbnail size and grid fit. **Apply display** commits a draft; Cancel, Close and
 Escape discard it. Text list mounts no photo previews.
+
+As each thumbnail is prepared, Photos shows it without adding blur. For
+larger tiles, the current thumbnail stays visible while a sharper version
+loads. Scrolling uses cached images. Missing previews load when you stop.
+Older, smaller thumbnails can still appear when the original is offline.
+To prepare larger thumbnails for an existing library in advance, connect
+the drive and choose **Jobs → Generate Thumbnails**. You can keep your
+current cache.
 
 The **Filter** icon opens query choices and shows their active count. Applying
 filters is independent of display choices. Search accepts filenames and full
@@ -65,8 +111,12 @@ browsing. Right-click or press Shift+F10 on a focused photo for **Select** and
 **Add to album**. Group selection covers displayed members; explicit all-results
 selection can include unloaded matches. Batch actions appear above the canvas.
 
-Appearance follows the system on first use. The header's sun/moon button saves a
-light or dark choice on this device, taking precedence over system appearance.
+## Choose a theme
+
+Open **Settings** and choose **System**, **Light** or **Dark** under **Theme**.
+**System** is the default and follows changes to your computer’s appearance,
+even while Stillharbour is open. Choose **Light** or **Dark** to keep a fixed
+theme. Your choice takes effect immediately and is saved on this device.
 
 ## View and annotate
 
@@ -126,7 +176,13 @@ different from valid zero coordinates. Old observations may require an explicit
 rescan to acquire previously unextracted GPS.
 
 Use **+** and **−** to zoom or **Whole world** to return to the overview.
-Markers load representative previews. Select a marker or explicitly request
+During a scan, each map area keeps its first indexed matching photo while the
+count updates. Newly populated areas get their own thumbnail. Changing filters
+or zoom, or losing the original match, can change the photo shown. A selected
+photo strip stays visible while the same view refreshes. Its actions become
+available again when the updated photos match the map.
+
+Select a marker or explicitly request
 photos to load the photo strip. **Show in photos** transfers the chosen map scope
 to Photos, where its tag can be removed independently of filename/date filters.
 Ordinary sidebar Photos navigation clears a previous map handoff.
@@ -197,11 +253,40 @@ bindings; historical paths grant no new access. Comparison creates no backup.
 
 Open **Jobs** from the sidebar. The tabs sit directly below the header, sized
 to their labels, with a bottom border and no outer padding or introductory copy.
-**Current Jobs** shows active background work,
-including queued, paused and stopping jobs with their existing controls.
-**Past Jobs** shows recent outcomes, details, retry controls and retained recovery
-reviews; it replaces the Recent jobs accordion. Empty and connecting states are
-shown explicitly.
+The **Current Jobs** tab shows a badge with the number of active jobs,
+including queued, paused and stopping jobs. The badge stays visible while
+you review **Past Jobs** and disappears when there are no active jobs.
+**Past Jobs** shows recent outcomes, retry controls and recovery reviews.
+
+Each scan and thumbnail card shows the action or result in its title and
+the library name below the progress bar. The first time you add a library,
+you may see **Indexing files** above **Thumbnail generation queued**.
+The bar starts showing progress when thumbnail preparation begins. Running
+jobs always appear before queued jobs.
+
+Dots beside a title mean the job reports that it’s running. They cycle even
+when a large job stays at the same percentage. Check the file counts for
+progress. If you use reduced motion, the dots stay still.
+
+On Windows, indexing reads each supported photo for its content fingerprint,
+dimensions and embedded details. Thumbnail generation decodes the image
+pixels separately. If a photo has readable details but damaged pixels, you
+can still see its details and find the preview error in the thumbnail job.
+
+Select **Details** on a job card to see its controls. On an active scan or
+thumbnail job, choose **Pause**, **Resume**, **Cancel scan** or **Cancel
+thumbnails**. **Hide details** closes the card without interrupting the job.
+You can keep several cards open while following their progress.
+
+While indexing, the job name and estimated time remaining appear above the
+progress bar. The library name, file count and percentage appear below it.
+Stillharbour waits for a file count and a sample of indexing speed before
+estimating. Paused time is excluded. The estimate can change as different
+files are processed. If the scan reaches the initial count and is still
+running, wait for its final status. Thumbnail preparation has its own estimate.
+Both jobs show longer waits in hours and minutes, such as “About 5 hours and
+55 minutes remaining”. For shorter waits, you’ll see minutes or “Less than
+a minute remaining”.
 
 Open **Details** on a current or past scan and choose **All**, **Skipped** or
 **Issues**. A file skipped because of a problem can appear in both filters.

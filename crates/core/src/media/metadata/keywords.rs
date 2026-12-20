@@ -146,13 +146,11 @@ fn iptc(bytes: &[u8], tags: &mut BTreeSet<String>) -> Result<()> {
     }
     Ok(())
 }
-pub(super) fn extract(bytes: &[u8], exif: Option<&exif::Exif>) -> Result<Vec<String>> {
+pub(super) fn extract(
+    decoder: &mut impl ImageDecoder,
+    exif: Option<&exif::Exif>,
+) -> Result<Vec<String>> {
     let mut tags = BTreeSet::new();
-    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
-    let mut limits = Limits::default();
-    limits.max_alloc = Some(128 * 1024 * 1024);
-    reader.limits(limits);
-    let mut decoder = reader.into_decoder().map_err(|_| invalid())?;
     if let Some(packet) = decoder.xmp_metadata().map_err(|_| invalid())? {
         xmp(&packet, &mut tags)?;
     }
@@ -221,7 +219,8 @@ mod tests {
         tagged.extend(((packet.len() + 2) as u16).to_be_bytes());
         tagged.extend(packet);
         tagged.extend(&jpeg[2..]);
-        assert_eq!(extract(&tagged, None).unwrap(), vec!["Coast"]);
+        let mut decoder = checked_decoder(image_reader(&tagged).unwrap()).unwrap();
+        assert_eq!(extract(&mut decoder, None).unwrap(), vec!["Coast"]);
         let words = "Coast;港\0"
             .encode_utf16()
             .flat_map(u16::to_le_bytes)
@@ -235,7 +234,11 @@ mod tests {
         tiff.extend(0u32.to_le_bytes());
         tiff.extend(words);
         let exif = exif::Reader::new().read_raw(tiff).unwrap();
-        assert_eq!(extract(&jpeg, Some(&exif)).unwrap(), vec!["Coast", "港"]);
+        let mut decoder = checked_decoder(image_reader(&jpeg).unwrap()).unwrap();
+        assert_eq!(
+            extract(&mut decoder, Some(&exif)).unwrap(),
+            vec!["Coast", "港"]
+        );
     }
     #[test]
     fn iptc_repeated_keywords_invalid_lengths_and_encoding() {

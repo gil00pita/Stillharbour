@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
+import { changeThemeFromAnotherWindow } from './appearance-helpers.mjs';
 
 describe('Screenshot feedback control consistency — generated native fixture', () => {
   it('keeps form controls, icons, headers and the narrow timeline consistent', async function () {
@@ -27,8 +28,7 @@ describe('Screenshot feedback control consistency — generated native fixture',
     await $('.root-setup .scan-options summary').click();
     const measurements = [];
     for (const mode of ['light', 'dark']) {
-      if (await $(`button[aria-label="Switch to ${mode} appearance"]`).isExisting())
-        await $(`button[aria-label="Switch to ${mode} appearance"]`).click();
+      await changeThemeFromAnotherWindow(mode);
       await browser.execute(() =>
         document.querySelector('.file-size-controls').scrollIntoView({ block: 'center' }),
       );

@@ -12,6 +12,11 @@ use std::{
     time::Duration,
 };
 use tokio::{io::AsyncReadExt, process::Command};
+mod color;
+mod video;
+pub fn video_metadata_worker() -> Result<()> {
+    metadata::write_result(video::metadata())
+}
 mod metadata;
 pub(crate) use metadata::read_failure as read_metadata_failure;
 
@@ -22,7 +27,7 @@ pub fn metadata_worker() -> Result<()> {
 pub const MAX_INPUT_BYTES: u64 = 32 * 1024 * 1024;
 pub const MAX_NATIVE_FILE_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_OUTPUT_BYTES: u64 = 2 * 1024 * 1024;
-const ICC_POLICY_UNSUPPORTED: &str = "This image has an embedded ICC color profile that Stillharbour cannot process. Try a separate copy exported in sRGB without an embedded profile.";
+const ICC_POLICY_UNSUPPORTED: &str = "The embedded ICC color profile is invalid, too large or incompatible with the decoded pixels. Try a separate copy exported in sRGB.";
 pub(crate) const EMPTY_FILE: &str =
     "This file is empty (0 bytes). Check that it finished copying or downloading.";
 pub(crate) const INPUT_TOO_LARGE: &str = "This file is larger than the 32 MiB limit for reading metadata or creating previews here. Try a smaller copy.";
@@ -30,7 +35,7 @@ const UNKNOWN_FORMAT: &str = "The file header does not match JPEG, PNG or WebP. 
 const UNSUPPORTED_FORMAT: &str =
     "Stillharbour cannot read this image format here. Try a JPEG, PNG or WebP copy.";
 const HEIF_HEADER: &str = "The file has a HEIF or HEIC header. Stillharbour can read only JPEG, PNG and WebP images here. Try an exported JPEG copy.";
-const VIDEO_HEADER: &str = "The file has an MP4 or QuickTime header. Stillharbour can read only JPEG, PNG and WebP images here. Try opening it in a video player.";
+const VIDEO_HEADER: &str = "The file has an MP4 or QuickTime header but no readable video track. Check that it opens in a video player.";
 // File-backed JPEG previews on macOS have a different side limit.
 #[cfg(target_os = "macos")]
 const IMAGE_LIMIT: &str = "This image exceeds the preview dimension or memory budget.";
@@ -53,6 +58,7 @@ pub enum PreviewFormat {
     Rw2,
     Crw,
     Pef,
+    Video,
 }
 impl PreviewFormat {
     pub fn from_extension(extension: &str) -> Self {
@@ -70,6 +76,7 @@ impl PreviewFormat {
             "rw2" => Self::Rw2,
             "crw" => Self::Crw,
             "pef" => Self::Pef,
+            "mp4" | "m4v" | "mov" | "avi" => Self::Video,
             _ => Self::Auto,
         }
     }
@@ -86,6 +93,7 @@ impl PreviewFormat {
             8 => Self::Rw2,
             9 => Self::Crw,
             10 => Self::Pef,
+            11 => Self::Video,
             _ => {
                 return Err(AppError::new(
                     ErrorCode::InvalidInput,
@@ -134,55 +142,20 @@ pub fn decode_thumbnail(path: &Path) -> Result<MediaReport> {
     )
 }
 
-fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaReport> {
-    if bytes.len() as u64 > MAX_INPUT_BYTES || !crate::rendition::supported_edge(edge) {
-        return Err(AppError::new(
-            ErrorCode::Unsupported,
-            "Preview exceeds its input or size budget.",
-        ));
-    }
+fn baseline_format(format: Option<image::ImageFormat>) -> bool {
+    matches!(
+        format,
+        Some(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP)
+    )
+}
+
+fn image_reader(bytes: &[u8]) -> Result<ImageReader<Cursor<&[u8]>>> {
     if bytes.is_empty() {
         return Err(AppError::new(ErrorCode::WorkerFailed, EMPTY_FILE));
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = hint;
     let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
-    let baseline = matches!(
-        reader.format(),
-        Some(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP)
-    );
-    if baseline {
-        let result = decode_reader(reader, edge);
-        // Only an explicit unsupported color policy may use the native color
-        // transform. Never bypass malformed-image or allocation-limit failures.
-        #[cfg(target_os = "macos")]
-        if matches!(&result,Err(error) if error.code == ErrorCode::Unsupported && error.message == ICC_POLICY_UNSUPPORTED)
-        {
-            let mut decoder = ImageReader::new(Cursor::new(bytes))
-                .with_guessed_format()?
-                .into_decoder()
-                .map_err(decode_error)?;
-            let valid = decoder
-                .icc_profile()
-                .map_err(decode_error)?
-                .as_deref()
-                .is_some_and(crate::native_preview::valid_icc);
-            if !valid {
-                return Err(AppError::new(
-                    ErrorCode::Unsupported,
-                    "The embedded color profile is invalid or exceeds the preview profile budget.",
-                ));
-            }
-            return crate::native_preview::decode(bytes, edge, PreviewFormat::Auto);
-        }
-        return result;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        crate::native_preview::decode(bytes, edge, hint)
-    }
     #[cfg(not(target_os = "macos"))]
-    {
+    if !baseline_format(reader.format()) {
         // Describe only the observed container signature. It does not prove
         // what tracks are present or that the rest of the file is intact.
         if bytes.get(4..8) == Some(b"ftyp") {
@@ -197,12 +170,72 @@ fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaRep
                 return Err(AppError::new(ErrorCode::Unsupported, message));
             }
         }
-        decode_reader(reader, edge)
     }
+    Ok(reader)
+}
+
+fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaReport> {
+    if bytes.len() as u64 > MAX_INPUT_BYTES || !crate::rendition::supported_edge(edge) {
+        return Err(AppError::new(
+            ErrorCode::Unsupported,
+            "Preview exceeds its input or size budget.",
+        ));
+    }
+    if matches!(hint, PreviewFormat::Video) {
+        return video::poster(Cursor::new(bytes), edge);
+    }
+    let reader = image_reader(bytes)?;
+    #[cfg(target_os = "macos")]
+    if !baseline_format(reader.format()) {
+        return crate::native_preview::decode(bytes, edge, hint);
+    }
+    let result = decode_reader(reader, edge);
+    // Only an explicit unsupported color policy may use the native color
+    // transform. Never bypass malformed-image or allocation-limit failures.
+    #[cfg(target_os = "macos")]
+    if matches!(&result,Err(error) if error.code == ErrorCode::Unsupported && error.message == ICC_POLICY_UNSUPPORTED)
+    {
+        let mut decoder = ImageReader::new(Cursor::new(bytes))
+            .with_guessed_format()?
+            .into_decoder()
+            .map_err(decode_error)?;
+        let valid = decoder
+            .icc_profile()
+            .map_err(decode_error)?
+            .as_deref()
+            .is_some_and(crate::native_preview::valid_icc);
+        if !valid {
+            return Err(AppError::new(
+                ErrorCode::Unsupported,
+                "The embedded color profile is invalid or exceeds the preview profile budget.",
+            ));
+        }
+        return crate::native_preview::decode(bytes, edge, PreviewFormat::Auto);
+    }
+    result
+}
+
+// Share header, color and resource checks without requiring a pixel decode
+// when the caller only needs dimensions and embedded metadata.
+fn checked_decoder<'a, R: std::io::BufRead + std::io::Seek + 'a>(
+    mut reader: ImageReader<R>,
+) -> Result<impl ImageDecoder + 'a> {
+    if reader.format().is_none() {
+        return Err(AppError::new(ErrorCode::WorkerFailed, UNKNOWN_FORMAT));
+    }
+    if !baseline_format(reader.format()) {
+        return Err(AppError::new(ErrorCode::Unsupported, UNSUPPORTED_FORMAT));
+    }
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(12000);
+    limits.max_image_height = Some(12000);
+    limits.max_alloc = Some(128 * 1024 * 1024);
+    reader.limits(limits);
+    reader.into_decoder().map_err(decode_error)
 }
 
 fn decode_reader<R: std::io::BufRead + std::io::Seek>(
-    mut reader: ImageReader<R>,
+    reader: ImageReader<R>,
     edge: u32,
 ) -> Result<MediaReport> {
     let decode_start = crate::performance::clock();
@@ -212,39 +245,37 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
             "Unknown rendition tier.",
         ));
     }
-    if reader.format().is_none() {
-        return Err(AppError::new(ErrorCode::WorkerFailed, UNKNOWN_FORMAT));
-    }
-    if reader.format().is_some_and(|format| {
-        !matches!(
-            format,
-            image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP
-        )
-    }) {
-        return Err(AppError::new(ErrorCode::Unsupported, UNSUPPORTED_FORMAT));
-    }
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(12000);
-    limits.max_image_height = Some(12000);
-    limits.max_alloc = Some(128 * 1024 * 1024);
-    reader.limits(limits);
-    let mut decoder = reader.into_decoder().map_err(decode_error)?;
-    let (width, height) = decoder.dimensions();
-    // Do not silently interpret ICC data without a tested transform pipeline.
+    let mut decoder = checked_decoder(reader)?;
+    #[cfg(target_os = "macos")]
     if decoder.icc_profile().map_err(decode_error)?.is_some() {
+        // Keep the validated ImageIO / ColorSync path for tagged images.
         return Err(AppError::new(
             ErrorCode::Unsupported,
             ICC_POLICY_UNSUPPORTED,
         ));
     }
+    #[cfg(not(target_os = "macos"))]
+    let profile = color::embedded(&mut decoder)?;
     let orientation = decoder.orientation().map_err(decode_error)?;
-    let mut image = image::DynamicImage::from_decoder(decoder).map_err(decode_error)?;
+    let image = image::DynamicImage::from_decoder(decoder).map_err(decode_error)?;
     crate::performance::since(
         crate::performance::Metric::Decode,
         crate::performance::Endpoint::Worker,
         decode_start,
         0,
     );
+    #[cfg(target_os = "macos")]
+    let profile = None;
+    render(image, edge, orientation, profile)
+}
+
+fn render(
+    mut image: image::DynamicImage,
+    edge: u32,
+    orientation: image::metadata::Orientation,
+    profile: Option<moxcms::ColorProfile>,
+) -> Result<MediaReport> {
+    let (width, height) = (image.width(), image.height());
     let resize_start = crate::performance::clock();
     image.apply_orientation(orientation);
     let thumbnail = if image.width() <= edge && image.height() <= edge {
@@ -260,8 +291,19 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
     );
     let encode_start = crate::performance::clock();
     let mut output = Cursor::new(Vec::new());
+    let color_policy = if profile.is_some() {
+        "Embedded ICC converted to sRGB"
+    } else {
+        "Untagged RGB assumed sRGB"
+    };
+    #[cfg(not(target_os = "macos"))]
+    let thumbnail = match profile {
+        Some(profile) => color::srgb(thumbnail, &profile)?,
+        None => thumbnail.into_rgba8(),
+    };
+    #[cfg(target_os = "macos")]
+    let thumbnail = thumbnail.into_rgba8();
     thumbnail
-        .to_rgba8()
         .write_to(&mut output, image::ImageFormat::Png)
         .map_err(decode_error)?;
     crate::performance::since(
@@ -276,8 +318,7 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
         thumbnail_width: thumbnail.width(),
         thumbnail_height: thumbnail.height(),
         orientation_applied: orientation != image::metadata::Orientation::NoTransforms,
-        color_policy: "Untagged fixture RGB; ICC inputs are refused, not silently converted."
-            .into(),
+        color_policy: color_policy.into(),
         png: output.into_inner(),
         display_dimensions: None,
         input_read_bytes: 0,
@@ -321,6 +362,9 @@ pub fn worker_v2_arguments(
 }
 
 fn file_report(edge: u32, hint: PreviewFormat) -> Result<MediaReport> {
+    if matches!(hint, PreviewFormat::Video) {
+        return video::file_poster(edge);
+    }
     #[cfg(target_os = "macos")]
     {
         use std::os::fd::FromRawFd;
@@ -675,7 +719,7 @@ mod tests {
         }
     }
     #[test]
-    fn exif_rotation_is_applied_and_icc_is_explicitly_unsupported() {
+    fn exif_rotation_is_applied_and_malformed_icc_is_refused() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("oriented.jpg");
         let pixels = image::RgbImage::from_pixel(4, 2, image::Rgb([20, 80, 50]));

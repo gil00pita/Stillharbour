@@ -4,12 +4,12 @@ import { segmentedControlRecipe } from './SegmentedControl.slot-recipe';
 
 export function SegmentedControl<Value extends string>({
   label,
+  labelledBy,
   value,
   choices,
   disabled,
   onChange,
-}: {
-  label: string;
+}: ({ label: string; labelledBy?: never } | { label?: never; labelledBy: string }) & {
   value: Value;
   choices: readonly { value: Value; label: string; icon?: ReactNode }[];
   disabled: boolean;
@@ -26,16 +26,18 @@ export function SegmentedControl<Value extends string>({
       minWidth="0"
       containerType="inline-size"
     >
-      <Field.Label id={`${id}-label`} asChild unstyled>
-        <span>{label}</span>
-      </Field.Label>
+      {label && (
+        <Field.Label id={`${id}-label`} asChild unstyled>
+          <span>{label}</span>
+        </Field.Label>
+      )}
       <SegmentGroup.Root
         className="segmented-control"
         unstyled
         name={id}
         value={value}
         disabled={disabled}
-        aria-labelledby={`${id}-label`}
+        aria-labelledby={labelledBy ?? `${id}-label`}
         css={styles.root}
         flexWrap="wrap"
         onValueChange={({ value: next }) => {

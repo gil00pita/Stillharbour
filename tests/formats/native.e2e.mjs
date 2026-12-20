@@ -60,19 +60,18 @@ describe('native common-format previews — generated sources only', () => {
         await browser.waitUntil(
           async () =>
             browser.execute(() => {
-              const tiny = document.querySelector('.asset .t-skel-skeleton img');
               const clear = document.querySelector('.asset img.t-skel-content');
               return (
-                tiny?.complete &&
-                tiny.naturalWidth > 0 &&
-                tiny.naturalWidth <= 32 &&
                 clear?.complete &&
                 clear.naturalWidth > 0 &&
                 clear.naturalWidth <= 1024 &&
+                !clear.src.includes('/32/') &&
+                getComputedStyle(clear).filter === 'none' &&
+                getComputedStyle(clear).opacity === '1' &&
                 Boolean(document.querySelector('.asset .t-skel.is-revealed'))
               );
             }),
-          { timeout: 45000, timeoutMsg: 'Native tiny-to-clear layers did not finish loading' },
+          { timeout: 45000, timeoutMsg: 'Native gallery preview did not load at full clarity' },
         );
       } catch (error) {
         const layers = await browser.execute(() => ({

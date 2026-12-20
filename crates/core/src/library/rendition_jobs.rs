@@ -71,10 +71,7 @@ impl Library {
                         "canceled",
                         "Thumbnail generation canceled; cached previews retained.".to_owned(),
                     ),
-                    Ok(0) => (
-                        "completed",
-                        "Tiny previews prepared; clearer previews load as you browse.".to_owned(),
-                    ),
+                    Ok(0) => ("completed", "Thumbnails prepared.".to_owned()),
                     Ok(_) => (
                         "partial",
                         "See Details to check why some thumbnails could not be created.".to_owned(),
@@ -127,7 +124,7 @@ impl Library {
             &self.catalog,
             id.into(),
             "running".into(),
-            "Preparing tiny previews".into(),
+            "Preparing thumbnails".into(),
         )?;
         let (high, total) = store::thumbnail_inventory(&self.catalog, root_id.into())?;
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -141,7 +138,7 @@ impl Library {
             0,
             0,
             0,
-            "Preparing tiny previews".into(),
+            "Preparing thumbnails".into(),
         )?;
         // A bounded, test-only latch holds real work before source admission.
         // It lets native checks inspect a known inventory without racing a fast decoder.
@@ -210,9 +207,6 @@ impl Library {
                 }
                 work_time += work_started.elapsed();
                 let processed = generated + cached + errors;
-                let remaining_seconds = (work_time.as_secs_f64() / f64::from(processed)
-                    * f64::from(total.saturating_sub(processed)))
-                .ceil() as u64;
                 store::progress(
                     &self.catalog,
                     id.into(),
@@ -220,14 +214,7 @@ impl Library {
                     generated,
                     cached,
                     errors,
-                    if processed < 3 {
-                        "Preparing tiny previews; estimating remaining time…".into()
-                    } else {
-                        format!(
-                            "Preparing tiny previews · about {} min remaining (estimate)",
-                            remaining_seconds.div_ceil(60).max(1)
-                        )
-                    },
+                    thumbnail_time(processed, total, work_time),
                 )?;
             }
         }
@@ -259,5 +246,36 @@ impl Library {
             ));
         }
         Ok(errors)
+    }
+}
+
+fn thumbnail_time(processed: u32, total: u32, work_time: Duration) -> String {
+    if processed >= total {
+        return "Time remaining unavailable".into();
+    }
+    if processed < 3 {
+        return "Estimating time remaining…".into();
+    }
+    let seconds = (work_time.as_secs_f64() * f64::from(total - processed) / f64::from(processed))
+        .ceil() as u64;
+    super::super::job_control::format_remaining(seconds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, thumbnail_time};
+
+    #[test]
+    fn thumbnail_estimate_uses_hours_only_when_there_is_work_left() {
+        let elapsed = Duration::from_secs(60);
+        assert_eq!(
+            thumbnail_time(2, 1780, elapsed),
+            "Estimating time remaining…"
+        );
+        assert_eq!(
+            thumbnail_time(5, 1780, elapsed),
+            "About 5 hours and 55 minutes remaining"
+        );
+        assert_eq!(thumbnail_time(5, 5, elapsed), "Time remaining unavailable");
     }
 }

@@ -1,6 +1,6 @@
 import { Globe, Plus, Minus } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconButton, Box, Text, Button as ChakraButton } from '@chakra-ui/react';
 import {
@@ -372,6 +372,10 @@ function removeSatellite(map: Map) {
   if (map.getSource(SATELLITE_SOURCE)) map.removeSource(SATELLITE_SOURCE);
 }
 
+// The count and availability can change on every scan poll while the image
+// URL (asset, content revision, rendition size and policy) stays the same.
+const MarkerImage = memo(CachedPreviewImage);
+
 function PhotoMarker({
   map,
   cluster,
@@ -444,7 +448,7 @@ function PhotoMarker({
         }}
       >
         {edge ? (
-          <CachedPreviewImage src={previewUrl(asset, edge)} alt="" />
+          <MarkerImage src={previewUrl(asset, edge)} alt="" />
         ) : (
           <Text as="span" aria-hidden="true">
             ◇

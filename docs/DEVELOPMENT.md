@@ -96,6 +96,41 @@ disposable transport matrix. Keep both platforms, evidence uploads and required
 gates; canceled/pending runs are not passes. Live branch protection is a repository
 setting, not a consequence of a committed workflow.
 
+## Video and color fixtures
+
+Use the [generated clips](../crates/core/tests/fixtures/README.md) and the
+in-memory tagged JPEG. Run the worker and library checks with the pinned
+Rust toolchain. After building the instrumented desktop app, run the
+[media test](../tests/desktop/media-previews.e2e.mjs). Restore the production
+frontend build and run release preflight after desktop testing.
+
+```sh
+cargo test --locked -p stillharbour-core --features fixture-probes --lib media::
+cargo test --locked -p stillharbour-core --features fixture-probes --test media_process --test windows_library
+npm run desktop:test:build
+node node_modules/@wdio/cli/bin/wdio.js run wdio.conf.mjs --spec tests/desktop/media-previews.e2e.mjs
+npm run build
+npm run release:check
+```
+
+## Windows indexing probe
+
+Run the following command in a Windows checkout to measure a first scan of
+eight generated 4000 × 3000 JPEG files in a temporary library.
+
+```sh
+cargo test -p stillharbour-core --features fixture-probes --test windows_library generated_indexing_without_previews -- --ignored --nocapture
+```
+
+The timer starts at registration and stops when indexing finishes. Fixture
+creation and preview generation are excluded from that interval. The probe
+verifies dimensions, indexing counts and an empty preview cache before
+releasing the initial job. It then times the 256-pixel preview pass and a
+second, cached pass separately, checks counts and compares source bytes.
+Use the same host and build profile for comparisons. Development builds
+optimise the image codecs and resizer. A short generated run cannot predict
+total library time or packaged performance.
+
 ## Native map handoff readiness
 
 Use the map handoff helper to check the current Map button and click it in the

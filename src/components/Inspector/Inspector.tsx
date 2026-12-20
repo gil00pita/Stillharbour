@@ -2,7 +2,8 @@ import { Field, Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { isVideo, mediaDetails } from '../../library/media-details';
 import type { AnnotationPatch, AssetDetail, AssetSummary, LibraryRoot } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
 import { displayDate, fileSize } from '../../library/model';
@@ -11,12 +12,14 @@ import { KeywordImport } from '@/components/KeywordImport';
 
 export function Inspector({
   id,
+  video = false,
   revision,
   onClose,
   onAnnotate,
   onError,
 }: {
   id: string;
+  video?: boolean;
   revision: string;
   onClose: () => void;
   onAnnotate: (patch: AnnotationPatch, id?: string) => Promise<void>;
@@ -63,6 +66,7 @@ export function Inspector({
     }
   }
   const asset = detail?.asset;
+  const title = (asset ? isVideo(asset) : video) ? 'Video details' : 'Photo details';
   return (
     <chakra.aside
       className="inspector"
@@ -83,7 +87,7 @@ export function Inspector({
         '& li': { overflowWrap: 'anywhere' },
         '@media (max-width: 760px)': { borderLeft: '0', padding: '0 0 20px', flex: '1' },
       }}
-      aria-label="Photo details"
+      aria-label={title}
     >
       <Box
         className="section-heading"
@@ -95,7 +99,7 @@ export function Inspector({
         }}
       >
         <Heading as="h2" unstyled ref={heading} tabIndex={-1}>
-          Photo details
+          {title}
         </Heading>
         <Button onClick={onClose}>Close</Button>
       </Box>
@@ -117,7 +121,7 @@ export function Inspector({
           >
             <bdi>{asset.relativePath}</bdi>
           </Text>
-          <AssetFields asset={asset} root={detail.root} />
+          <AssetFields asset={asset} root={detail.root} raw={detail.rawMetadata} />
           {(asset.metadataError || asset.previewError) && (
             <Text
               className="help"
@@ -249,7 +253,7 @@ export function Inspector({
         </>
       ) : loadError ? (
         <Box>
-          <Text>Photo details couldn’t be loaded.</Text>
+          <Text>{title} couldn’t be loaded.</Text>
           <Text
             className="help"
             css={{
@@ -277,7 +281,15 @@ export function Inspector({
   );
 }
 
-function AssetFields({ asset, root }: { asset: AssetSummary; root: LibraryRoot }) {
+function AssetFields({
+  asset,
+  root,
+  raw,
+}: {
+  asset: AssetSummary;
+  root: LibraryRoot;
+  raw: string | null;
+}) {
   return (
     <dl>
       <dt>Library</dt>
@@ -296,10 +308,22 @@ function AssetFields({ asset, root }: { asset: AssetSummary; root: LibraryRoot }
       <dd>{asset.width && asset.height ? `${asset.width} × ${asset.height}` : 'Unavailable'}</dd>
       <dt>Format / size</dt>
       <dd>
-        {asset.detectedFormat ?? asset.extension.toUpperCase()} · {fileSize(asset.bytes)}
+        {(asset.detectedFormat ?? asset.extension).toUpperCase()} · {fileSize(asset.bytes)}
       </dd>
-      <dt>Camera</dt>
-      <dd>{asset.camera ?? 'Not recorded'}</dd>
+      {(!isVideo(asset) || asset.camera) && (
+        <>
+          <dt>Camera</dt>
+          <dd>{asset.camera ?? 'Not recorded'}</dd>
+        </>
+      )}
+      {mediaDetails(raw).map(([label, value]) => (
+        <Fragment key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <bdi>{value}</bdi>
+          </dd>
+        </Fragment>
+      ))}
       <dt>Added to catalog</dt>
       <dd>{displayDate(asset.addedAt)}</dd>
       <dt>File modified</dt>

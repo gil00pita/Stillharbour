@@ -121,6 +121,7 @@ it('shows actual processed previews after inventory, including unavailable outco
     indexed: 20,
     skipped: 15,
     errors: 5,
+    message: 'About 1 hour and 1 minute remaining',
   };
   const { rerender } = render(
     <PreparationBanner
@@ -132,6 +133,7 @@ it('shows actual processed previews after inventory, including unavailable outco
   );
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   expect(screen.getByText('40 previews processed')).toBeVisible();
+  expect(screen.getByText('40% complete · About 1 hour and 1 minute remaining')).toBeVisible();
   const issues = screen.getByRole('button', { name: 'View 5 thumbnail issues in Jobs' });
   expect(issues).toHaveTextContent('5');
   fireEvent.click(issues);

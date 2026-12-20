@@ -1,5 +1,6 @@
 import { Box, Text, Button } from '@chakra-ui/react';
 import { useState } from 'react';
+import { isVideo } from '../../library/media-details';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { ORIGINAL_IMAGE_POLICY, type AssetSummary, type ThumbnailResult } from '../../bindings';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
@@ -22,6 +23,19 @@ export function OriginalPhoto({
 }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
+  if (isVideo(asset)) {
+    return (
+      <Box className="video-preview" position="absolute" inset="0">
+        <ViewerImage
+          asset={asset}
+          results={results}
+          transportError={transportError}
+          initialSrc={initialSrc}
+          onRetry={onRetry}
+        />
+      </Box>
+    );
+  }
   const source = `${convertFileSrc('', 'original')}${asset.id}/${asset.revision}/${ORIGINAL_IMAGE_POLICY}?request=${attempt}`;
   function retryOriginal() {
     onReady(false);

@@ -170,7 +170,7 @@ export function ViewerImage({
             }}
             role="status"
           >
-            Loading photo preview…
+            Loading preview…
           </Text>
         </>
       ) : (

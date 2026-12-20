@@ -1,6 +1,7 @@
 import { Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import type { LibraryStatus } from '../../../bindings';
 import { Button } from '@/components/Button';
+import { LibraryFolderLink } from '@/components/LibraryFolderLink';
 
 export function LibraryLocations({
   status,
@@ -8,12 +9,14 @@ export function LibraryLocations({
   onAddFolder,
   onRelink,
   onRemove,
+  onError,
 }: {
   status: LibraryStatus | null;
   busy: boolean;
   onAddFolder: () => void;
   onRelink: (id: string) => Promise<void>;
   onRemove: (id: string, opener: HTMLButtonElement) => void;
+  onError: (error: unknown) => void;
 }) {
   return (
     <chakra.section
@@ -99,19 +102,7 @@ export function LibraryLocations({
                   <Heading as="h3" unstyled>
                     {root.label}
                   </Heading>
-                  <Text
-                    className="path"
-                    css={{
-                      fontSize: '13px',
-                      lineHeight: '1.6',
-                      overflowWrap: 'anywhere',
-                      whiteSpace: 'pre-wrap',
-                      margin: '8px 0 0',
-                      color: '{colors.fg.muted}',
-                    }}
-                  >
-                    <bdi>{root.displayPath}</bdi>
-                  </Text>
+                  <LibraryFolderLink root={root} busy={busy} onError={onError} />
                   <Text
                     className="help"
                     css={{
@@ -140,7 +131,7 @@ export function LibraryLocations({
                     type="button"
                     className="destructive"
                     css={{ 'button&:not(.primary)': { color: '{colors.fg.secondary}' } }}
-                    disabled={busy || root.availability === 'scanning'}
+                    disabled={busy}
                     onClick={(event) => {
                       onRemove(root.id, event.currentTarget);
                     }}

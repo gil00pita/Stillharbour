@@ -1,4 +1,5 @@
 import { Box, Text, chakra } from '@chakra-ui/react';
+import { ThemeSettings } from './components/ThemeSettings';
 import { LibraryLocations } from './components/LibraryLocations';
 import { PreviewCacheSettings } from './components/PreviewCacheSettings';
 import { BrowsingDefaults } from './components/BrowsingDefaults';
@@ -116,11 +117,13 @@ export function SettingsScreen({
           '@media (max-width: 760px)': { paddingInline: '16px' },
         }}
       >
+        <ThemeSettings />
         <LibraryLocations
           status={status}
           busy={formsBusy}
           onAddFolder={onAddFolder}
           onRelink={onRelink}
+          onError={onError}
           onRemove={(id, opener) => {
             maintenanceOpener.current = opener;
             setMaintenanceTarget({ kind: 'library', root_id: id });

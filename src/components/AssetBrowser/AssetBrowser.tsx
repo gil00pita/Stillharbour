@@ -148,7 +148,7 @@ export function AssetBrowser({
     mode === 'grid' && fit === 'cover',
   );
   const keys = mode === 'list' ? [] : galleryPreviewKeys(visibleAssets, tiers);
-  const previews = usePreviews(keys, onError, !previewPaused, isScrolling ? 32 : undefined);
+  const previews = usePreviews(keys, onError, !previewPaused, isScrolling ? 0 : undefined);
   const sections = useMemo(() => galleryDateSections(rows), [rows]);
   const previousScroll = useRef(0);
   useImperativeHandle(
@@ -282,9 +282,9 @@ export function AssetBrowser({
             offline={unavailableRoots.has(asset.rootId)}
             edge={tiers.get(asset.id) ?? 256}
             fit={mode === 'gallery' ? 'contain' : fit}
-            tinyPreview={
+            smallerPreview={
               previews.results[
-                previewKey({ assetId: asset.id, revision: asset.revision, edge: 32 })
+                previewKey({ assetId: asset.id, revision: asset.revision, edge: 256 })
               ]
             }
             preview={

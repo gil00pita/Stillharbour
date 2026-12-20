@@ -62,6 +62,19 @@ it('observes a newly completed rendition at200ms rather than waiting750ms', asyn
   expect(hook.current.results[previewKey(keys[0]!)]?.state).toBe('ready');
 });
 
+it('polls only unresolved previews and retains ready results from the same viewport', async () => {
+  vi.useFakeTimers();
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce([result(keys[0]!), result(keys[1]!, 'pending')])
+    .mockResolvedValueOnce([result(keys[1]!)]);
+  const { result: hook } = renderHook(() => usePreviews(keys, onError));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200);
+  });
+  expect(vi.mocked(libraryData).mock.calls[1]?.[0]).toMatchObject({ keys: [keys[1]] });
+  for (const key of keys) expect(hook.current.results[previewKey(key)]?.state).toBe('ready');
+});
+
 it('keeps both cache lookup and work batches within64 keys and480 total', async () => {
   vi.mocked(libraryData).mockImplementation(async (request) => {
     if (request.kind !== 'thumbnails') throw new Error('Unexpected request');

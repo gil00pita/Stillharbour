@@ -46,14 +46,15 @@ export function usePreviews(
     let timer: ReturnType<typeof setTimeout>;
     const generation = nextThumbnailGeneration();
     const visible: ThumbnailKey[] = JSON.parse(serialized) as ThumbnailKey[];
-    async function load() {
+    const observed: Record<string, ThumbnailResult> = {};
+    async function load(requested: ThumbnailKey[]) {
       try {
         const groups =
           cacheOnlyAbove === undefined
-            ? [{ items: visible, cached: false }]
+            ? [{ items: requested, cached: false }]
             : [
-                { items: visible.filter((key) => key.edge <= cacheOnlyAbove), cached: false },
-                { items: visible.filter((key) => key.edge > cacheOnlyAbove), cached: true },
+                { items: requested.filter((key) => key.edge <= cacheOnlyAbove), cached: false },
+                { items: requested.filter((key) => key.edge > cacheOnlyAbove), cached: true },
               ];
         const chunks = groups.flatMap(({ items, cached }) =>
           Array.from({ length: Math.ceil(items.length / 64) }, (_, index) => ({
@@ -72,10 +73,13 @@ export function usePreviews(
         );
         const response = batches.flat();
         if (!active) return;
-        setResults(Object.fromEntries(response.map((item) => [previewKey(item), item])));
+        for (const item of response) observed[previewKey(item)] = item;
+        setResults({ ...observed });
         setFailure(null);
-        if (response.some((item) => item.state === 'pending'))
-          timer = setTimeout(() => void load(), 200);
+        // Reuse completed results for this viewport. Polling those keys again
+        // would refresh the cache index on every tick for every visible photo.
+        const pending = requested.filter((item) => observed[previewKey(item)]?.state === 'pending');
+        if (pending.length) timer = setTimeout(() => void load(pending), 200);
       } catch (error) {
         if (active) {
           setFailure({ key: serialized, message: errorMessage(error) });
@@ -83,7 +87,7 @@ export function usePreviews(
         }
       }
     }
-    void load();
+    void load(visible);
     return () => {
       active = false;
       clearTimeout(timer);

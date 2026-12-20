@@ -1,4 +1,5 @@
-import { Heading, Text, chakra } from '@chakra-ui/react';
+import { Text } from '@chakra-ui/react';
+import { JobCard } from '@/components/JobCard';
 import { Button } from '@/components/Button';
 import { useState } from 'react';
 import type { InspectionJob } from '../../bindings';
@@ -26,40 +27,37 @@ export function InspectionJobProgress({
       setBusy(false);
     }
   }
+  const task = job.input.task.kind;
+  const title = task === 'duplicates' ? 'Duplicate' : task === 'health' ? 'Integrity' : 'Storage';
   return (
-    <chakra.section
-      className="job-row"
-      css={{
-        padding: '20px 0',
-        borderBottom: '1px solid {colors.border}',
-        '&:last-child': { borderBottom: '0', paddingBottom: '0' },
-        '& p': { fontSize: '13px', lineHeight: '20px' },
-      }}
-      aria-label={`${job.input.task.kind} inspection job`}
-    >
-      <Heading as="h3" unstyled>
-        {job.input.task.kind === 'duplicates'
-          ? 'Duplicate'
-          : job.input.task.kind === 'health'
-            ? 'Integrity'
-            : 'Storage'}{' '}
-        inspection · {job.state.replaceAll('_', ' ')}
-      </Heading>
-      <Text>{job.message}</Text>
-      <Text>
-        {job.filesObserved} observed · {job.filesChecked} examined · {displayBytes(job.bytesRead)}{' '}
-        read · {job.issues} issues
-      </Text>
-      {active && (
+    <JobCard
+      kind="inspection"
+      running={job.state === 'running'}
+      label={`${task} inspection job`}
+      title={`${title} inspection · ${job.state.replaceAll('_', ' ')}`}
+      summary={
         <>
-          <progress aria-label="Inspection in progress" />
-          <Button disabled={busy || job.state === 'cancel_requested'} onClick={() => void cancel()}>
-            Cancel inspection
-          </Button>
+          <Text>{job.message}</Text>
+          <Text color="fg.muted">
+            {job.filesObserved} observed · {job.filesChecked} examined ·{' '}
+            {displayBytes(job.bytesRead)} read · {job.issues} issues
+          </Text>
+          {active && job.state !== 'queued' && <progress aria-label="Inspection in progress" />}
+          {error && <Text role="alert">{error}</Text>}
         </>
+      }
+    >
+      {active && (
+        <Button
+          type="button"
+          borderColor="border.control"
+          disabled={busy || job.state === 'cancel_requested'}
+          onClick={() => void cancel()}
+        >
+          {busy || job.state === 'cancel_requested' ? 'Stopping…' : 'Cancel inspection'}
+        </Button>
       )}
       <Text>Open Duplicates, Integrity or Storage to review the retained scope and results.</Text>
-      {error && <Text role="alert">{error}</Text>}
-    </chakra.section>
+    </JobCard>
   );
 }

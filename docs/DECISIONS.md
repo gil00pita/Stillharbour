@@ -5,6 +5,9 @@ and their original alternatives/evidence are preserved in the
 [architecture archive](changelog/2026-11-09/docs/decisions/README.md).
 Historical status text is not a new validation result.
 
+[ADR 0099](decisions/ADR-0099-video-posters.md) records how the worker
+reads video metadata and prepares still frames for the gallery and viewer.
+
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Native desktop, modular backend | Tauri 2 shell; React/TypeScript renderer; Rust domain/adapters; local SQLite                                                          |

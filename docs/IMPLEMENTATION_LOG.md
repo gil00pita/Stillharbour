@@ -897,3 +897,276 @@ All 122 focused frontend tests passed. The TypeScript and Vite build,
 focused ESLint, desktop helper syntax, Prettier and Git whitespace checks
 passed. Vite warned about large chunks. No native suites were rerun locally.
 Windows and macOS CI remain required before merging the PR.
+
+## 2026-12-20 — Review all Stillharbour pages
+
+Recorded the [Impeccable critique](../.impeccable/critique/2026-12-20T00-43-13Z__src-components-app-app-tsx.md)
+for setup and all 12 destinations. The Windows test build and native review
+used generated media at 1180 × 780 and 660 × 560, with selected intermediate
+widths. The fixture verified 31 unchanged files. Two independent reviews found
+47 issues, led by album scope, filter reset and integrity coverage. No application
+code changed. The ordinary frontend rebuild and release preflight passed, with
+a Vite chunk size warning. This review leaves macOS, assistive technology,
+preservation and release gates open. Verify fixes with focused regressions
+and full CI on both platforms before merge.
+
+## 2026-12-20 — Keep Map thumbnails visible during scans
+
+Updated the geography query to use the first indexed matching photo per cell.
+MapScreen retains markers and the selected strip during refreshes, with stale
+actions disabled. Basemap reuses unchanged preview images. Updated the spec,
+acceptance tests and user guide, and added geography, MapScreen and native
+[scan regressions](../tests/desktop/map-scan.e2e.mjs).
+
+Ten geography tests, 45 focused frontend tests, Clippy, Rust formatting,
+TypeScript, targeted ESLint and Prettier passed. The first native test window
+excluded London after zooming. With both locations in view, the Windows scan
+and Map-to-Photos tests passed. The count rose from one to two with the same
+marker and strip image nodes and URLs. A second location showed a preview,
+and all nine generated files verified unchanged. WebdriverIO logged service
+hook and shutdown errors despite passing both specs. No real library was used.
+The ordinary frontend rebuild, release preflight and whitespace checks passed.
+Vite warned about chunk size. Full Windows and macOS CI remains required
+before merge.
+
+## 2026-12-20 — Show the active count on Current Jobs
+
+Moved the duplicate running-job summary into a numeric badge on the Current
+Jobs tab. JobsPage uses the same count as the sidebar, including when Past
+Jobs is selected. At zero it hides the badge and retains the empty message.
+Updated the component and native Jobs tests, spec, guide and acceptance criteria.
+
+All 29 focused frontend tests, targeted ESLint and Prettier, and the Windows
+Jobs test passed. The generated fixture verified the sources. Checked the
+rendered badge against the sidebar and reviewed the compact history view.
+WebdriverIO logged setup and shutdown errors despite the passing assertions.
+The ordinary frontend build, release preflight and whitespace checks passed.
+Vite warned about chunk size. Full Windows and macOS CI remains pending.
+
+## 2026-12-20 — Lead Jobs items with the task and estimate indexing time
+
+Merged `origin/naughty-tiger` through `64289db` into `mundane-rat`, retaining
+the Map and Current Jobs badge edits alongside issue filtering and retries.
+JobsPage and ScanJobProgress now place the indexing or thumbnail task above
+the bar and the library with the counts below. The scanner starts its clock
+after filename discovery, excludes time waiting at pause boundaries and uses
+the existing status message for the estimate. Progress writes preserve pause
+and stop messages. Updated the scan, inventory and service code, Jobs and
+scan tests, user guide, specification and acceptance criteria.
+
+Passed 96 focused frontend cases, 11 Rust unit cases, the generated Windows
+NTFS scan, and the Windows Jobs, Map scan and Map-to-Photos desktop tests.
+Checked the indexing layout with sample progress in Edge at 1180 × 780 and
+660 × 560. The native tests used generated data and verified unchanged sources.
+Clippy, Rustfmt, focused ESLint, Prettier, the ordinary frontend build, release
+preflight and whitespace checks passed. WebdriverIO logged service and shutdown
+errors despite passing assertions. Vite warned about chunk size. Full Windows
+and macOS CI remains required before merge.
+
+## 2026-12-20 — Expand job cards and review library removal in a dialog
+
+Checked the local and remote `naughty-tiger` tips. Both pointed at `64289db`,
+already merged into `mundane-rat`. Added JobCard and updated JobsPage and
+the copy, inspection and organization progress components. Expanded cards
+show supported actions, issue filters and recovery reviews. LibraryMaintenance
+now keeps review, errors and completion together in a modal. LibraryLocations
+allows removal review while scanning. Relinking still waits for the scan.
+
+Replaced the Windows cleanup stub in `library/cache_cleanup.rs` with a
+handle-relative NTFS adapter in `cache_cleanup/windows.rs`. Only indexed,
+validated preview files qualify. The adapter checks absence after closing
+the file. It makes no power-loss durability claim. Updated service tests,
+`windows_library.rs`, the Tauri comparison fixture, foundation and maintenance
+desktop tests, component tests, specification, acceptance criteria and guide.
+
+Fourteen Rust unit tests, six Windows library tests and 110 focused frontend
+tests passed. The Windows desktop tests verified pause and resume, dialog
+focus, Escape, removal with eight previews, retention of a second library
+and its preview count, and unchanged generated sources. A sharing conflict
+required a new review. Clearing previews and removing an empty-cache library
+preserved the photo, sidecar and unrelated cache file. A running app held
+the usual executable, so the final instrumented build and WebdriverIO run
+used `target/desktop-maintenance`. Rustfmt and core Clippy passed. No real
+library was used. Full Windows and macOS CI remains required before merge.
+
+## 2026-12-20 — Show running jobs before queued work
+
+JobsPage now sorts current cards by state, preserves ties and keeps expansion
+with the job through handoff. ScanJobProgress shows a queue label without
+moving fill or percentage. InspectionJobProgress and OriginalJobProgress
+also withhold animated progress while queued. Updated component tests, the
+specification, acceptance criteria and user guide.
+
+All 137 focused frontend tests passed, including the queued-first input,
+running-first display, expansion, progress and badge transition. Checked
+the two-card example in Edge at 1180 × 780 and 660 × 560. The preview
+server logged file-watcher and server-rendering selector warnings. Both
+Windows desktop tests passed using generated fixtures. Targeted ESLint,
+Prettier, the ordinary frontend build, release preflight and whitespace
+checks passed. Vite warned about chunk size. Full Windows and macOS CI
+remains pending.
+
+## 2026-12-20 — Lead job cards with the action and simplify folder locations
+
+JobsPage and ScanJobProgress share the action and outcome labels in
+`library/jobProgress.ts`. Current and past scan and thumbnail cards keep the
+library below the bar, including while queued. LibraryLocations, RootSetup
+and LibraryMaintenance use `utils/folder-display-path.ts` to show ordinary
+Windows drive and UNC paths without their extended prefix. The stored path,
+native IDs and other namespaces stay unchanged. Updated component tests,
+the foundation and maintenance desktop tests, guide, spec and acceptance criteria.
+
+All 108 focused frontend tests and both generated Windows desktop tests
+passed. Verified the paused thumbnail heading, the simplified path in
+Settings and its dialog, and the two-card layout in Edge at 1180 × 780
+and 660 × 560. The preview server logged watcher and selector warnings.
+Targeted ESLint, Prettier, the ordinary frontend build, release preflight
+and whitespace checks passed. Vite warned about chunk size. Full Windows
+and macOS CI remains pending.
+
+## 2026-12-20 — Speed up Windows indexing before thumbnails
+
+Investigated multi-hour SSD indexing. The metadata worker decoded each photo,
+applied orientation and encoded a 32-pixel PNG just to get source dimensions.
+`media.rs` and `media/metadata.rs` now share bounded header and ICC checks.
+`media/metadata/keywords.rs` reuses that decoder. The source digest, revision
+checks, worker isolation and preview job remain in place. Updated the spec,
+acceptance criteria, guide, development instructions and the `media_process`
+and `windows_library` tests.
+
+With previews held, the original Windows debug scan exceeded the first
+30-second test deadline. With a 120-second probe deadline, eight generated
+12 MP JPEG files (1,687,260 bytes each) took 43.969 seconds before the change
+and 0.577 and 0.743 seconds on two runs after it. The probe times registration
+through scan completion, excluding fixture creation. This is a small local
+sample using the core worker. No real library was tested.
+
+Passed 59 focused Rust unit tests, nine worker and Windows library integration
+tests, and four generated Windows desktop tests covering Jobs, maintenance,
+map scanning and Map to Photos. The separate timing probe also passed.
+Clippy initially found two keyword tests using the old function signature.
+After updating them, Clippy, Rust formatting, Prettier, local documentation
+links, whitespace checks, the ordinary frontend build and release preflight
+passed. Vite warned about chunk size. Full Windows and macOS CI remains pending.
+
+## 2026-12-20 — Move theme selection to Settings
+
+Removed AppearanceToggle from PageHeader. SettingsScreen now leads with
+ThemeSettings, using SegmentedControl and the saved preference from
+`use-color-mode.ts`. System follows live OS changes and remains selected.
+Existing Light and Dark choices persist. Theme changes apply immediately,
+independent of the defaults form. Updated the component and desktop tests,
+spec, acceptance criteria, guide and TypeScript notes.
+
+After waiting for the provider to apply the selected theme, 111 focused
+frontend tests passed, including simulated OS changes. Windows appearance,
+controls, display and cross-page header checks passed. Inspected Settings at
+1180 × 780 and 660 × 560. The separate page-chrome photo hover check timed
+out on repeated runs. The visible, focused WebView reported no mouse moves
+and no hovered element. The tile centre passed hit testing. No hover assertion
+was relaxed. ESLint, Prettier, local links, whitespace, the ordinary frontend
+build and release preflight passed. Vite warned about chunk size. The full
+foundation suite and Windows and macOS CI remain pending.
+
+## 2026-12-20 — Open saved photo library folders from Settings
+
+Added LibraryFolderLink to LibraryLocations and RootSetup for saved paths in
+Library locations and Scan settings. The picker and removal dialog keep plain
+text. SettingsScreen forwards errors without submitting a form. The library
+model, generated bindings and Tauri dispatch accept only the root ID. The core
+service checks the directory chain, identity and volume before handing the
+catalog path to `open_folder.rs` for Explorer or Finder. Updated the Cargo
+manifest and lockfile, dependencies, spec, acceptance criteria and guide.
+
+Passed 61 focused frontend tests, seven Windows library tests (one manual
+timing probe ignored), the generated Windows Jobs and Settings desktop test
+and 15 release and dependency tests. Inspected the Windows Settings links.
+The native tests verified the path at the handoff and rejected missing or
+replaced folders, unknown IDs and extra paths. Bindings, Clippy, Rust formatting,
+ESLint, Prettier, documentation links, whitespace, the production frontend
+build and release preflight passed. Vite warned about chunk size. Checked the
+macOS dependency features only. Opening actual Explorer and Finder windows
+with generated folders and full Windows and macOS CI remain pending.
+
+## 2026-12-20 — Show activity on running job cards
+
+Added cycling dots to JobCard titles for running scans, thumbnails, copies,
+inspections and organization jobs. JobsPage and the progress components pass
+the native running state. Theme keyframes keep the title width stable without
+extra polling. The dots are decorative, stay still with reduced motion and
+disappear when the job leaves the running state. This shows the reported
+state and cannot detect a stalled worker. Updated JobsPage and desktop tests,
+the spec, acceptance criteria and guide.
+
+Passed 82 focused frontend tests and both Windows desktop Jobs checks with
+generated photos. Verified motion at a fixed count, a stable title width,
+pause and resume, then repeated the card test with reduced motion confirmed
+in WebView2. Inspected collapsed and expanded cards. Chakra type generation,
+ESLint, Prettier, documentation links, whitespace, the production frontend
+build and release preflight passed. Vite warned about chunk size. Full
+Windows and macOS CI remains pending.
+
+## 2026-12-20 — Video previews, camera details and ICC profiles
+
+Added AVI to new scan defaults alongside MP4. Saved extension lists stay
+unchanged. MOV and M4V are opt-in. The core media and library workers,
+desktop entry point and Cargo dependencies implement the bounded, read-only
+video path in [ADR 0099](decisions/ADR-0099-video-posters.md). AssetTile,
+PhotoViewer, OriginalPhoto, ViewerImage and Inspector now show film markers,
+cached stills and available track details. Playback is outside this change.
+Updated the bindings, scan and cache policies, EXIF reader, ExifTool fields,
+ICC conversion, tests, generated fixtures, spec, acceptance criteria and guides.
+
+Passed 48 focused Rust tests, 130 frontend tests, 15 release tests and the
+Windows desktop media test. Inspected gallery and viewer screenshots and
+verified the three generated originals stayed unchanged. Windows worker probes
+covered rotated MOV, M4V, 1080p and 4K H.264, an MP4 with 64 MiB of padding
+and an unsupported AVI codec that retained track details. ICC tests covered
+sRGB, Display P3, Adobe RGB, grayscale and transparency. Clippy passed after
+fixing the alpha copy loop. ESLint, binding verification, formatting, local
+links, whitespace, the production frontend build and release preflight
+passed. Vite warned about chunk size. Full Windows and macOS CI,
+native macOS media verification and packaged acceptance remain open.
+
+## 2026-12-20 — Show job estimates in hours and minutes
+
+Updated the native scan and rendition jobs to use a shared formatter in
+job_control.rs. A 355-minute estimate now reads “About 5 hours and 55 minutes
+remaining”. Whole hours omit zero minutes. Both jobs spell out units, handle
+singulars and show “Less than a minute remaining” for short waits. Thumbnail
+jobs no longer predict another minute after exhausting the inventory. Updated
+JobsPage and PreparationBanner tests, the spec, acceptance criteria and guide.
+
+Passed 45 frontend tests and six focused Rust tests, including two Windows
+library checks with generated files. TypeScript, ESLint, Clippy, Rust and
+Prettier formatting, documentation links and whitespace checks passed.
+Full Windows and macOS CI remains pending.
+
+## 2026-12-20 — Prepare gallery thumbnails faster and display them without blur
+
+Changed the background job and store to cache 256-pixel previews. The
+library service checks the cache under the volume lease, accepts full
+batches across compatible policies and orders eviction candidates only
+when over budget. The 256 MiB disk budget is unchanged. Larger previews
+can displace older entries sooner. Cargo development profiles optimise
+image decoding, resizing and encoding. AssetBrowser, AssetTile, ExplorerCanvas,
+renditionPlan and previews request one tier per photo, consult the cache
+while scrolling, poll pending items and show the prepared image without
+a blur or fade. The planner budgets for the fallback until the upgrade
+loads. Updated tests, the Windows timing probe, spec, acceptance criteria,
+architecture, guide and development notes.
+
+On Windows the isolated development worker took 3.006–3.074 s to make a
+256-pixel preview from a generated 4000 × 3000 JPEG before optimisation.
+Two sets of three runs after optimisation took 0.153–0.251 s per preview.
+The separate eight-file Windows probe took 3.781 s and 1.643 s to prepare
+fresh previews, then 96 ms and 84 ms respectively for cached passes.
+These generated samples do not predict packaged or personal library times.
+
+Passed 58 focused Rust tests and 123 frontend tests. The Windows media
+desktop test passed. A separate generated gallery check observed 28 image
+loads without a blur or timed reveal. Inspected the in-progress and completed
+gallery and verified unchanged fixture originals. Clippy, type checking,
+ESLint, formatting, documentation links, whitespace, production frontend
+build and release preflight passed. Vite warned about chunk size. Native
+macOS, complete CI and package qualification remain pending.

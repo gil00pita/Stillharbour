@@ -1,4 +1,5 @@
-import { Heart, Square, SquareCheck } from 'lucide-react';
+import { Film, Heart, Square, SquareCheck } from 'lucide-react';
+import { isVideo } from '../../library/media-details';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Text, chakra, Button } from '@chakra-ui/react';
 import {
@@ -29,7 +30,7 @@ type AssetTileProps = {
   edge: number;
   fit: 'contain' | 'cover';
   preview: ThumbnailResult | undefined;
-  tinyPreview?: ThumbnailResult | undefined;
+  smallerPreview?: ThumbnailResult | undefined;
   onSelect: (id: string, range: boolean) => void;
   onOpen: (id: string, opener: HTMLButtonElement) => void;
   onRetry?: () => void;
@@ -58,7 +59,7 @@ function ImageTile({
   edge,
   fit,
   preview,
-  tinyPreview,
+  smallerPreview,
   onSelect,
   onOpen,
   onNavigate,
@@ -177,6 +178,7 @@ function ImageTile({
           flexDirection: 'column',
         }}
         aria-label={`Open ${asset.name}`}
+        aria-description={isVideo(asset) ? 'Video preview' : undefined}
         onKeyDown={onNavigate}
         onClick={(event) => {
           if (event.shiftKey || selecting) {
@@ -187,7 +189,7 @@ function ImageTile({
         <TileImage
           key={`${asset.revision}:${edge}`}
           asset={asset}
-          tinyPreview={tinyPreview}
+          smallerPreview={smallerPreview}
           imageHeight={imageHeight}
           preview={preview}
           edge={edge}
@@ -243,7 +245,7 @@ export function TileImage({
   asset,
   imageHeight,
   preview,
-  tinyPreview,
+  smallerPreview,
   edge,
   fit,
   offline,
@@ -252,7 +254,7 @@ export function TileImage({
   asset: AssetSummary;
   imageHeight: number;
   preview: ThumbnailResult | undefined;
-  tinyPreview?: ThumbnailResult | undefined;
+  smallerPreview?: ThumbnailResult | undefined;
   edge: number;
   fit: 'contain' | 'cover';
   offline: boolean;
@@ -261,10 +263,10 @@ export function TileImage({
   const [imageFailed, setImageFailed] = useState(false);
   const [failedFallbacks, setFailedFallbacks] = useState<ReadonlySet<number>>(new Set());
   const [clearLoaded, setClearLoaded] = useState(false);
-  const fallbackEdge = previewEdges([preview, tinyPreview], failedFallbacks).find(
+  const fallbackEdge = previewEdges([preview, smallerPreview], failedFallbacks).find(
     (size) => size < edge,
   );
-  const tinyReady = fallbackEdge !== undefined;
+  const fallbackReady = fallbackEdge !== undefined;
   const unavailable = imageFailed || preview?.state === 'unavailable';
   const status = imageFailed
     ? 'Cached preview failed to load'
@@ -293,7 +295,7 @@ export function TileImage({
     >
       <Text
         as="span"
-        className={`photo-layers t-skel ${clearLoaded && !imageFailed ? 'is-revealed' : ''} ${document.visibilityState === 'hidden' ? 'without-motion' : ''}`}
+        className={`photo-layers t-skel ${clearLoaded && !imageFailed ? 'is-revealed' : ''}`}
         css={{
           isolation: 'isolate',
           overflow: 'hidden',
@@ -306,13 +308,9 @@ export function TileImage({
             alignItems: 'center',
             justifyContent: 'center',
           },
-          '&.without-motion .t-skel-skeleton': { transition: 'none' },
-          '&.without-motion .t-skel-content': { transition: 'none' },
           position: 'relative',
-          '&.is-revealed .t-skel-skeleton': { opacity: '0', filter: 'blur(var(--reveal-blur))' },
-          '&.is-revealed .t-skel-content': { opacity: '1', filter: 'blur(0)' },
-          '&.is-resetting .t-skel-skeleton': { transition: 'none !important' },
-          '&.is-resetting .t-skel-content': { transition: 'none !important' },
+          '&.is-revealed .t-skel-skeleton': { opacity: '0' },
+          '&.is-revealed .t-skel-content': { opacity: '1' },
         }}
       >
         <Text
@@ -322,23 +320,11 @@ export function TileImage({
             position: 'absolute',
             inset: '0',
             zIndex: '1',
-            opacity: '1',
-            filter: 'blur(0)',
-            transition:
-              'opacity var(--reveal-dur) var(--reveal-ease),\n    filter var(--reveal-dur) var(--reveal-ease)',
-            '&.is-pulsing > *': {
-              animation: 't-skel-pulse var(--pulse-dur) ease-in-out var(--pulse-count)',
-            },
-            '@media (prefers-reduced-motion: reduce)': {
-              transition: 'none !important',
-              '&.is-pulsing > *': { animation: 'none !important' },
-            },
           }}
         >
-          {tinyReady ? (
+          {clearLoaded ? null : fallbackReady ? (
             <CachedPreviewImage
               className={fallbackEdge === 32 ? 'photo-tiny-preview' : undefined}
-              css={{ '&.photo-tiny-preview': { filter: 'blur(8px)' } }}
               src={previewUrl(asset, fallbackEdge!)}
               alt=""
               decoding="async"
@@ -367,7 +353,7 @@ export function TileImage({
               }}
               title={status}
             >
-              {unavailable && tinyPreview?.state !== 'pending' ? (
+              {unavailable && smallerPreview?.state !== 'pending' ? (
                 <>
                   <bdi>{asset.name}</bdi>
                   <Text as="span">{status}</Text>
@@ -386,10 +372,6 @@ export function TileImage({
               inset: '0',
               zIndex: '2',
               opacity: '0',
-              filter: 'blur(var(--reveal-blur))',
-              transition:
-                'opacity var(--reveal-dur) var(--reveal-ease),\n    filter var(--reveal-dur) var(--reveal-ease)',
-              '@media (prefers-reduced-motion: reduce)': { transition: 'none !important' },
             }}
             src={previewUrl(asset, edge)}
             alt=""
@@ -420,6 +402,24 @@ function PhotoBadges({
 }) {
   return (
     <>
+      {isVideo(asset) && !offline && asset.presence === 'present' && (
+        <Box
+          as="span"
+          className="video-badge"
+          position="absolute"
+          bottom="2"
+          left="2"
+          bg="bg.sidebar"
+          color="fg"
+          p="1"
+          borderRadius="sm"
+          title="Video"
+          display="inline-flex"
+          pointerEvents="none"
+        >
+          <AppIcon icon={Film} size={15} />
+        </Box>
+      )}
       {(offline || asset.presence !== 'present') && (
         <Text
           as="span"

@@ -13,9 +13,9 @@ vi.mock('../../ipc', async (original) => ({
   library: vi.fn(),
 }));
 vi.mock('../../library/previews', () => ({
-  usePreviews: () => ({ results: {}, retry: vi.fn() }),
-  previewKey: () => '',
-  previewUrl: () => '',
+  usePreviews: () => ({ results: { 'map-photo': { state: 'ready' } }, retry: vi.fn() }),
+  previewKey: ({ assetId }: { assetId: string }) => assetId,
+  previewUrl: ({ id }: { id: string }) => `/fixture/${id}`,
 }));
 vi.mock('@/components/Basemap', () => ({
   default: ({
@@ -145,6 +145,56 @@ beforeEach(() => {
     });
 });
 describe('local map browsing', () => {
+  it('updates counts and adds locations without clearing the marker or selected thumbnails', async () => {
+    const { rerender } = render(<Harness />);
+    const marker = await screen.findByRole('button', { name: 'Choose cluster 3' });
+    fireEvent.click(marker);
+    const photo = await screen.findByRole('button', { name: `Open ${asset.name}` });
+    const image = photo.querySelector('img');
+    expect(image).toBeVisible();
+    const handoff = screen.getByRole('button', { name: 'Show in photos' });
+    const added = {
+      ...cluster,
+      key: 'v1:2:1:2',
+      cell: { ...cluster.cell, x: 1 },
+      longitude: -10,
+      representative: fixtureAsset('new-location'),
+      count: 1,
+    };
+    let resolvePage: ((page: unknown) => void) | undefined;
+    vi.mocked(libraryData)
+      .mockResolvedValueOnce({
+        ...view,
+        clusters: [added, { ...cluster, count: 4 }],
+        located: 5,
+        inView: 5,
+        revision: '2',
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolvePage = resolve as (page: unknown) => void;
+          }),
+      );
+    rerender(<Harness revision="2" />);
+    expect(marker).toBeDisabled();
+    expect(image).toBeVisible();
+    expect(photo).toBeDisabled();
+    expect(handoff).toBeDisabled();
+    await waitFor(() => expect(resolvePage).toBeDefined());
+    expect(screen.getByRole('button', { name: 'Choose cluster 4' })).toBe(marker);
+    expect(screen.getByRole('button', { name: 'Choose cluster 1' })).toBeEnabled();
+    expect(photo.querySelector('img')).toBe(image);
+    expect(handoff).toBeDisabled();
+    resolvePage?.({ assets: [asset], nextCursor: null, total: 4, revision: '2' });
+    await waitFor(() => expect(handoff).toBeEnabled());
+    expect(screen.getByText('4 photos in view · 5 located in these folders')).toBeVisible();
+    expect(photo).toBeEnabled();
+    expect(photo.querySelector('img')).toBe(image);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'another-scope' } });
+    await waitFor(() => expect(marker).not.toBeInTheDocument());
+    expect(image).not.toBeInTheDocument();
+  });
   it('loads photo results only after a marker click and keeps markers during viewport requests', async () => {
     render(<Harness />);
     const marker = await screen.findByRole('button', { name: 'Choose cluster 3' });
@@ -422,6 +472,30 @@ describe('local map browsing', () => {
     resolvePage?.({ assets: [asset], nextCursor: null, total: 3, revision: '1' });
     await waitFor(() => expect(marker).toBeEnabled());
     expect(screen.queryByRole('button', { name: `Open ${asset.name}` })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('keeps the last matching strip disabled if a scan advances between map and photo reads', async () => {
+    const { rerender } = render(<Harness />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose cluster 3' }));
+    const photo = await screen.findByRole('button', { name: `Open ${asset.name}` });
+    const image = photo.querySelector('img');
+    const handoff = screen.getByRole('button', { name: 'Show in photos' });
+    const page = { assets: [asset], nextCursor: null, total: 3, revision: '3' };
+    vi.mocked(libraryData)
+      .mockResolvedValueOnce({ ...view, revision: '2' })
+      .mockResolvedValueOnce({ ...page, assets: [fixtureAsset('unpaired')] });
+    rerender(<Harness revision="2" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('catalog changed');
+    expect(photo).toBeDisabled();
+    expect(image).toBeVisible();
+    expect(handoff).toBeDisabled();
+    vi.mocked(libraryData)
+      .mockResolvedValueOnce({ ...view, revision: '3' })
+      .mockResolvedValueOnce(page);
+    rerender(<Harness revision="3" />);
+    await waitFor(() => expect(handoff).toBeEnabled());
+    expect(photo).toBeEnabled();
+    expect(photo.querySelector('img')).toBe(image);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('refuses mismatched catalog generations', async () => {

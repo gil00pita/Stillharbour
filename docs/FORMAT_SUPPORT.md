@@ -8,11 +8,11 @@ it does not certify a released package.
 
 ## Platform boundaries
 
-| Platform                                                     | Implemented scope and limits                                                                                                                                       |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Apple Silicon macOS                                          | Native folder identity/scanning, metadata helpers, guarded originals and ImageIO/ColorSync preview adapters; bounded generated and selected-camera evidence exists |
-| Windows local NTFS                                           | Native folder identity/scanning, baseline JPEG/PNG/WebP previews and supervised bounded EXIF/GPS metadata; no broader filesystem/codec claim                       |
-| Intel macOS, network roots, other Windows filesystems, Linux | Not established supported product targets by existing evidence                                                                                                     |
+| Platform                                                     | Implemented scope and limits                                                                                                    |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Apple Silicon macOS                                          | Native folder identity and scanning, metadata helpers, guarded originals, ImageIO/ColorSync previews and bounded video adapters |
+| Windows local NTFS                                           | Native folder identity and scanning, JPEG/PNG/WebP previews, EXIF/GPS and ICC processing, and bounded video adapters            |
+| Intel macOS, network roots, other Windows filesystems, Linux | Not established supported product targets by existing evidence                                                                  |
 
 Configured minimum macOS 13 does not prove acceptance on that OS. Development/CI
 hosts do not establish clean-machine install, helper availability, signing,
@@ -26,7 +26,9 @@ notarization or every codec combination. See [release status](RELEASE_STATUS.md)
 | HEIC/HEIF                                    | macOS native previews; detected still-image originals on compatible macOS WebKit within the original-route limits               |
 | TIFF, GIF, BMP                               | Bounded macOS native preview evidence; no every-frame or multipage validation claim                                             |
 | Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim |
-| Video extensions, including MP4              | Discovery/cataloging is not video preview or playback support                                                                   |
+| MP4, MOV, M4V                                | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
+| AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                 |
+| Other video codecs                           | Some track details can remain available. Playback, audio decoding and universal frame extraction are outside the viewer         |
 | Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                    |
 
 The direct-original route admits supported static media only within 32 MiB and
@@ -40,6 +42,31 @@ Deep integrity decoding is bounded to supported static PNG/JPEG/WebP. It does no
 validate complete RAW payloads, every animation frame, all pages, HDR behavior or
 every embedded metadata ecosystem. Normalized-pixel duplicate matching has its
 declared static PNG8 policy and requires manual review.
+
+## Video and camera details
+
+The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
+in 4,096 bounded requests, with at most 16 MiB per read. Container size
+can exceed that budget. Library workers have a 12-second deadline. Windows
+limits video worker process memory to 512 MiB. macOS samples resident memory
+against a 512 MiB threshold. Poster limits are 8,192 per side and 16,777,216
+pixels. H.264 posters use 8-bit SDR with a limited-range BT.709 HD or
+BT.601 SD approximation. Rotated track matrices are handled for quarter
+turns. Fragmented or protected movies, external tracks, HDR, HEVC, complex
+edit lists and exact color reproduction are outside this scope. Metadata
+includes coded dimensions, available duration, average frame rate, codec
+and available movie creation time. A container timestamp may reflect an export.
+
+On Windows the JPEG, PNG and WebP worker collects available EXIF camera and
+lens fields, ISO, aperture, focal length, exposure and capture time details.
+The scanner refreshes earlier Windows metadata policies on rescan. It can
+retain readable fields with a partial EXIF warning. A malformed ICC profile
+can prevent preview generation while the camera tags remain available.
+Windows converts compatible RGB and grayscale profiles up to 4 MiB to sRGB
+for derived images, preserving alpha. Generated checks include sRGB, Display
+P3, Adobe RGB and gamma grayscale. CMYK and mismatched profiles can fail.
+macOS keeps the ImageIO and ColorSync file path and reads the additional
+camera fields through the packaged ExifTool adapter.
 
 ## Evidence and reproduction
 

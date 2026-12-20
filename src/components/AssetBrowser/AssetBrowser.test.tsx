@@ -127,20 +127,17 @@ it('retains selection controls in Grid and makes no nonempty thumbnail batch in 
   );
 });
 
-it('looks up visible clear caches during scrolling while scheduling only tiny work', async () => {
+it('looks up only visible caches while scrolling and schedules one tier per photo on settle', async () => {
   const callbacks = props();
   engine.isScrolling = true;
   const { rerender } = render(<AssetBrowser {...callbacks} />);
-  await waitFor(() => expect(libraryData).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(libraryData).toHaveBeenCalledTimes(1));
   const requests = vi.mocked(libraryData).mock.calls.map(([request]) => request);
-  const work = requests.find((request) => request.kind === 'thumbnails' && !request.cache_only);
   const cached = requests.find((request) => request.kind === 'thumbnails' && request.cache_only);
-  if (work?.kind !== 'thumbnails' || cached?.kind !== 'thumbnails')
-    throw new Error('Expected split preview requests');
+  if (cached?.kind !== 'thumbnails') throw new Error('Expected cache-only preview request');
   const visibleIds = photoRows(assets, 700, 'gallery')[0]!.assets.map((asset) => asset.id);
-  expect(work.keys.map((key) => key.assetId)).toEqual(visibleIds);
-  expect(work.keys.every((key) => key.edge === 32)).toBe(true);
-  expect(cached.keys.every((key) => key.edge > 32)).toBe(true);
+  expect(cached.keys.map((key) => key.assetId)).toEqual(visibleIds);
+  expect(cached.keys.every((key) => key.edge >= 256)).toBe(true);
   engine.isScrolling = false;
   rerender(<AssetBrowser {...callbacks} />);
   await waitFor(() => {
@@ -148,9 +145,13 @@ it('looks up visible clear caches during scrolling while scheduling only tiny wo
     expect(
       settled?.kind === 'thumbnails' &&
         !settled.cache_only &&
-        settled.keys.some((key) => key.edge > 32),
+        settled.keys.every((key) => key.edge >= 256),
     ).toBe(true);
-    expect(settled?.kind === 'thumbnails' && settled.keys.length).toBeGreaterThan(work.keys.length);
+    expect(settled?.kind === 'thumbnails' && settled.keys.length).toBeGreaterThan(
+      cached.keys.length,
+    );
+    if (settled?.kind === 'thumbnails')
+      expect(new Set(settled.keys.map((key) => key.assetId)).size).toBe(settled.keys.length);
   });
 });
 

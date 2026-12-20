@@ -1,4 +1,5 @@
 import { X, ArrowLeft, ArrowRight } from 'lucide-react';
+import { isVideo } from '../../library/media-details';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Box, Heading, Text, chakra, IconButton } from '@chakra-ui/react';
@@ -242,6 +243,7 @@ export function PhotoViewer({
       >
         <Heading as="h2" unstyled>
           <bdi>{asset.name}</bdi>
+          {isVideo(asset) && ' · Video preview'}
         </Heading>
         <Button
           type="button"
@@ -264,7 +266,7 @@ export function PhotoViewer({
           }}
           ref={closeButton}
           onClick={requestClose}
-          aria-label="Close photo viewer"
+          aria-label={isVideo(asset) ? 'Close video preview' : 'Close photo viewer'}
           title="Back to gallery"
         >
           <AppIcon icon={X} size={20} />
@@ -448,6 +450,7 @@ export function PhotoViewer({
           <Inspector
             key={asset.id}
             id={asset.id}
+            video={isVideo(asset)}
             revision={status.revision}
             onClose={closeInfo}
             onAnnotate={onAnnotate}

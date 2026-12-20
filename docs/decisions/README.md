@@ -5,7 +5,9 @@ The [current decision summary](../DECISIONS.md) and
 ADRs 0001–0098 are preserved in the
 [changelog snapshot](../changelog/2026-11-09/docs/decisions/README.md).
 
-Add material new decisions here, starting with the next unused number, 0099.
+- [0099 — Bounded video posters](ADR-0099-video-posters.md)
+
+Add material new decisions here, starting with the next unused number, 0100.
 Record context, alternatives, safety/packaging effects, actual validation and
 remaining limitations. A proposed decision is not an implemented feature or
 permission to enable a closed operation gate.

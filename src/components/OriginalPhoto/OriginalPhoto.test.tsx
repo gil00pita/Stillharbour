@@ -6,6 +6,28 @@ import { OriginalPhoto } from '@/components/OriginalPhoto';
 vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: (_path: string, scheme: string) => `${scheme}://cache/`,
 }));
+it('shows a cached video frame without sending the movie to the original image route', () => {
+  const asset = { ...fixtureAsset('video'), extension: 'AVI', detectedFormat: 'avi' };
+  const { container } = render(
+    <OriginalPhoto
+      asset={asset}
+      results={[
+        { assetId: asset.id, revision: asset.revision, edge: 2048, state: 'ready', error: null },
+      ]}
+      initialSrc={undefined}
+      transportError={null}
+      onReady={vi.fn()}
+      onRetry={vi.fn()}
+    />,
+  );
+  expect(container.querySelector('.video-preview img')).toHaveAttribute(
+    'src',
+    expect.stringContaining('thumbnail://cache/'),
+  );
+  expect(container.querySelector('.original-image')).toBeNull();
+  expect(screen.queryByText('Loading original…')).toBeNull();
+});
+
 it('loads original bytes by ID, keeps the preview until actual load, and provides honest retry on failure', () => {
   const asset = fixtureAsset('original');
   const onReady = vi.fn();

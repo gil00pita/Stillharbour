@@ -3,7 +3,12 @@ use super::*;
 
 impl ScanContext {
     #[cfg(windows)]
-    pub(super) fn count_names(&self, parent: &File, relative: PathBuf, depth: u32) -> Result<u32> {
+    pub(super) fn count_names(
+        &mut self,
+        parent: &File,
+        relative: PathBuf,
+        depth: u32,
+    ) -> Result<u32> {
         use windows_sys::Win32::Storage::FileSystem::*;
         self.boundary()?;
         if depth > 64 || self.canceled.load(Ordering::Relaxed) {
@@ -60,7 +65,12 @@ impl ScanContext {
     }
 
     #[cfg(unix)]
-    pub(super) fn count_names(&self, parent: &File, relative: PathBuf, depth: u32) -> Result<u32> {
+    pub(super) fn count_names(
+        &mut self,
+        parent: &File,
+        relative: PathBuf,
+        depth: u32,
+    ) -> Result<u32> {
         use rustix::fs::{AtFlags, Dir, statat};
         use std::os::unix::ffi::OsStrExt;
         self.boundary()?;
