@@ -35,7 +35,10 @@ const status: LibraryStatus = {
   metadataAvailable: true,
   previewAvailable: true,
 };
-afterEach(() => {
+afterEach(async () => {
+  // Flush jsdom's pending render frame before discarding the fake clock.
+  // Otherwise later menu exits can wait forever for requestAnimationFrame.
+  if (vi.isFakeTimers()) await act(async () => vi.runOnlyPendingTimersAsync());
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -357,8 +360,10 @@ it('shows the selected zoom percentage and refits from the dropdown', async () =
   const level = screen.getByRole('button', { name: 'Zoom level, 100%' });
   await waitFor(() => expect(level).toBeEnabled());
   fireEvent.click(level);
-  fireEvent.click(await screen.findByRole('menuitem', { name: '150%' }));
+  const preset = await screen.findByRole('menuitem', { name: '150%' });
+  fireEvent.click(preset);
   expect(level).toHaveTextContent('150%');
+  await waitFor(() => expect(preset).not.toBeInTheDocument());
   fireEvent.click(level);
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Fit to canvas' }));
   expect(level).toHaveTextContent('100%');
@@ -387,13 +392,17 @@ it('offers the preview actions and copies the original catalog name or displayed
   ]) {
     expect(screen.getByRole('menuitem', { name })).toBeVisible();
   }
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Copy file name' }));
+  const copyName = screen.getByRole('menuitem', { name: 'Copy file name' });
+  fireEvent.click(copyName);
   expect(await screen.findByText('File name copied.')).toBeVisible();
-  expect(writeText).toHaveBeenCalledWith(a.name);
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(a.name);
+  // Wait for the exiting portal to unmount before querying the reopened menu.
+  await waitFor(() => expect(copyName).not.toBeInTheDocument());
   fireEvent.click(menu);
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy file path' }));
   expect(await screen.findByText('File path copied.')).toBeVisible();
-  expect(writeText).toHaveBeenCalledWith('D:\\Photos\\a.jpg');
+  expect(writeText).toHaveBeenCalledTimes(2);
+  expect(writeText).toHaveBeenLastCalledWith('D:\\Photos\\a.jpg');
   expect(library).not.toHaveBeenCalled();
 });
 

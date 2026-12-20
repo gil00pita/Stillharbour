@@ -1572,6 +1572,16 @@ generated-fixture viewer-controls test passed using the freshly linked
 desktop-test binary under a separate name. The app stayed open. Full
 Windows and macOS Foundation CI remains the merge gate.
 
+### 2026-12-20 — Stabilize the Foundation clipboard and zoom checks
+
+The Windows job on 5ef0747 still showed the first clipboard confirmation
+after the test reopened More options. The PhotoViewer tests now wait for
+the previous menu to unmount before selecting a new clipboard or zoom
+action. They verify both clipboard writes in order and reject extra writes.
+All 33 focused tests passed. The two affected cases also passed with 19
+additional repeats each. TypeScript, focused ESLint, Prettier and Git
+whitespace checks passed. The new commit still needs both native CI jobs.
+
 ## 2026-12-20 — Full screen reminder, preview colours and development scans
 
 PhotoViewer and ViewerHeader show a three-second Esc reminder on successful
@@ -1634,3 +1644,16 @@ about large chunks.
 The full Rust, recovery, desktop and transport suites were not rerun locally.
 Measure elapsed and queue times on GitHub. Both platforms and both transport
 jobs must pass before merge.
+
+## 2026-12-20 — Resolve PR #39 conflicts with main
+
+Merged main at efadc78 after the PR #38 squash. Kept the viewer, development
+catalog, MOV and CI changes, both log histories and main's clipboard and zoom
+assertions. Removed an automatic duplicate of the viewer dependency notes.
+The merged PhotoViewer tests timed out waiting for two menus to unmount.
+Both passed alone. Flushing pending timers before restoring the real clock
+lets jsdom finish the render frame needed by later menu tests.
+
+All 35 viewer and motion tests passed. Seven related cases passed three more
+runs. TypeScript, focused ESLint, Prettier, Actionlint, both workflow tests
+and Git whitespace checks passed. Full current-head CI remains required.
