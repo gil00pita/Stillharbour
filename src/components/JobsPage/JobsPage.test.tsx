@@ -388,11 +388,24 @@ it('opens only the requested issues, follows completion and releases the shortcu
     expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true'),
   );
   expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
-  fireEvent.click(screen.getByRole('tab', { name: 'Current Jobs (1)' }));
-  expect(await screen.findByRole('button', { name: 'Details' })).toBeVisible();
-  await waitFor(() =>
-    expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument(),
+  const pastDetails = screen.getByRole('group', { name: 'Job details' });
+  const current = screen.getByRole('tab', { name: 'Current Jobs (1)' });
+  fireEvent.click(current);
+  // The incoming panel can mount before the outgoing panel finishes exiting.
+  await waitFor(() => {
+    expect(current).toHaveAttribute('aria-selected', 'true');
+    expect(pastDetails).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument();
+  });
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  const past = await screen.findByRole('tabpanel', { name: 'Past Jobs' });
+  expect(within(past).getByRole('button', { name: 'Details' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
   );
+  expect(libraryData).toHaveBeenCalledTimes(2);
   expect(library).not.toHaveBeenCalled();
 });
 

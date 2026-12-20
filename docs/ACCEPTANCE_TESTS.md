@@ -279,6 +279,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   shows progress without action buttons. Expand it to pause and resume the
   same job, then collapse it without canceling. Verify independent expansion,
   lazy scan details, issue shortcuts and supported controls in component tests.
+  Follow an issue shortcut through scan completion into Past Jobs. When
+  switching to Current Jobs, wait for the previous details to unmount.
+  Returning to Past Jobs must leave the card collapsed without fetching
+  its details again.
   Check the removal dialog's target and nonzero preview count. Escape must
   retain the library and return focus. Confirm at 660 × 560, require completion
   inside the dialog, check the other library and its indexed preview count
@@ -334,6 +338,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   not a successful integrity check.
 - Component/browser cases do not establish native OS behavior. Instrumented native
   cases do not certify installed/signed packages or authorize real-library mutations.
+- In the [generated rename controller tests](../crates/core/src/executor/rename_fixture/controller.rs),
+  require completion and fresh approval after reopening, including reverse
+  execution and restored file identities. Allow a slow plan to keep making
+  progress. Fail after 30 seconds without a new durable move, and bound the
+  whole stop/continue and forward/reverse scenarios at 90 and 120 seconds
+  respectively.
 - Generated source manifests and native fixture audits must remain unchanged.
   Do not run discovery, mutation, backup or restore tests on a personal library.
 - Exact/normalized/property duplicate evidence, checksum changes, preview readiness,

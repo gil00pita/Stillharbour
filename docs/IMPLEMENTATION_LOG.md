@@ -1442,3 +1442,50 @@ Chrome. The first render clipped the standalone batch toolbar. Using half
 the preview viewport in place of half the app workspace fixed the clipping
 on recheck. Prettier and git diff checks passed. Documentation only.
 Native tests were not rerun and existing release gates remain unchanged.
+
+## 2026-12-20 — Fix the core rename test timeout
+
+Windows Foundation run 50616820134 timed out with nine completed moves
+and a running worker. Both original controller cases passed in isolation
+locally. Updated the test module in executor/rename_fixture/controller.rs
+and the acceptance criteria. The 30-second stall clock now restarts only
+when the durable move count advances. The isolated processes retain hard
+limits of 90 seconds for stop/continue and 120 for forward/reverse.
+The test polls the catalog less often and rereads final job state after
+observing idle. Approval, recovery and identity checks remain intact.
+Production code is unchanged.
+
+On Windows the new elapsed-time regression and both controller scenarios
+passed. The full core library run with all three CI features and four test
+threads passed 548 tests with 14 ignored. Workspace Rust formatting and
+core Clippy across all targets with those features and warnings denied
+passed. Both hosted platforms must still pass before merge.
+
+## 2026-12-20 — Verify the Jobs issue shortcut after tab changes
+
+In Foundation run 50619851933 on macOS, Current Jobs showed its Details
+button while the outgoing Past Jobs details were still present. Updated
+JobsPage.test.tsx and the acceptance criteria to wait for tab selection
+and removal of the previous details together. Returning to Past Jobs must
+show the collapsed card without a third details request. No application
+logic changed.
+
+All 27 Jobs tests passed, along with ten extra runs of the failing case
+and all 727 frontend tests across 113 files on Windows. Focused ESLint,
+Prettier and diff checks passed. Fresh Windows and macOS CI is required
+before merge.
+
+## 2026-12-20 — Resolve PR conflicts with main
+
+Merged `main` at `48befef` into `peachy-insect`. Resolved conflicts in the
+acceptance tests, specification, implementation log, user guide, Jobs test,
+LibraryMaintenance, MapScreen and Settings test. Preserved distinct changes
+from both branches and included the incoming generated-rename controller
+regression update. The design metadata merged without conflict.
+
+All 75 focused UI tests passed in four files. TypeScript, focused ESLint,
+Prettier, Rustfmt, JSON parsing and Git whitespace checks passed. `npm ci`
+reported zero vulnerabilities. The focused Linux core test build was blocked
+before execution by snapshot test imports whose helper is only compiled on
+Windows and macOS. Current-head Windows/macOS native and transport CI remains
+the required merge gate.
