@@ -162,8 +162,12 @@ node scripts/ffmpeg-probe.mjs
 The [runner](../scripts/ffmpeg-probe.mjs) verifies the
 [archive hash](DEPENDENCIES.md#ffmpeg-fixture-sdk) before extraction,
 uses a temporary SDK and a separate Cargo target under `.context/video-probe`,
-and removes the temporary SDK on exit. The test launches a short-lived
-worker on generated inputs only. Keep the experimental libraries and
+and removes the temporary SDK on exit. The tests launch short-lived workers
+on generated inputs only. The [catalog test](../crates/core/tests/ffmpeg_probe/catalog.rs)
+stages the worker and its five runtime DLLs together in a private temporary
+directory so the supervisor can clear the environment as usual. It scans
+a separate disposable folder, reopens the catalog, checks thumbnail reuse
+and simulates an external replacement. Keep the experimental libraries and
 `ffmpeg-probe` feature out of desktop builds. No SDK is needed for
 default builds or the regular fixture suite.
 

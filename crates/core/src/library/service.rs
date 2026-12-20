@@ -37,9 +37,14 @@ pub mod playback;
 mod rendition_jobs;
 pub use catalog_quiescence::CatalogRestoreLease;
 
+#[cfg(not(feature = "ffmpeg-probe"))]
 pub const THUMBNAIL_POLICY: &str = "p2-v4-video-icc-srgb8-preview";
+#[cfg(feature = "ffmpeg-probe")]
+pub const THUMBNAIL_POLICY: &str = "p2-v5-ffmpeg-fixture-preview";
 const CACHE_POLICIES: &[&str] = &[
     THUMBNAIL_POLICY,
+    #[cfg(feature = "ffmpeg-probe")]
+    "p2-v4-video-icc-srgb8-preview",
     "p2-v3-tall-jpeg-srgb8-preview",
     "p2-v2-bounded-pyramid-srgb8-preview",
     "p2-v1-file-backed-progressive-srgb8-preview",

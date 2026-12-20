@@ -645,8 +645,19 @@ pub struct Metadata {
 pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
     catalog.call(move |db| {
         Ok(db.query_row(
-            "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN CASE WHEN json_valid(raw_metadata) THEN json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy') END END IN ('windows-basic-v1','windows-exif-v2','windows-exif-v3'),0) FROM assets WHERE id=? AND revision=?",
-            params![id, revision], |r| r.get(0),
+            "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
+               CASE WHEN json_valid(raw_metadata) THEN
+                 CASE json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy')
+                   WHEN 'windows-basic-v1' THEN 1
+                   WHEN 'windows-exif-v2' THEN 1
+                   WHEN 'windows-exif-v3' THEN 1
+                   WHEN 'video-v1' THEN ?3 AND json_extract(raw_metadata,'$[0].VideoCodec')='Unknown'
+                     AND json_extract(raw_metadata,'$[0].FileType') IN ('MP4','MOV')
+                   WHEN 'ffmpeg-hevc-fixture-v1' THEN NOT ?3
+                 END
+               END
+             END,0) FROM assets WHERE id=?1 AND revision=?2",
+            params![id, revision, cfg!(feature = "ffmpeg-probe")], |r| r.get(0),
         )?)
     })
 }
@@ -1922,6 +1933,22 @@ mod preview_policy_tests {
             (
                 r#"[{"StillharbourMetadataPolicy":"windows-exif-v4"}]"#,
                 false,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"video-v1","FileType":"MOV","VideoCodec":"Unknown"}]"#,
+                cfg!(feature = "ffmpeg-probe"),
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"video-v1","FileType":"MP4","VideoCodec":"H.264"}]"#,
+                false,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"video-v1","FileType":"AVI","VideoCodec":"Unknown"}]"#,
+                false,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"ffmpeg-hevc-fixture-v1","FileType":"MP4","VideoCodec":"HEVC"}]"#,
+                !cfg!(feature = "ffmpeg-probe"),
             ),
             ("not JSON", false),
         ].into_iter().map(|(raw, legacy)| (raw.to_owned(), legacy)).chain(std::iter::once((serde_json::json!([{"StillharbourMetadataPolicy":"windows-basic-v1","Padding":"x".repeat(1024*1024)}]).to_string(), false))) {

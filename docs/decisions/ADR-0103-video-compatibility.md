@@ -1,7 +1,8 @@
 # ADR 0103 — Video compatibility and the FFmpeg evaluation
 
-2026-12-20. Accepted for mobile container discovery and a Windows fixture
-probe. Shipping FFmpeg and creating playback copies remain proposed.
+2026-12-20. Accepted for mobile container discovery and Windows fixture
+tests through the gallery cache. Shipping FFmpeg and creating playback
+copies remain proposed.
 
 ## Why
 
@@ -24,21 +25,37 @@ uses the movie brand. H.264 posters still require an independent sample.
 Stored filters and existing motion companion classifications stay intact.
 The viewer checks the current mobile container header before serving bytes.
 
-The separate [FFmpeg test](../../crates/core/tests/ffmpeg_probe.rs) uses
-two fixture-only worker commands. Both receive a read-only regular file as
-standard input. Rust meters seeks and reads. The [C adapter](../../crates/core/native/ffmpeg_probe.c)
+The [standalone tests](../../crates/core/tests/ffmpeg_probe.rs) exercise
+HEVC MOV, VP9 WebM and H.264 MKV through two fixture-only worker commands.
+Both receive a read-only regular file as standard input. Rust meters seeks
+and reads. The [C adapter](../../crates/core/native/ffmpeg_probe.c)
 chooses only the MOV or Matroska demuxer, refuses secondary opens, sets an
 empty protocol allowlist and limits stream count. Metadata reads stream
 headers without opening a decoder. Poster requests inspect at most 64 packets,
-try the first video packet only if it is a keyframe, and return a PNG through
-the existing 256-pixel rendition protocol. No file paths, raw tags or decoder
-logs go back to the caller. The fixture policy cannot authorize playback.
-The default desktop build does not load these libraries.
+try the first video packet only if it is a keyframe, and return a framed PNG.
+No file paths, raw tags or decoder logs go back to the caller.
 
-Windows x64 tests read generated HEVC MOV, VP9 WebM and H.264 MKV clips,
-verified frame pixels and unchanged file bytes, and rejected short headers
-and playlist input. The probe reports container families and approximate SDR
-color. It does not handle rotation matrices, HDR rendering or audio playback.
+The [Windows catalog test](../../crates/core/tests/ffmpeg_probe/catalog.rs)
+uses the ordinary scanner and thumbnail queue with the experimental
+`ffmpeg-probe` feature. When the ISO reader finds an unknown codec in MOV
+or MP4, the file worker can identify HEVC using the same handle and read
+budget. Both readers must agree on the track ID and dimensions. Posters
+also require matching orientation, first sample position and byte count
+inside the media payload. Exact quarter turns are applied once, even when
+the decoder repeats the track's [display matrix](https://ffmpeg.org/doxygen/trunk/display_8h_source.html)
+on the frame. Unsupported transforms
+and damaged frames leave metadata available. The experiment renders 8-bit
+4:2:0 SDR at the five existing preview sizes with approximate color.
+
+The fixture catalog uses `ffmpeg-hevc-fixture-v1` metadata, which cannot
+authorize playback. On Windows, the experimental build rechecks older
+unknown MOV and MP4 observations on rescan. The ordinary build rechecks
+experimental observations. The experimental cache uses its own processing
+policy, can reuse previous ready previews and retries older failures.
+The default desktop build does not load FFmpeg or read its preview policy.
+The Windows tests cover jobs, cache reuse after reopening, replacement with
+a different source revision, unchanged fixture bytes and H.264 playback
+admission. HDR rendering and audio decoding remain outside the experiment.
 See the [fixture procedure](../DEVELOPMENT.md#ffmpeg-fixture-probe).
 
 ## Implementation plan and gates
@@ -50,13 +67,13 @@ See the [fixture procedure](../DEVELOPMENT.md#ffmpeg-fixture-probe).
    mixed-case names, saved filters, malformed inputs, external references,
    misleading extensions, very large payloads and offline roots. Verify
    catalog reuse and version metadata before enabling another scan preset.
-2. **Posters.** The fixture decoder works for the three generated cases above.
+2. **Posters.** The Windows fixture tests reach the gallery cache for HEVC.
    Before desktop integration, review a minimal pinned build for each target,
    disable network and unused protocols at build time, record source, flags,
    checksums and notices, and review licensing and security maintenance.
-   Test cancellation, timeout, memory and read exhaustion, orientation,
-   damaged frames, 10-bit and HDR handling, cache invalidation and retained
-   older previews. Bound any later search for a nonblack frame. Require
+   Extend coverage to cancellation, timeout, memory exhaustion, 10-bit and
+   HDR handling, retained older previews and device-generated layouts.
+   Bound any later search for a nonblack frame. Require
    packaged Windows and macOS evidence for each advertised combination.
 3. **Playback.** Try the original first. Distinguish unavailable sources from
    unsupported codecs. If approved, offer a local playback copy only when

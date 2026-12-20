@@ -277,7 +277,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   preset change. Separately run the [FFmpeg fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe)
   on Windows x64. Check the reported codec and dimensions, real frame pixels,
   bounded reads, unchanged bytes and rejection of truncated and playlist
-  input. The production graph must reject the probe feature.
+  input. In a disposable Windows catalog, check HEVC MOV and rotated MP4
+  discovery, separate scan and poster failures, cached pixels after reopen,
+  and stale revision rejection after replacement. Verify exact quarter turns,
+  all five preview sizes, refusal of mirrored and skewed transforms, the
+  shared read limit and denied playback for experimental metadata. Confirm
+  ordinary H.264 still follows its existing route. The production graph must
+  reject the probe feature.
   Exercise invalid sample offsets, truncated headers,
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck

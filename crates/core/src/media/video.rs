@@ -17,7 +17,10 @@ mod iso;
 pub(super) const INVALID: &str = "No readable video track was found. The video may be incomplete or use an unsupported container.";
 pub(super) const LIMIT: &str =
     "This video exceeds the header, frame or resolution limit for previews.";
+#[cfg(not(feature = "ffmpeg-probe"))]
 pub(super) const CODEC: &str = "No compatible video frame was found. Previews require H.264 in MP4, MOV, M4V, 3GP or 3G2, or Motion JPEG in AVI.";
+#[cfg(feature = "ffmpeg-probe")]
+pub(super) const CODEC: &str = "No compatible independent video frame was found for this preview.";
 fn invalid() -> AppError {
     AppError::new(ErrorCode::InvalidInput, INVALID)
 }
@@ -117,6 +120,8 @@ impl<R: Read + Seek> Source<R> {
 }
 
 struct Track {
+    #[cfg(feature = "ffmpeg-probe")]
+    probe_track_id: Option<u32>,
     container: &'static str,
     codec: String,
     width: u32,
@@ -132,12 +137,18 @@ struct Track {
 pub(super) fn metadata() -> Result<Value> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
-    let track = Source::new(inherited()?)?.track(false)?;
+    let mut source = Source::new(inherited()?)?;
+    let track = source.track(false)?;
     let mut raw = json!({
         "StillharbourMetadataPolicy":"video-v1","FileType":track.container,
         "ImageWidth":track.width, "ImageHeight":track.height, "Orientation":track.orientation,
         "VideoCodec":track.codec
     });
+    #[cfg(feature = "ffmpeg-probe")]
+    if track.probe_track_id.is_some() && ffmpeg::is_hevc(&mut source, &track)? {
+        raw["StillharbourMetadataPolicy"] = ffmpeg::HEVC_POLICY.into();
+        raw["VideoCodec"] = "HEVC".into();
+    }
     if let Some(t) = track.duration.filter(|v| v.is_finite() && *v > 0.0) {
         raw["Duration"] = t.into();
     }
@@ -156,14 +167,33 @@ pub(super) fn metadata() -> Result<Value> {
 pub(super) fn file_poster(edge: u32) -> Result<MediaReport> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
-    poster(inherited()?, edge)
+    let (source, track) = poster_track(inherited()?, edge)?;
+    // Only the supervised file worker can enter the native fallback.
+    #[cfg(feature = "ffmpeg-probe")]
+    if track.probe_track_id.is_some() {
+        return ffmpeg::poster(source, edge, Some(&track));
+    }
+    builtin_poster(source, track, edge)
 }
 pub(super) fn poster(input: impl Read + Seek, edge: u32) -> Result<MediaReport> {
+    let (source, track) = poster_track(input, edge)?;
+    builtin_poster(source, track, edge)
+}
+
+fn poster_track<R: Read + Seek>(input: R, edge: u32) -> Result<(Source<R>, Track)> {
     if !crate::rendition::supported_edge(edge) {
         return Err(limit());
     }
     let mut source = Source::new(input)?;
     let track = source.track(true)?;
+    Ok((source, track))
+}
+
+fn builtin_poster(
+    mut source: Source<impl Read + Seek>,
+    track: Track,
+    edge: u32,
+) -> Result<MediaReport> {
     let range = track.frame.ok_or_else(codec)?;
     if track.width > 8192
         || track.height > 8192

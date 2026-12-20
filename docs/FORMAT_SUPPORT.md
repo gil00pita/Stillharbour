@@ -51,8 +51,9 @@ posters use a separate decoder, so a visible poster does not guarantee that
 the movie will play. An unsupported clip keeps its available still and Info.
 There is no automatic conversion or external player launch.
 The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
-only in a separate fixture build. Its HEVC, MKV and WebM cases do not
-establish availability in the desktop app.
+only in a separate Windows fixture build. It exercises the gallery cache
+with 8-bit SDR HEVC MOV and MP4, including portrait rotation. MKV and WebM
+remain standalone worker tests. These cases have no desktop support claim.
 
 The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
 in 4,096 bounded requests, with at most 16 MiB per read. Container size

@@ -1,6 +1,7 @@
 // Fixture worker only. No path, URL, codec name or option comes from the caller.
 #include <errno.h>
 #include <stdint.h>
+#include <string.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/mem.h>
@@ -14,9 +15,33 @@ typedef struct {
 } Input;
 
 typedef struct {
-    int width, height, codec, thumb_width, thumb_height;
+    int width, height, codec, thumb_width, thumb_height, orientation;
     double duration, fps;
 } Info;
+
+// The catalog route must agree with the bounded ISO reader. A standalone
+// fixture command has no prior selection and passes NULL instead.
+typedef struct {
+    int track_id, width, height, orientation;
+    int64_t offset, length;
+} Expected;
+
+static int matrix_orientation(const uint8_t *data, size_t size) {
+    int32_t m[9];
+    if (!data || size != sizeof(m)) return 0;
+    memcpy(m, data, sizeof(m));
+    // Exact unit quarter turns, allowing translation of the display origin.
+    if (m[2] || m[5] || m[8] != (1 << 30)) return 0;
+    if (!m[1] && !m[3] && m[0] == m[4]) {
+        if (m[0] == 65536) return 1;
+        if (m[0] == -65536) return 3;
+    }
+    if (!m[0] && !m[4]) {
+        if (m[1] == 65536 && m[3] == -65536) return 6;
+        if (m[1] == -65536 && m[3] == 65536) return 8;
+    }
+    return 0;
+}
 
 static int read_packet(void *opaque, uint8_t *buf, int count) {
     Input *in = opaque;
@@ -48,12 +73,12 @@ static int deny_open(AVFormatContext *ctx, AVIOContext **pb, const char *url,
     return AVERROR(EACCES);
 }
 
-static int poster(AVFormatContext *format, AVStream *stream, Info *info, uint8_t *rgba) {
+static int poster(AVFormatContext *format, AVStream *stream, Info *info,
+                  const Expected *expected, int edge, uint8_t *rgba) {
     int ok = 0;
     AVCodecParameters *params = stream->codecpar;
     const AVCodec *codec = avcodec_find_decoder(params->codec_id);
-    if (!codec || av_packet_side_data_get(params->coded_side_data,
-        params->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX)) return 0;
+    if (!codec || !info->orientation || edge < 1 || edge > 2048) return 0;
     AVCodecContext *decoder = avcodec_alloc_context3(codec);
     AVFrame *frame = av_frame_alloc();
     AVPacket *packet = av_packet_alloc();
@@ -69,8 +94,11 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info, uint8_t
         if (packet->stream_index == stream->index) break;
         av_packet_unref(packet);
     }
-    if (!(packet->flags & AV_PKT_FLAG_KEY) || packet->flags & AV_PKT_FLAG_CORRUPT ||
+    if (packet->stream_index != stream->index ||
+        !(packet->flags & AV_PKT_FLAG_KEY) || packet->flags & AV_PKT_FLAG_CORRUPT ||
         packet->size <= 0 || packet->size > 16 * 1024 * 1024 ||
+        (expected && (packet->pos != expected->offset || packet->size != expected->length)) ||
+        av_packet_get_side_data(packet, AV_PKT_DATA_DISPLAYMATRIX, NULL) ||
         av_packet_get_side_data(packet, AV_PKT_DATA_ENCRYPTION_INFO, NULL) ||
         avcodec_send_packet(decoder, packet) < 0) goto done;
     int result = avcodec_receive_frame(decoder, frame);
@@ -80,14 +108,18 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info, uint8_t
         frame->width != info->width || frame->height != info->height ||
         frame->format != AV_PIX_FMT_YUV420P || frame->color_trc == AVCOL_TRC_SMPTE2084 ||
         frame->color_trc == AVCOL_TRC_ARIB_STD_B67) goto done;
-    int edge = FFMAX(256, FFMAX(frame->width, frame->height));
-    info->thumb_width = FFMAX(1, frame->width * 256 / edge);
-    info->thumb_height = FFMAX(1, frame->height * 256 / edge);
+    // A decoder can propagate the stream matrix to its frames. Apply it
+    // exactly once, in Rust, and refuse conflicting per-frame transforms.
+    const AVFrameSideData *matrix = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
+    if (matrix && matrix_orientation(matrix->data, matrix->size) != info->orientation) goto done;
+    int longest = FFMAX(edge, FFMAX(frame->width, frame->height));
+    info->thumb_width = FFMAX(1, frame->width * edge / longest);
+    info->thumb_height = FFMAX(1, frame->height * edge / longest);
     scale = sws_getContext(frame->width, frame->height, AV_PIX_FMT_YUV420P,
                            info->thumb_width, info->thumb_height, AV_PIX_FMT_RGBA,
                            SWS_BILINEAR, NULL, NULL, NULL);
     uint8_t *planes[4] = {rgba, NULL, NULL, NULL};
-    int strides[4] = {256 * 4, 0, 0, 0};
+    int strides[4] = {edge * 4, 0, 0, 0};
     ok = scale && sws_scale(scale, (const uint8_t *const *)frame->data,
                             frame->linesize, 0, frame->height, planes, strides) == info->thumb_height;
 done:
@@ -99,7 +131,7 @@ done:
 }
 
 int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int ebml,
-                     Info *info, uint8_t *rgba) {
+                     const Expected *expected, Info *info, int edge, uint8_t *rgba) {
     av_log_set_level(AV_LOG_QUIET);
     av_max_alloc(64 * 1024 * 1024);
     Input input = {read_at, source, size, 0};
@@ -126,6 +158,12 @@ int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int ebml,
         AVCodecParameters *p = stream->codecpar;
         if (p->codec_type != AVMEDIA_TYPE_VIDEO || stream->disposition & AV_DISPOSITION_ATTACHED_PIC)
             continue;
+        if (expected && stream->id != expected->track_id) continue;
+        if (expected && p->codec_id != AV_CODEC_ID_HEVC) {
+            // Preserve the original reader's metadata for other unknown codecs.
+            ok = rgba ? -1 : 1;
+            break;
+        }
         if (p->width < 1 || p->height < 1 || p->width > 8192 || p->height > 8192 ||
             p->width * p->height > 16777216 || p->extradata_size > 65536) goto done;
         switch (p->codec_id) {
@@ -136,10 +174,15 @@ int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int ebml,
         }
         info->width = p->width;
         info->height = p->height;
+        const AVPacketSideData *matrix = av_packet_side_data_get(p->coded_side_data,
+            p->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
+        info->orientation = matrix ? matrix_orientation(matrix->data, matrix->size) : 1;
+        if (expected && (info->width != expected->width || info->height != expected->height ||
+            (rgba && info->orientation != expected->orientation))) goto done;
         if (stream->duration > 0) info->duration = stream->duration * av_q2d(stream->time_base);
         else if (format->duration > 0) info->duration = (double)format->duration / AV_TIME_BASE;
         if (stream->avg_frame_rate.den > 0) info->fps = av_q2d(stream->avg_frame_rate);
-        ok = !rgba || poster(format, stream, info, rgba);
+        ok = (!rgba || poster(format, stream, info, expected, edge, rgba)) ? 1 : -1;
         break;
     }
 done:

@@ -1765,3 +1765,24 @@ preflight, fixture hashes, documentation paths, Prettier and Git whitespace
 checks passed. Vite warned about large chunks. The FFmpeg build is for
 generated fixtures only. Production integration, playback fallback, macOS,
 packaged desktop verification and full CI remain open.
+
+## 2026-12-20 — Exercise HEVC through the gallery cache
+
+Continued [video compatibility](decisions/ADR-0103-video-compatibility.md)
+in the Windows fixture build. Updated the Rust video reader, FFmpeg C
+adapter and library cache and metadata policies. The supervised worker
+checks the selected track and first sample, shares the ISO read budget and
+applies quarter turns once. HEVC metadata cannot authorize playback.
+Added a generated portrait MP4, worker and catalog tests, and updated
+the fixture instructions, spec, acceptance checks, format guide and ADR.
+
+Passed 15 default core tests, five Windows library tests, nine core tests
+with the probe feature, five tests through the pinned SDK runner and 17
+release and dependency checks. The fixture catalog retained metadata for
+a damaged frame, reused cached thumbnails after reopening and rejected a
+stale revision after replacement. Rustfmt, both Clippy configurations,
+bindings drift, release preflight, fixture hashes, local documentation
+links, Prettier and Git whitespace checks passed. Only disposable generated
+media was used. Shipping still requires reviewed minimal SDKs, licensing
+review, macOS and packaged Windows evidence and full CI. Playback fallback,
+10-bit and HDR rendering remain open.

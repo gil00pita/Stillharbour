@@ -76,6 +76,8 @@ fn stream<R: Read + Seek>(source: &mut Source<R>, mut range: Range<u64>) -> Resu
     };
     let (width, height, codec) = format.ok_or_else(invalid)?;
     Ok(Some(Track {
+        #[cfg(feature = "ffmpeg-probe")]
+        probe_track_id: None,
         container: "AVI",
         codec,
         width,

@@ -151,6 +151,10 @@ pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Resu
     });
     let fps = duration.zip(count).map(|(d, n)| n as f64 / d);
     Ok(Track {
+        #[cfg(feature = "ffmpeg-probe")]
+        probe_track_id: track
+            .track_id
+            .filter(|id| *id > 0 && name == "Unknown" && matches!(container, "MOV" | "MP4")),
         container,
         codec: name,
         width,
