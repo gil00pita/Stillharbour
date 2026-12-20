@@ -1852,6 +1852,9 @@ mod tests {
     #[test]
     #[cfg(any(windows, target_os = "macos"))]
     fn process_exit_during_migration_retains_a_consistent_catalog_and_backup() {
+        // Process startup and durable SQLite writes can contend with other
+        // crash fixtures on hosted runners. Bound each child independently.
+        const CHILD_TIMEOUT: Duration = Duration::from_secs(60);
         for (version, stage) in [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
             .into_iter()
             .flat_map(|version| {
@@ -1897,19 +1900,19 @@ mod tests {
                 .env("STILLHARBOUR_M2_MIGRATION_CRASH", stage)
                 .spawn()
                 .unwrap();
-            let deadline = std::time::Instant::now() + Duration::from_secs(10);
+            let deadline = std::time::Instant::now() + CHILD_TIMEOUT;
             let status = loop {
                 if let Some(status) = child.try_wait().unwrap() {
                     break status;
                 }
                 if std::time::Instant::now() >= deadline {
                     child.kill().unwrap();
-                    let _ = child.wait();
-                    panic!("Owned migration child timed out");
+                    child.wait().unwrap();
+                    panic!("Migration v{version} at {stage} timed out after {CHILD_TIMEOUT:?}");
                 }
                 std::thread::sleep(Duration::from_millis(10));
             };
-            assert_eq!(status.code(), Some(73));
+            assert_eq!(status.code(), Some(73), "Migration v{version} at {stage}");
             // SQLite performs its own hot-journal recovery; never replay an app
             // mutation or run scripts recovered from the catalog.
             let db = Connection::open(&path).unwrap();

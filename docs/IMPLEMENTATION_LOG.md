@@ -1657,3 +1657,21 @@ lets jsdom finish the render frame needed by later menu tests.
 All 35 viewer and motion tests passed. Seven related cases passed three more
 runs. TypeScript, focused ESLint, Prettier, Actionlint, both workflow tests
 and Git whitespace checks passed. Full current-head CI remains required.
+
+## 2026-12-20 — Fix the Windows migration test timeout on PR #39
+
+In [windows-workspace](https://github.com/gil00pita/Stillharbour/actions/runs/50658508780/job/156315834978),
+one migration child exceeded 10 seconds. The original test passed alone on
+Windows. A temporary 11-second delay before opening the first generated
+catalog reproduced the timeout in 10.24 seconds. With a 60-second per-child
+limit, all 45 cases passed with the same delay in 24.24 seconds.
+
+Removed the delay. The test in catalog.rs now identifies the schema and
+crash point on timeout or unexpected exit. Kept the required exit code,
+SQLite recovery and backup assertions. Updated acceptance criteria.
+Production migration logic and timeouts are unchanged.
+
+The undelayed test passed in a four-thread Windows core run with all three
+CI features. The remaining core tests were still running at push time.
+Core all-target Clippy with warnings denied, rustfmt, Prettier and Git
+whitespace checks passed. Both platforms need fresh CI results.

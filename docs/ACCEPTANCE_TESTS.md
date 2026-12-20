@@ -374,6 +374,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   not a successful integrity check.
 - Component/browser cases do not establish native OS behavior. Instrumented native
   cases do not certify installed/signed packages or authorize real-library mutations.
+- In the [catalog migration crash test](../crates/core/src/catalog.rs), run
+  each schema from 2 through 16 in a separate child for each exit point
+  (after snapshot, before commit and after commit). Allow up to 60 seconds
+  per child. A timeout must stop the child and fail with its schema and exit
+  point. Require exit code 73, the expected recovered schema, catalog identity,
+  retained user data and a readable pre-migration catalog.
 - In the [generated rename controller tests](../crates/core/src/executor/rename_fixture/controller.rs),
   require completion and fresh approval after reopening, including reverse
   execution and restored file identities. Allow a slow plan to keep making
