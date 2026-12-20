@@ -1567,6 +1567,7 @@ fn test_library_fixture(
     native_formats: Option<bool>,
     geographic: Option<bool>,
     tagged: Option<bool>,
+    job_issues: Option<bool>,
 ) -> Result<serde_json::Value> {
     if window.label() != "main" {
         return Err(AppError::new(
@@ -1591,21 +1592,22 @@ fn test_library_fixture(
             "A generated fixture already exists.",
         ));
     }
-    let generated = if tagged.unwrap_or(false) {
-        if geographic.unwrap_or(false) || native_formats.unwrap_or(false) {
-            return Err(AppError::new(
-                ErrorCode::InvalidInput,
-                "Choose one generated fixture kind.",
-            ));
-        }
+    if [tagged, geographic, native_formats, job_issues]
+        .into_iter()
+        .filter(|kind| *kind == Some(true))
+        .count()
+        > 1
+    {
+        return Err(AppError::new(
+            ErrorCode::InvalidInput,
+            "Choose one generated fixture kind.",
+        ));
+    }
+    let generated = if job_issues.unwrap_or(false) {
+        stillharbour_core::library_fixture::LibraryFixture::generate_for_jobs()?
+    } else if tagged.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_tagged()?
     } else if geographic.unwrap_or(false) {
-        if native_formats.unwrap_or(false) {
-            return Err(AppError::new(
-                ErrorCode::InvalidInput,
-                "Choose one generated fixture kind.",
-            ));
-        }
         stillharbour_core::library_fixture::LibraryFixture::generate_geographic()?
     } else if native_formats.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_native_formats()?

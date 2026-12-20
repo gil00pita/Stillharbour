@@ -19,6 +19,7 @@ describe('Jobs page — generated native fixture', () => {
   it('opens a full page before registration and retains gallery state, counts and native history', async function () {
     this.timeout(90000);
     await $('.welcome button.primary').waitForEnabled();
+    assert.equal(await browser.getTitle(), '[Testing] Stillharbour');
     assert.equal(
       await browser.tauri.execute(async ({ core }) =>
         core.invoke('plugin:window|title', { label: 'main' }),
@@ -37,7 +38,7 @@ describe('Jobs page — generated native fixture', () => {
     await $('.welcome').waitForDisplayed();
 
     const selection = await browser.tauri.execute(async ({ core }) =>
-      core.invoke('test_library_fixture', { verify: false }),
+      core.invoke('test_library_fixture', { verify: false, jobIssues: true }),
     );
     await browser.execute((selection) => {
       window.__wdio_mocks__ ??= {};
@@ -118,6 +119,7 @@ describe('Jobs page — generated native fixture', () => {
       await browser.waitUntil(() => $(filter(value)).isSelected());
       const details = await $('.job-details').getText();
       assert.equal(details.includes('.hidden.png'), value !== 'issue');
+      assert.equal(details.includes('over-limit.jpg'), value !== 'skipped');
     }
     for (const [label, width, height] of [
       ['desktop', 1180, 780],
@@ -135,10 +137,11 @@ describe('Jobs page — generated native fixture', () => {
       const reply = await core.invoke('library_request', { request: { kind: 'status' } });
       return reply.data.jobs.find((job) => job.kind === 'scan');
     });
-    assert.ok(original.errors > 0);
+    assert.ok(original.errors > 0, 'The generated oversized file must produce a scan issue.');
     await activateWithFocus(filter('issue'));
     await browser.waitUntil(() => $(filter('issue')).isSelected());
     const issues = await $('.job-details').getText();
+    assert.match(issues, /32 MiB limit/);
     assert.doesNotMatch(issues, /metadata\/preview worker/i);
     if (process.platform === 'win32') {
       assert.match(issues, /broken\.jpg/);

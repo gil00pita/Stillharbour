@@ -897,3 +897,23 @@ All 122 focused frontend tests passed. The TypeScript and Vite build,
 focused ESLint, desktop helper syntax, Prettier and Git whitespace checks
 passed. Vite warned about large chunks. No native suites were rerun locally.
 Windows and macOS CI remain required before merging the PR.
+
+## 2026-12-20 — Repair Foundation desktop checks for PR #35
+
+Run `50562426173` showed a macOS scan with zero issues and a Windows
+formatter arrow key sent while the folder field retained focus. Added a
+Jobs-only oversized file in `library_fixture.rs` and the test command in
+`src-tauri/src/main.rs`. The Jobs spec checks its filter membership, the
+32 MiB explanation and a real retry. Matched the test document title in
+`src/main.tsx` to the native title. The Structure Formatter spec waits for
+radio focus and rejects empty layouts. Updated development and acceptance
+guidance. Production scanning and limits are unchanged.
+
+Both generated Windows desktop specs passed, including source verification
+and process exit. Structure Formatter also passed at the CI viewport of
+1028 × 741. The initial Windows failure did not reproduce locally. WDIO still
+logged setup and shutdown errors, with no title mismatch in the reruns.
+All 69 focused frontend tests, desktop-test Clippy, Rustfmt, ESLint,
+Prettier, Git whitespace checks, both builds and release preflight passed.
+Vite warned about chunk sizes. Full Windows and macOS CI remains the merge
+gate.

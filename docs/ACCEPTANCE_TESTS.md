@@ -97,8 +97,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   defaults stay unchanged.
   A custom missing-date folder must be a single valid name. Check that examples,
   saved presets and [native review](../tests/desktop/structure-formatter.e2e.mjs)
-  agree on that folder and respect stem case. Dated and date-independent paths
-  stay unchanged. Reject unsafe names and selected-photo plan creation for custom rules.
+  agree on that folder and respect stem case. After editing the folder, focus
+  the selected stem case and use the arrow keys to select lowercase and then
+  uppercase. Dated and date-independent paths stay unchanged. Reject unsafe
+  names and selected-photo plan creation for custom rules.
 
 - [Preparation banner](../src/components/PreparationBanner/PreparationBanner.test.tsx)
   checks cover the alert count, pause and stop icons in that order. At zero
@@ -107,9 +109,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the alert must open only the matching job in Jobs, show the Issues filter
   for scans and exclude ordinary skips. Verify thumbnail issues, completion
   during navigation, return focus and a fresh sidebar visit without a filter.
-  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks the
-  instrumented window title `[Testing] Stillharbour`. Keep the ordinary native
-  title `Stillharbour`.
+  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks that both
+  the instrumented window and document titles read `[Testing] Stillharbour`.
+  Keep the ordinary title `Stillharbour`.
 
 - [Jobs component cases](../src/components/JobsPage/JobsPage.test.tsx) verify active/history
   separation, terminal retry and recovery review, empty/connecting states and the
@@ -121,8 +123,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   thumbnail job and no retry for active work. Confirm the whole-library scope,
   pending guard, preserved filter on failure, separate refresh errors and
   Current Jobs focus after a confirmed start. In the Windows and macOS Jobs
-  fixture, retry from Issues and require another finished scan on the same
-  generated root before testing thumbnail generation.
+  fixture, verify that `over-limit.jpg` appears in All and Issues, is absent
+  from Skipped and explains the 32 MiB limit. Retry from Issues and require
+  another finished scan on the same generated root before testing thumbnail
+  generation.
   The [catalog cases](../crates/core/src/library/service.rs) check new and older
   job categories, including unsupported files and hidden-file exclusions.
   For an older generic worker failure, verify the missing reason and retry

@@ -97,14 +97,26 @@ describe('Structure Formatter — entire generated library', () => {
           '{capture:%Y-%m-%d}/{original_stem}.{ext}',
       ),
     );
+    // A folder edit can update the example tree before WebView2 has laid out
+    // the radio groups. Never send the arrow key to the previous text field.
     const focusSegment = (label) =>
-      browser.execute((label) => {
-        const group = [...document.querySelectorAll('.segmented-control')].find(
-          (element) =>
-            document.getElementById(element.getAttribute('aria-labelledby'))?.textContent === label,
-        );
-        group.querySelector('input:checked').focus({ preventScroll: true });
-      }, label);
+      browser.waitUntil(
+        () =>
+          browser.execute((label) => {
+            const group = [
+              ...document.querySelectorAll('.structure-rule-editor .segmented-control'),
+            ].find(
+              (element) =>
+                document.getElementById(element.getAttribute('aria-labelledby'))?.textContent ===
+                label,
+            );
+            const input = group?.querySelector('input[type="radio"]:checked:enabled');
+            if (!input || !group.offsetHeight || !group.offsetWidth) return false;
+            input.focus({ preventScroll: true });
+            return document.activeElement === input;
+          }, label),
+        { timeoutMsg: `The selected radio in "${label}" did not receive focus.` },
+      );
     const segmentValue = (label) =>
       browser.execute((label) => {
         const group = [...document.querySelectorAll('.segmented-control')].find(
@@ -184,6 +196,8 @@ describe('Structure Formatter — entire generated library', () => {
         const bounds = group.getBoundingClientRect();
         const choices = [...group.querySelectorAll('label')];
         return (
+          bounds.width > 0 &&
+          bounds.height > 0 &&
           choices.length === 5 &&
           choices.every((choice) => {
             const rect = choice.getBoundingClientRect();

@@ -156,10 +156,18 @@ prove ownership of the exact directory and preserve failed-session evidence.
 
 ## Native fixture preconditions
 
-The instrumented `desktop-test` window is titled `[Testing] Stillharbour`.
-The main window builder adds the prefix only for this feature. Normal
-`desktop:dev` and production builds keep the title `Stillharbour`.
+The instrumented `desktop-test` window and webview document both use
+`[Testing] Stillharbour`. WDIO compares these titles to identify the active
+window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 
+- The Jobs spec requests `jobIssues: true` from `test_library_fixture`.
+  Its extra generated file exceeds the shared metadata input limit by one
+  byte. Platform readers can accept the malformed samples in the default
+  fixture, so those samples alone cannot guarantee a retryable scan issue.
+- In Structure Formatter, wait for the selected radio to receive focus in a
+  rendered group before sending an arrow key. The example text can change
+  while focus is still on the custom folder input. Check the resulting
+  selection and saved rule after keyboard activation.
 - Embedded select-option clicks do not reliably change controlled selects. Use
   the established DOM value/change helper and assert the resulting selected value.
 - Generated managed destinations must finish discovery and the exact root's
