@@ -1860,3 +1860,20 @@ formatting and lint passed. Verified that both tools still check other
 `.mts` paths, the fixture SHA-256 matches its inventory and `git diff --check`
 passes. The full frontend suite and both platform workflows remain to be
 verified on the PR.
+
+## 2026-12-20 — Handle a busy APFS fixture during PR 40 cleanup
+
+The preceding fix passed both GitHub quality jobs, all 778 local frontend
+tests and the local workspace Rust lint check. The macOS preservation
+artifact from [run 50679762317](https://github.com/gil00pita/Stillharbour/actions/runs/50679762317)
+showed a valid cross-volume copy receipt followed by a busy detach (exit
+16). Updated `scripts/cross-volume/macos.py` to retry only that error with
+bounded delays, check image and attachment identity before each attempt,
+and verify detachment before removing the generated image. An unresolved
+failure retains the image and fails the job. Production behavior is unchanged.
+
+Added six simulated cleanup tests in `scripts/cross-volume/test_macos.py`,
+included them in the preservation workflow and updated the development
+guide. All six tests and 17 release checks passed locally on Windows.
+Prettier and Git whitespace checks passed. Actual APFS cleanup and full
+two-platform verification require the new GitHub run.

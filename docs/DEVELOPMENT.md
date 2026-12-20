@@ -117,6 +117,15 @@ for example `native-evidence-macos-desktop`.
 | `desktop`      | Instrumented desktop build, WebView tests and three-launch catalog tests in order                   |
 
 Locally, `npm run check` still runs the full aggregate in sequence.
+The preservation jobs run `python -B -m unittest discover -s scripts/cross-volume`
+before the native cross-volume test. The unit tests simulate disk commands.
+On macOS, the native fixture retries a busy APFS image detach up to five
+times with a total delay of 7.75 seconds. Each attempt checks the generated
+image identity and its current device association. An ownership mismatch,
+another error or a persistent busy device stops cleanup and fails the job.
+Inspect `.context/cross-volume/<run-id>/report.json` for the copy receipt
+and cleanup result. A successful copy alone cannot pass the job.
+
 `npm run check:frontend` runs formatting, lint, strict types, Vitest and
 release policy tests. `npm run rust:check -- --lint-only` runs rustfmt and
 both Clippy configurations. The [workflow tests](../scripts/tests/foundation-workflow.test.mjs)
