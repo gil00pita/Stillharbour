@@ -63,7 +63,9 @@ In Current Jobs put running work first, followed by jobs reaching a pause
 or stop boundary, paused jobs, then queued jobs. Preserve order within each
 group and keep expansion tied to the job ID. A queued scan or thumbnail job
 has a static empty track and a queue label without a percentage. Other queued
-cards also avoid animated progress. Keep queued work in the tab count.
+cards also avoid animated progress. Omit the scan or thumbnail count row
+only while queued with all displayed counts at zero. Keep queued work in
+the tab count.
 
 Reconcile unfinished scan and thumbnail records against native worker ownership
 on status refresh. Move ownerless work into interrupted history, retaining counts,
@@ -80,7 +82,10 @@ reduced motion. Remove the indicator whenever the job leaves the running state.
 In both Jobs tabs, scan and thumbnail cards use the current action or outcome
 as the heading in every state. Put the library name below the progress track.
 While running with a known total, add the processed count and percentage
-beside the library name.
+beside the library name. Label the processed count separately from the
+indexed or generated count. Mark nonzero issues and unavailable previews
+with an icon and text. Show filter results below the scan filters and
+keep the retry scope with its action.
 The native indexing estimate uses elapsed work time after filename discovery,
 excluding pauses. Show it next to the task after at least three processed files
 and one second of indexing. Never predict completion from an exhausted or

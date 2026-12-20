@@ -1610,3 +1610,27 @@ including uppercase MOV discovery with unchanged source bytes. Bindings
 verification, lint, Clippy, formatting, Git whitespace checks, frontend
 build and release preflight passed. Vite warned
 about large chunks. Full Foundation and macOS checks remain for CI.
+
+## 2026-12-20 — Improve Jobs card readability
+
+Audited the supplied scan and queued thumbnail example. Updated JobCard,
+JobsPage and ScanJobProgress to group timing with the task, distinguish
+processed totals from results, omit all-zero queued summaries and put
+filter feedback below the controls. Kept retry scope beside its action.
+Updated JobsPage tests, the user guide, specification and acceptance checks.
+No native commands or job state transitions changed.
+
+TypeScript, ESLint, 90 focused tests, Prettier and Git whitespace checks
+passed. React Doctor reported no new findings against HEAD. Generated
+Chrome previews covered both themes and widths of 340, 460 and 936 pixels
+without horizontal overflow. These were browser checks with mocked data.
+Native Jobs and full Windows and macOS CI remain pending before merge.
+
+## 2026-12-20 — Bring in wet-fox
+
+Fast-forwarded shaggy-stingray to wet-fox at `e2e420e` for the viewer,
+development catalog and MOV changes. Kept both entries at the conflicting
+end of this log and verified all eight uncommitted Jobs edits against the
+saved patch. All 81 JobsPage, ScanJobProgress, PhotoViewer and RootSetup
+tests passed, as did Git whitespace checks. Native and full CI checks remain
+pending.

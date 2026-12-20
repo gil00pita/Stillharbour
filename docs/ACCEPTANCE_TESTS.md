@@ -276,7 +276,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   sidebar count in a single render.
   Supply the initial thumbnail job first in the status response, followed by
   a running scan. The scan must appear first in Current Jobs. Both jobs count
-  toward the badge. Queued jobs show no moving fill or percentage. Expand
+  toward the badge. Queued jobs show no moving fill or percentage. Hide
+  all-zero counts while queued and show them when work starts. Expand
   the queued card, finish the scan and start the thumbnail job. Verify the
   same card stays expanded with live progress and the count drops to one.
   Hold the count steady on a running card. Check that the dots beside its
@@ -287,7 +288,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   is the caption. Running, paused, stopping and past cards must also lead
   with the action or result. Check the status in accessible progress text.
   For running jobs with known totals, verify the task above the bar and the
-  library name, counts and percentage below. Check the indexing estimate and
+  library name, processed count and percentage below. Check narrow cards
+  with a long library name in both themes. Counts must wrap without clipping
+  and nonzero issues must have an icon and text. Check empty results below
+  the filters and the retry scope beside the action or stacked at narrow
+  widths. Check the indexing estimate and
   pause state alongside the [scan timing cases](../crates/core/src/library/scan.rs).
   Unknown totals, insufficient samples, exhausted inventories and paused scans
   must not show a numeric time estimate. Check that a new status refresh cannot

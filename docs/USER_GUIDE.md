@@ -349,8 +349,9 @@ finished keeps its recorded outcome and refreshes the list.
 Each scan and thumbnail card shows the action or result in its title and
 the library name below the progress bar. The first time you add a library,
 you may see **Indexing files** above **Thumbnail generation queued**.
-The bar starts showing progress when thumbnail preparation begins. Running
-jobs always appear before queued jobs.
+The queued card omits the row of counts while they are all zero. The bar
+starts showing progress when thumbnail preparation begins. Running jobs
+always appear before queued jobs.
 
 Dots beside a title mean the job reports that it’s running. They cycle even
 when a large job stays at the same percentage. Check the file counts for
@@ -367,7 +368,9 @@ thumbnails**. **Hide details** closes the card without interrupting the job.
 You can keep several cards open while following their progress.
 
 While indexing, the job name and estimated time remaining appear above the
-progress bar. The library name, file count and percentage appear below it.
+progress bar. The library name, processed count and percentage appear below
+it. The next row breaks down the results. For thumbnails, the processed
+count includes generated, cached and unavailable previews.
 Stillharbour waits for a file count and a sample of indexing speed before
 estimating. Paused time is excluded. The estimate can change as different
 files are processed. If the scan reaches the initial count and is still
@@ -377,7 +380,8 @@ Both jobs show longer waits in hours and minutes, such as “About 5 hours and
 a minute remaining”.
 
 Open **Details** on a current or past scan and choose **All**, **Skipped** or
-**Issues**. A file skipped because of a problem can appear in both filters.
+**Issues**. The results or an empty message appear below the filter.
+A file skipped because of a problem can appear in both filters.
 **All** lists each distinct entry once. Changing the filter never starts or
 stops a scan. Stillharbour saves up to 200 entries per scan, so the job totals
 can be higher than the number shown. Cached thumbnails are counted separately.

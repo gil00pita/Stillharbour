@@ -70,7 +70,8 @@ it('keeps progress visible on the collapsed card and the controls expanded throu
   expect(dots).toHaveAttribute('aria-hidden', 'true');
   expect(row.getByText('About 2 minutes remaining')).toBeVisible();
   const bar = row.getByRole('progressbar', { name: 'Scan progress for Photo library' });
-  expect(bar).toHaveAccessibleDescription('Photo library · 12 of 40 · 30%');
+  expect(bar).toHaveAccessibleDescription('Photo library 12 of 40 processed 30%');
+  expect(row.getByText('30%')).toBeVisible();
   expect(bar).toHaveAttribute('aria-valuetext', 'Indexing files · 12 of 40 · 30%');
   const toggle = row.getByRole('button', { name: 'Details' });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -128,6 +129,7 @@ it('puts the running first scan above queued thumbnails and keeps their expanded
     'Thumbnail generation queued',
   );
   expect(waiting.getByRole('progressbar').querySelector('.job-progress-fill')).toBeNull();
+  expect(waiting.queryByRole('list', { name: 'Job counts' })).not.toBeInTheDocument();
   expect(screen.getByRole('tab', { name: 'Current Jobs (2)' })).toBeVisible();
   fireEvent.click(waiting.getByRole('button', { name: 'Details' }));
   expect(await waiting.findByText('Waiting for discovery to finish')).toBeVisible();
@@ -151,6 +153,12 @@ it('puts the running first scan above queued thumbnails and keeps their expanded
     'true',
   );
   expect(waiting.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+  const counts = within(waiting.getByRole('list', { name: 'Job counts' })).getAllByRole('listitem');
+  expect(counts.map((item) => item.textContent)).toEqual([
+    '10 generated',
+    '0 cached',
+    '0 unavailable',
+  ]);
   expect(waiting.getByRole('heading', { name: 'Preparing thumbnails' })).toBeVisible();
   expect(screen.getByRole('tab', { name: 'Current Jobs (1)' })).toBeVisible();
   await waitFor(() => expect(libraryData).toHaveBeenCalledTimes(2));
@@ -180,7 +188,9 @@ it('keeps thumbnail timing and labels the progress with the library', () => {
   };
   render(<JobsPage status={{ ...status, jobs: [thumbnails] }} onRefresh={refresh} />);
   expect(screen.getByRole('heading', { name: 'Preparing thumbnails' })).toBeVisible();
-  expect(screen.getByRole('progressbar')).toHaveAccessibleDescription('Library · 15 of 40 · 37%');
+  expect(screen.getByRole('progressbar')).toHaveAccessibleDescription(
+    'Library 15 of 40 processed 37%',
+  );
   expect(screen.getByText('About 5 hours and 55 minutes remaining')).toBeVisible();
 });
 
@@ -247,9 +257,15 @@ it('lists every active job with truthful counts and stopping state; keeps histor
   expect(within(panel).getByText('Stopping scan…')).toBeVisible();
   fireEvent.click(within(panel).getAllByRole('button', { name: 'Details' })[1]!);
   expect(within(panel).getByRole('button', { name: 'Stopping…' })).toBeDisabled();
-  expect(within(panel).getAllByText('40 found · 12 indexed · 1 skipped · 2 issues')).toHaveLength(
-    2,
-  );
+  const summaries = within(panel).getAllByRole('list', { name: 'Job counts' });
+  expect(summaries).toHaveLength(2);
+  for (const summary of summaries) {
+    expect(
+      within(summary)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['40 found', '12 indexed', '1 skipped', '2 issues']);
+  }
   expect(within(panel).queryByText('Scan complete')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
   expect(await within(panel).findByRole('heading', { name: 'Scan complete' })).toBeVisible();
@@ -317,7 +333,9 @@ it('loads issue details lazily, renders them as text and handles failure', async
   vi.mocked(libraryData).mockResolvedValueOnce({ job, entries: [entry, entry] });
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   expect(await screen.findByText('<script>untrusted</script>')).toBeVisible();
-  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(
+    within(screen.getByRole('list', { name: 'Job details' })).getAllByRole('listitem'),
+  ).toHaveLength(1);
   expect(libraryData).toHaveBeenCalledWith({ kind: 'job_details', job_id: job.id }, 'job_details');
 });
 
@@ -337,7 +355,8 @@ it.each(['running', 'partial'])(
     fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
     const group = within(await screen.findByRole('radiogroup', { name: 'Filter details' }));
     expect(group.getByRole('radio', { name: 'All' })).toBeChecked();
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    const results = within(screen.getByRole('list', { name: 'Job details' }));
+    expect(results.getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(group.getByRole('radio', { name: 'Skipped' }));
     expect(await screen.findByText('2 of 3 entries')).toBeVisible();
     expect(screen.getByText('Issue.jpg')).toBeVisible();
@@ -349,7 +368,7 @@ it.each(['running', 'partial'])(
     expect(screen.getByText('Cloud.jpg')).toBeVisible();
     fireEvent.click(group.getByRole('radio', { name: 'All' }));
     expect(await screen.findByText('3 entries')).toBeVisible();
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(results.getAllByRole('listitem')).toHaveLength(3);
     expect(libraryData).toHaveBeenCalledOnce();
     expect(library).not.toHaveBeenCalled();
   },
