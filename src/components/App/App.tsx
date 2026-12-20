@@ -14,6 +14,7 @@ import {
   FolderTree,
   Settings,
   LayoutGrid,
+  CircleAlert,
   ArrowLeft,
   type LucideIcon,
 } from 'lucide-react';
@@ -52,10 +53,10 @@ import { useCatalogSwitchState } from '../../backup/catalogSwitchState';
 import { CatalogSwitchStopped } from '@/components/CatalogSwitchStopped';
 import { NotesDraftContext, type NotesDraft } from '../../metadata/notesDrafts';
 import { ErrorToast } from '@/components/ErrorToast';
-import { Box, Text, Heading, Image, chakra } from '@chakra-ui/react';
+import { Box, Text, Heading, Image, chakra, useMediaQuery } from '@chakra-ui/react';
 
 type AppSection =
-  Section | 'Settings' | InspectionSection | 'Backup' | 'Sync' | 'Structure Formater' | 'Map';
+  Section | 'Settings' | InspectionSection | 'Backup' | 'Sync' | 'Structure Formatter' | 'Map';
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
   const stopped = useCatalogSwitchState();
@@ -76,14 +77,14 @@ function ConnectedApplication() {
     notice,
     refresh,
     chooseFolder,
-    reconnect,
   } = app;
   const settings = usePreferences();
   const preferences = settings.preferences;
   const [section, setSection] = useState<AppSection>('Photos');
-  const [jobsOpen, setJobsOpen] = useState(false);
+  const [jobsView, setJobsView] = useState<{ issueJobId: string | null } | null>(null);
+  const jobsOpen = jobsView !== null;
   const jobsButton = useRef<HTMLButtonElement>(null);
-  const returnFromJobs = useRef(false);
+  const returnFromJobs = useRef<HTMLButtonElement | null>(null);
   const main = useRef<HTMLElement>(null);
   const workspaceScroll = useRef<{ element: HTMLElement; top: number; left: number }[]>([]);
   useLayoutEffect(() => {
@@ -97,18 +98,42 @@ function ConnectedApplication() {
   }, [jobsOpen]);
   useEffect(() => {
     if (jobsOpen || !returnFromJobs.current) return;
-    returnFromJobs.current = false;
-    // Restore navigation focus after returning to the preserved workspace.
-    const timer = setTimeout(() => jobsButton.current?.focus(), 0);
+    const origin = returnFromJobs.current;
+    returnFromJobs.current = null;
+    // The issue button disappears when its job finishes.
+    const timer = setTimeout(() => {
+      const target = origin.isConnected && !origin.disabled ? origin : jobsButton.current;
+      target?.focus({ preventScroll: true });
+    }, 0);
     return () => clearTimeout(timer);
   }, [jobsOpen]);
+
+  function openJobs(issueJobId: string | null = null) {
+    returnFromJobs.current =
+      issueJobId &&
+      document.activeElement instanceof HTMLButtonElement &&
+      main.current?.contains(document.activeElement)
+        ? document.activeElement
+        : jobsButton.current;
+    if (main.current)
+      workspaceScroll.current = [main.current, ...main.current.querySelectorAll<HTMLElement>('*')]
+        .filter((element) => element.scrollTop !== 0 || element.scrollLeft !== 0)
+        .map((element) => ({ element, top: element.scrollTop, left: element.scrollLeft }));
+    setJobsView({ issueJobId });
+  }
+
   const [mapState, setMapState] = useState(initialMapState);
   const [libraryLaunch, setLibraryLaunch] = useState<LibraryLaunch | null>(null);
   const [navigationOverride, setNavigationOverride] = useState<boolean | null>(null);
-  const collapsed = navigationOverride ?? preferences?.navigationCollapsed ?? false;
+  const [compact, narrow] = useMediaQuery(['(max-width: 850px)', '(max-width: 600px)'], {
+    ssr: false,
+  });
+  const collapsed = navigationOverride ?? (narrow || preferences?.navigationCollapsed || false);
+  const sidebarWidth = collapsed ? '72px' : compact ? '184px' : '240px';
   const hasLibrary = Boolean(status?.roots.length);
   const jobsControl = null;
-  const configuring = Boolean(selected) || (!hasLibrary && section !== 'Settings');
+  const configuring =
+    !foundation || !preferences || Boolean(selected) || (!hasLibrary && section !== 'Settings');
   return (
     <Box
       className={`app-shell ${hasLibrary ? 'has-library' : ''} ${collapsed ? 'navigation-collapsed' : ''}`}
@@ -116,47 +141,21 @@ function ConnectedApplication() {
         height: '100vh',
         minHeight: '0',
         display: 'grid',
-        gridTemplateColumns: '240px minmax(0, 1fr)',
+        '--sidebar-width': sidebarWidth,
+        gridTemplateColumns: 'var(--sidebar-width) minmax(0, 1fr)',
         gridTemplateRows: 'minmax(0, 1fr)',
-        '@media (max-width: 850px)': { gridTemplateColumns: '184px minmax(0, 1fr)' },
-        '@media (max-width: 600px)': {
-          gridTemplateColumns: '1fr',
-          gridTemplateRows: 'auto minmax(0, 1fr)',
-        },
-        '&.has-library': {
-          height: '100vh',
-          minHeight: '0',
-          '& main': { overflow: 'hidden' },
-          '& main.setup-page': { overflowY: 'auto' },
-          '& main.settings-main': { overflowY: 'auto' },
-          '& main.jobs-main': { overflowY: 'auto' },
-          '@media (max-width: 760px)': {
-            '& .app-shell': { gridTemplateColumns: '150px minmax(0, 1fr)' },
-          },
-          '@media (max-width: 600px)': {
-            '& .sidebar': { padding: '12px 16px' },
-            '&.app-shell': { gridTemplateRows: 'auto minmax(0, 1fr)' },
-          },
-        },
+        '&.has-library main:not(.setup-page, .settings-main, .jobs-main)': { overflow: 'hidden' },
         '&.navigation-collapsed': {
-          '&.app-shell': {
-            '--collapsed-sidebar-width': '72px',
-            '--collapsed-navigation-padding': '12px',
-            gridTemplateColumns: 'var(--collapsed-sidebar-width) minmax(0, 1fr)',
-          },
-          '& .sidebar': { padding: '0', userSelect: 'none', WebkitUserSelect: 'none' },
+          '--collapsed-navigation-padding': '12px',
           '& .brand': { justifyContent: 'center', padding: '0' },
-          '& .brand span': { display: 'none' },
+          '& .brand > span': { display: 'none' },
           '& .nav-label': { display: 'none' },
-          '& .sidebar nav[aria-label] button:disabled': { display: 'none' },
           '& .sidebar nav[aria-label] button': {
-            width:
-              'calc(var(--collapsed-sidebar-width) - 1px - 2 * var(--collapsed-navigation-padding))',
+            width: 'calc(var(--sidebar-width) - 1px - 2 * var(--collapsed-navigation-padding))',
             justifyContent: 'center',
             padding: '10px',
           },
-          '& .sidebar .running-dot': { position: 'absolute', right: '2px' },
-          '@media (max-width: 600px)': { '&.app-shell': { gridTemplateColumns: '1fr' } },
+          '& .sidebar .sidebar-footer .jobs-count': { position: 'absolute', top: '0', right: '0' },
           '& .sidebar > nav': {
             paddingInline: 'var(--collapsed-navigation-padding)',
             overflowX: 'hidden',
@@ -166,7 +165,7 @@ function ConnectedApplication() {
             fontSize: '0',
             height: '1px',
             background: '{colors.border}',
-            margin: '20px 12px 12px',
+            margin: '12px',
           },
         },
       }}
@@ -178,25 +177,7 @@ function ConnectedApplication() {
             status={status}
             current={jobsOpen}
             buttonRef={jobsButton}
-            onOpen={() => {
-              if (jobsOpen) {
-                returnFromJobs.current = true;
-                setJobsOpen(false);
-                return;
-              }
-              if (!jobsOpen && main.current)
-                workspaceScroll.current = [
-                  main.current,
-                  ...main.current.querySelectorAll<HTMLElement>('*'),
-                ]
-                  .filter((element) => element.scrollTop !== 0 || element.scrollLeft !== 0)
-                  .map((element) => ({
-                    element,
-                    top: element.scrollTop,
-                    left: element.scrollLeft,
-                  }));
-              setJobsOpen(true);
-            }}
+            onOpen={() => (jobsOpen ? setJobsView(null) : openJobs())}
           />
         }
         hasLibrary={hasLibrary}
@@ -205,9 +186,9 @@ function ConnectedApplication() {
         collapsed={collapsed}
         onToggleNavigation={() => setNavigationOverride(!collapsed)}
         onNavigate={(item) => {
-          returnFromJobs.current = false;
+          returnFromJobs.current = null;
           workspaceScroll.current = [];
-          setJobsOpen(false);
+          setJobsView(null);
           setLibraryLaunch(null);
           setSection(item);
           setSelected(null);
@@ -228,9 +209,9 @@ function ConnectedApplication() {
         }
       >
         <ErrorToast
-          error={error}
+          workspaceInset={sidebarWidth}
+          error={foundation ? error : null}
           onDismiss={() => setError(null)}
-          onReconnect={!foundation ? reconnect : undefined}
         />
         <Box
           className="workspace-page"
@@ -247,7 +228,7 @@ function ConnectedApplication() {
         >
           {configuring && (
             <SetupHeader
-              hasLibrary={hasLibrary}
+              hasLibrary={hasLibrary && Boolean(preferences)}
               section={section}
               busy={busy}
               jobsControl={jobsControl}
@@ -257,6 +238,7 @@ function ConnectedApplication() {
 
           <NotesDraftScope key={foundation?.catalogId ?? 'connecting'}>
             <WorkspaceContent
+              onShowIssues={openJobs}
               mapState={mapState}
               onMapState={setMapState}
               libraryLaunch={libraryLaunch}
@@ -281,7 +263,9 @@ function ConnectedApplication() {
             />
           </NotesDraftScope>
         </Box>
-        {jobsOpen && <JobsPage status={status} onRefresh={refresh} />}
+        {jobsView && (
+          <JobsPage status={status} onRefresh={refresh} initialIssueJobId={jobsView.issueJobId} />
+        )}
         <Text
           className="screen-reader-status"
           css={{
@@ -335,7 +319,7 @@ const navigationIcons = {
   Storage: HardDrive,
   Backup: HardDriveDownload,
   Sync: ArrowRightLeft,
-  'Structure Formater': FolderTree,
+  'Structure Formatter': FolderTree,
   Settings,
 } satisfies Record<AppSection | 'Map' | 'Utilities', LucideIcon>;
 
@@ -375,14 +359,11 @@ function Sidebar({
         padding: '0',
         display: 'flex',
         flexDirection: 'column',
-        '@media (max-width: 850px)': { padding: '0' },
-        '@media (max-width: 600px)': {
-          padding: '18px 22px',
-          borderRight: '0',
-          borderBottom: '1px solid {colors.border}',
-          '& nav': { display: 'none', marginTop: '12px', flexDirection: 'row', overflowX: 'auto' },
-          '& nav[aria-label] button': { padding: '8px', whiteSpace: 'nowrap' },
-          '& nav[aria-label] button:disabled': { display: 'none' },
+        '--nav-inset': '14px',
+        '@media (max-width: 850px)': {
+          '--nav-inset': '8px',
+          '& nav[aria-label] button': { paddingInline: '6px', gap: '6px' },
+          '& .nav-label': { whiteSpace: 'normal' },
         },
         '& nav': { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '0px' },
         '& nav[aria-label] button': {
@@ -394,7 +375,9 @@ function Sidebar({
           textAlign: 'left',
           color: '{colors.fg.muted}',
           fontWeight: '450',
-          padding: '10px 12px',
+          paddingBlock: '8px',
+          paddingInline: '12px',
+          _focusVisible: { outlineOffset: '2px' },
           minHeight: 'var(--control-height)',
           gap: '12px',
           position: 'relative',
@@ -403,22 +386,15 @@ function Sidebar({
         "& nav[aria-label] button[aria-current='page']": {
           background: '{colors.bg.navigation}',
           color: 'var(--stillharbour-colors-fg, {colors.fg})',
-          fontWeight: '550',
-        },
-        '& nav small': {
-          color: '{colors.fg.muted}',
-          fontSize: '11px',
-          lineHeight: '16px',
-          marginLeft: 'auto',
+          fontWeight: '600',
         },
         '& nav svg': { flexShrink: '0' },
         "& nav button[aria-current='page'] svg": { color: '{colors.brand.solid}' },
-        '& nav button:hover:enabled': {
+        "& nav button:hover:enabled:not([aria-current='page'])": {
           color: 'var(--stillharbour-colors-fg, {colors.fg})',
-          background: '{colors.bg.hover}',
+          background: '{colors.bg.subtle}',
         },
-        '& .running-dot': { marginLeft: 'auto' },
-        '& > nav': { flex: '1', minHeight: '0', overflowY: 'auto' },
+        '& > nav': { flex: '1', minHeight: '0', overflowY: 'auto', scrollPaddingBlock: '8px' },
         userSelect: 'none',
         WebkitUserSelect: 'none',
         '& .nav-label': {
@@ -439,12 +415,10 @@ function Sidebar({
         className="brand"
         css={{
           display: 'flex',
-          gap: '12px',
+          gap: '10px',
           alignItems: 'center',
-          padding: '0 12px',
-          fontSize: '19px',
+          paddingInline: '18px',
           fontWeight: '600',
-          lineHeight: '20px',
           letterSpacing: '-0.01em',
           '& img': { objectFit: 'contain' },
           '& small': {
@@ -457,15 +431,12 @@ function Sidebar({
             color: '{colors.fg.muted}',
           },
           '@media (max-width: 850px)': {
-            fontSize: '16px',
             gap: '8px',
-            padding: '0',
+            paddingInline: '12px',
             '& img': { width: '28px', height: '30px' },
-            '& small': { fontSize: '11px' },
+            '& small': { display: 'none' },
+            '& .brand-version': { display: 'block', marginTop: '4px' },
           },
-          height: 'var(--app-header-height)',
-          minHeight: 'var(--app-header-height)',
-          maxHeight: 'var(--app-header-height)',
           flexShrink: '0',
           paddingBlock: '0',
           boxSizing: 'border-box',
@@ -473,7 +444,7 @@ function Sidebar({
       >
         <Image src={logo} alt="" htmlWidth={32} htmlHeight={34} />
         <Text as="span" m="0" gap={0} lineHeight={1}>
-          <Text fontSize="sm" m="0" as="span">
+          <Text fontSize="md" m="0" as="span">
             Stillharbour
           </Text>
           {version && (
@@ -497,7 +468,7 @@ function Sidebar({
           <small>Your media library organizer.</small>
         </Text>
       </Box>
-      <Box as="nav" aria-label="Main navigation" p="4">
+      <Box as="nav" aria-label="Main navigation" py="4" px="var(--nav-inset)">
         {hasLibrary ? (
           <>
             <Box
@@ -506,7 +477,6 @@ function Sidebar({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
-                '& + .nav-group': { borderTop: '1px solid {colors.border}', marginTop: '16px' },
               }}
               role="group"
               aria-label="Collection"
@@ -545,20 +515,24 @@ function Sidebar({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
-                '& + .nav-group': { borderTop: '1px solid {colors.border}', marginTop: '16px' },
               }}
               role="group"
               aria-label="Utilities"
             >
               <Box
                 className="nav-group-label"
-                css={{ color: '{colors.fg.muted}', fontSize: '12px', margin: '24px 12px 8px' }}
+                css={{
+                  color: '{colors.fg.muted}',
+                  fontSize: 'xs',
+                  fontWeight: '500',
+                  margin: '20px 12px 4px',
+                }}
               >
                 Utilities
               </Box>
               {(
                 [
-                  'Structure Formater',
+                  'Structure Formatter',
                   'Duplicates',
                   'Integrity',
                   'Storage',
@@ -583,6 +557,8 @@ function Sidebar({
           </>
         ) : (
           <Button
+            aria-label="Library"
+            title={collapsed ? 'Library' : undefined}
             onClick={() => onNavigate('Photos')}
             aria-current={!jobsOpen && section === 'Photos' ? 'page' : undefined}
           >
@@ -606,7 +582,7 @@ function Sidebar({
           '& .jobs-count': { position: 'static', marginLeft: 'auto' },
         }}
         py="4"
-        px="5"
+        px="var(--nav-inset)"
       >
         <chakra.nav aria-label="Workspace actions">
           {jobsControl}
@@ -649,7 +625,12 @@ function LibraryWelcome({
         textAlign: 'center',
         maxWidth: '570px',
         margin: '0 auto',
-        '& h2': { maxWidth: '420px', marginInline: 'auto' },
+        '& h2': { fontSize: '2xl', fontWeight: '600', marginInline: 'auto' },
+        '@media (max-height: 620px)': {
+          paddingBottom: '64px',
+          '& h2': { fontSize: 'xl' },
+          '& .folder-mark': { marginBottom: '12px' },
+        },
       }}
       aria-labelledby="welcome-title"
     >
@@ -665,13 +646,14 @@ function LibraryWelcome({
           color: '{colors.fg.muted}',
           fontSize: '14px',
           lineHeight: '1.6',
-          margin: '16px 0 0',
+          maxWidth: '44ch',
+          margin: '12px auto 0',
           textWrap: 'balance',
         }}
       >
-        Choose your photo library folder. Your originals stay in place.
+        Choose a photo folder, then review the scan settings. Your originals stay in place.
       </Text>
-      <Button className="primary" mt="8" onClick={onChoose} disabled={disabled}>
+      <Button className="primary" mt="6" onClick={onChoose} disabled={disabled}>
         {busy ? 'Please wait…' : 'Choose a folder'}
       </Button>
     </chakra.section>
@@ -710,7 +692,6 @@ function LibraryOnboarding({
         padding: '32px 48px',
         margin: 'auto',
         '@media (max-width: 850px)': { padding: '24px' },
-        '@media (max-width: 600px)': { padding: '24px' },
       }}
     >
       {!root && !selected && (
@@ -768,7 +749,13 @@ function SetupHeader({
         }}
       >
         <Heading as="h1" unstyled>
-          {hasLibrary ? (section === 'Tags' ? 'Albums / Tags' : section) : 'Your library'}
+          {section === 'Settings'
+            ? 'Settings'
+            : hasLibrary
+              ? section === 'Tags'
+                ? 'Albums / Tags'
+                : section
+              : 'Your library'}
         </Heading>
         <Box className="header-actions" css={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {hasLibrary && (
@@ -784,6 +771,7 @@ function SetupHeader({
 }
 
 function WorkspaceContent({
+  onShowIssues,
   mapState,
   onMapState,
   libraryLaunch,
@@ -796,6 +784,7 @@ function WorkspaceContent({
   onDefaultsSaved,
   onSettings,
 }: {
+  onShowIssues: (jobId: string) => void;
   mapState: MapBrowseState;
   onMapState: (state: MapBrowseState) => void;
   libraryLaunch: LibraryLaunch | null;
@@ -811,19 +800,39 @@ function WorkspaceContent({
   const [activeAlbum, setActiveAlbum] = useState<AlbumSummary | null>(null);
   const [addingAlbum, setAddingAlbum] = useState<CatalogCollection | null>(null);
   const preferences = settings.preferences;
-  if (!preferences)
+  if (!app.foundation || !preferences) {
+    const connectionError = !app.foundation ? app.error : null;
+    const errors = [...new Set([connectionError, settings.error].filter(Boolean))];
+    if (!errors.length)
+      return (
+        <Box role="status" m="auto" p="6" color="fg.muted">
+          {app.foundation ? 'Loading settings…' : 'Connecting to your library…'}
+        </Box>
+      );
     return (
-      <Box className="settings-loading" css={{ padding: '30px' }} role="status">
-        {settings.error ? (
-          <>
-            <Text role="alert">{settings.error}</Text>
-            <Button onClick={settings.retry}>Retry settings</Button>
-          </>
-        ) : (
-          <Text>Loading settings…</Text>
-        )}
+      <Box role="alert" m="auto" p="6" maxW="lg" textAlign="center" overflowWrap="anywhere">
+        <AppIcon icon={CircleAlert} size={36} />
+        <Heading as="h2" unstyled mt="4" fontSize="xl">
+          {connectionError ? 'Couldn’t connect to your library' : 'Couldn’t load settings'}
+        </Heading>
+        {errors.map((message) => (
+          <Text key={message} color="fg.secondary" whiteSpace="pre-wrap" textWrap="balance">
+            {message}
+          </Text>
+        ))}
+        <Button
+          className="primary"
+          mt="3"
+          onClick={() => {
+            if (connectionError) app.reconnect();
+            if (settings.error) settings.retry();
+          }}
+        >
+          {connectionError ? 'Reconnect' : 'Retry settings'}
+        </Button>
       </Box>
     );
+  }
   const {
     status,
     selected,
@@ -895,7 +904,7 @@ function WorkspaceContent({
         onError={showError}
       />
     );
-  if (section === 'Structure Formater')
+  if (section === 'Structure Formatter')
     return status ? (
       <StructureFormatter
         key={foundation?.catalogId ?? 'catalog'}
@@ -969,6 +978,7 @@ function WorkspaceContent({
     status && (
       <>
         <LibraryScreen
+          onShowIssues={onShowIssues}
           key={album?.id ?? libraryLaunch?.generation ?? 'library'}
           initialQuery={album?.query ?? libraryLaunch?.query}
           albumControls={

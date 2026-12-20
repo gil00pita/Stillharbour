@@ -77,9 +77,9 @@ impl Library {
                     ),
                     Ok(_) => (
                         "partial",
-                        "Tiny previews prepared with unavailable items. See details.".to_owned(),
+                        "See Details to check why some thumbnails could not be created.".to_owned(),
                     ),
-                    Err(error) => ("failed", error.message),
+                    Err(error) => ("failed", workers::job_message(&error).into()),
                 };
                 let _ =
                     store::thumbnail_job_state(&owner.catalog, id.clone(), state.into(), message);
@@ -195,7 +195,7 @@ impl Library {
                             store::preview_state_for_edge(
                                 &self.catalog,
                                 key.clone(),
-                                Some(error.message.clone()),
+                                Some(workers::job_message(&error).into()),
                             )?;
                             // No private paths in job errors; opaque IDs identify the failed asset.
                             store::issue(
@@ -203,7 +203,7 @@ impl Library {
                                 id.into(),
                                 key.asset_id.clone(),
                                 format!("{:?}", error.code),
-                                error.message,
+                                workers::job_message(&error).into(),
                             )?;
                         }
                     }

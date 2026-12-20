@@ -41,7 +41,10 @@ Only actual metadata, counts and previews belong in the production interface.
 - The native window defaults to 1180 × 780 with a 660 × 560 outer minimum.
   Windows decorations can leave a smaller content viewport.
 - The expanded sidebar uses 240 px, narrows to 184 px at its component breakpoint,
-  and collapses to a 72 px icon rail. The 64 px brand/header rows align.
+  and collapses to a 72 px icon rail. At 600 px and below it defaults to the
+  rail unless toggled during the session. The 64 px brand/header rows align.
+  The navigation and footer share an inset. Runtime errors stay inside the
+  workspace width so the sidebar remains usable.
 - Shared fields and buttons use 36 px geometry with minimum icon-button width,
   consistent padding and grouped header actions. Specialized viewer targets keep
   their own accessible geometry.

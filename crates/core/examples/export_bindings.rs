@@ -281,6 +281,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         AssetSelection::decl(&config),
         ThumbnailKey::decl(&config),
         ThumbnailResult::decl(&config),
+        JobDetailKind::decl(&config),
+        JobDetailEntry::decl(&config),
         JobDetail::decl(&config),
         FolderEntry::decl(&config),
         AssetSeekPosition::decl(&config),

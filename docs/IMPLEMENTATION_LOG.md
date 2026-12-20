@@ -734,3 +734,207 @@ Storage test passed with generated files. WebdriverIO used its DOM scroll
 fallback after timeouts and logged hook and shutdown errors. The calculated
 minimum contrast for normal tile text exceeds 4.5:1 in both themes. Full
 macOS and Windows CI remains required before merge.
+
+## 2026-12-19 — Start desktop development in a fresh worktree
+
+Reproduced `npm run desktop:dev` failing on missing restic. Updated
+`desktop-dev.mjs`, `tauri.mjs` and `prepare-backup-helpers.py` to prepare missing
+helpers only for desktop development and reject changed executables before
+downloading. Builds still check installed pins. After a Vite lock conflict and
+Windows file watcher errors, separated the desktop cache in `vite.config.ts`
+and excluded Cargo output from watching. Updated README and Development.
+
+Both pinned Windows downloads verified. The native window opened twice, including
+a restart without helper downloads alongside an existing frontend server.
+A disposable launcher check with a stub Tauri CLI covered cached preparation,
+port forwarding, build refusal and a changed executable. All 10 cases in
+`test_backup_helpers.py` and 15 release policy tests passed. Typecheck passed
+after correcting the optional cache setting. Focused ESLint, Prettier and
+`git diff --check` passed. The UI logged unrelated `:first-child` SSR warnings.
+macOS and full native and transport CI remain pending before merge.
+
+## 2026-12-19 — Impeccable review of common desktop UI problems
+
+Fetched `feat/conductor-workspace-id-retrieval` and confirmed both heads were
+`b30d893`. The fast-forward check needed no merge. Preserved concurrent desktop
+tooling edits. Updated App, JobsButton, ErrorToast, RootSetup and SettingsScreen
+to keep navigation usable, show one startup recovery action and keep picker
+errors clear of compact controls. Updated LibraryHeader, LibraryScreen,
+PhotoCollection, PlaceSearch, SearchField and FolderExplorer for empty results,
+search focus, filters, library counts and paging. Corrected Structure Formatter
+labels and adjusted SegmentedControl, OrganizationPresets and StructureFlowFooter
+for narrow layouts. Updated renderer tests, desktop specs, design notes, guide,
+specification, architecture terminology and acceptance checks.
+
+The first new filter test needed the existing jsdom dialog stub pattern.
+The first type check hit an optional Vite cache setting during concurrent edits.
+After correction, 170 tests across 22 files, strict compilation, lint, the
+production frontend build in `.context/ux/build`, formatting and whitespace
+checks passed. Vite warned about large chunks. Chrome checks used simulated
+IPC in both themes, including 1180 × 780, 660 × 560 and smaller content areas.
+After correcting incomplete fixture replies and a navigation timeout, verified
+retry visibility, sidebar access, search clearing, focus and layout geometry.
+Development console warnings included SSR selectors and toast lifecycle updates.
+No native desktop run or real library access for this pass. Full Windows and
+macOS CI remains required before merge.
+
+## 2026-12-20 — Start Duplicates setup at Match mode
+
+Removed the marked introduction, repeated explanation and settings disclosure
+from InspectionScreen. Scan settings reopens the controls above saved results.
+The scan rules and the Integrity and Storage introductions are unchanged.
+Updated the component tests, desktop utility and foundation checks, build
+specification, acceptance criteria and user guide.
+
+All 31 focused tests in four files, type checking, lint, formatting and
+whitespace checks passed. Vite declined a second server, so the Chrome check
+used the running local preview with simulated IPC. Verified the dark layout
+at 1343 × 1000 and 660 × 560. No native desktop suite or real library access.
+Full Windows and macOS CI remains required before merge.
+
+## 2026-12-20 — Filter scan details in Jobs
+
+Added All, Skipped and Issues to each expanded scan on Current Jobs and
+Past Jobs. JobsPage filters the saved entries locally, keeps the selection
+during progress updates and explains the 200-entry limit. Cached previews
+stay separate. The Rust scan adapters, library model, store, service and
+generated IPC bindings now distinguish exclusions, issues and skips that
+also count as issues. Older link and placeholder records remain readable.
+The catalog schema, job counters and original-file access are unchanged.
+
+Updated JobsPage, import output and desktop Jobs tests, the user guide,
+architecture, specification and acceptance criteria. All 47 focused frontend
+tests and two Windows Rust fixture tests passed. Type checking, lint, core
+Clippy and binding drift checks passed. Rustfmt passed after correcting line
+wrapping. The production frontend built with a large-chunk warning. Chrome
+with simulated IPC verified arrow keys and layout in light and dark modes
+at 1180 × 825 and 660 × 560.
+
+The isolated Windows Jobs desktop test passed the filter checks, both window
+sizes and the generated-source audit. Initial wrapper checks missed the
+driver port. The final run verified the same executable and PID before and
+after the test and confirmed graceful process exit. WDIO logged an executeAsync
+setup error, JSON type errors and a session reset after exit. The ordinary
+frontend rebuild, release preflight, Prettier and whitespace checks passed.
+No personal library was tested. Full Windows and macOS CI remains required.
+
+## 2026-12-20 — Retry from Jobs issue details
+
+Moved Retry scan and Retry thumbnails beside expanded details for finished
+jobs with issues in JobsPage. Kept the existing library-wide retry command
+and explained its scope. Confirmed retries refresh status and focus Current
+Jobs. Requests in progress, native refusals and failed refreshes have distinct
+feedback. Updated the component and desktop Jobs tests, guide, specification
+and acceptance criteria.
+
+All 52 focused frontend tests, type checking and lint passed. Chrome with
+simulated IPC showed the controls at 1180 × 825 and 660 × 560. The first
+isolated Windows run retried successfully but attempted the thumbnail menu
+before the UI caught up. Waiting for the retry outcome and idle job count
+resolved it. The rerun passed, including the new scan ID, generated-source
+audit and verified app exit. WDIO still logged setup and JSON errors and a
+session disconnect after exit. No personal library was tested.
+The production build, release preflight, Prettier and whitespace checks passed.
+Vite warned about large chunks. Full Windows and macOS CI remains required.
+
+## 2026-12-20 — Explain file issues in Jobs
+
+The Windows metadata reader discarded its reason on failure. Updated the
+media decoder, metadata worker and library supervisor to pass known public
+errors while keeping private diagnostics out of job records. Distinguish
+empty files, format and data problems, EXIF and keyword errors, size limits
+and timeouts. Translate known ExifTool errors without displaying arbitrary
+helper text. The scan and thumbnail jobs now explain common access problems.
+The store clarifies older generic errors in Details and the inspector on
+read. No catalog rewrite, automatic retry or original-file change.
+
+Updated the specification, architecture, acceptance criteria and user guide.
+Added media process, Windows scan, worker, library service and native Jobs
+checks. All 52 focused frontend tests and the isolated Windows Jobs test
+passed, including the Issues view, retry, unchanged generated sources and
+verified process exit. WDIO still logged setup and JSON errors and a session
+reset after exit. The production build and release preflight passed with a
+Vite warning about large chunks.
+
+All 29 focused Rust tests passed with fixture probes, including generated
+JPEGs with malformed EXIF and keyword data, scan retry and preserved job
+history. Core and integration Clippy, Rustfmt, desktop ESLint, Prettier and
+whitespace checks passed. No personal library was accessed. Full Windows
+and macOS CI remains required before merge.
+
+## 2026-12-20 — Compact scan controls and test window title
+
+Changed PreparationBanner, LibraryScreen, App and JobsPage to place an alert
+count beside icon-only pause and stop buttons. The count opens the displayed
+job with its issues expanded. Completion follows the job into Past Jobs.
+Closing Jobs restores focus to the count when available. The Tauri main
+window adds `[Testing]` only with the desktop-test feature. Updated component
+and library tests, the foundation and Jobs desktop cases, guide, development
+instructions, specification and acceptance criteria.
+
+The initial checks caught a transient retry button and asynchronous focus.
+The corrected Jobs tests and all 80 focused frontend cases passed. Chrome
+with simulated IPC verified one-row layout at 1180 × 780 and 660 × 560,
+a 200-entry list, keyboard navigation, completion and focus return. The
+first desktop title assertion used a window module unavailable in the test
+runner. The native title command verified `[Testing] Stillharbour` in the
+passing Windows Jobs rerun, including the generated-source audit and
+verified process exit. WDIO still logged setup and JSON errors and a
+disconnect after exit. TypeScript, focused ESLint, Rustfmt, the ordinary
+build and release preflight passed. Vite warned about large chunks.
+Clippy passed for both the default and desktop-test app configurations.
+Prettier and whitespace checks passed. No personal library was used.
+The full foundation suite and macOS checks remain for CI before merge.
+
+## 2026-12-20 — Resolve main conflicts for PR #35
+
+Merged main at `a266cbc` into `naughty-tiger`. Compared the squashed
+baseline with `b30d893` to resolve 13 conflicts while retaining the branch's
+UI, tests and documentation. Kept main's FilterSidebar Escape handling,
+StorageExplorer focus test, metadata select-arrow check and development notes.
+
+All 122 focused frontend tests passed. The TypeScript and Vite build,
+focused ESLint, desktop helper syntax, Prettier and Git whitespace checks
+passed. Vite warned about large chunks. No native suites were rerun locally.
+Windows and macOS CI remain required before merging the PR.
+
+## 2026-12-20 — Repair Foundation desktop checks for PR #35
+
+Run `50562426173` showed a macOS scan with zero issues and a Windows
+formatter arrow key sent while the folder field retained focus. Added a
+Jobs-only oversized file in `library_fixture.rs` and the test command in
+`src-tauri/src/main.rs`. The Jobs spec checks its filter membership, the
+32 MiB explanation and a real retry. Matched the test document title in
+`src/main.tsx` to the native title. The Structure Formatter spec waits for
+radio focus and rejects empty layouts. Updated development and acceptance
+guidance. Production scanning and limits are unchanged.
+
+Both generated Windows desktop specs passed, including source verification
+and process exit. Structure Formatter also passed at the CI viewport of
+1028 × 741. The initial Windows failure did not reproduce locally. WDIO still
+logged setup and shutdown errors, with no title mismatch in the reruns.
+All 69 focused frontend tests, desktop-test Clippy, Rustfmt, ESLint,
+Prettier, Git whitespace checks, both builds and release preflight passed.
+Vite warned about chunk sizes. Full Windows and macOS CI remains the merge
+gate.
+
+## 2026-12-20 — Keep formatter controls visible and wait for desktop readiness
+
+In Foundation run `50567822064`, macOS passed all checks including Jobs.
+Windows again lost the formatter's radio groups after editing the custom
+folder. Waiting for focus alone failed.
+Moved the size container outside the fieldset in StructureEditing and
+adjusted OrganizationPresets and SegmentedControl to share the available
+width. The desktop spec checks all five groups. The notification case now
+waits for the responsive sidebar before measuring. Storage and metadata
+tests wait for enabled controls, including inherited fieldset state.
+Updated development and acceptance guidance.
+
+All 121 focused frontend tests passed. Windows desktop checks passed for
+notifications, Storage, metadata export, Jobs and Structure Formatter,
+including a second formatter run at 1028 × 741. The isolated processes
+exited as verified despite WDIO setup and disconnect diagnostics.
+TypeScript, test and production builds, release preflight, focused ESLint,
+Prettier and Git whitespace checks passed. Vite warned about large chunks.
+The hosted Windows WebView2 version differs from the local version.
+Both hosted platforms must pass before merge.

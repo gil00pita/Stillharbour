@@ -21,11 +21,23 @@ describe('Bottom application error notification', () => {
       };
     });
     const toast = $('[data-scope="toast"][data-part="root"]');
-    for (const [width, height] of [
-      [1180, 780],
-      [660, 560],
+    for (const [width, height, sidebarWidth] of [
+      [1180, 780, 240],
+      [660, 560, 184],
     ]) {
       await browser.setWindowSize(width, height);
+      // The media-query listener updates the sidebar after the native resize.
+      // Measure the welcome heading only after it has its final wrapping width.
+      await browser.waitUntil(
+        () =>
+          browser.execute(
+            (expected) =>
+              document.fonts.status === 'loaded' &&
+              document.querySelector('.sidebar').getBoundingClientRect().width === expected,
+            sidebarWidth,
+          ),
+        { timeoutMsg: `The sidebar did not settle at ${sidebarWidth}px.` },
+      );
       const before = await browser.execute(
         () => document.querySelector('.welcome').getBoundingClientRect().top,
       );
@@ -41,12 +53,16 @@ describe('Bottom application error notification', () => {
           placement: node.dataset.placement,
           portal: node.closest('.app-shell') === null,
           opacity: getComputedStyle(node).opacity,
+          sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
           viewportWidth: innerWidth,
           viewportHeight: innerHeight,
           left: rect.left,
           right: rect.right,
           bottom: rect.bottom,
           welcomeTop: document.querySelector('.welcome').getBoundingClientRect().top,
+          pickerBottom: document.querySelector('.welcome button.primary').getBoundingClientRect()
+            .bottom,
+          toastTop: rect.top,
           horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
         };
       });
@@ -56,9 +72,13 @@ describe('Bottom application error notification', () => {
       assert.equal(Number(geometry.opacity), 1);
       assert.match(geometry.text, /16 waiting requests/);
       assert.match(geometry.text, /try again\.$/);
-      assert.ok(geometry.left >= 15 && geometry.right <= geometry.viewportWidth - 15);
+      assert.ok(
+        geometry.left >= geometry.sidebarRight + 15 &&
+          geometry.right <= geometry.viewportWidth - 15,
+      );
       assert.ok(Math.abs(geometry.viewportHeight - geometry.bottom - 16) <= 2);
       assert.equal(geometry.welcomeTop, before);
+      assert.ok(geometry.pickerBottom <= geometry.toastTop, JSON.stringify(geometry));
       assert.equal(geometry.horizontalOverflow, false);
       for (let i = 0; i < 3; i++) await picker.click();
       // Picker rejection and React's toast update settle after the native click returns.

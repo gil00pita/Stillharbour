@@ -225,6 +225,14 @@ impl LibraryFixture {
         fixture.baseline = manifest(fixture.path())?;
         Ok(fixture)
     }
+    /// Exercise the shared input limit before platform-specific decoders run.
+    pub fn generate_for_jobs() -> Result<Self> {
+        let mut fixture = Self::generate()?;
+        std::fs::File::create_new(fixture.path().join("over-limit.jpg"))?
+            .set_len(crate::media::MAX_INPUT_BYTES + 1)?;
+        fixture.baseline = manifest(fixture.path())?;
+        Ok(fixture)
+    }
     pub fn generate() -> Result<Self> {
         Self::generate_in(None)
     }

@@ -1,8 +1,10 @@
+import type { Ref } from 'react';
 import { Search } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Field, Input } from '@chakra-ui/react';
 
 export function SearchField({
+  inputRef,
   label,
   placeholder,
   value,
@@ -10,6 +12,7 @@ export function SearchField({
   disabled = false,
   maxLength,
 }: {
+  inputRef?: Ref<HTMLInputElement>;
   label: string;
   placeholder: string;
   value: string;
@@ -80,6 +83,7 @@ export function SearchField({
       >
         <AppIcon icon={Search} size={16} />
         <Input
+          ref={inputRef}
           className="search-text-input"
           type="search"
           maxLength={maxLength}

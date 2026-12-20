@@ -1,10 +1,11 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, CircleAlert, RotateCw, SkipForward } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { PageHeader } from '@/components/PageHeader';
-import { Box, Heading, List, Menu, Portal, Tabs, Text, chakra } from '@chakra-ui/react';
+import { Box, Flex, Heading, List, Menu, Portal, Tabs, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
-import { useEffect, useId, useRef, useState } from 'react';
-import type { JobDetail, LibraryStatus, ScanJob } from '../../bindings';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { JobDetail, JobDetailKind, LibraryStatus, ScanJob } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 import { ScanJobProgress } from '@/components/ScanJobProgress';
 import { LibraryChanges } from '@/components/LibraryChanges';
@@ -18,15 +19,25 @@ import { InspectionJobProgress } from '@/components/InspectionJobProgress';
 
 import { activeJobCount, activeScanJob } from '../../utils/job-activity';
 export function JobsPage({
+  initialIssueJobId = null,
   status,
   onRefresh,
 }: {
+  initialIssueJobId?: string | null;
   status: LibraryStatus | null;
   onRefresh: () => Promise<void>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const [tab, setTab] = useState('current');
+  const [view, setView] = useState({ tab: 'current', issueJobId: initialIssueJobId });
+  const target = status?.jobs.find((job) => job.id === view.issueJobId);
+  // A scan may finish between clicking its count and loading the details.
+  const tab = target ? (activeScanJob(target) ? 'current' : 'past') : view.tab;
+  function selectTab(tab: string) {
+    setView({ tab, issueJobId: null });
+  }
+  const currentTab = useRef<HTMLButtonElement>(null);
+  const [retryId, setRetryId] = useState<string | null>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -42,8 +53,15 @@ export function JobsPage({
       <JobEntry
         key={job.id}
         job={job}
+        showIssues={job.id === view.issueJobId}
+        onCloseIssues={() => selectTab(tab)}
         label={status?.roots.find((root) => root.id === job.rootId)?.label ?? 'Library'}
         onRefresh={onRefresh}
+        onRetried={(id) => {
+          setRetryId(id);
+          selectTab('current');
+          currentTab.current?.focus();
+        }}
       />
     ));
   return (
@@ -94,7 +112,10 @@ export function JobsPage({
             <ThumbnailJobAction
               status={status}
               onRefresh={onRefresh}
-              onStarted={() => setTab('current')}
+              onStarted={() => {
+                setRetryId(null);
+                selectTab('current');
+              }}
             />
           </Box>
         </chakra.header>
@@ -106,10 +127,18 @@ export function JobsPage({
           </Text>
         ) : (
           <>
+            {view.issueJobId && !target && (
+              <Text role="status" mx="6" mt="4">
+                This job is no longer in the recent jobs list.
+              </Text>
+            )}
             <Tabs.Root
               value={tab}
               activationMode="manual"
-              onValueChange={(event) => setTab(event.value)}
+              onValueChange={(event) => {
+                setRetryId(null);
+                selectTab(event.value);
+              }}
               lazyMount
               unmountOnExit
             >
@@ -122,6 +151,7 @@ export function JobsPage({
                 borderBottom="1px solid {colors.border.control}"
               >
                 <Tabs.Trigger
+                  ref={currentTab}
                   value="current"
                   bg="transparent"
                   color="fg.muted"
@@ -158,6 +188,11 @@ export function JobsPage({
                     ? `${activeCount} running ${activeCount === 1 ? 'job' : 'jobs'}`
                     : 'No running jobs.'}
                 </Text>
+                {recent.some((job) => job.id === retryId) && (
+                  <Text role="status">
+                    The retry has finished. Open Past Jobs to see the result.
+                  </Text>
+                )}
                 {entries(active)}
                 {activeCopies.map((job) => (
                   <CopyJobProgress key={job.id} job={job} onRefresh={onRefresh} />
@@ -224,28 +259,39 @@ export function JobsPage({
 
 function JobEntry({
   job,
+  showIssues,
+  onCloseIssues,
   label,
   onRefresh,
+  onRetried,
 }: {
   job: ScanJob;
+  showIssues: boolean;
+  onCloseIssues: () => void;
   label: string;
   onRefresh: () => Promise<void>;
+  onRetried: (id: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(showIssues);
   const [detail, setDetail] = useState<JobDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
-  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<
     'cancel' | 'pause' | 'resume' | 'retry' | null
   >(null);
-  const canceling = pendingAction !== null;
+  const pending = pendingAction !== null;
+  const retryPending = useRef(false);
+  const isActive = activeScanJob(job);
   const detailId = useId();
   useEffect(() => {
     if (!expanded) return;
     let active = true;
     libraryData({ kind: 'job_details', job_id: job.id }, 'job_details')
       .then((value) => {
-        if (active) setDetail(value);
+        if (active) {
+          setDetail(value);
+          setDetailError(null);
+        }
       })
       .catch((error) => {
         if (active) setDetailError(errorMessage(error));
@@ -254,18 +300,56 @@ function JobEntry({
       active = false;
     };
   }, [expanded, job.id, job.skipped, job.errors, job.state]);
-  async function action(kind: 'cancel' | 'pause' | 'resume' | 'retry') {
+  async function action(kind: 'cancel' | 'pause' | 'resume') {
     setPendingAction(kind);
-    setCancelError(null);
+    setActionError(null);
     try {
       await library({ kind, job_id: job.id });
       await onRefresh();
     } catch (error) {
-      setCancelError(errorMessage(error));
+      setActionError(errorMessage(error));
     } finally {
       setPendingAction(null);
     }
   }
+  async function retry() {
+    if (isActive || retryPending.current) return;
+    retryPending.current = true;
+    setPendingAction('retry');
+    setActionError(null);
+    try {
+      const next = await libraryData({ kind: 'retry', job_id: job.id }, 'job');
+      if (next.rootId !== job.rootId || (next.kind ?? 'scan') !== (job.kind ?? 'scan')) {
+        throw new Error('The retry returned a different job. Check Current Jobs before retrying.');
+      }
+      try {
+        await onRefresh();
+      } catch (error) {
+        setActionError(`Retry accepted, but Jobs could not refresh. ${errorMessage(error)}`);
+        return;
+      }
+      onRetried(next.id);
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      retryPending.current = false;
+      setPendingAction(null);
+    }
+  }
+  const retryInDetails =
+    expanded &&
+    !detailError &&
+    (job.errors > 0 || detail?.entries.some((entry) => entry.kind !== 'skipped'));
+  const retryButton = !isActive && (
+    <Button type="button" disabled={pending} onClick={() => void retry()}>
+      <AppIcon icon={RotateCw} size={16} />
+      {pendingAction === 'retry'
+        ? 'Retrying…'
+        : job.kind === 'thumbnails'
+          ? 'Retry thumbnails'
+          : 'Retry scan'}
+    </Button>
+  );
   return (
     <chakra.section
       data-job-kind={job.kind ?? 'scan'}
@@ -297,6 +381,7 @@ function JobEntry({
           aria-expanded={expanded}
           aria-controls={detailId}
           onClick={() => {
+            if (expanded && showIssues) onCloseIssues();
             setExpanded(!expanded);
             setDetail(null);
             setDetailError(null);
@@ -306,7 +391,7 @@ function JobEntry({
         </Button>
         {['queued', 'running', 'pause_requested', 'paused'].includes(job.state) && (
           <Button
-            disabled={canceling || job.state === 'pause_requested'}
+            disabled={pending || job.state === 'pause_requested'}
             onClick={() => void action(job.state === 'paused' ? 'resume' : 'pause')}
           >
             {pendingAction === 'resume'
@@ -320,18 +405,8 @@ function JobEntry({
                     : 'Pause'}
           </Button>
         )}
-        {!['queued', 'running', 'cancel_requested', 'pause_requested', 'paused'].includes(
-          job.state,
-        ) && (
-          <Button disabled={canceling} onClick={() => void action('retry')}>
-            {pendingAction === 'retry'
-              ? 'Retrying…'
-              : `Retry ${job.kind === 'thumbnails' ? 'thumbnails' : 'scan'}`}
-          </Button>
-        )}
-        {['queued', 'running', 'cancel_requested', 'pause_requested', 'paused'].includes(
-          job.state,
-        ) && (
+        {!retryInDetails && retryButton}
+        {isActive && (
           <Button
             disabled={pendingAction === 'cancel' || job.state === 'cancel_requested'}
             onClick={() => void action('cancel')}
@@ -344,7 +419,7 @@ function JobEntry({
           </Button>
         )}
       </Box>
-      {cancelError && (
+      {actionError && (
         <Text
           className="error"
           css={{
@@ -368,10 +443,18 @@ function JobEntry({
           }}
           role="alert"
         >
-          {cancelError}
+          {actionError}
         </Text>
       )}
-      {expanded && <JobDetails id={detailId} detail={detail} error={detailError} />}
+      {expanded && (
+        <JobDetails
+          id={detailId}
+          showIssues={showIssues}
+          detail={detail}
+          error={detailError}
+          retry={retryInDetails ? retryButton : null}
+        />
+      )}
     </chakra.section>
   );
 }
@@ -492,17 +575,37 @@ function JobCounts({ job }: { job: ScanJob }) {
 
 function JobDetails({
   id,
+  showIssues,
   detail,
   error,
+  retry,
 }: {
   id: string;
+  showIssues: boolean;
+  retry: ReactNode;
   detail: JobDetail | null;
   error: string | null;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  const loaded = Boolean(detail || error);
+  useEffect(() => {
+    const panel = group.current;
+    if (!showIssues || !loaded || !panel) return;
+    // Thumbnail failures and load errors have no filter control.
+    const selected = panel.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+    (selected ?? panel).focus({ preventScroll: true });
+    panel.scrollIntoView?.({ block: 'start' });
+  }, [showIssues, loaded]);
   return (
     <Box
+      ref={group}
+      tabIndex={-1}
       id={id}
       className="job-details"
+      scrollMarginTop="16"
+      outlineOffset="1"
+      role="group"
+      aria-label="Job details"
       css={{ fontSize: '13px', lineHeight: '20px', '& li': { overflowWrap: 'anywhere' } }}
     >
       {error ? (
@@ -533,31 +636,135 @@ function JobDetails({
         </Text>
       ) : !detail ? (
         <Text role="status">Loading job details…</Text>
-      ) : detail.issues.length ? (
-        <>
-          <Text
-            className="help"
-            css={{
-              fontSize: '13px',
-              color: '{colors.fg.muted}',
-              lineHeight: '20px',
-              margin: '8px 0',
-            }}
-          >
-            Skip reasons and failures (up to 200 entries). Retry scans the saved scope again,
-            reusing unchanged metadata. Change scan settings to include intentionally excluded
-            files. Cached thumbnails are reused.
+      ) : (
+        <JobDetailList detail={detail} retry={retry} initialFilter={showIssues ? 'issue' : 'all'} />
+      )}
+    </Box>
+  );
+}
+
+const detailFilters = [
+  { value: 'all', label: 'All' },
+  { value: 'skipped', label: 'Skipped' },
+  { value: 'issue', label: 'Issues' },
+] as const;
+type DetailFilter = (typeof detailFilters)[number]['value'];
+const detailLabels: Record<JobDetailKind, string> = {
+  skipped: 'Skipped',
+  issue: 'Issue',
+  skipped_with_issue: 'Skipped with issue',
+};
+
+function detailCount(filter: DetailFilter, count: number, total: number) {
+  if (!count) {
+    if (filter === 'skipped') return 'No skipped items in the saved details.';
+    if (filter === 'issue') return 'No issues in the saved details.';
+    return 'No skipped items or issues recorded.';
+  }
+  if (count === total) return total === 1 ? '1 entry' : `${total} entries`;
+  return `${count} of ${total} entries`;
+}
+
+function JobDetailList({
+  detail,
+  retry,
+  initialFilter,
+}: {
+  detail: JobDetail;
+  retry: ReactNode;
+  initialFilter: DetailFilter;
+}) {
+  const [filter, setFilter] = useState<DetailFilter>(initialFilter);
+  const thumbnails = detail.job.kind === 'thumbnails';
+  const entries = new Map(detail.entries.map((entry) => [JSON.stringify(entry), entry]));
+  const visible = Array.from(entries).filter(
+    ([, entry]) => filter === 'all' || entry.kind === filter || entry.kind === 'skipped_with_issue',
+  );
+
+  return (
+    <Box mt="4">
+      <Flex align="end" wrap="wrap" columnGap="4" rowGap="1" mb="3">
+        {!thumbnails && (
+          <Box flex="1 1 16rem" minW="0" maxW="sm">
+            <SegmentedControl
+              label="Filter details"
+              choices={detailFilters}
+              value={filter}
+              disabled={false}
+              onChange={setFilter}
+            />
+          </Box>
+        )}
+        <Text role="status" color="fg.muted" m="0" py="3">
+          {detailCount(thumbnails ? 'issue' : filter, visible.length, entries.size)}
+        </Text>
+        {retry && (
+          <Box ms="auto" alignSelf="end" mb="1">
+            {retry}
+          </Box>
+        )}
+      </Flex>
+      {retry ? (
+        <Text color="fg.secondary" mt="0" mb="3">
+          {thumbnails
+            ? 'Retry checks this library and reuses cached previews.'
+            : 'Retry scans the whole library with its current settings and reuses unchanged metadata.'}
+        </Text>
+      ) : (
+        activeScanJob(detail.job) &&
+        detail.job.errors > 0 && (
+          <Text color="fg.muted" mt="0" mb="3">
+            You can retry from Past Jobs once this job finishes.
           </Text>
-          <List.Root unstyled>
-            {Array.from(new Set(detail.issues)).map((issue) => (
-              <List.Item unstyled key={issue}>
-                <bdi>{issue}</bdi>
+        )
+      )}
+      {detail.entries.length >= 200 && (
+        <Text color="fg.secondary" mb="2">
+          Only the first 200 entries are saved. Job totals may be higher.
+        </Text>
+      )}
+      {visible.length > 0 && (
+        <>
+          <List.Root unstyled aria-label="Job details" m="0" p="0" css={{ '& p': { margin: 0 } }}>
+            {visible.map(([key, entry]) => (
+              <List.Item
+                key={key}
+                unstyled
+                display="grid"
+                gridTemplateColumns="minmax(0, 1fr) auto"
+                gap="3"
+                py="3"
+                borderTop="1px solid {colors.border}"
+              >
+                <Box minW="0">
+                  {entry.path && (
+                    <Text fontWeight="medium">
+                      <bdi>{entry.path}</bdi>
+                    </Text>
+                  )}
+                  <Text color="fg.secondary">
+                    <bdi>{entry.message}</bdi>
+                  </Text>
+                </Box>
+                <Flex
+                  as="span"
+                  align="center"
+                  alignSelf="start"
+                  gap="1.5"
+                  color={entry.kind === 'skipped' ? 'fg.muted' : 'fg'}
+                >
+                  <AppIcon icon={entry.kind === 'skipped' ? SkipForward : CircleAlert} size={15} />
+                  {detailLabels[entry.kind]}
+                </Flex>
               </List.Item>
             ))}
           </List.Root>
+          {!thumbnails && filter === 'skipped' && (
+            <Text color="fg.muted" mt="2">
+              Change scan settings to include intentionally excluded files.
+            </Text>
+          )}
         </>
-      ) : (
-        <Text>No file issues recorded.</Text>
       )}
     </Box>
   );

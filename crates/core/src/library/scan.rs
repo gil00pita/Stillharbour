@@ -70,7 +70,7 @@ impl ScanContext {
             self.job.id.clone(),
             path.to_string_lossy().into_owned(),
             format!("{:?}", error.code),
-            error.message,
+            workers::job_message(&error).into(),
         )
     }
     #[cfg(any(unix, windows))]
@@ -234,7 +234,7 @@ impl ScanContext {
                         id,
                         revision,
                         None,
-                        Some(error.message.clone()),
+                        Some(workers::job_message(&error).into()),
                         excluded,
                     )?;
                     self.issue(&entry.relative, error)?;
@@ -282,7 +282,9 @@ impl ScanContext {
         };
         let message = match state {
             "canceled" => "Scan canceled; partial results retained",
-            "partial" => "Scan finished with issues; previous inaccessible inventory retained",
+            "partial" => {
+                "See Details for files and folders that need attention. Earlier records are kept for items Stillharbour could not reach."
+            }
             _ => "Scan complete; originals unchanged",
         };
         store::finish_job(&self.catalog, self.job.id, state.into(), message.into())
@@ -443,7 +445,7 @@ impl ScanContext {
                     &self.catalog,
                     self.job.id.clone(),
                     relative_entry.to_string_lossy().into_owned(),
-                    "Unsupported".into(),
+                    "SkippedLink".into(),
                     "Link or nonregular file was not followed.".into(),
                 )?;
                 store::uncertain(

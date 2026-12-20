@@ -374,33 +374,11 @@ export function InspectionScreen({
     ].some(Boolean);
   const inspectionDetails = (
     <>
-      {' '}
-      <chakra.details
-        className="inspection-setup"
-        css={{
-          marginBlock: '24px',
-          '& > summary': {
-            cursor: 'pointer',
-            color: '{colors.fg.secondary}',
-            fontSize: '13px',
-            paddingBlock: '12px',
-            borderBlock: '1px solid {colors.border}',
-          },
-        }}
+      <InspectionSetup
+        section={section}
         open={history.length === 0 || setupOpen}
+        onToggle={() => setSetupOpen((value) => !value)}
       >
-        <summary
-          onClick={(event) => {
-            event.preventDefault();
-            setSetupOpen((value) => !value);
-          }}
-        >
-          {section === 'Duplicates'
-            ? 'Duplicate inspection settings'
-            : section === 'Integrity'
-              ? 'Health check settings'
-              : 'Storage measurement settings'}
-        </summary>
         <chakra.fieldset
           disabled={busy || running}
           className={`inspection-controls ${section === 'Duplicates' ? 'duplicate-controls' : ''}`}
@@ -429,7 +407,7 @@ export function InspectionScreen({
               padding: '0',
               border: '0',
               background: 'transparent',
-              margin: '24px 0',
+              margin: '0 0 24px',
               '& .inspection-roots': { margin: '20px 0' },
             },
             '& > .duplicate-match-options': { gridColumn: '1 / -1' },
@@ -622,7 +600,17 @@ export function InspectionScreen({
             </Button>
           }
         </chakra.fieldset>
-      </chakra.details>
+      </InspectionSetup>
+      {section === 'Duplicates' && viewedJob && (
+        <DuplicateStudio
+          key={`${viewedJob.id}:${groups?.groups[0]?.id ?? 'empty'}`}
+          job={viewedJob}
+          groups={groups}
+          findings={files}
+          status={status}
+          next={() => void nextGroups()}
+        />
+      )}
       {job && (
         <chakra.section
           className="inspection-job"
@@ -813,7 +801,12 @@ export function InspectionScreen({
               </>
             ) : (
               history.length > 0 && (
-                <Button disabled={busy || running} onClick={() => setSetupOpen((value) => !value)}>
+                <Button
+                  disabled={busy || running}
+                  aria-expanded={setupOpen}
+                  aria-controls={section === 'Duplicates' ? 'duplicate-scan-settings' : undefined}
+                  onClick={() => setSetupOpen((value) => !value)}
+                >
                   Scan settings
                 </Button>
               )
@@ -894,14 +887,12 @@ export function InspectionScreen({
         }}
       >
         {section === 'Storage' && notice && <Text role="status">{notice}</Text>}
-        {!loading && !history.length && (
+        {section !== 'Duplicates' && !loading && !history.length && (
           <UtilityWelcome
             title={
-              section === 'Duplicates'
-                ? 'Find the duplicates worth reviewing.'
-                : section === 'Integrity'
-                  ? 'Get to know the health of your library.'
-                  : 'See where your storage goes.'
+              section === 'Integrity'
+                ? 'Get to know the health of your library.'
+                : 'See where your storage goes.'
             }
             description="Choose your libraries and scan settings below. Your first results will appear here, and each scan keeps its own history. Originals stay unchanged."
           />
@@ -911,11 +902,9 @@ export function InspectionScreen({
           <>
             {notice && <Text role="status">{notice}</Text>}
             {versionLabel}
-            <Text>
-              {section === 'Duplicates'
-                ? 'Find identical files or compare file properties. Review the matches while your originals stay unchanged.'
-                : 'Check integrity without rewriting or repairing originals.'}
-            </Text>
+            {section === 'Integrity' && (
+              <Text>Check integrity without rewriting or repairing originals.</Text>
+            )}
           </>
         )}
         {error && (section !== 'Storage' || !storageDetailsOpen) && (
@@ -961,16 +950,6 @@ export function InspectionScreen({
               </Button>
             )}
           </Box>
-        )}
-        {section === 'Duplicates' && viewedJob && (
-          <DuplicateStudio
-            key={`${viewedJob.id}:${groups?.groups[0]?.id ?? 'empty'}`}
-            job={viewedJob}
-            groups={groups}
-            findings={files}
-            status={status}
-            next={() => void nextGroups()}
-          />
         )}
         {section === 'Storage' ? (
           <>
@@ -1043,6 +1022,52 @@ export function InspectionScreen({
         )}
       </Box>
     </Box>
+  );
+}
+
+function InspectionSetup({
+  section,
+  open,
+  onToggle,
+  children,
+}: {
+  section: InspectionSection;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  if (section === 'Duplicates') {
+    return (
+      <Box id="duplicate-scan-settings" hidden={!open}>
+        {children}
+      </Box>
+    );
+  }
+  return (
+    <chakra.details
+      className="inspection-setup"
+      css={{
+        marginBlock: '24px',
+        '& > summary': {
+          cursor: 'pointer',
+          color: '{colors.fg.secondary}',
+          fontSize: '13px',
+          paddingBlock: '12px',
+          borderBlock: '1px solid {colors.border}',
+        },
+      }}
+      open={open}
+    >
+      <summary
+        onClick={(event) => {
+          event.preventDefault();
+          onToggle();
+        }}
+      >
+        {section === 'Integrity' ? 'Health check settings' : 'Storage measurement settings'}
+      </summary>
+      {children}
+    </chakra.details>
   );
 }
 

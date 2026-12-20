@@ -36,7 +36,8 @@ export function JobsButton({
           "&[aria-current='page']": { background: '{colors.brand.selected}' },
         }}
         aria-label="Jobs"
-        title="Jobs"
+        disabled={!status}
+        title={status ? 'Jobs' : 'Jobs are available after connecting to the library'}
         aria-current={current ? 'page' : undefined}
         aria-describedby={id}
         onClick={onOpen}

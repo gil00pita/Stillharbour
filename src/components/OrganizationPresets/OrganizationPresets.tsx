@@ -58,7 +58,7 @@ export function OrganizationPresets({
     if (!category && tab !== 'custom') setTab(selected?.group ?? 'custom');
   }
   return (
-    <Box className="structure-layout-picker">
+    <Box className="structure-layout-picker" containerType={folderOnly ? undefined : 'inline-size'}>
       <SegmentedControl
         label="Layout type"
         value={tab}
@@ -114,7 +114,7 @@ export function OrganizationPresets({
                             : preset.example
                         }
                         css={styles.illustration}
-                        data-compact={folderOnly || undefined}
+                        compact={folderOnly}
                       />
                       <RadioCard.ItemContent css={styles.content}>
                         <RadioCard.ItemText css={styles.text}>{preset.name}</RadioCard.ItemText>

@@ -27,7 +27,7 @@ export function LibraryLocations({
           letterSpacing: '-0.01em',
           margin: '0 0 8px',
         },
-        '& h3': { fontSize: '14px', margin: '0 0 8px' },
+        '& h3': { fontSize: '14px', margin: '0 0 8px', overflowWrap: 'anywhere' },
         '& > .help': { maxWidth: '72ch' },
         '& .view-switch': { margin: '16px 0', flexWrap: 'wrap', gap: '8px' },
         '& .view-switch > button': { fontSize: '13px !important' },
@@ -68,21 +68,12 @@ export function LibraryLocations({
       </Box>
       {!status ? (
         <Text role="status">Connecting to your libraries…</Text>
+      ) : !status.roots.length ? (
+        <Text color="fg.muted" fontSize="sm" my="2">
+          No photo folders added yet.
+        </Text>
       ) : (
         <>
-          {!status.roots.length && (
-            <Text
-              className="help"
-              css={{
-                fontSize: '13px',
-                color: '{colors.fg.muted}',
-                lineHeight: '20px',
-                margin: '8px 0',
-              }}
-            >
-              No photo folders added yet.
-            </Text>
-          )}
           <List.Root
             unstyled
             className="settings-libraries"

@@ -117,6 +117,48 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
     assert_eq!(data[0]["ImageHeight"], 32);
     assert_eq!(data[0]["StillharbourMetadataPolicy"], "windows-exif-v3");
     assert!(data[0].get("GPSLatitude").is_none());
+    // Real JPEG data lets us distinguish tag failures from image failures.
+    use image::ImageEncoder;
+    let jpeg = |exif: Vec<u8>| {
+        let mut bytes = Vec::new();
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new(&mut bytes);
+        encoder.set_exif_metadata(exif).unwrap();
+        encoder
+            .write_image(&[0; 3], 1, 1, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        bytes
+    };
+    let invalid_exif = jpeg(b"private-test-data".to_vec());
+    // A one-byte XPKeywords field cannot contain complete UTF-16 code units.
+    let invalid_tags = jpeg(vec![
+        73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 0x9e, 0x9c, 1, 0, 1, 0, 0, 0, 65, 0, 0, 0, 0, 0, 0, 0,
+    ]);
+    let mut failures: Vec<(&[u8], &str)> = vec![
+        (b"", "0 bytes"),
+        (&original[..12], "image data"),
+        (&invalid_exif, "EXIF"),
+        (&invalid_tags, "embedded keywords"),
+    ];
+    if !cfg!(target_os = "macos") {
+        failures.extend_from_slice(&[
+            (b"private-test-data", "file header"),
+            (b"\x00\x00\x00\x18ftypheic", "HEIF or HEIC"),
+            (b"\x00\x00\x00\x18ftypmp42", "MP4 or QuickTime"),
+            (b"GIF89aprivate-test-data", "JPEG, PNG or WebP copy"),
+        ]);
+    }
+    for (input, reason) in failures {
+        let failed = invoke(input, false).await;
+        assert_eq!(failed.status.code(), Some(1));
+        let error: serde_json::Value = serde_json::from_slice(&failed.stdout).unwrap();
+        assert!(
+            error["message"].as_str().unwrap().contains(reason),
+            "{error}"
+        );
+        assert_eq!(error.as_object().unwrap().len(), 2);
+        assert!(!error.to_string().contains("private-test-data"));
+        assert!(failed.stderr.is_empty());
+    }
     let rejected = invoke(&original, true).await;
     assert_eq!(rejected.status.code(), Some(1));
     assert!(rejected.stdout.is_empty());

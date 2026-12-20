@@ -15,7 +15,7 @@ export const organizationPresetsRecipe = defineSlotRecipe({
     'illustration',
   ],
   base: {
-    root: { minWidth: 0, containerType: 'inline-size', marginTop: '4' },
+    root: { minWidth: 0, marginTop: '4' },
     label: { display: 'block', color: 'fg.secondary', fontSize: 'sm', marginBottom: '3' },
     grid: {
       display: 'grid',

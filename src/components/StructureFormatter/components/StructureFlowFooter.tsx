@@ -23,15 +23,23 @@ export function StructureFlowFooter({
 }) {
   if (step === 'complete') return null;
   return (
-    <Box className="structure-flow-footer">
+    <Box
+      className="structure-flow-footer"
+      css={{
+        '@media (max-width: 760px)': {
+          '&.structure-flow-footer': { paddingInline: '4', paddingBlock: '3', gap: '2' },
+          '& button': { paddingInline: '2' },
+        },
+      }}
+    >
       <Text
         className="help"
-        css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
+        css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '0' }}
         id="structure-execution-help"
       >
         {messages[step]}
       </Text>
-      <Flex gap="3" wrap="wrap">
+      <Flex gap="2" wrap="wrap">
         <Button type="button" disabled={busy} onClick={onSave}>
           Save preset
         </Button>

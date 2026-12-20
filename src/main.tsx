@@ -7,6 +7,8 @@ import { diagnosticValue, installDiagnostics } from './performance';
 
 let GeneratedRenameLab: React.ComponentType | null = null;
 if (import.meta.env.MODE === 'desktop-test') {
+  // WDIO matches the webview's document title against the native window title.
+  document.title = `[Testing] ${document.title}`;
   await import('@wdio/tauri-plugin');
   GeneratedRenameLab = (await import('@/components/GeneratedRenameLab')).GeneratedRenameLab;
   installDiagnostics();

@@ -3,7 +3,7 @@ import { AppIcon } from '@/components/AppIcon';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
 import { FilterButton } from '@/components/FilterButton';
 import { PageHeader } from '@/components/PageHeader';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { Section } from '../../library/model';
 import { PlaceSearch } from '@/components/PlaceSearch';
 import type { PlaceSummary } from '../../bindings';
@@ -12,6 +12,7 @@ export function LibraryHeader({
   navigationControl,
   section,
   value,
+  searchRef,
   onSearch,
   placeId,
   mapScope,
@@ -29,6 +30,7 @@ export function LibraryHeader({
   navigationControl?: ReactNode;
   section: Section;
   value: string;
+  searchRef?: RefObject<HTMLInputElement | null>;
   onSearch: (value: string) => void;
   placeId?: string | null | undefined;
   mapScope?: { label: string; onClear: () => void } | undefined;
@@ -88,6 +90,7 @@ export function LibraryHeader({
           {section === 'Tags' ? 'Albums / Tags' : section}
         </Heading>
         <PlaceSearch
+          inputRef={searchRef}
           value={value}
           onSearch={onSearch}
           selectedId={placeId}

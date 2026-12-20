@@ -25,6 +25,9 @@ describe('Storage explorer · generated native observations', () => {
     await $('button[aria-label="Storage"]').click();
     await $('button[aria-label="Storage measurement"]').click();
     await $('dialog[aria-label="Storage measurement"]').waitForDisplayed();
+    await $(
+      'dialog[aria-label="Storage measurement"] .inspection-controls button.primary:enabled',
+    ).waitForDisplayed();
     await $('button=Start storage inspection').click();
     await $('.storage-explorer').waitForExist({ timeout: 45000 });
     await $('dialog[aria-label="Storage measurement"]').$('button=Close').click();

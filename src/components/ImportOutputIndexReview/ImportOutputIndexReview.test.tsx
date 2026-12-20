@@ -75,7 +75,7 @@ it('uses a native selection, reports the real scan and cancels only that scan on
   vi.mocked(libraryData).mockImplementation(async (request: LibraryRequest) => {
     if (request.kind === 'organization_import_index_output') return result;
     if (request.kind === 'job_details')
-      return { job: { ...result.scan!, state: 'running', indexed: 1 }, issues: [] };
+      return { job: { ...result.scan!, state: 'running', indexed: 1 }, entries: [] };
     throw new Error(`Unexpected ${request.kind}`);
   });
   render(<ImportOutputIndexReview receipt={receipt} sourceRootId="source" />);
@@ -126,7 +126,7 @@ it('uses an existing managed destination without rejecting retained keepers in t
   };
   vi.mocked(libraryData).mockImplementation(async (request: LibraryRequest) =>
     request.kind === 'job_details'
-      ? { job: { ...result.scan!, state: 'completed' }, issues: [] }
+      ? { job: { ...result.scan!, state: 'completed' }, entries: [] }
       : value,
   );
   render(<ImportOutputIndexReview receipt={kept} sourceRootId="source" />);

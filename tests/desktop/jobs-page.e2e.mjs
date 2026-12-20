@@ -19,6 +19,13 @@ describe('Jobs page — generated native fixture', () => {
   it('opens a full page before registration and retains gallery state, counts and native history', async function () {
     this.timeout(90000);
     await $('.welcome button.primary').waitForEnabled();
+    assert.equal(await browser.getTitle(), '[Testing] Stillharbour');
+    assert.equal(
+      await browser.tauri.execute(async ({ core }) =>
+        core.invoke('plugin:window|title', { label: 'main' }),
+      ),
+      '[Testing] Stillharbour',
+    );
     await activateWithFocus('button[aria-label="Jobs"]');
     await $('.jobs-page').waitForDisplayed();
     await browser.waitUntil(async () => $('.jobs-page h1').isFocused());
@@ -31,7 +38,7 @@ describe('Jobs page — generated native fixture', () => {
     await $('.welcome').waitForDisplayed();
 
     const selection = await browser.tauri.execute(async ({ core }) =>
-      core.invoke('test_library_fixture', { verify: false }),
+      core.invoke('test_library_fixture', { verify: false, jobIssues: true }),
     );
     await browser.execute((selection) => {
       window.__wdio_mocks__ ??= {};
@@ -104,6 +111,16 @@ describe('Jobs page — generated native fixture', () => {
     await $('.jobs-page .job-row[data-job-kind="scan"]').waitForDisplayed();
     await (await $('.jobs-page .job-row[data-job-kind="scan"]')).$('button=Details').click();
     await $('.job-details').waitForDisplayed();
+    const filter = (value) => `.job-details input[type="radio"][value="${value}"]`;
+    await $('.job-details .segmented-control').waitForDisplayed();
+    assert.equal(await $(filter('all')).isSelected(), true);
+    for (const value of ['skipped', 'issue', 'all']) {
+      await activateWithFocus(filter(value));
+      await browser.waitUntil(() => $(filter(value)).isSelected());
+      const details = await $('.job-details').getText();
+      assert.equal(details.includes('.hidden.png'), value !== 'issue');
+      assert.equal(details.includes('over-limit.jpg'), value !== 'skipped');
+    }
     for (const [label, width, height] of [
       ['desktop', 1180, 780],
       ['minimum', 660, 560],
@@ -116,6 +133,60 @@ describe('Jobs page — generated native fixture', () => {
       await browser.saveScreenshot(`.context/screenshots/jobs-page-${label}.png`);
     }
     await browser.setWindowSize(1180, 780);
+    const original = await browser.tauri.execute(async ({ core }) => {
+      const reply = await core.invoke('library_request', { request: { kind: 'status' } });
+      return reply.data.jobs.find((job) => job.kind === 'scan');
+    });
+    assert.ok(original.errors > 0, 'The generated oversized file must produce a scan issue.');
+    await activateWithFocus(filter('issue'));
+    await browser.waitUntil(() => $(filter('issue')).isSelected());
+    const issues = await $('.job-details').getText();
+    assert.match(issues, /32 MiB limit/);
+    assert.doesNotMatch(issues, /metadata\/preview worker/i);
+    if (process.platform === 'win32') {
+      assert.match(issues, /broken\.jpg/);
+      assert.match(issues, /file header/i);
+      assert.match(issues, /opening it in another app/i);
+    }
+    await browser.execute(() => {
+      document.querySelector('.job-details').scrollIntoView({ block: 'start' });
+    });
+    await browser.saveScreenshot('.context/screenshots/jobs-page-issues.png');
+    await $('.job-details').$('button=Retry scan').click();
+    await browser.waitUntil(
+      async () =>
+        (await $('.jobs-page button[data-value="current"]').getAttribute('aria-selected')) ===
+        'true',
+    );
+    await browser.waitUntil(
+      () =>
+        browser.tauri.execute(async ({ core }, previous) => {
+          const reply = await core.invoke('library_request', { request: { kind: 'status' } });
+          return reply.data.jobs.some(
+            (job) =>
+              job.kind === 'scan' &&
+              job.rootId === previous.rootId &&
+              job.id !== previous.id &&
+              ['completed', 'partial'].includes(job.state),
+          );
+        }, original),
+      { timeout: 45000, timeoutMsg: 'The retried scan did not finish for the generated library.' },
+    );
+    // Discovery can finish before the UI observes its thumbnail handoff.
+    await browser.waitUntil(() =>
+      browser.execute(() => {
+        const jobs = document.querySelector('button[aria-label="Jobs"]');
+        return (
+          document
+            .querySelector('.jobs-page [role="status"]')
+            ?.textContent.includes('The retry has finished') &&
+          document.getElementById(jobs.getAttribute('aria-describedby')).textContent ===
+            '0 running jobs'
+        );
+      }),
+    );
+    await $('.jobs-page button[data-value="past"]').click();
+    await $('.jobs-page [role="tabpanel"][data-state="open"]').waitForDisplayed();
     const previousIds = await browser.tauri.execute(async ({ core }) => {
       const reply = await core.invoke('library_request', { request: { kind: 'status' } });
       return reply.data.jobs.map((job) => job.id);
