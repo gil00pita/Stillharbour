@@ -62,7 +62,7 @@ export function JobCard({
       css={{ '& p': { margin: 0, overflowWrap: 'anywhere' } }}
     >
       <Flex align="center" gap="3" mb="2" wrap="wrap">
-        <Flex align="baseline" gap="2" justify="space-between" flex="1" minW="0" wrap="wrap">
+        <Flex align="center" columnGap="3" rowGap="1" flex="1" minW="0" wrap="wrap">
           <Heading
             as="h3"
             unstyled
@@ -93,6 +93,7 @@ export function JobCard({
           aria-controls={panel}
           onClick={() => (onExpandedChange ?? setOpen)(!shown)}
           color="fg.secondary"
+          bg={shown ? 'bg.subtle' : 'transparent'}
           px="2"
         >
           {shown ? 'Hide details' : 'Details'}

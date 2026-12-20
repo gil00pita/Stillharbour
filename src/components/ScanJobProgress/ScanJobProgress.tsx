@@ -1,5 +1,7 @@
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { Folder } from 'lucide-react';
 import { useId } from 'react';
+import { AppIcon } from '@/components/AppIcon';
 import type { ScanJob } from '../../bindings';
 import { scanJobTitle, thumbnailProgress } from '../../library/jobProgress';
 import { activeScanJob } from '../../utils/job-activity';
@@ -30,14 +32,15 @@ export function ScanJobProgress({
   const value = completed ? 100 : percentage;
   const moving = showProgress && !queued && job.state !== 'paused' && value === undefined;
   const title = scanJobTitle(job);
-  const counts =
+  const processedCount =
     job.state === 'running' && percentage !== undefined
-      ? `${processed.toLocaleString()} of ${total.toLocaleString()} · ${percentage}%`
+      ? `${processed.toLocaleString()} of ${total.toLocaleString()}`
       : null;
-  const description = counts ? `${title} · ${counts}` : title;
+  const description = processedCount ? `${title} · ${processedCount} · ${percentage}%` : title;
   return (
-    <Box className="job-progress" css={{ marginTop: '14px', '& .help': { margin: '7px 0 0' } }}>
+    <Box className="job-progress" mt={showLibrary ? '3' : '4'}>
       <Box
+        hidden={showLibrary && !showProgress}
         className={`job-progress-track${moving ? ' is-active' : ''}`}
         css={{
           height: '6px',
@@ -72,21 +75,45 @@ export function ScanJobProgress({
           />
         )}
       </Box>
-      <Text
-        id={descriptionId}
-        className="help"
-        css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
-        hidden={compact}
-      >
-        {showLibrary ? (
-          <>
+      {showLibrary ? (
+        <Flex
+          id={descriptionId}
+          className="help"
+          align="center"
+          wrap="wrap"
+          columnGap="3"
+          rowGap="1"
+          mt={showProgress ? '3' : '0'}
+          color="fg.secondary"
+          lineHeight="control"
+        >
+          <Flex align="center" gap="2" minW="0" overflowWrap="anywhere">
+            <AppIcon icon={Folder} size={16} />
             <bdi>{label}</bdi>
-            {counts && ` · ${counts}`}
-          </>
-        ) : (
-          description
-        )}
-      </Text>
+          </Flex>
+          {processedCount !== null && (
+            <Flex align="baseline" gap="3" ms="auto" fontVariantNumeric="tabular-nums">
+              <span>{processedCount} processed</span>
+              <Text as="span" fontSize="md" fontWeight="semibold" color="fg">
+                {percentage}%
+              </Text>
+            </Flex>
+          )}
+        </Flex>
+      ) : (
+        <Text
+          id={descriptionId}
+          className="help"
+          fontSize="sm"
+          color="fg.muted"
+          lineHeight="control"
+          mt="2"
+          mb="0"
+          hidden={compact}
+        >
+          {description}
+        </Text>
+      )}
     </Box>
   );
 }

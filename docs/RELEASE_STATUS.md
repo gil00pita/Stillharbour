@@ -4,6 +4,11 @@ Stillharbour is in development. The default application enables browsing,
 catalog organization, reviewed new metadata exports and read-only analysis.
 It does not enable original-file mutation or production backup/recovery execution.
 
+The [video compatibility experiment](decisions/ADR-0103-video-compatibility.md)
+is limited to generated Windows fixtures. The ordinary viewer checks source
+availability on playback failure. FFmpeg, HDR conversion and temporary MP4
+preparation remain excluded from shipping builds.
+
 ## Product boundaries
 
 | Area                                             | Status                                                                                                            |

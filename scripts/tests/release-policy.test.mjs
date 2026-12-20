@@ -64,7 +64,13 @@ const graph = (shell = 'default', core = '') =>
 
 test('production graph refuses enabled fixture/copy/backup features in either owned package', () => {
   assert.doesNotThrow(() => assertProductionGraph(graph()));
-  for (const feature of ['fixture-probes', 'desktop-test', 'copy-workflow', 'backup-workflow']) {
+  for (const feature of [
+    'fixture-probes',
+    'ffmpeg-probe',
+    'desktop-test',
+    'copy-workflow',
+    'backup-workflow',
+  ]) {
     assert.throws(
       () => assertProductionGraph(graph(`default,${feature}`)),
       /Unreviewed production features/,

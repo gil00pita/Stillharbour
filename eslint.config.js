@@ -18,6 +18,8 @@ export default tseslint.config(
       'src-tauri/gen/**',
       'src/bindings.ts',
       'vendor/**',
+      // This .mts file is a binary MPEG transport stream.
+      'crates/core/tests/fixtures/generated-camera.mts',
     ],
   },
   js.configs.recommended,

@@ -5,7 +5,8 @@ use ts_rs::TS;
 pub const DEFAULT_PHOTO_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "jfif", "heic", "heif", "hif", "png", "tif", "tiff", "webp", "avif", "gif",
     "bmp", "dng", "cr3", "cr2", "crw", "nef", "nrw", "arw", "sr2", "srf", "raf", "orf", "rw2",
-    "raw", "pef", "srw", "x3f", "3fr", "fff", "iiq", "rwl", "mp4", "mov", "avi",
+    "raw", "pef", "srw", "x3f", "3fr", "fff", "iiq", "rwl", "mp4", "mov", "avi", "m4v", "3gp",
+    "3g2",
 ];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, PartialEq, Eq)]
@@ -156,9 +157,35 @@ pub struct LibraryChangePage {
     pub next_before: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PlaybackStage {
+    Unavailable,
+    Unsupported,
+    CanPrepare,
+    Preparing,
+    Ready,
+    Failed,
+    Canceled,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackStatus {
+    pub asset_id: String,
+    pub revision: String,
+    pub job_id: Option<String>,
+    pub state: PlaybackStage,
+    pub message: String,
+    pub policy: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub playback_job: Option<PlaybackStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub inspection_jobs: Option<Vec<crate::inspection::model::InspectionJob>>,
@@ -602,6 +629,17 @@ pub enum ViewerAction {
 #[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    PlaybackStatus {
+        asset_id: String,
+        revision: String,
+    },
+    PreparePlayback {
+        asset_id: String,
+        revision: String,
+    },
+    CancelPlayback {
+        job_id: String,
+    },
     ViewerFullscreen {
         enabled: bool,
     },
@@ -1076,6 +1114,7 @@ pub enum LibraryRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
+    Playback(PlaybackStatus),
     ViewerText(String),
     ViewerPng(String),
     ViewerFullscreen(bool),

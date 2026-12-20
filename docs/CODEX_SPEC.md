@@ -63,7 +63,9 @@ In Current Jobs put running work first, followed by jobs reaching a pause
 or stop boundary, paused jobs, then queued jobs. Preserve order within each
 group and keep expansion tied to the job ID. A queued scan or thumbnail job
 has a static empty track and a queue label without a percentage. Other queued
-cards also avoid animated progress. Keep queued work in the tab count.
+cards also avoid animated progress. Omit the scan or thumbnail count row
+only while queued with all displayed counts at zero. Keep queued work in
+the tab count.
 
 Reconcile unfinished scan and thumbnail records against native worker ownership
 on status refresh. Move ownerless work into interrupted history, retaining counts,
@@ -80,7 +82,10 @@ reduced motion. Remove the indicator whenever the job leaves the running state.
 In both Jobs tabs, scan and thumbnail cards use the current action or outcome
 as the heading in every state. Put the library name below the progress track.
 While running with a known total, add the processed count and percentage
-beside the library name.
+beside the library name. Label the processed count separately from the
+indexed or generated count. Mark nonzero issues and unavailable previews
+with an icon and text. Show filter results below the scan filters and
+keep the retry scope with its action.
 The native indexing estimate uses elapsed work time after filename discovery,
 excluding pauses. Show it next to the task after at least three processed files
 and one second of indexing. Never predict completion from an exhausted or
@@ -95,11 +100,30 @@ read, content digest, worker isolation and revision checks. Report header and
 metadata errors during indexing and pixel decoding failures during preview
 generation. Successful indexing alone cannot establish image integrity.
 
-Include MP4, MOV and AVI in new scan defaults, regardless of extension case.
-Keep stored filters and MOV companion handling for metadata export unchanged.
-For MP4, MOV, M4V and AVI, read video track metadata through a supervised
+Include MP4, MOV, AVI, M4V, 3GP and 3G2 in new scan defaults, regardless of
+extension case. Keep stored filters and same-stem video companion handling
+for metadata export unchanged. Keep the [FFmpeg probe](decisions/ADR-0103-video-compatibility.md)
+out of the default app and playback authorization. In the Windows fixture
+build, test HEVC MOV and MP4 through the supervised metadata and thumbnail
+jobs. Exercise MKV and WebM through an explicit filter and identify their
+container from the EBML header. Share the existing read limits, honor
+quarter turns and isolate the experimental cache policy. Permit 10-bit
+4:2:0 BT.709 SDR previews and tone-map tagged BT.2020 PQ and HLG
+samples to sRGB in the experiment. Unsupported color combinations must
+preserve readable metadata. Test transport and program streams, ASF, FLV,
+MPEG-4 Part 2 AVI and ProRes MOV with explicit filters.
+
+After an original fails to play, check the current catalog identity and
+source availability before suggesting a retry. Only the Windows fixture
+build may prepare a temporary MP4 after a separate request. Keep at most
+one copy in memory per library, scoped to asset, revision and policy.
+Revalidate the original on every range read. Expose progress, cancellation
+and errors in Jobs. No transcoder or copy action ships in the default app.
+
+For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
-compatible H.264 and Motion JPEG tracks. Report duration, frame rate, codec,
+compatible H.264 and Motion JPEG tracks. Report duration, frame rate, video
+codec, the first enabled ISO audio track's known codec,
 dimensions and available creation time in Info. A frame is a derived preview
 and never establishes whole-video integrity.
 

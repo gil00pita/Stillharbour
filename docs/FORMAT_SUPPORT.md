@@ -26,7 +26,7 @@ notarization or every codec combination. See [release status](RELEASE_STATUS.md)
 | HEIC/HEIF                                    | macOS native previews; detected still-image originals on compatible macOS WebKit within the original-route limits               |
 | TIFF, GIF, BMP                               | Bounded macOS native preview evidence; no every-frame or multipage validation claim                                             |
 | Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim |
-| MP4, MOV, M4V                                | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
+| MP4, MOV, M4V, 3GP, 3G2                      | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
 | AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                 |
 | Other video codecs                           | Track details can remain available when the desktop media engine cannot play a codec                                            |
 | Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                    |
@@ -49,7 +49,18 @@ The large viewer uses the desktop webview's local video and audio decoders.
 Playback depends on the container, codec and operating system. Gallery
 posters use a separate decoder, so a visible poster does not guarantee that
 the movie will play. An unsupported clip keeps its available still and Info.
-There is no automatic conversion or external player launch.
+When playback fails, the viewer checks whether the original is still
+reachable. Info shows recognized AAC, MP3, FLAC and Opus sample descriptions
+in ISO movies. There is no automatic conversion or external player launch.
+The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
+only in a separate Windows fixture build. The gallery tests include HEVC MOV
+and MP4, H.264 and HEVC in MKV, and VP8, VP9 and AV1 in WebM. The MKV and WebM
+tests use an explicit filter. Other generated samples cover MTS/M2TS, MPG,
+VOB, WMV, FLV, MPEG-4 Part 2 AVI and ProRes MOV. The worker converts tagged
+10-bit BT.709 SDR and tone-maps selected 10-bit BT.2020 PQ and HLG frames
+for 8-bit display. An independent test makes short in-memory MP4 copies
+from compatible SDR samples. HDR playback copies remain unavailable.
+These cases have no desktop support claim.
 
 The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
 in 4,096 bounded requests, with at most 16 MiB per read. Container size

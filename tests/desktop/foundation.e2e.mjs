@@ -1973,7 +1973,7 @@ async function explorerLayoutReady() {
 const observations = {};
 let generatedSelection;
 const expectedExtensions =
-  'jpg jpeg jfif heic heif hif png tif tiff webp avif gif bmp dng cr3 cr2 crw nef nrw arw sr2 srf raf orf rw2 raw pef srw x3f 3fr fff iiq rwl mp4 mov avi'.split(
+  'jpg jpeg jfif heic heif hif png tif tiff webp avif gif bmp dng cr3 cr2 crw nef nrw arw sr2 srf raf orf rw2 raw pef srw x3f 3fr fff iiq rwl mp4 mov avi m4v 3gp 3g2'.split(
     ' ',
   );
 describe('native read-only library', () => {

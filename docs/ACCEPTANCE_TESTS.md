@@ -262,7 +262,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   known access errors identify permissions, storage or connection problems.
   Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
-  36-extension defaults including MOV, mixed-case names, film markers, gallery posters,
+  39-extension defaults including MOV, M4V, 3GP and 3G2, mixed-case names, film markers, gallery posters,
   codec, duration, frame rate and camera settings. Open the MP4 paused, play,
   pause and seek across a clip with its index beyond the first response.
   Check that the playback controls remain clear of viewer actions. Keep
@@ -270,6 +270,43 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   navigation. Verify unsupported playback retains the available poster, Info
   and retry. Reject stale, offline, replaced and non-video sources, invalid
   ranges and unknown policies. Compare original bytes after the test.
+  In the [Windows library cases](../crates/core/tests/windows_library.rs),
+  verify generated M4V, 3GP and 3G2 scans, thumbnail readiness, matching
+  range bytes and MIME types, and failed playback admission for unreadable
+  clips. Confirm stored filters and same-stem export companions survive the
+  preset change. Separately run the [FFmpeg fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe)
+  on Windows x64. Check the reported codec and dimensions, real frame pixels,
+  bounded reads, unchanged bytes and rejection of truncated and playlist
+  input. In a disposable Windows catalog, check HEVC MOV and rotated MP4
+  discovery, separate scan and poster failures, cached pixels after reopen,
+  and stale revision rejection after replacement. Verify exact quarter turns,
+  all five preview sizes, refusal of mirrored and skewed transforms, the
+  shared read limit and denied original playback for experimental metadata. Confirm
+  ordinary H.264 still follows its existing route.
+  Use an explicit MKV and WebM filter. Check H.264 and HEVC in MKV and VP8,
+  VP9 and AV1 in WebM, including mixed case and swapped suffixes. Confirm
+  the catalog follows the actual document type, keeps the saved filter and
+  can recognize a previously skipped file on rescan without changing its ID.
+  Reject duplicate, oversized and unknown document headers and H.264
+  mislabeled as WebM inside the file. Check 10-bit BT.709 HEVC color bars.
+  Check the limited-range BT.2020 PQ and HLG previews against the pinned
+  sRGB references, including reduced and full-size pixels. Preserve metadata
+  on unsupported combinations. The production graph must reject the probe feature.
+  Check generated MTS, M2TS, VOB, MPG, FLV, AVI, MOV, WMV, WebM and MKV
+  discovery, exact container and codec labels, thumbnail pixels and source
+  bytes. Omit unreliable transport and program stream duration estimates.
+  In the ordinary desktop, show AAC in Info for the generated MP4. After
+  playback fails, distinguish a reachable original from an offline or
+  changed file. Retain the poster, retry action and controls. Hide conversion.
+  In the fixture build, require an explicit request, session-only storage,
+  unchanged compatible packet payloads, decodable video after seeking and
+  a decoded 440 Hz tone for sound fixtures. Reject stale, oversized and
+  truncated input, stale policies and wrong cancellation IDs. Exercise
+  timeout, excess output, memory pressure, cancellation and copy failure.
+  Verify Jobs counts and history, stale viewer replies and no failure loop.
+  Compare generated 4K frame hashes, time and working set. Require packaged
+  playback, audible sound, sustained performance and battery tests on
+  both platforms before extending desktop claims.
   Exercise invalid sample offsets, truncated headers,
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck
@@ -280,7 +317,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   sidebar count in a single render.
   Supply the initial thumbnail job first in the status response, followed by
   a running scan. The scan must appear first in Current Jobs. Both jobs count
-  toward the badge. Queued jobs show no moving fill or percentage. Expand
+  toward the badge. Queued jobs show no moving fill or percentage. Hide
+  all-zero counts while queued and show them when work starts. Expand
   the queued card, finish the scan and start the thumbnail job. Verify the
   same card stays expanded with live progress and the count drops to one.
   Hold the count steady on a running card. Check that the dots beside its
@@ -291,7 +329,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   is the caption. Running, paused, stopping and past cards must also lead
   with the action or result. Check the status in accessible progress text.
   For running jobs with known totals, verify the task above the bar and the
-  library name, counts and percentage below. Check the indexing estimate and
+  library name, processed count and percentage below. Check narrow cards
+  with a long library name in both themes. Counts must wrap without clipping
+  and nonzero issues must have an icon and text. Check empty results below
+  the filters and the retry scope beside the action or stacked at narrow
+  widths. Check the indexing estimate and
   pause state alongside the [scan timing cases](../crates/core/src/library/scan.rs).
   Unknown totals, insufficient samples, exhausted inventories and paused scans
   must not show a numeric time estimate. Check that a new status refresh cannot

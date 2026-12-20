@@ -9,6 +9,7 @@ export function activeJobCount(status: LibraryStatus | null): number {
   if (!status) return 0;
   return (
     status.jobs.filter(activeScanJob).length +
+    Number(status.playbackJob?.state === 'preparing') +
     (status.copyJobs ?? []).filter(copyJobActive).length +
     (status.originalJobs ?? []).filter((job) => job.state === 'queued' || job.state === 'running')
       .length +

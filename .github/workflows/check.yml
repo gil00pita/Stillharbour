@@ -128,6 +128,8 @@ jobs:
         run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::content_preservation -- --ignored
       - name: Native transfer pause, rate changes and cancellation
         run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow sync_application_native_controls -- --ignored
+      - name: Check disk image cleanup and retry boundaries
+        run: python -B -m unittest discover -s scripts/cross-volume
       - name: Native cross-volume generated fixtures
         run: npm run native:cross-volume
       - *evidence

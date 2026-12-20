@@ -26,8 +26,12 @@ return an empty error for invalid requests. Disable response caching.
 
 ## Consequences
 
-Stillharbour adds no transcoder, general file service or external player
+The ordinary build adds no transcoder, general file service or external player
 permission. Playback and audio depend on the installed desktop media engine.
+After a failed load, the viewer checks current source authorization again
+and explains whether the original is reachable. The separate
+[fixture evaluation](ADR-0103-video-compatibility.md) uses a different
+policy for temporary bytes and cannot authorize original playback.
 A poster may still be available for an unsupported codec. Test playback and
 seeking with the [generated desktop fixture](../../tests/desktop/media-previews.e2e.mjs).
 Qualify each packaged platform separately, including audio and fullscreen.

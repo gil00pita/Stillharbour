@@ -33,13 +33,24 @@ mod catalog_quiescence;
 pub mod original;
 #[path = "playback.rs"]
 pub mod playback;
+#[path = "playback_copy.rs"]
+mod playback_copy;
 #[path = "rendition_jobs.rs"]
 mod rendition_jobs;
 pub use catalog_quiescence::CatalogRestoreLease;
 
+#[cfg(not(feature = "ffmpeg-probe"))]
 pub const THUMBNAIL_POLICY: &str = "p2-v4-video-icc-srgb8-preview";
+#[cfg(feature = "ffmpeg-probe")]
+pub const THUMBNAIL_POLICY: &str = "p2-v7-ffmpeg-fixture-preview";
 const CACHE_POLICIES: &[&str] = &[
     THUMBNAIL_POLICY,
+    #[cfg(feature = "ffmpeg-probe")]
+    "p2-v6-ffmpeg-fixture-preview",
+    #[cfg(feature = "ffmpeg-probe")]
+    "p2-v5-ffmpeg-fixture-preview",
+    #[cfg(feature = "ffmpeg-probe")]
+    "p2-v4-video-icc-srgb8-preview",
     "p2-v3-tall-jpeg-srgb8-preview",
     "p2-v2-bounded-pyramid-srgb8-preview",
     "p2-v1-file-backed-progressive-srgb8-preview",
@@ -118,6 +129,8 @@ pub struct Library {
     pub(super) resources: ResourceScheduler,
     original_gate: JobScheduler,
     playback_gate: JobScheduler,
+    #[cfg(feature = "ffmpeg-probe")]
+    playback_copy: Mutex<Option<playback_copy::SessionCopy>>,
     original_cancel: Mutex<Option<Arc<AtomicBool>>>,
     #[cfg(feature = "fixture-probes")]
     pub(super) initial_previews_hold: AtomicBool,
@@ -557,6 +570,8 @@ impl Library {
             resources: ResourceScheduler::default(),
             original_gate: JobScheduler::new(1)?,
             playback_gate: JobScheduler::new(4)?,
+            #[cfg(feature = "ffmpeg-probe")]
+            playback_copy: Mutex::new(None),
             original_cancel: Mutex::new(None),
             #[cfg(feature = "fixture-probes")]
             initial_previews_hold: AtomicBool::new(false),
@@ -1016,6 +1031,8 @@ impl Library {
         store::reconcile_job_owners(&self.catalog, ids)
     }
     pub fn cancel_all(&self) {
+        #[cfg(feature = "ffmpeg-probe")]
+        self.drop_playback_copy();
         self.inspections.stop();
         #[cfg(any(test, feature = "backup-workflow", feature = "fixture-probes"))]
         self.sync_workflow.cancel_all();
@@ -1124,6 +1141,7 @@ impl Library {
             })
             .transpose()?;
         Ok(LibraryStatus {
+            playback_job: self.playback_job()?,
             inspection_jobs: Some(super::inspection_store::jobs(&self.catalog)?),
             import_destination: Some(super::import_destination::load(&self.catalog)?),
             original_jobs: Some(super::original_jobs::list(&self.catalog)?),

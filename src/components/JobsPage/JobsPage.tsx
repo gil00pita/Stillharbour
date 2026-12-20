@@ -1,4 +1,13 @@
-import { ChevronDown, CircleAlert, Pause, Play, RotateCw, SkipForward, Square } from 'lucide-react';
+import {
+  ChevronDown,
+  CircleAlert,
+  Clock3,
+  Pause,
+  Play,
+  RotateCw,
+  SkipForward,
+  Square,
+} from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { JobCard } from '@/components/JobCard';
 import { PageHeader } from '@/components/PageHeader';
@@ -12,6 +21,7 @@ import {
   Portal,
   Tabs,
   Text,
+  VisuallyHidden,
   chakra,
 } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
@@ -68,6 +78,50 @@ export function JobsPage({
   const activeCopies = copyJobs.filter(copyJobActive);
   const originalJobs = status?.originalJobs ?? [];
   const inspections = status?.inspectionJobs ?? [];
+  const playback = status?.playbackJob;
+  const preparing = playback?.state === 'preparing';
+  const [cancelError, setCancelError] = useState('');
+  const [canceling, setCanceling] = useState(false);
+  async function cancelPlayback(jobId: string) {
+    setCanceling(true);
+    setCancelError('');
+    try {
+      await libraryData({ kind: 'cancel_playback', job_id: jobId }, 'playback');
+      await onRefresh();
+    } catch (error) {
+      setCancelError(errorMessage(error));
+    } finally {
+      setCanceling(false);
+    }
+  }
+  const playbackCard = playback && (
+    <JobCard
+      key={playback.jobId}
+      kind="playback"
+      running={preparing}
+      label="Temporary playback copy"
+      title="Video playback"
+      summary={<Text role="status">{playback.message}</Text>}
+    >
+      <Flex align="center" justify="space-between" gap="3" wrap="wrap">
+        <Text color="fg.muted">
+          Only the latest copy is kept in memory. The original stays unchanged.
+        </Text>
+        {preparing && playback.jobId && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={canceling}
+            onClick={() => playback.jobId && void cancelPlayback(playback.jobId)}
+          >
+            <AppIcon icon={Square} size={15} />
+            Cancel preparation
+          </Button>
+        )}
+        {preparing && cancelError && <Text role="alert">{cancelError}</Text>}
+      </Flex>
+    </JobCard>
+  );
   const activeCount = activeJobCount(status);
   const scanCard = (job: ScanJob) => (
     <JobEntry
@@ -87,6 +141,7 @@ export function JobsPage({
   // Sort a new list, keeping the backend order for ties and the same card
   // keys through queue handoffs. Past Jobs retains its original chronology.
   const currentCards = [
+    ...(preparing ? [{ state: 'running', card: playbackCard }] : []),
     ...active.map((job) => ({ state: job.state, card: scanCard(job) })),
     ...activeCopies.map((job) => ({
       state: job.state,
@@ -260,6 +315,7 @@ export function JobsPage({
               </Tabs.Content>
               <Tabs.Content value="past" p={{ base: '4', md: '6' }}>
                 {recent.length === 0 &&
+                  (!playback || preparing) &&
                   copyJobs.every(copyJobActive) &&
                   inspections.every((job) =>
                     ['queued', 'running', 'cancel_requested'].includes(job.state),
@@ -269,6 +325,7 @@ export function JobsPage({
                       No past jobs.
                     </Text>
                   )}
+                {!preparing && playbackCard}
                 {recent.map(scanCard)}
                 {copyJobs
                   .filter((job) => !copyJobActive(job))
@@ -412,9 +469,10 @@ function JobEntry({
       title={scanJobTitle(job)}
       timing={
         hasProgress && (
-          <Text className="job-remaining" color="fg.muted" fontVariantNumeric="tabular-nums">
-            {job.message}
-          </Text>
+          <Flex className="job-remaining" align="center" gap="1.5" color="fg.muted">
+            <AppIcon icon={Clock3} size={15} />
+            <Text>{job.message}</Text>
+          </Flex>
         )
       }
       expanded={expanded}
@@ -456,6 +514,7 @@ function JobEntry({
             {isActive && !stopping && (
               <Button
                 type="button"
+                variant={paused ? 'solid' : 'outline'}
                 borderColor="border.control"
                 disabled={pending || pausing}
                 onClick={() => void action(paused ? 'resume' : 'pause')}
@@ -473,7 +532,7 @@ function JobEntry({
             {isActive ? (
               <Button
                 type="button"
-                borderColor="border.control"
+                color="fg.secondary"
                 disabled={pending || stopping}
                 onClick={() => void action('cancel')}
               >
@@ -593,20 +652,50 @@ function ThumbnailJobAction({
 }
 
 function JobCounts({ job }: { job: ScanJob }) {
+  const thumbnails = job.kind === 'thumbnails';
+  const counts = [
+    ...(!thumbnails ? [{ value: job.discovered, label: 'found' }] : []),
+    { value: job.indexed, label: thumbnails ? 'generated' : 'indexed' },
+    { value: job.skipped, label: thumbnails ? 'cached' : 'skipped' },
+    {
+      value: job.errors,
+      label: thumbnails ? 'unavailable' : job.errors === 1 ? 'issue' : 'issues',
+      alert: job.errors > 0,
+    },
+  ];
+  if (job.state === 'queued' && counts.every(({ value }) => value === 0)) return null;
   return (
-    <Text className="job-counts">
-      {job.kind === 'thumbnails' ? (
-        <>
-          {job.indexed.toLocaleString()} generated · {job.skipped.toLocaleString()} cached ·{' '}
-          {job.errors.toLocaleString()} unavailable
-        </>
-      ) : (
-        <>
-          {job.discovered.toLocaleString()} found · {job.indexed.toLocaleString()} indexed ·{' '}
-          {job.skipped.toLocaleString()} skipped · {job.errors.toLocaleString()} issues
-        </>
-      )}
-    </Text>
+    <List.Root
+      className="job-counts"
+      aria-label="Job counts"
+      unstyled
+      display="flex"
+      flexWrap="wrap"
+      columnGap="5"
+      rowGap="1"
+      p="0"
+      m="0"
+      mt="3"
+      containerType="inline-size"
+    >
+      {counts.map(({ value, label, alert }) => (
+        <List.Item
+          key={label}
+          unstyled
+          display="flex"
+          alignItems="center"
+          gap="1"
+          color={alert ? 'fg' : 'fg.muted'}
+          css={{ '@container (max-width: 26rem)': { flexBasis: '44%' } }}
+        >
+          {alert && <AppIcon icon={CircleAlert} size={15} />}
+          <Text as="span" color={value ? 'fg' : 'fg.muted'} fontWeight="semibold">
+            {value.toLocaleString()}
+          </Text>{' '}
+          {label}
+        </List.Item>
+      ))}
+    </List.Root>
   );
 }
 
@@ -640,32 +729,11 @@ function JobDetails({
       outlineOffset="1"
       role="group"
       aria-label="Job details"
-      css={{ fontSize: '13px', lineHeight: '20px', '& li': { overflowWrap: 'anywhere' } }}
+      mt="4"
+      lineHeight="control"
     >
       {error ? (
-        <Text
-          className="error"
-          css={{
-            border: '1px solid {colors.border.control}',
-            borderRadius: 'var(--control-radius)',
-            background: '{colors.danger.bg}',
-            color: '{colors.danger.fg}',
-            padding: '16px 20px',
-            margin: '24px 0 0',
-            fontSize: '13px',
-            lineHeight: '1.6',
-            '& p': { margin: '0' },
-            '& button': {
-              marginTop: '12px',
-              border: '1px solid currentColor',
-              background: 'transparent',
-              color: 'inherit',
-              borderRadius: '4px',
-              padding: '7px 12px',
-            },
-          }}
-          role="alert"
-        >
+        <Text role="alert" bg="danger.bg" color="danger.fg" p="3" borderRadius="control">
           {error}
         </Text>
       ) : !detail ? (
@@ -709,6 +777,7 @@ function JobDetailList({
   initialFilter: DetailFilter;
 }) {
   const [filter, setFilter] = useState<DetailFilter>(initialFilter);
+  const filterId = useId();
   const thumbnails = detail.job.kind === 'thumbnails';
   const entries = new Map(detail.entries.map((entry) => [JSON.stringify(entry), entry]));
   const visible = Array.from(entries).filter(
@@ -716,44 +785,39 @@ function JobDetailList({
   );
 
   return (
-    <Box mt="4">
-      <Flex align="end" wrap="wrap" columnGap="4" rowGap="1" mb="3">
-        {!thumbnails && (
-          <Box flex="1 1 16rem" minW="0" maxW="sm">
-            <SegmentedControl
-              label="Filter details"
-              choices={detailFilters}
-              value={filter}
-              disabled={false}
-              onChange={setFilter}
-            />
-          </Box>
-        )}
-        <Text role="status" color="fg.muted" m="0" py="3">
-          {detailCount(thumbnails ? 'issue' : filter, visible.length, entries.size)}
-        </Text>
-        {retry && (
-          <Box ms="auto" alignSelf="end" mb="1">
-            {retry}
-          </Box>
-        )}
-      </Flex>
+    <Flex direction="column" gap="3">
       {retry ? (
-        <Text color="fg.secondary" mt="0" mb="3">
-          {thumbnails
-            ? 'Retry checks this library and reuses cached previews.'
-            : 'Retry scans the whole library with its current settings and reuses unchanged metadata.'}
-        </Text>
+        <Flex align="center" gap="3" wrap="wrap">
+          <Text color="fg.secondary" flex="1 1 16rem">
+            {thumbnails
+              ? 'Retry checks this library and reuses cached previews.'
+              : 'Retry scans the whole library with its current settings and reuses unchanged metadata.'}
+          </Text>
+          {retry}
+        </Flex>
       ) : (
         activeScanJob(detail.job) &&
         detail.job.errors > 0 && (
-          <Text color="fg.muted" mt="0" mb="3">
-            You can retry from Past Jobs once this job finishes.
-          </Text>
+          <Text color="fg.muted">You can retry from Past Jobs once this job finishes.</Text>
         )
       )}
+      {!thumbnails && (
+        <Box maxW="20rem">
+          <VisuallyHidden id={filterId}>Filter details</VisuallyHidden>
+          <SegmentedControl
+            labelledBy={filterId}
+            choices={detailFilters}
+            value={filter}
+            disabled={false}
+            onChange={setFilter}
+          />
+        </Box>
+      )}
+      <Text role="status" color="fg.secondary">
+        {detailCount(thumbnails ? 'issue' : filter, visible.length, entries.size)}
+      </Text>
       {detail.entries.length >= 200 && (
-        <Text color="fg.secondary" mb="2">
+        <Text color="fg.secondary">
           Only the first 200 entries are saved. Job totals may be higher.
         </Text>
       )}
@@ -800,6 +864,6 @@ function JobDetailList({
           )}
         </>
       )}
-    </Box>
+    </Flex>
   );
 }

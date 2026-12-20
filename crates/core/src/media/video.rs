@@ -10,12 +10,17 @@ use std::{
 };
 mod avc;
 mod avi;
+#[cfg(feature = "ffmpeg-probe")]
+pub(super) mod ffmpeg;
 mod iso;
 
 pub(super) const INVALID: &str = "No readable video track was found. The video may be incomplete or use an unsupported container.";
 pub(super) const LIMIT: &str =
     "This video exceeds the header, frame or resolution limit for previews.";
-pub(super) const CODEC: &str = "No compatible video frame was found. Previews require H.264 in MP4, MOV or M4V, or Motion JPEG in AVI.";
+#[cfg(not(feature = "ffmpeg-probe"))]
+pub(super) const CODEC: &str = "No compatible video frame was found. Previews require H.264 in MP4, MOV, M4V, 3GP or 3G2, or Motion JPEG in AVI.";
+#[cfg(feature = "ffmpeg-probe")]
+pub(super) const CODEC: &str = "No compatible independent video frame was found for this preview.";
 fn invalid() -> AppError {
     AppError::new(ErrorCode::InvalidInput, INVALID)
 }
@@ -115,8 +120,11 @@ impl<R: Read + Seek> Source<R> {
 }
 
 struct Track {
+    #[cfg(feature = "ffmpeg-probe")]
+    probe_track_id: Option<u32>,
     container: &'static str,
     codec: String,
+    audio_codec: Option<&'static str>,
     width: u32,
     height: u32,
     duration: Option<f64>,
@@ -130,12 +138,24 @@ struct Track {
 pub(super) fn metadata() -> Result<Value> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
-    let track = Source::new(inherited()?)?.track(false)?;
+    let mut source = Source::new(inherited()?)?;
+    #[cfg(feature = "ffmpeg-probe")]
+    if let Some(container) = ffmpeg::identify(&mut source)? {
+        return ffmpeg::metadata(&mut source, Some(container));
+    }
+    let track = source.track(false)?;
     let mut raw = json!({
-        "StillharbourMetadataPolicy":"video-v1","FileType":track.container,
+        "StillharbourMetadataPolicy":"video-v2","FileType":track.container,
         "ImageWidth":track.width, "ImageHeight":track.height, "Orientation":track.orientation,
         "VideoCodec":track.codec
     });
+    if let Some(audio) = track.audio_codec {
+        raw["AudioCodec"] = audio.into();
+    }
+    #[cfg(feature = "ffmpeg-probe")]
+    if track.probe_track_id.is_some() {
+        ffmpeg::enrich_track(&mut source, &track, &mut raw)?;
+    }
     if let Some(t) = track.duration.filter(|v| v.is_finite() && *v > 0.0) {
         raw["Duration"] = t.into();
     }
@@ -154,14 +174,37 @@ pub(super) fn metadata() -> Result<Value> {
 pub(super) fn file_poster(edge: u32) -> Result<MediaReport> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
-    poster(inherited()?, edge)
+    let mut source = poster_source(inherited()?, edge)?;
+    // Only the supervised file worker can enter the native fallback.
+    #[cfg(feature = "ffmpeg-probe")]
+    if let Some(container) = ffmpeg::identify(&mut source)? {
+        return ffmpeg::poster(source, edge, ffmpeg::Target::Container(container));
+    }
+    let track = source.track(true)?;
+    #[cfg(feature = "ffmpeg-probe")]
+    if track.probe_track_id.is_some() {
+        return ffmpeg::poster(source, edge, ffmpeg::Target::Selected(&track));
+    }
+    builtin_poster(source, track, edge)
 }
 pub(super) fn poster(input: impl Read + Seek, edge: u32) -> Result<MediaReport> {
+    let mut source = poster_source(input, edge)?;
+    let track = source.track(true)?;
+    builtin_poster(source, track, edge)
+}
+
+fn poster_source<R: Read + Seek>(input: R, edge: u32) -> Result<Source<R>> {
     if !crate::rendition::supported_edge(edge) {
         return Err(limit());
     }
-    let mut source = Source::new(input)?;
-    let track = source.track(true)?;
+    Source::new(input)
+}
+
+fn builtin_poster(
+    mut source: Source<impl Read + Seek>,
+    track: Track,
+    edge: u32,
+) -> Result<MediaReport> {
     let range = track.frame.ok_or_else(codec)?;
     if track.width > 8192
         || track.height > 8192
@@ -196,9 +239,61 @@ pub(super) fn poster(input: impl Read + Seek, edge: u32) -> Result<MediaReport> 
 
 #[cfg(test)]
 mod tests {
+    #[cfg(all(windows, feature = "ffmpeg-probe"))]
+    #[test]
+    fn playback_worker_enforces_private_memory_limit() {
+        // Attaching the test runner to the job would constrain unrelated tests.
+        const CHILD: &str = "STILLHARBOUR_TEST_MEMORY_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let _budget = super::memory_budget().unwrap();
+            let mut buffer = Vec::<u8>::new();
+            assert!(buffer.try_reserve_exact(513 * 1024 * 1024).is_err());
+            return;
+        }
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "media::video::tests::playback_worker_enforces_private_memory_limit",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(child.status.success());
+        assert!(String::from_utf8_lossy(&child.stdout).contains("1 passed"));
+    }
+
     use super::*;
     const AVC: &[u8] = include_bytes!("../../tests/fixtures/generated-avc.mp4");
     const MJPEG: &[u8] = include_bytes!("../../tests/fixtures/generated-mjpeg.avi");
+    #[test]
+    fn mobile_clips_use_the_movie_brand_and_decode_an_independent_frame() {
+        let clips: [(&str, &[u8]); 3] = [
+            (
+                "M4V",
+                include_bytes!("../../tests/fixtures/generated-avc.m4v"),
+            ),
+            (
+                "3GP",
+                include_bytes!("../../tests/fixtures/generated-avc.3gp"),
+            ),
+            (
+                "3G2",
+                include_bytes!("../../tests/fixtures/generated-avc.3g2"),
+            ),
+        ];
+        for (brand, bytes) in clips {
+            let track = Source::new(Cursor::new(bytes))
+                .unwrap()
+                .track(false)
+                .unwrap();
+            assert_eq!(track.container, brand);
+            assert_eq!(track.codec, "H.264");
+            assert_eq!(track.duration, Some(1.0));
+            let frame = poster(Cursor::new(bytes), 32).unwrap();
+            crate::rendition::validate(&frame, 32).unwrap();
+            assert_eq!((frame.thumbnail_width, frame.thumbnail_height), (32, 24));
+        }
+    }
     #[test]
     fn posters_are_real_frames_at_gallery_and_viewer_tiers() {
         for bytes in [AVC, MJPEG] {

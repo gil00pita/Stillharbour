@@ -117,6 +117,15 @@ for example `native-evidence-macos-desktop`.
 | `desktop`      | Instrumented desktop build, WebView tests and three-launch catalog tests in order                   |
 
 Locally, `npm run check` still runs the full aggregate in sequence.
+The preservation jobs run `python -B -m unittest discover -s scripts/cross-volume`
+before the native cross-volume test. The unit tests simulate disk commands.
+On macOS, the native fixture retries a busy APFS image detach up to five
+times with a total delay of 7.75 seconds. Each attempt checks the generated
+image identity and its current device association. An ownership mismatch,
+another error or a persistent busy device stops cleanup and fails the job.
+Inspect `.context/cross-volume/<run-id>/report.json` for the copy receipt
+and cleanup result. A successful copy alone cannot pass the job.
+
 `npm run check:frontend` runs formatting, lint, strict types, Vitest and
 release policy tests. `npm run rust:check -- --lint-only` runs rustfmt and
 both Clippy configurations. The [workflow tests](../scripts/tests/foundation-workflow.test.mjs)
@@ -141,13 +150,59 @@ frontend build and run release preflight after desktop testing.
 ```sh
 cargo test --locked -p stillharbour-core --features fixture-probes --lib -- media:: playback::
 cargo test --locked -p stillharbour --bin stillharbour -- playback::
-npm test -- src/components/PhotoViewer src/components/OriginalPhoto
+npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoPlayer src/components/JobsPage src/library/media-details.test.tsx
 cargo test --locked -p stillharbour-core --features fixture-probes --test media_process --test windows_library
+cargo build --locked -p stillharbour-core --bin stillharbour-media-worker
 npm run desktop:test:build
 node node_modules/@wdio/cli/bin/wdio.js run wdio.conf.mjs --spec tests/desktop/media-previews.e2e.mjs
 npm run build
 npm run release:check
 ```
+
+### FFmpeg fixture probe
+
+The generated `crates/core/tests/fixtures/generated-camera.mts` clip uses
+the same extension as a TypeScript module. Prettier and ESLint skip that
+exact binary path. Keep its [checksum](../crates/core/tests/fixtures/README.md#playback-and-camera-containers)
+and the media tests in sync if the sample changes.
+
+On Windows x64 with the MSVC toolchain and Windows tar, save the
+[pinned shared SDK archive](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-20-12-53/ffmpeg-n8.1.4-43-gfc652537fd-win64-lgpl-shared-8.1.zip)
+as `.context/video-probe/ffmpeg.zip`. Run from the repository root.
+
+```sh
+node scripts/ffmpeg-probe.mjs
+```
+
+The [runner](../scripts/ffmpeg-probe.mjs) verifies the
+[archive hash](DEPENDENCIES.md#ffmpeg-fixture-sdk) before extraction,
+uses a temporary SDK and a separate Cargo target under `.context/video-probe`,
+and removes the temporary SDK on exit. The tests launch short-lived workers
+on generated inputs only. The [catalog test](../crates/core/tests/ffmpeg_probe/catalog.rs)
+stages the worker and its six runtime DLLs together in a private temporary
+directory so the supervisor can clear the environment as usual. It scans
+a separate disposable folder, reopens the catalog, checks thumbnail reuse
+and simulates an external replacement. The MKV and WebM cases use an explicit
+filter and deliberately swap two filename suffixes. The HEVC scan includes
+[Main 10 samples](../crates/core/tests/fixtures/README.md#hevc-main-10)
+with SDR, PQ and HLG frame tags. Keep the experimental libraries and
+`ffmpeg-probe` feature out of desktop builds. No SDK is needed for
+default builds or the regular fixture suite.
+
+The [copy tests](../crates/core/tests/ffmpeg_probe/playback.rs) use the
+pinned SDK executables only to inspect disposable generated files. They
+check packet preservation, seeking, duration and decoded sound. The runner
+also exercises stalled and oversized worker output and a process memory
+limit in separate child processes. Allow at least 12 seconds for the timeout.
+
+Run `node scripts/ffmpeg-probe.mjs --benchmark` with Python 3 on Windows
+x64 for the optional [4K comparison](../scripts/ffmpeg-benchmark.py).
+Use an idle machine. The script creates a disposable two-frame HEVC MOV,
+checks the source hash and measures five separate process launches per case.
+The worker tests include scaling and PNG encoding. The CLI tests compare
+full-resolution software and D3D11VA decoding with matching pixel formats.
+Only the CLI tests use GPU acceleration. Record an unavailable GPU explicitly.
+Rebuild the ordinary media worker before desktop checks as shown above.
 
 ## Windows indexing probe
 

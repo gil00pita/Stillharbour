@@ -1407,6 +1407,15 @@ async fn library_request(
             } => LibraryResponse::InspectionFolders(
                 library.inspection_folders(job_id, parent_id, after)?,
             ),
+            LibraryRequest::PlaybackStatus { asset_id, revision } => {
+                LibraryResponse::Playback(library.playback_status(&asset_id, &revision)?)
+            }
+            LibraryRequest::PreparePlayback { asset_id, revision } => {
+                LibraryResponse::Playback(library.prepare_playback(&asset_id, &revision)?)
+            }
+            LibraryRequest::CancelPlayback { job_id } => {
+                LibraryResponse::Playback(library.cancel_playback(&job_id)?)
+            }
             LibraryRequest::Status {} => LibraryResponse::Status(library.status()?),
             LibraryRequest::OpenLibraryFolder { root_id } => {
                 library.open_library_folder(root_id, open_folder::show)?;

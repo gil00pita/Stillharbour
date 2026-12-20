@@ -9,8 +9,9 @@ ADRs 0001–0098 are preserved in the
 - [0100 — Read-only video playback](ADR-0100-video-playback.md)
 - [0101 — Catalog photo rotation](ADR-0101-catalog-rotation.md)
 - [0102 — Photo viewer actions](ADR-0102-viewer-actions.md)
+- [0103 — Video compatibility and the FFmpeg evaluation](ADR-0103-video-compatibility.md)
 
-Add material new decisions here, starting with the next unused number, 0103.
+Add material new decisions here, starting with the next unused number, 0104.
 Record context, alternatives, safety/packaging effects, actual validation and
 remaining limitations. A proposed decision is not an implemented feature or
 permission to enable a closed operation gate.

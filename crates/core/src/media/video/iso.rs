@@ -1,7 +1,7 @@
 //! Restrict the ISO parser to a bounded movie box. Never walk a multi-GiB
 //! media payload or follow an external media reference.
 use super::*;
-use mp4parse::{SampleEntry, TrackType, VideoCodecSpecific};
+use mp4parse::{CodecType, SampleEntry, TrackType, VideoCodecSpecific};
 
 fn creation_time(moov: &[u8]) -> Option<String> {
     let mut bytes = moov;
@@ -91,6 +91,8 @@ pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Resu
                 container = match source.bytes(start + header_len, 4)?.as_slice() {
                     b"qt  " => "MOV",
                     b"M4V " => "M4V",
+                    [b'3', b'g', b'p', _] => "3GP",
+                    [b'3', b'g', b'2', _] => "3G2",
                     _ => "MP4",
                 };
             }
@@ -148,9 +150,36 @@ pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Resu
             .sum::<u64>()
     });
     let fps = duration.zip(count).map(|(d, n)| n as f64 / d);
+    // Describe the first enabled sound track only. A sample description
+    // identifies a codec, but does not establish decodability or audibility.
+    let audio_codec = context
+        .tracks
+        .iter()
+        .find(|t| t.track_type == TrackType::Audio && !t.tkhd.as_ref().is_some_and(|h| h.disabled))
+        .and_then(|t| t.stsd.as_ref()?.descriptions.first())
+        .and_then(|entry| {
+            let SampleEntry::Audio(audio) = entry else {
+                return None;
+            };
+            if !audio.protection_info.is_empty() {
+                return None;
+            }
+            match audio.codec_type {
+                CodecType::AAC => Some("AAC"),
+                CodecType::MP3 => Some("MP3"),
+                CodecType::FLAC => Some("FLAC"),
+                CodecType::Opus => Some("Opus"),
+                _ => None,
+            }
+        });
     Ok(Track {
+        #[cfg(feature = "ffmpeg-probe")]
+        probe_track_id: track
+            .track_id
+            .filter(|id| *id > 0 && name == "Unknown" && matches!(container, "MOV" | "MP4")),
         container,
         codec: name,
+        audio_codec,
         width,
         height,
         duration,

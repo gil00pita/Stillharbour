@@ -9,7 +9,9 @@ const MAX_OBJECT_MEMBERSHIPS: usize = 250_000;
 pub const STORAGE_FILE_TYPES: &[(&str, &[&str])] = &[
     (
         "Videos",
-        &["mp4", "mov", "m4v", "avi", "mkv", "webm", "mts", "m2ts"],
+        &[
+            "mp4", "mov", "m4v", "avi", "mkv", "webm", "mts", "m2ts", "3gp", "3g2",
+        ],
     ),
     (
         "Photos & RAW",

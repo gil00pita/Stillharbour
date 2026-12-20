@@ -1658,6 +1658,38 @@ All 35 viewer and motion tests passed. Seven related cases passed three more
 runs. TypeScript, focused ESLint, Prettier, Actionlint, both workflow tests
 and Git whitespace checks passed. Full current-head CI remains required.
 
+## 2026-12-20 — Improve Jobs card readability
+
+Audited the supplied scan and queued thumbnail example. Updated JobCard,
+JobsPage and ScanJobProgress to group timing with the task, distinguish
+processed totals from results, omit all-zero queued summaries and put
+filter feedback below the controls. Kept retry scope beside its action.
+Updated JobsPage tests, the user guide, specification and acceptance checks.
+No native commands or job state transitions changed.
+
+TypeScript, ESLint, 90 focused tests, Prettier and Git whitespace checks
+passed. React Doctor reported no new findings against HEAD. Generated
+Chrome previews covered both themes and widths of 340, 460 and 936 pixels
+without horizontal overflow. These were browser checks with mocked data.
+Native Jobs and full Windows and macOS CI remain pending before merge.
+
+## 2026-12-20 — Bring in wet-fox
+
+Fast-forwarded shaggy-stingray to wet-fox at `e2e420e` for the viewer,
+development catalog and MOV changes. Kept both entries at the conflicting
+end of this log and verified all eight uncommitted Jobs edits against the
+saved patch. All 81 JobsPage, ScanJobProgress, PhotoViewer and RootSetup
+tests passed, as did Git whitespace checks. Native and full CI checks remain
+pending.
+
+## 2026-12-20 — Merge wet-fox at bf05482
+
+Fetched and merged the Foundation workflow and viewer test updates into
+shaggy-stingray, retaining the Jobs changes from 91c9526. Combined both
+histories in this log, the only conflict. All 17 release and workflow tests
+and 81 JobsPage, ScanJobProgress, PhotoViewer and RootSetup tests passed.
+Git whitespace checks passed. Full two-platform CI remains pending.
+
 ## 2026-12-20 — Fix the Windows migration test timeout on PR #39
 
 In [windows-workspace](https://github.com/gil00pita/Stillharbour/actions/runs/50658508780/job/156315834978),
@@ -1701,3 +1733,147 @@ and release preflight passed. The local
 desktop window did not receive native hover in three runs. An isolated
 diagnostic without that setup passed selection, hit testing and header
 geometry. Both target platforms still need full CI with hover coverage intact.
+
+## 2026-12-20 — Merge main into shaggy-stingray
+
+Merged origin/main at 9ecb306 and combined both histories in this log.
+Verified that the Jobs source stayed unchanged and the Rust and desktop
+tests matched main. All 53 JobsPage, ScanJobProgress and photo controls
+readiness tests passed, along with Git whitespace checks. Native and full
+two-platform CI checks remain pending.
+
+## 2026-12-20 — Start broader video compatibility
+
+Planned discovery, posters, playback and performance in
+[ADR 0103](decisions/ADR-0103-video-compatibility.md). Added M4V, 3GP
+and 3G2 to new scan defaults. Updated the Rust filter, storage, metadata
+export inventory, media worker, playback types, bindings, frontend video
+classification and tests. Stored filters and same-stem companion handling
+stay intact. Added six generated clips and updated the guide, spec, format
+limits, dependencies, development and acceptance checks.
+
+Added the fixture-only FFmpeg feature, C adapter, Rust worker commands,
+Windows SDK runner and release guard test. The pinned Windows x64 build
+read HEVC MOV, H.264 MKV and VP9 WebM metadata and decoded real frames,
+including a 640 × 480 to 256 × 192 preview. The tests rejected playlist
+and truncated input and checked source bytes. No personal library was used.
+
+Passed 95 frontend tests, 31 focused core tests, four Windows library
+tests, two FFmpeg tests and 17 release and dependency checks. ESLint,
+Rustfmt, default and probe Clippy, bindings drift, frontend build, release
+preflight, fixture hashes, documentation paths, Prettier and Git whitespace
+checks passed. Vite warned about large chunks. The FFmpeg build is for
+generated fixtures only. Production integration, playback fallback, macOS,
+packaged desktop verification and full CI remain open.
+
+## 2026-12-20 — Exercise HEVC through the gallery cache
+
+Continued [video compatibility](decisions/ADR-0103-video-compatibility.md)
+in the Windows fixture build. Updated the Rust video reader, FFmpeg C
+adapter and library cache and metadata policies. The supervised worker
+checks the selected track and first sample, shares the ISO read budget and
+applies quarter turns once. HEVC metadata cannot authorize playback.
+Added a generated portrait MP4, worker and catalog tests, and updated
+the fixture instructions, spec, acceptance checks, format guide and ADR.
+
+Passed 15 default core tests, five Windows library tests, nine core tests
+with the probe feature, five tests through the pinned SDK runner and 17
+release and dependency checks. The fixture catalog retained metadata for
+a damaged frame, reused cached thumbnails after reopening and rejected a
+stale revision after replacement. Rustfmt, both Clippy configurations,
+bindings drift, release preflight, fixture hashes, local documentation
+links, Prettier and Git whitespace checks passed. Only disposable generated
+media was used. Shipping still requires reviewed minimal SDKs, licensing
+review, macOS and packaged Windows evidence and full CI. Playback fallback,
+10-bit and HDR rendering remain open.
+
+## 2026-12-20 — Extend the gallery experiment to MKV, WebM and Main 10
+
+Continued [video compatibility](decisions/ADR-0103-video-compatibility.md)
+in the Windows fixture build. Updated the scanner, catalog, cache policy,
+Rust file worker and C adapter. Added a bounded EBML header reader, six
+generated clips and worker and catalog tests. Updated the fixture guide,
+spec, acceptance checks, development instructions, format guide and ADR.
+Explicit filters now exercise H.264 and HEVC in MKV and VP8, VP9 and AV1
+in WebM. Rescans refresh media eligibility while retaining asset identity.
+The default video preset and playback authorization remain unchanged.
+
+The HEVC Main 10 test produced an 8-bit thumbnail from BT.709 SDR.
+Verified the decoded transfer tags on the generated PQ and HLG clips.
+Both kept metadata, reported an HDR error and left no cached thumbnail.
+The catalog tests checked swapped suffixes, malformed inputs, reopened
+previews and unchanged source bytes using only disposable fixtures.
+
+Passed 25 default core tests, 26 probe core tests, five Windows library
+tests, eight tests through the pinned SDK runner and 17 release and
+dependency checks. Rustfmt, default and probe Clippy, bindings drift,
+release preflight, all 16 fixture hashes, documentation links, Prettier
+and Git whitespace checks passed. HDR tone mapping, playback fallback,
+minimal reviewed platform builds, licensing review, packaged Windows and
+macOS checks and full CI remain open.
+
+## 2026-12-20 — Extend video compatibility through the Windows fixture gate
+
+Continued the [video plan](decisions/ADR-0103-video-compatibility.md) through
+the remaining local checks. Updated the Rust ISO reader, catalog policy,
+playback service, IPC bindings, Tauri dispatch, video viewer, Info and Jobs.
+The ordinary build shows known ISO audio codecs and checks source access
+after playback errors. It retains the six default video extensions and
+rejects conversion. Existing v1 records still permit playback during the
+transition to v2 metadata.
+
+In the isolated worker and C adapters, added ten generated container
+fixtures, BT.2020 PQ and HLG previews and opt-in, session-only MP4 copies.
+The worker remuxes compatible tracks or converts eligible short SDR clips.
+The single 16 MiB cache rechecks the original on every request. Updated
+the test suites, fixture recipes, SDK runner, benchmark, ADRs, specification,
+acceptance criteria, format guide, dependency inventory and release notes.
+All media work used generated inputs and temporary libraries.
+
+Passed 33 focused default core tests, 28 probe core tests, 11 Windows
+library tests (one manual scan timing test ignored), two media process
+tests, one Tauri range test and 73 frontend tests. The pinned SDK runner
+passed 12 integration tests and repeated two worker limit tests. It
+verified seeking across 19 playback copies, packet preservation, the
+decoded 440 Hz tone, cancellation and rejection of stale sources.
+The Windows instrumented media test passed after rebuilding the ordinary
+worker, including AAC in Info, MP4 seeking and the AVI fallback. The 4K
+comparison produced identical CPU and GPU frame hashes. See ADR 0103
+for timing and working sets. The production frontend build passed with
+the large chunk warning. All 17 release policy tests, release preflight,
+both Clippy configurations, Rustfmt, TypeScript, bindings drift, focused
+ESLint, Prettier, fixture hashes, local links and Git whitespace passed.
+
+The SDK includes networking and remains excluded from production. Reviewed
+minimal Windows and macOS builds, licensing and notices, packaged checks,
+device samples, audible output, longer clips, battery measurements and
+full two-platform CI remain open. No release or preservation gate changed.
+
+## 2026-12-20 — Fix the PR 40 quality checks
+
+Both platform jobs stopped when Prettier parsed the generated camera
+transport stream as TypeScript. ESLint reproduced the same error locally.
+Updated `.prettierignore`, `eslint.config.js` and the development guide to
+exclude only `crates/core/tests/fixtures/generated-camera.mts` from those
+two tools. The fixture and media tests are unchanged. Repository-wide
+formatting and lint passed. Verified that both tools still check other
+`.mts` paths, the fixture SHA-256 matches its inventory and `git diff --check`
+passes. The full frontend suite and both platform workflows remain to be
+verified on the PR.
+
+## 2026-12-20 — Handle a busy APFS fixture during PR 40 cleanup
+
+The preceding fix passed both GitHub quality jobs, all 778 local frontend
+tests and the local workspace Rust lint check. The macOS preservation
+artifact from [run 50679762317](https://github.com/gil00pita/Stillharbour/actions/runs/50679762317)
+showed a valid cross-volume copy receipt followed by a busy detach (exit
+16). Updated `scripts/cross-volume/macos.py` to retry only that error with
+bounded delays, check image and attachment identity before each attempt,
+and verify detachment before removing the generated image. An unresolved
+failure retains the image and fails the job. Production behavior is unchanged.
+
+Added six simulated cleanup tests in `scripts/cross-volume/test_macos.py`,
+included them in the preservation workflow and updated the development
+guide. All six tests and 17 release checks passed locally on Windows.
+Prettier and Git whitespace checks passed. Actual APFS cleanup and full
+two-platform verification require the new GitHub run.

@@ -51,6 +51,8 @@ fn video_mime(kind: &str, header: &[u8; 12]) -> Result<&'static str> {
     match kind {
         "AVI" if &header[..4] == b"RIFF" && &header[8..] == b"AVI " => Ok("video/x-msvideo"),
         "MP4" | "M4V" if &header[4..8] == b"ftyp" => Ok("video/mp4"),
+        "3GP" if &header[4..11] == b"ftyp3gp" => Ok("video/3gpp"),
+        "3G2" if &header[4..11] == b"ftyp3g2" => Ok("video/3gpp2"),
         "MOV"
             if matches!(
                 &header[4..8],
@@ -75,8 +77,40 @@ impl Library {
         range: Option<&str>,
         head: bool,
     ) -> Result<VideoChunk> {
-        if policy != VIDEO_PLAYBACK_POLICY
-            || asset_id.len() != 36
+        let copy = cfg!(feature = "ffmpeg-probe") && policy == playback_copy::POLICY;
+        if !copy && policy != VIDEO_PLAYBACK_POLICY {
+            return Err(invalid("Invalid video policy."));
+        }
+        self.with_video_source(asset_id, revision, copy, &self.maintenance, |file, kind| {
+            #[cfg(feature = "ffmpeg-probe")]
+            if copy {
+                let data = self.playback_bytes(asset_id, revision)?;
+                return chunk(
+                    &mut std::io::Cursor::new(&data[..]),
+                    data.len() as u64,
+                    "video/mp4",
+                    range,
+                    head,
+                );
+            }
+            let mut header = [0; 12];
+            file.read_exact(&mut header)?;
+            let mime = video_mime(kind, &header)?;
+            chunk(file, file.metadata()?.len(), mime, range, head)
+        })
+    }
+
+    // Keep the original authorization and identity checks around both reads
+    // and preparation, even when satisfying a range entirely from memory.
+    pub(super) fn with_video_source<T>(
+        &self,
+        asset_id: &str,
+        revision: &str,
+        copy: bool,
+        cancel: &AtomicBool,
+        read: impl FnOnce(&mut fs::File, &str) -> Result<T>,
+    ) -> Result<T> {
+        if asset_id.len() != 36
             || uuid::Uuid::parse_str(asset_id).is_err()
             || revision.len() != 64
             || !revision.bytes().all(|b| b.is_ascii_hexdigit())
@@ -91,7 +125,8 @@ impl Library {
                 "Library maintenance is running.",
             ));
         }
-        let source = || store::playback_source(&self.catalog, asset_id.into(), revision.into());
+        let source =
+            || store::playback_source(&self.catalog, asset_id.into(), revision.into(), copy);
         let expected = source()?;
         let (root_id, relative, kind) = &expected;
         let root = store::root(&self.catalog, root_id.clone())?;
@@ -101,27 +136,13 @@ impl Library {
             filesystem::identity(&file)?.volume,
             Class::Interactive,
             Work::Rendition,
-            &self.maintenance,
+            cancel,
         )?;
         let changed = || AppError::new(ErrorCode::Conflict, "Video changed. Rescan the folder.");
         if native::revision(&file)? != revision {
             return Err(changed());
         }
-        let total = file.metadata()?.len();
-        let mut header = [0; 12];
-        file.read_exact(&mut header)?;
-        let mime = video_mime(kind, &header)?;
-        let span = if head {
-            Some(0..total)
-        } else {
-            requested_span(range, total)
-        };
-        let mut bytes = Vec::new();
-        if !head && let Some(bounds) = &span {
-            file.seek(SeekFrom::Start(bounds.start))?;
-            bytes.resize((bounds.end - bounds.start) as usize, 0);
-            file.read_exact(&mut bytes)?;
-        }
+        let result = read(&mut file, kind)?;
         if native::revision(&file)? != revision
             || native::revision(&open()?)? != revision
             || source()? != expected
@@ -129,18 +150,49 @@ impl Library {
         {
             return Err(changed());
         }
-        Ok(VideoChunk {
-            mime,
-            total,
-            span,
-            bytes,
-        })
+        Ok(result)
     }
+}
+
+fn chunk(
+    file: &mut (impl Read + Seek),
+    total: u64,
+    mime: &'static str,
+    range: Option<&str>,
+    head: bool,
+) -> Result<VideoChunk> {
+    let span = if head {
+        Some(0..total)
+    } else {
+        requested_span(range, total)
+    };
+    let mut bytes = Vec::new();
+    if !head && let Some(bounds) = &span {
+        file.seek(SeekFrom::Start(bounds.start))?;
+        bytes.resize((bounds.end - bounds.start) as usize, 0);
+        file.read_exact(&mut bytes)?;
+    }
+    Ok(VideoChunk {
+        mime,
+        total,
+        span,
+        bytes,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mobile_containers_must_match_the_current_file_header() {
+        let gp = b"\0\0\0 ftyp3gp6";
+        let g2 = b"\0\0\0 ftyp3g2b";
+        assert_eq!(video_mime("3GP", gp).unwrap(), "video/3gpp");
+        assert_eq!(video_mime("3G2", g2).unwrap(), "video/3gpp2");
+        assert!(video_mime("3GP", g2).is_err());
+        assert!(video_mime("3G2", gp).is_err());
+    }
 
     #[test]
     fn handles_probes_seeks_suffixes_and_bounds_large_reads() {

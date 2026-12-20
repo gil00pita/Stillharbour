@@ -72,8 +72,10 @@ pub(super) fn inspect(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        // Same-stem MOV files remain motion companions even when scanned by default.
-        if extension != "mov" && DEFAULT_PHOTO_EXTENSIONS.contains(&extension.as_str()) {
+        // Expanding the scan preset must not reclassify earlier same-stem companions.
+        if !matches!(extension.as_str(), "mov" | "m4v" | "3gp" | "3g2")
+            && DEFAULT_PHOTO_EXTENSIONS.contains(&extension.as_str())
+        {
             peers += 1;
         } else {
             companions.push(Companion {

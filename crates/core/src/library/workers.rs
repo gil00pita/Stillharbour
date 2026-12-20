@@ -179,6 +179,8 @@ enum WorkerInput {
 
 #[derive(Clone, Copy)]
 enum WorkerKind {
+    #[cfg(feature = "ffmpeg-probe")]
+    PlaybackCopy,
     Metadata,
     VideoMetadata,
     Preview,
@@ -190,11 +192,20 @@ impl WorkerKind {
         match self {
             Self::Metadata | Self::VideoMetadata => "Reading metadata",
             Self::Preview => "Creating the preview",
+            #[cfg(feature = "ffmpeg-probe")]
+            Self::PlaybackCopy => "Preparing a playback copy",
             Self::Inspection => "Inspecting the image",
         }
     }
 
     fn failed(self, status: Option<i32>, output: &[u8]) -> AppError {
+        #[cfg(feature = "ffmpeg-probe")]
+        if matches!(self, Self::PlaybackCopy) && status == Some(2) {
+            return AppError::new(
+                ErrorCode::Unsupported,
+                "This video is outside the supported playback copy formats or size limits.",
+            );
+        }
         if matches!(self, Self::Metadata | Self::VideoMetadata) {
             if cfg!(windows) || matches!(self, Self::VideoMetadata) {
                 if status == Some(1)
@@ -388,6 +399,31 @@ pub async fn metadata(
     )
     .await?;
     parse_metadata(output, Some(digest))
+}
+
+#[cfg(feature = "ffmpeg-probe")]
+pub(super) async fn playback_copy(
+    paths: &WorkerPaths,
+    file: File,
+    cancel: Arc<AtomicBool>,
+) -> Result<Vec<u8>> {
+    let mut command = Command::new(&paths.executable);
+    command
+        .arg("--fixture-ffmpeg-playback")
+        .env_clear()
+        .current_dir(&paths.working_directory);
+    let bytes = run(
+        command,
+        WorkerInput::File(file),
+        crate::media::COPY_LIMIT as u64,
+        WorkerKind::PlaybackCopy,
+        cancel,
+    )
+    .await?;
+    if bytes.len() < 12 || &bytes[4..8] != b"ftyp" {
+        return Err(invalid("The playback worker returned an invalid MP4."));
+    }
+    Ok(bytes)
 }
 
 pub(super) async fn video_metadata(
@@ -635,6 +671,36 @@ pub async fn thumbnail(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(all(windows, feature = "ffmpeg-probe"))]
+    #[tokio::test]
+    async fn playback_worker_rejects_oversized_output_and_kills_stalled_children() {
+        const CHILD: &str = "STILLHARBOUR_TEST_WORKER_CHILD";
+        if let Some(mode) = std::env::var_os(CHILD) {
+            if mode == "stall" {
+                std::thread::sleep(Duration::from_secs(30));
+            } else {
+                println!("{}", "x".repeat(4096));
+            }
+            return;
+        }
+        for (mode, expected) in [
+            ("overflow", ErrorCode::WorkerFailed),
+            ("stall", ErrorCode::WorkerTimeout),
+        ] {
+            let mut command = Command::new(std::env::current_exe().unwrap());
+            command.args(["--exact", "library::workers::tests::playback_worker_rejects_oversized_output_and_kills_stalled_children", "--nocapture"]).env(CHILD,mode);
+            let result = run(
+                command,
+                WorkerInput::File(tempfile::tempfile().unwrap()),
+                1024,
+                WorkerKind::PlaybackCopy,
+                Arc::new(AtomicBool::new(false)),
+            )
+            .await;
+            assert_eq!(result.unwrap_err().code, expected);
+        }
+    }
+
     #[test]
     fn job_messages_explain_known_io_failures_without_private_diagnostics() {
         use std::io::ErrorKind;

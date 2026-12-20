@@ -265,6 +265,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         LibraryRoot::decl(&config),
         JobKind::decl(&config),
         ScanJob::decl(&config),
+        PlaybackStage::decl(&config),
+        PlaybackStatus::decl(&config),
         LibraryStatus::decl(&config),
         RootMonitor::decl(&config),
         LibraryChangeKind::decl(&config),

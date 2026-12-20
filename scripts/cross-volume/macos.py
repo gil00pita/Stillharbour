@@ -1,17 +1,68 @@
 """Owned APFS image fixture; no supplied disk, mount or library paths."""
 import argparse
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
+import stat
 import subprocess
 import sys
+import time
 import uuid
+
+
+DETACH_DELAYS = (0.25, 0.5, 1, 2, 4)
 
 
 def command(*arguments):
     return subprocess.run(arguments, check=True, capture_output=True).stdout
+
+
+def check_image(image, created):
+    current = image.lstat()
+    if (not stat.S_ISREG(current.st_mode) or image.resolve(strict=True) != image
+            or not os.path.samestat(current, created)):
+        raise RuntimeError("The generated image has changed. Cleanup stopped.")
+
+
+def attached_images(image):
+    images = plistlib.loads(command("/usr/bin/hdiutil", "info", "-plist"))["images"]
+    return [entry for entry in images if Path(entry.get("image-path", "")).resolve() == image]
+
+
+def whole_devices(entities):
+    return [entry["dev-entry"] for entry in entities
+            if entry.get("dev-entry", "").startswith("/dev/disk")
+            and entry["dev-entry"][len("/dev/disk"):].isdigit()]
+
+
+def detach_owned_image(image, created, device):
+    # A new APFS volume can briefly remain busy after the probe exits.
+    # Recheck the backing file and device association after every wait.
+    for attempt in range(len(DETACH_DELAYS) + 1):
+        check_image(image, created)
+        owned = attached_images(image)
+        if not owned and device is None:
+            return  # Creation succeeded but attachment never completed.
+        if len(owned) != 1:
+            raise RuntimeError("Cannot identify one attachment for the generated image.")
+        roots = whole_devices(owned[0]["system-entities"])
+        if device is None and roots:
+            device = roots[0]
+        if device not in roots:
+            raise RuntimeError("The device no longer belongs to the generated image.")
+        try:
+            command("/usr/bin/hdiutil", "detach", device)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != errno.EBUSY or attempt == len(DETACH_DELAYS):
+                raise
+            time.sleep(DETACH_DELAYS[attempt])
+        else:
+            if attached_images(image):
+                raise RuntimeError("The generated image is still attached after detach.")
+            return
 
 
 def main():
@@ -31,6 +82,7 @@ def main():
     mount = directory / "mounted"
     report = {"version": 1, "runId": run_id, "platform": "darwin", "status": "not_run", "imageRemoved": False}
     device = None
+    created = None
     try:
         report["osVersion"] = command("/usr/bin/sw_vers").decode()
         with Path("/usr/bin/hdiutil").open("rb") as helper:
@@ -45,10 +97,12 @@ def main():
             raise RuntimeError("The image must be a new file in the owned evidence directory.")
         (directory / "hdiutil-create-help.txt").write_bytes(command("/usr/bin/hdiutil", "create", "-help"))
         command("/usr/bin/hdiutil", "create", "-quiet", "-size", "512m", "-type", "SPARSE", "-fs", "APFS", "-volname", "SH-" + run_id.replace("-", "")[:24], str(image))
+        created = image.lstat()
+        check_image(image, created)
         mount.mkdir()
         attached = plistlib.loads(command("/usr/bin/hdiutil", "attach", "-nobrowse", "-mountpoint", str(mount), "-plist", str(image)))
         entities = attached["system-entities"]
-        roots = [entry["dev-entry"] for entry in entities if entry.get("dev-entry", "").startswith("/dev/disk") and entry["dev-entry"][len("/dev/disk"):].isdigit()]
+        roots = whole_devices(entities)
         if not roots:
             raise RuntimeError("The created image did not return an owned device.")
         device = roots[0]
@@ -75,19 +129,12 @@ def main():
         raise
     finally:
         try:
-            if image.exists():
-                images = plistlib.loads(command("/usr/bin/hdiutil", "info", "-plist"))["images"]
-                owned = [entry for entry in images if Path(entry.get("image-path", "")).resolve() == image.resolve()]
-                if owned and not device:
-                    candidates = [entry["dev-entry"] for entry in owned[0]["system-entities"] if entry.get("dev-entry", "").startswith("/dev/disk") and entry["dev-entry"][len("/dev/disk"):].isdigit()]
-                    device = candidates[0] if candidates else None
-                if owned and (len(owned) != 1 or not device or not any(entry.get("dev-entry") == device for entry in owned[0]["system-entities"])):
-                    raise RuntimeError("The device no longer belongs to the created image; no detach attempted.")
-                if owned:
-                    command("/usr/bin/hdiutil", "detach", device)
+            if created is not None:
+                detach_owned_image(image, created, device)
             if report["status"] == "passed":
-                if image.is_symlink() or image.parent.resolve() != directory.resolve() or image.name != "destination.sparseimage" or not image.is_file():
+                if created is None or image.parent != directory or image.name != "destination.sparseimage":
                     raise RuntimeError("The image escaped its exact owned file path; no removal attempted.")
+                check_image(image, created)
                 image.unlink()
                 report["imageRemoved"] = True
         except Exception as error:
