@@ -136,19 +136,45 @@ theme. Your choice takes effect immediately and is saved on this device.
 
 ## View and annotate
 
-Open a photo for zoom, pan, filmstrip and **Info**. In a narrow workspace,
-**Info** moves below the photo. Scroll the filmstrip sideways to see nearby
-photos. The viewer uses admitted
-original bytes when supported, otherwise a labelled cached preview or explicit
-unavailable state. Closing returns to the invoking photo and its browsing scope.
-The close and previous/next buttons use the same neutral surfaces as other app
-controls in light and dark appearance. The bottom toolbar icons follow the theme
-foreground colour. **Edit** remains disabled.
+The top bar shows the filename. Choose **Full screen** to fill the display
+or **Close** to return to the gallery. The viewer uses the original when
+available and labels a cached preview or an unavailable photo.
+
+In the bottom bar, **Filmstrip** shows or hides nearby thumbnails.
+**Play slideshow** advances every four seconds in the current results and
+stops at the end or on a video. The format, dimensions and size are alongside
+Play. **Info** opens photo details in a scrolling panel on the right, even in
+a narrow window. **Recognize text** replaces that panel with selectable text
+found locally in the preview. Results clear when you change photos.
+
+**Open with** sends a temporary PNG preview to another app. Choose **Save As**
+there to keep edits. Stillharbour allows up to 12 external copies per session.
+In **More options** (…), choose **Print**, **Share**, **Edit Image** or
+**Set as…** for the desktop background or Windows lock screen. These actions
+use the preview at the resolution shown in the menu. Sharing and system
+picture changes depend on device support. macOS keeps a copy of an applied
+desktop background in Stillharbour’s application data. **Copy file name** and
+**Copy file path** use the original catalog entry. **Delete** is disabled
+to protect originals.
+
 When comparing photos, hover over a shortened filename to see the full name.
 The line below shows the catalog status and whether the original library is
 online. Visual comparison alone cannot confirm that files are identical.
 
-The zoom slider and buttons adapt to the photo and window size. Larger photos
+Use **Rotate left** or **Rotate right** in the bottom bar to turn the photo
+90° and fit it to the window. Each click saves the orientation in the local
+catalog. Use the opposite button to undo a turn. The viewer, minimap and
+gallery thumbnails show the saved orientation, including after reopening.
+
+In **Read only** folders, the original and its sidecars stay unchanged.
+**Managed** folders also save rotations only in the catalog while original
+file editing is disabled. Other apps will still see the file's original
+orientation. If a save fails, reopen the photo to check its saved orientation.
+If the source changes, Stillharbour retains the previous rotation in the
+catalog and shows the new version without applying that rotation.
+
+Select the zoom percentage for presets or **Fit to canvas**. The percentage
+reflects the pixels of the image currently displayed. The zoom slider and buttons adapt to the photo and window size. Larger photos
 take more steps to reach maximum zoom. At maximum, each image pixel spans at
 least eight screen pixels across, with sharp edges for inspecting detail. If
 only a cached preview is available, zoom shows the pixels in that preview.

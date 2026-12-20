@@ -448,7 +448,11 @@ function PhotoMarker({
         }}
       >
         {edge ? (
-          <MarkerImage src={previewUrl(asset, edge)} alt="" />
+          <MarkerImage
+            src={previewUrl(asset, edge)}
+            alt=""
+            rotate={`${(asset.rotation?.turns ?? 0) * 90}deg`}
+          />
         ) : (
           <Text as="span" aria-hidden="true">
             ◇

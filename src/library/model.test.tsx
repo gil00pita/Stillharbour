@@ -10,6 +10,15 @@ import {
 import { fixtureAsset } from './__tests__/fixtures';
 
 describe('aspect-preserving chronological rows', () => {
+  it('lays out a quarter-turned photo using its display dimensions', () => {
+    const asset = {
+      ...fixtureAsset('rotated'),
+      rotation: { version: 1, turns: 1, sourceChanged: false },
+    };
+    const row = photoRows([asset], 700, 'gallery')[0]!;
+    expect(row.widths[0]! / row.imageHeight).toBeCloseTo(400 / 600);
+    expect(asset.width).toBe(600);
+  });
   it.each([240, 700, 1300])('preserves composition with narrow gutters at %spx', (width) => {
     const assets = Array.from({ length: 17 }, (_, index) => ({
       ...fixtureAsset(`${index}`),

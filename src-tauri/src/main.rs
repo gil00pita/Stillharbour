@@ -12,6 +12,7 @@ mod catalog_test_session;
 mod native_credentials;
 mod open_folder;
 mod playback;
+mod viewer_actions;
 
 use std::{
     path::PathBuf,
@@ -47,6 +48,7 @@ struct MultiSourceFixture {
 }
 
 struct Foundation {
+    viewer_actions: Arc<viewer_actions::ViewerActions>,
     #[cfg(feature = "desktop-test")]
     catalog_restore_picker: Mutex<Option<NativeSelection>>,
     #[cfg(feature = "desktop-test")]
@@ -695,9 +697,26 @@ async fn library_request(
     };
     let library = state.library.clone();
     let activation = state.activation.clone();
+    let viewer_actions = state.viewer_actions.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
         let _catalog_admission = catalog_admission;
         Ok(match request {
+            LibraryRequest::ViewerFullscreen { enabled } => {
+                let previous = window.is_fullscreen().map_err(|_| {
+                    AppError::new(ErrorCode::Io, "Could not read the window state.")
+                })?;
+                if previous != enabled {
+                    window.set_fullscreen(enabled).map_err(|_| {
+                        AppError::new(ErrorCode::Io, "Could not change full screen mode.")
+                    })?;
+                }
+                LibraryResponse::ViewerFullscreen(previous)
+            }
+            LibraryRequest::ViewerAction {
+                key,
+                rotation_version,
+                action,
+            } => viewer_actions.run(&library, key, rotation_version, action)?,
             LibraryRequest::Places { text, selected_id } => LibraryResponse::Places(
                 stillharbour_core::library::places::search(&text, selected_id.as_deref())?,
             ),
@@ -2896,6 +2915,7 @@ fn main() {
             #[cfg(not(feature = "desktop-test"))]
             library.start_monitoring()?;
             app.manage(Foundation {
+                viewer_actions: Arc::new(viewer_actions::ViewerActions::new(data.clone())),
                 #[cfg(feature = "desktop-test")]
                 catalog_restore_picker: Mutex::new(None),
                 #[cfg(feature = "desktop-test")]

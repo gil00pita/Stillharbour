@@ -6,6 +6,7 @@ import {
   type ThumbnailKey,
 } from '../bindings';
 import type { PhotoRow } from './model';
+import { displayDimensions } from './photoRotation';
 
 const galleryEdges = RENDITION_EDGES.filter((edge) => edge >= 256 && edge <= GALLERY_MAX_EDGE);
 export function pixelRatio(value: number) {
@@ -35,8 +36,9 @@ export function galleryRenditions(rows: PhotoRow[], ratio: number, cover: boolea
     GALLERY_DECODED_BYTES - entries.reduce((sum, entry) => sum + tileBytes(entry.asset, 0), 0);
   return new Map(
     entries.map(({ asset, width, height }) => {
-      const sourceWidth = asset.width && asset.width > 0 ? asset.width : width;
-      const sourceHeight = asset.height && asset.height > 0 ? asset.height : height;
+      const source = displayDimensions(asset);
+      const sourceWidth = source.width && source.width > 0 ? source.width : width;
+      const sourceHeight = source.height && source.height > 0 ? source.height : height;
       const scale = cover
         ? Math.max(width / sourceWidth, height / sourceHeight)
         : Math.min(width / sourceWidth, height / sourceHeight);

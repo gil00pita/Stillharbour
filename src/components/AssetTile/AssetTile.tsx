@@ -12,6 +12,7 @@ import { useState, type KeyboardEvent } from 'react';
 import type { AssetSummary, ThumbnailResult } from '../../bindings';
 import type { ViewMode } from '../../library/model';
 import { previewEdges, previewUrl } from '../../library/previews';
+import { photoTransform } from '../../library/photoRotation';
 import { TextListRow } from '@/components/TextList';
 import { ThumbnailFavorite } from './components/ThumbnailFavorite';
 import type { TextColumn } from '../../library/textColumns';
@@ -296,7 +297,12 @@ export function TileImage({
       <Text
         as="span"
         className={`photo-layers t-skel ${clearLoaded && !imageFailed ? 'is-revealed' : ''}`}
+        data-turns={asset.rotation?.turns}
         css={{
+          ...(asset.rotation?.turns && {
+            containerType: 'size',
+            '& img': photoTransform(asset.rotation.turns),
+          }),
           isolation: 'isolate',
           overflow: 'hidden',
           display: 'block',

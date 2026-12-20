@@ -44,8 +44,10 @@ export function unpackPage(page: PackedAssetPage): AssetPage {
         rating,
         tags,
       ] = row;
+      const rotation = page.rotations?.[id];
       return {
         id,
+        ...(rotation && { rotation }),
         rootId,
         name,
         relativePath,

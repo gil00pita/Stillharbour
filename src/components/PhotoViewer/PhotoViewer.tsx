@@ -1,8 +1,8 @@
-import { X, ArrowLeft, ArrowRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { isVideo } from '../../library/media-details';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
-import { Box, Heading, Text, chakra, IconButton } from '@chakra-ui/react';
+import { Box, Heading, HStack, Text, chakra, IconButton, type Menu } from '@chakra-ui/react';
 import {
   usePhotoMotion,
   usePhotoWheel,
@@ -13,6 +13,7 @@ import { CachedPreviewImage } from '@/components/CachedPreviewImage';
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -29,14 +30,20 @@ import {
   type ThumbnailResult,
 } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
+import { metadata } from '../../metadata/ipc';
+import { photoTransform } from '../../library/photoRotation';
 import { nearbyPhotos, useViewerNeighbors } from '@/hooks/use-viewer-neighbors';
 import { Inspector } from '@/components/Inspector';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { OriginalPhoto } from '@/components/OriginalPhoto';
 import { FavoriteHeart } from '@/components/FavoriteHeart';
 import { ViewerControls } from '@/components/ViewerControls';
+import { ViewerHeader } from './components/ViewerHeader';
+import { useViewerActions, useViewerFullscreen } from './use-viewer-actions';
 import { PhotoMinimap } from './components/PhotoMinimap';
 import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library/previews';
+
+type ViewerMenu = 'options' | 'open-with' | 'zoom';
 
 export function PhotoViewer({
   initial,
@@ -46,6 +53,7 @@ export function PhotoViewer({
   status,
   onClose,
   onAnnotate,
+  onRotated,
   onError,
   origin,
 }: {
@@ -57,6 +65,7 @@ export function PhotoViewer({
   status: LibraryStatus;
   onClose: () => void;
   onAnnotate: (patch: AnnotationPatch, id?: string) => Promise<void>;
+  onRotated: () => Promise<void>;
   onError: (error: unknown) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -71,6 +80,10 @@ export function PhotoViewer({
   const video = isVideo(asset);
   const assetKey = `${asset.id}:${asset.revision}`;
   const zoom = usePhotoZoom(assetKey);
+  const [savingRotation, setSavingRotation] = useState<string | null>(null);
+  const rotating = savingRotation === assetKey;
+  const root = status.roots.find((item) => item.id === asset.rootId);
+  const managed = root?.mode === 'managed';
   const [originalReadyKey, setOriginalReadyKey] = useState<string | null>(null);
   const originalReady = originalReadyKey === assetKey;
   const originalReadiness = useCallback(
@@ -86,19 +99,31 @@ export function PhotoViewer({
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState<string | null>(null);
   const stopCelebration = useCallback(() => setCelebrate(null), []);
-  function navigate(next: AssetSummary) {
-    setCelebrate(null);
-    setActionError(null);
-    zoom.setStep(0);
-    setOriginalReadyKey(null);
-    setAsset(next);
+  const [slideshow, setSlideshow] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<ViewerMenu | null>(null);
+  function menuProps(name: ViewerMenu): Pick<Menu.RootProps, 'open' | 'onOpenChange'> {
+    return {
+      open: activeMenu === name,
+      onOpenChange({ open }) {
+        if (open) {
+          setSlideshow(false);
+          setActiveMenu(name);
+        } else {
+          setActiveMenu((current) => (current === name ? null : current));
+        }
+      },
+    };
   }
+  const fullscreen = useViewerFullscreen(onError);
+  const textButton = useRef<HTMLButtonElement>(null);
   const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   useEffect(() => {
     closeButton.current?.focus({ preventScroll: true });
   }, []);
   const { context, retry: retryNavigation } = useViewerNeighbors(asset.id, query);
-  const nearby = nearbyPhotos(pageAssets, asset, context?.data);
+  const nearby = nearbyPhotos(pageAssets, asset, context?.data).map((item) =>
+    item.id === asset.id ? asset : item,
+  );
   const edges = video ? [512] : [VIEWER_EDGE, 512, 32];
   const keys = [
     ...edges.map((edge) => ({
@@ -113,16 +138,54 @@ export function PhotoViewer({
   const previews = usePreviews(keys, onError);
   const current = keys.slice(0, edges.length).map((key) => previews.results[previewKey(key)]);
   const bestEdge = previewEdges(current)[0];
-  const canZoom = originalReady || bestEdge !== undefined;
+  const imageReady = originalReady || bestEdge !== undefined;
+  const edge = rotating || video || !bestEdge || bestEdge < 256 ? undefined : bestEdge;
+  const actions = useViewerActions(asset, edge, root?.displayPath);
+  const { reset } = actions;
+  const { setStep } = zoom;
+  function navigate(next: AssetSummary, automatic = false) {
+    if (!automatic) setSlideshow(false);
+    reset();
+    setCelebrate(null);
+    setActionError(null);
+    setStep(0);
+    setOriginalReadyKey(null);
+    setAsset(next);
+  }
+  const advance = useEffectEvent((next: AssetSummary) => navigate(next, true));
+  const next = context?.data?.next;
+  const playing = !video && slideshow && !context?.error && (!context?.data || !!next);
+  useEffect(() => {
+    if (!playing || !next) return;
+    const timer = window.setTimeout(() => advance(next), 4000);
+    return () => window.clearTimeout(timer);
+  }, [playing, next]);
+  function closeText() {
+    reset();
+    textButton.current?.focus();
+  }
   function closeInfo() {
     setInfo(false);
     infoButton.current?.focus();
   }
   function keyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (document.fullscreenElement) return;
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    // The menu can be open before the portal has taken focus or installed
+    // its Escape listener, especially during a native full-screen transition.
+    if (activeMenu) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setActiveMenu(null);
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (info) closeInfo();
+      if (actions.textOpen) closeText();
+      else if (info) closeInfo();
+      else if (playing) setSlideshow(false);
+      else if (fullscreen.active) void fullscreen.toggle();
       else requestClose();
       return;
     }
@@ -142,6 +205,43 @@ export function PhotoViewer({
       navigate(context.data.previous);
     }
   }
+  async function rotate(direction: 'left' | 'right') {
+    if (savingRotation || busy) return;
+    setSlideshow(false);
+    reset();
+    setSavingRotation(assetKey);
+    setActionError(null);
+    try {
+      const rotation = await metadata(
+        {
+          kind: 'rotate_photo',
+          asset_id: asset.id,
+          expected_revision: asset.revision,
+          expected_version: asset.rotation?.version ?? 0,
+          direction,
+        },
+        'rotation',
+      );
+      if (currentAssetIdRef.current === asset.id) {
+        zoom.setStep(0);
+        setAsset((current) =>
+          current.id === asset.id && current.revision === asset.revision
+            ? { ...current, rotation }
+            : current,
+        );
+      }
+      void onRotated().catch(onError);
+    } catch (error) {
+      if (dialog.current && currentAssetIdRef.current === asset.id)
+        setActionError({
+          id: asset.id,
+          message: `Could not confirm rotation. ${errorMessage(error)}`,
+        });
+      else onError(error);
+    } finally {
+      setSavingRotation(null);
+    }
+  }
   async function favorite() {
     setBusy(true);
     setActionError(null);
@@ -157,11 +257,24 @@ export function PhotoViewer({
       setBusy(false);
     }
   }
-  const notice = context?.error ?? (actionError?.id === asset.id ? actionError.message : null);
+  const notice =
+    context?.error ??
+    (actionError?.id === asset.id ? actionError.message : null) ??
+    (actions.notice?.error ? actions.notice.message : null);
+  const rotationStatus = rotating
+    ? 'Saving rotation…'
+    : !asset.rotation
+      ? null
+      : asset.rotation.sourceChanged
+        ? 'Photo changed. Previous rotation not applied.'
+        : managed
+          ? 'Rotation saved in catalog only. File editing is disabled.'
+          : 'Rotation saved in catalog only.';
   return (
     <chakra.dialog
       open
       className="photo-viewer"
+      data-fullscreen={fullscreen.active}
       css={{
         containerType: 'inline-size',
         containerName: 'viewer',
@@ -176,24 +289,24 @@ export function PhotoViewer({
         border: '0',
         color: 'var(--stillharbour-colors-fg, {colors.fg})',
         background: '{colors.bg}',
+        '&[data-fullscreen=true]': {
+          position: 'fixed',
+          width: '100vw',
+          height: '100dvh',
+          zIndex: 'modal',
+        },
         '&[open]': { display: 'flex', flexDirection: 'column' },
         '&::backdrop': { background: '{colors.bg.sidebar}' },
         '& .inspector': {
-          width: '320px',
-          flexShrink: '0',
-          padding: '18px',
+          flex: '0 0 clamp(220px, 39%, 320px)',
+          minHeight: '0',
+          minWidth: '0',
+          overflowY: 'auto',
+          borderLeft: '1px solid {colors.border}',
+          padding: 'clamp(10px, 2cqw, 18px)',
           background: '{colors.bg.panel}',
-        },
-        '@container viewer (max-width: 740px)': {
-          '& .inspector': {
-            borderLeft: '0',
-            borderTop: '1px solid {colors.border}',
-            width: '100%',
-            maxHeight: '45%',
-            minHeight: '0',
-            flex: '0 1 45%',
-            overflowY: 'auto',
-          },
+          '& .section-heading': { gap: '1', flexWrap: 'wrap' },
+          '& form, & input, & textarea': { maxWidth: '100%', minWidth: 0 },
         },
         '--viewer-open-ms': '250',
         '--viewer-close-ms': '150',
@@ -222,62 +335,18 @@ export function PhotoViewer({
       aria-label={video ? 'Video player' : 'Photo viewer'}
       onKeyDown={keyDown}
     >
-      <chakra.header
-        className="viewer-toolbar"
-        css={{
-          display: 'flex',
-          gap: '10px',
-          alignItems: 'center',
-          minHeight: '64px',
-          padding: '12px 20px',
-          borderBottom: '1px solid {colors.border}',
-          flexShrink: '0',
-          '& h2': {
-            flex: '1',
-            minWidth: '0',
-            overflow: 'hidden',
-            whiteSpace: 'nowrap',
-            textOverflow: 'ellipsis',
-            fontSize: '13px',
-            fontWeight: '500',
-            margin: '0',
-          },
-          '@container viewer (max-width: 740px)': { paddingInline: '12px', gap: '6px' },
-        }}
-      >
-        <Heading as="h2" unstyled title={asset.name}>
-          <bdi>{asset.name}</bdi>
-          {video && ' · Video'}
-        </Heading>
-        {!video && (
-          <Button
-            type="button"
-            disabled
-            title="Editing original files is unavailable here. Catalog edit recipes require the separate editing workflow."
-          >
-            Edit
-          </Button>
-        )}
-        <IconButton
-          variant="outline"
-          appearance="none"
-          type="button"
-          className="viewer-back"
-          css={{
-            display: 'grid',
-            placeItems: 'center',
-            minWidth: '36px',
-            minHeight: '36px',
-            flexShrink: '0',
-          }}
-          ref={closeButton}
-          onClick={requestClose}
-          aria-label={video ? 'Close video player' : 'Close photo viewer'}
-          title="Back to gallery"
-        >
-          <AppIcon icon={X} size={20} />
-        </IconButton>
-      </chakra.header>
+      <ViewerHeader
+        video={video}
+        name={asset.name}
+        status={actions.notice && !actions.notice.error ? actions.notice.message : rotationStatus}
+        fullscreen={fullscreen}
+        actions={actions}
+        edge={edge}
+        openWithMenu={menuProps('open-with')}
+        optionsMenu={menuProps('options')}
+        closeButton={closeButton}
+        onClose={requestClose}
+      />
       {notice && (
         <Box
           className="viewer-notice"
@@ -293,16 +362,12 @@ export function PhotoViewer({
         </Box>
       )}
       <Box
-        className={`viewer-body ${info ? 'with-info' : ''}`}
+        className="viewer-body"
         css={{
           display: 'flex',
           flex: '1',
           minHeight: '0',
           position: 'relative',
-          '@container viewer (max-width: 740px)': {
-            '&.with-info': { flexDirection: 'column' },
-            '&.with-info .viewer-main': { minHeight: '214px' },
-          },
         }}
       >
         <Box
@@ -333,7 +398,12 @@ export function PhotoViewer({
               css={{
                 position: 'absolute',
                 zIndex: '2',
-                top: 'max(12px, calc(50% - 64px))',
+                top: 'calc(50% - 20px)',
+                bg: 'photo.controlBg',
+                color: 'photo.controlFg',
+                border: '0',
+                borderRadius: '50%',
+                _hover: { bg: 'photo.controlHover' },
                 display: 'grid',
                 placeItems: 'center',
                 width: '40px',
@@ -348,7 +418,7 @@ export function PhotoViewer({
                 if (context?.data?.previous) navigate(context.data.previous);
               }}
             >
-              <AppIcon icon={ArrowLeft} size={20} />
+              <AppIcon icon={ChevronLeft} size={20} />
             </IconButton>
             {video ? (
               <VideoPlayer
@@ -371,7 +441,7 @@ export function PhotoViewer({
                 closeHandleRef={close}
                 onClose={onClose}
                 zoom={zoom}
-                wheelZoom={canZoom && wheelAction === 'zoom'}
+                wheelZoom={imageReady && wheelAction === 'zoom'}
                 onOriginalReady={originalReadiness}
                 results={current}
                 transportError={previews.error}
@@ -386,7 +456,12 @@ export function PhotoViewer({
               css={{
                 position: 'absolute',
                 zIndex: '2',
-                top: 'max(12px, calc(50% - 64px))',
+                top: 'calc(50% - 20px)',
+                bg: 'photo.controlBg',
+                color: 'photo.controlFg',
+                border: '0',
+                borderRadius: '50%',
+                _hover: { bg: 'photo.controlHover' },
                 display: 'grid',
                 placeItems: 'center',
                 width: '40px',
@@ -401,71 +476,8 @@ export function PhotoViewer({
                 if (context?.data?.next) navigate(context.data.next);
               }}
             >
-              <AppIcon icon={ArrowRight} size={20} />
+              <AppIcon icon={ChevronRight} size={20} />
             </IconButton>
-            <Box
-              className="viewer-actions"
-              css={{
-                '& .viewer-controls button': {
-                  appearance: 'none',
-                  color: '{colors.fg}',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: '0',
-                  width: '44px',
-                  minHeight: '44px',
-                  padding: '8px',
-                  border: '0',
-                  background: 'transparent',
-                },
-                position: video ? 'static' : 'absolute',
-                flexShrink: '0',
-                py: video ? '2' : '0',
-                inset: 'auto 16px 16px',
-                zIndex: '3',
-                display: 'flex',
-                justifyContent: 'center',
-                pointerEvents: 'none',
-                '& .viewer-controls': { pointerEvents: 'auto' },
-                '& .viewer-controls button.viewer-favorite': {
-                  '--like-color': '{colors.fg.secondary}',
-                  '--like-fill': '150ms',
-                  '--like-pop': '800ms',
-                  '--like-pop-ease': 'cubic-bezier(0.22, 1, 0.36, 1)',
-                  '--like-ease': 'var(--ui-ease)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  width: '44px',
-                  minHeight: '44px',
-                  padding: '8px',
-                  overflow: 'visible',
-                },
-                '@media (prefers-reduced-motion: reduce)': {
-                  '& .viewer-controls button.viewer-favorite': { '--like-pop': '0ms' },
-                },
-              }}
-            >
-              <ViewerControls
-                video={video}
-                zoom={zoom}
-                canZoom={canZoom}
-                info={info}
-                filmstrip={filmstrip}
-                onInfo={() => setInfo((value) => !value)}
-                onFilmstrip={() => setFilmstrip((value) => !value)}
-                infoButtonRef={infoButton}
-                favorite={
-                  <FavoriteHeart
-                    key={asset.id}
-                    favorite={asset.favorite}
-                    busy={busy}
-                    animate={celebrate === asset.id}
-                    onClick={() => void favorite()}
-                    onAnimationEnd={stopCelebration}
-                  />
-                }
-              />
-            </Box>
           </Box>
           {filmstrip && (
             <ViewerFilmstrip
@@ -487,7 +499,81 @@ export function PhotoViewer({
             onError={onError}
           />
         )}
+        {actions.textOpen && (
+          <Box as="aside" className="inspector" aria-label="Recognized text" overflowY="auto">
+            <HStack justify="space-between" mb="3">
+              <Heading as="h3" size="sm">
+                Recognized text
+              </Heading>
+              <IconButton
+                aria-label="Close recognized text"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={closeText}
+              >
+                <AppIcon icon={X} />
+              </IconButton>
+            </HStack>
+            <Text fontSize="xs" color="fg.muted" mb="4">
+              Detected locally from the preview. Select text to copy it.
+            </Text>
+            {actions.pending === 'recognize_text' || !actions.text ? (
+              <Text role="status">
+                {actions.pending === 'recognize_text' ? 'Recognizing text…' : 'No text found.'}
+              </Text>
+            ) : (
+              <Text userSelect="text" whiteSpace="pre-wrap" overflowWrap="anywhere" dir="auto">
+                {actions.text}
+              </Text>
+            )}
+          </Box>
+        )}
       </Box>
+      <ViewerControls
+        asset={asset}
+        zoom={zoom}
+        imageReady={imageReady}
+        rotationDisabled={busy || savingRotation !== null || video}
+        managed={managed}
+        onRotate={rotate}
+        info={info}
+        filmstrip={filmstrip}
+        onInfo={() => {
+          setSlideshow(false);
+          reset();
+          setInfo((value) => !value);
+        }}
+        onFilmstrip={() => setFilmstrip((value) => !value)}
+        infoButtonRef={infoButton}
+        playing={playing}
+        canPlay={!video && !!next}
+        onPlay={() => {
+          reset();
+          setInfo(false);
+          setSlideshow(!playing);
+        }}
+        zoomMenu={menuProps('zoom')}
+        textOpen={actions.textOpen}
+        textButtonRef={textButton}
+        onText={() => {
+          setSlideshow(false);
+          setInfo(false);
+          if (actions.textOpen) closeText();
+          else void actions.run('recognize_text');
+        }}
+        textDisabled={!edge || !!actions.pending}
+        favorite={
+          <FavoriteHeart
+            key={asset.id}
+            favorite={asset.favorite}
+            busy={busy || rotating}
+            animate={celebrate === asset.id}
+            onClick={() => void favorite()}
+            onAnimationEnd={stopCelebration}
+          />
+        }
+      />
     </chakra.dialog>
   );
 }
@@ -519,6 +605,8 @@ function PhotoStage({
   const { scale: zoom, measure: measureZoom, setStep } = controls;
   usePhotoWheel(canvas, wheelZoom, setStep);
   const frame = usePhotoMotion(asset, origin, onClose, closeHandleRef, canvas, zoom, measureZoom);
+  const turns = asset.rotation?.turns ?? 0;
+  const sideways = turns % 2 !== 0;
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   function pan(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current) return;
@@ -533,7 +621,7 @@ function PhotoStage({
       <Box
         className={`viewer-canvas ${zoom > 1 ? 'is-zoomed' : ''}`}
         css={{
-          '&:focus': { outline: 'none' },
+          _focusVisible: { outline: '2px solid {colors.brand.solid}', outlineOffset: '-2px' },
           flex: '1',
           minWidth: '0',
           minHeight: '0',
@@ -571,14 +659,25 @@ function PhotoStage({
             minHeight: '100%',
             width: 'max-content',
             height: 'max-content',
-            '& img': { width: '100%', height: '100%', objectFit: 'contain', display: 'block' },
             display: 'grid',
             placeItems: 'center',
           }}
         >
           <Box
             className="viewer-image-frame"
-            css={{ flex: 'none', position: 'relative', transformOrigin: 'top left' }}
+            css={{
+              flex: 'none',
+              position: 'relative',
+              transformOrigin: 'top left',
+              containerType: 'size',
+              overflow: sideways ? 'clip' : 'visible',
+              // Rotate only the images so notices and retry actions stay upright.
+              '& .original-photo img': {
+                objectFit: 'contain',
+                display: 'block',
+                ...photoTransform(turns),
+              },
+            }}
             ref={frame}
           >
             <OriginalPhoto
@@ -592,7 +691,7 @@ function PhotoStage({
           </Box>
         </Box>
       </Box>
-      {zoom > 1 && <PhotoMinimap canvas={canvas} />}
+      {zoom > 1 && <PhotoMinimap canvas={canvas} turns={turns} />}
     </Box>
   );
 }
@@ -698,6 +797,11 @@ function FilmstripImage({
       </Text>
     );
   return (
-    <CachedPreviewImage src={previewUrl(asset, edge)} alt="" onError={() => setFailed(true)} />
+    <CachedPreviewImage
+      src={previewUrl(asset, edge)}
+      alt=""
+      rotate={`${(asset.rotation?.turns ?? 0) * 90}deg`}
+      onError={() => setFailed(true)}
+    />
   );
 }

@@ -2,6 +2,24 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
 
+export async function assertViewerCanvasFocus() {
+  // Programmatic focus inherits the native WebView's input modality.
+  const focus = await browser.execute(() => {
+    const canvas = document.querySelector('.viewer-canvas');
+    canvas.focus({ preventScroll: true });
+    const style = getComputedStyle(canvas);
+    return {
+      focused: document.activeElement === canvas,
+      visible: canvas.matches(':focus-visible'),
+      outline: style.outlineStyle,
+      width: parseFloat(style.outlineWidth),
+    };
+  });
+  assert.equal(focus.focused, true, JSON.stringify(focus));
+  assert.equal(focus.outline, focus.visible ? 'solid' : 'none', JSON.stringify(focus));
+  if (focus.visible) assert.ok(focus.width >= 2, JSON.stringify(focus));
+}
+
 export async function zoomToMaximum() {
   await browser.execute(() => {
     const range = document.querySelector('input[aria-label="Preview zoom"]');
@@ -12,7 +30,7 @@ export async function zoomToMaximum() {
   await $('button[aria-label="Zoom in"]').waitForEnabled({ reverse: true });
 }
 
-export async function assertViewerControlsOverlay(observations = {}) {
+export async function assertViewerControlsBar(observations = {}) {
   const notification = $('[data-scope="toast"][data-part="root"]');
   if (await notification.isExisting()) {
     await notification.waitForDisplayed();
@@ -66,10 +84,14 @@ export async function assertViewerControlsOverlay(observations = {}) {
     const bar = controls.getBoundingClientRect();
     const zoom = controls.querySelector('input[type="range"]');
     const range = zoom.getBoundingClientRect();
-    const photo = document.querySelector('.viewer-photo').getBoundingClientRect();
+    const viewer = document.querySelector('.photo-viewer').getBoundingClientRect();
+    const body = document.querySelector('.viewer-body').getBoundingClientRect();
+    const main = document.querySelector('.viewer-main').getBoundingClientRect();
+    const details = document.querySelector('.photo-viewer .inspector')?.getBoundingClientRect();
+    const header = document.querySelector('.viewer-toolbar').getBoundingClientRect();
     const heart = controls.querySelector('.viewer-favorite');
     const buttons = [...controls.querySelectorAll('button')];
-    const first = buttons[0].getBoundingClientRect();
+    const groups = [...controls.children].map((item) => item.getBoundingClientRect());
     function target(button) {
       const bounds = button.getBoundingClientRect();
       const hit = document.elementFromPoint(
@@ -96,21 +118,38 @@ export async function assertViewerControlsOverlay(observations = {}) {
       target,
     );
     return {
-      insidePhoto:
-        bar.left >= photo.left &&
-        bar.right <= photo.right + 1 &&
-        bar.top >= photo.top &&
-        bar.bottom <= photo.bottom,
-      overlaysCanvas:
-        getComputedStyle(controls.parentElement).position === 'absolute' &&
-        controls.parentElement.parentElement.classList.contains('viewer-photo'),
+      fullWidthBars:
+        Math.abs(header.left - viewer.left) < 1 &&
+        Math.abs(header.right - viewer.right) < 1 &&
+        Math.abs(bar.left - viewer.left) < 1 &&
+        Math.abs(bar.right - viewer.right) < 1 &&
+        Math.abs(header.top - viewer.top) < 1 &&
+        Math.abs(bar.bottom - viewer.bottom) < 1,
+      separateCanvas: header.bottom <= body.top + 1 && body.bottom <= bar.top + 1,
+      detailsAtRight:
+        !details ||
+        (details.left >= main.right - 1 &&
+          Math.abs(details.right - viewer.right) < 1 &&
+          Math.abs(details.top - main.top) < 1 &&
+          details.height > 0 &&
+          main.width > 0),
       heartBeforeInfo: heart.nextElementSibling?.getAttribute('aria-label') === 'Info',
-      singleRow: buttons.every((button) => {
-        const bounds = button.getBoundingClientRect();
-        return Math.abs(bounds.top + bounds.height / 2 - first.top - first.height / 2) < 1;
-      }),
+      groupsFit:
+        groups.every(
+          (a, i) =>
+            a.left >= bar.left &&
+            a.right <= bar.right + 1 &&
+            groups.slice(i + 1).every((b) => a.right <= b.left || a.bottom <= b.top),
+        ) &&
+        (bar.width <= 880 || groups.every((g) => Math.abs(g.top - groups[0].top) < 1)),
       buttonsReachable: buttonBounds.every((button) => button.reachable),
-      buttonWidthsRetained: buttonBounds.every((button) => button.width >= 44),
+      targetsFit: buttonBounds.every(
+        (button) =>
+          button.width >= 44 &&
+          button.height >= 44 &&
+          button.left >= bar.left &&
+          button.left + button.width <= bar.right + 1,
+      ),
       navigationReachable: navigationBounds.every((button) => button.reachable),
       zoomControlsFit:
         range.width >= 24 &&
@@ -130,12 +169,13 @@ export async function assertViewerControlsOverlay(observations = {}) {
     assert.deepEqual(
       checks,
       {
-        insidePhoto: true,
-        overlaysCanvas: true,
+        fullWidthBars: true,
+        separateCanvas: true,
+        detailsAtRight: true,
         heartBeforeInfo: true,
-        singleRow: true,
+        groupsFit: true,
         buttonsReachable: true,
-        buttonWidthsRetained: true,
+        targetsFit: true,
         navigationReachable: true,
         zoomControlsFit: true,
       },

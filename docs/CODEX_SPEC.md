@@ -190,8 +190,13 @@ in comparison captions and preserve the complete name on truncation.
 
 Use the width left after navigation for Albums / Tags and viewer layout.
 Keep the album search usable by folding secondary labels before the primary
-label. Keep viewer controls in one row with 44 px button targets. Place Info
-below the photo when there is insufficient room beside it. Both ends of the
+label. The photo viewer uses full-width dark bars above and below the canvas.
+The header shows the filename, Full screen, Open with, More options and Close.
+The bottom bar groups thumbnails, slideshow and file facts on the left,
+favourite, Info, text recognition and both quarter turns near the centre,
+and the current zoom percentage, presets, slider, zoom steps and fit on the right.
+Keep 44 px bottom button targets. Wrap groups at narrow widths. Info always
+occupies a separately scrolling right panel beside the image. Both ends of the
 filmstrip must be reachable, with the current thumbnail visible on resize.
 
 Album filters preserve custom membership or the exact source tag through
@@ -215,6 +220,27 @@ Appending matches updates the count without replacing that cell's preview.
 Catalog revision changes refresh markers and the selected photo strip in place.
 Only matching map and photo revisions enable handoff. Filter changes invalidate
 previous results and a different asset revision uses a new preview URL.
+
+Play slideshow advances through the filtered neighbours every four seconds
+until the end, a video, manual navigation or pause. Preserve native video
+controls. Full screen covers the workspace and restores the previous window
+state on exit. While a viewer menu is open, Escape dismisses the menu and
+arrow keys leave the current photo unchanged. Keep keyboard focus visible on
+the photo canvas. Local OCR provides selectable text in place of Info.
+
+Use revision-checked, rotated PNG previews for Print, Share, external editing,
+Open with and system background or lock screen requests. Show availability
+and limits. Copy file name and Copy file path copy catalog display strings.
+Keep Delete disabled while the original-operation gates are closed.
+See [ADR 0102](decisions/ADR-0102-viewer-actions.md).
+
+The bottom toolbar saves left and right quarter turns in the catalog and
+returns to fit after confirmation. Display rotation follows EXIF orientation.
+Thumbnails, the viewer and its minimap use the same orientation. A changed
+source revision invalidates the saved view and retains its history. Both
+Read only and Managed folders leave source files and sidecars untouched.
+Managed file rotation remains gated by exact-version recovery and native
+failure tests. See [ADR 0101](decisions/ADR-0101-catalog-rotation.md).
 
 Viewer zoom adjusts to the decoded image and available space. The buttons and
 slider use three steps per doubling, with the final step set to eight CSS
@@ -266,7 +292,7 @@ disabled pending their preservation and native acceptance gates.
 instrumentation. These features are not accepted default production build inputs.
 Their tests do not authorize operations on a real user library.
 
-Basic image editing, provider-account imports and mobile applications are not
+Beyond catalog rotation, image editing, provider-account imports and mobile applications are not
 implemented product capabilities. Their earlier plans live only in the archive.
 No release, filesystem or format claim follows from a navigation label, a fixture,
 a responsive page or an enabled experimental compile flag.

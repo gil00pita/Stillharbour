@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA_VERSION: u32 = 17;
+pub const SCHEMA_VERSION: u32 = 18;
 const CATALOG_QUEUE_CAPACITY: usize = 16;
 const APPLICATION_ID: i32 = 0x53544842; // STHB
 const INITIAL_SCHEMA: &str = "CREATE TABLE catalog_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), uuid TEXT NOT NULL UNIQUE); CREATE TABLE job_events (sequence INTEGER PRIMARY KEY, job_id TEXT NOT NULL, state TEXT NOT NULL);";
@@ -2056,6 +2056,7 @@ fn strip_m4_workflow_schema(db: &Connection) -> rusqlite::Result<()> {
 
 #[cfg(test)]
 fn strip_geographic_schema(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch("DROP TABLE photo_rotations;")?;
     db.execute_batch("DROP TRIGGER catalog_tags_changed; DROP TABLE catalog_tag_context; DROP TABLE catalog_tag_overrides; DROP TABLE catalog_tag_history; DROP TABLE catalog_tag_category_history; DROP TABLE catalog_metadata_plans; DROP TABLE catalog_export_journal;")?;
     db.execute_batch("DROP TABLE asset_notes; DROP TABLE asset_note_history; DROP TABLE catalog_collection_members; DROP TABLE catalog_collections; DROP TABLE catalog_tag_categories;")?;
     db.execute_batch("DROP TRIGGER assets_location_insert; DROP TRIGGER assets_location_update; DROP TRIGGER assets_location_delete; DROP VIEW asset_location_observations; DROP TABLE asset_locations; DROP TABLE asset_spatial;")
@@ -2074,6 +2075,8 @@ mod geographic_migration_tests {
             (15, true),
             (16, false),
             (16, true),
+            (17, false),
+            (17, true),
         ] {
             let owned = tempfile::tempdir().unwrap();
             let path = owned.path().join("Bound.stillharbour");

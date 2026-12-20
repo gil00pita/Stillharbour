@@ -36,8 +36,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   In Albums / Tags, verify the search frame stays at least 140 px wide and
   Catalog, Saved plans and New album remain individually reachable. Keep the
   header at 64 px. Open a long album name and check both navigation and Add photos.
-  With Info open, resize across 740 px of available viewer width. Keep all
-  six photo buttons on one row inside the photo, each at least 44 px wide.
+  With Info open at all widths, check that details scroll independently on
+  the right and leave usable canvas space. Both bars span the viewer without
+  overlapping the canvas. Verify 44 px bottom targets, non-overlapping groups,
+  visible file facts, percentage presets and the fit control after resizing.
   Open a long filmstrip and check both ends and the current item after resize.
 
 - At 660×560 and 1180×780, check compact counts, years and filmstrip states
@@ -148,6 +150,31 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   failures and retry. During scrolling allow only cache lookups. After settling,
   request one tier per photo and poll only outstanding keys. Confirm that
   cache pressure evicts the oldest entries needed to stay within budget.
+
+- In the [photo viewer](../src/components/PhotoViewer/PhotoViewer.test.tsx)
+  check slideshow timing and pause, full screen restoration, menu focus,
+  selectable local OCR and clearing on navigation. Exercise generated previews
+  and mocked OS actions only. Check the PNG handoff, print isolation, share
+  support, both Set as targets, copy name and path, protected Delete and
+  native failures. Verify a current asset, source revision and rotation version
+  before decoding. Reject invalid or oversized previews. Check video playback
+  still owns its controls. Run the [desktop checks](../tests/desktop/viewer-controls.e2e.mjs)
+  on disposable fixtures, verifying thumbnails and originals on return.
+- Focus the photo canvas and check for a visible outline of at least 2 px
+  when the WebView matches `:focus-visible`. While More options, Open with
+  or Zoom is opening, arrow keys must leave the current photo unchanged.
+  Escape must dismiss the menu and leave the viewer open, even before focus
+  reaches the menu. After exiting full screen and dismissing More options,
+  verify that text recognition remains reachable.
+- **Rotate left** and **Rotate right** in the bottom toolbar save one 90° turn
+  per accepted click. Verify fit, both directions, cached and original display,
+  maximum zoom, the minimap, thumbnail layout, navigation and reopening. Check
+  unavailable images, pending and failed saves, and the catalog-only notice
+  for Managed folders. In [catalog tests](../crates/core/src/library/catalog_metadata/tests.rs)
+  reject stale versions and source revisions, retain history on source change
+  and check that another photo is unaffected. Verify schema 17 migration with
+  a retained snapshot, portable catalog rotation and unchanged original and
+  sidecar bytes. File rotation stays disabled for both folder modes.
 - **Viewer zoom** must reach the same pixel scale in fewer steps for a smaller
   image in the same viewport. Check sharp pixels at maximum, a cached preview
   replaced by its original, resize at maximum, pan position across steps and

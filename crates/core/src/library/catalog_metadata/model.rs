@@ -74,8 +74,21 @@ pub struct TagHistoryEntry {
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum RotationDirection {
+    Left,
+    Right,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CatalogMetadataRequest {
+    RotatePhoto {
+        asset_id: String,
+        expected_revision: String,
+        expected_version: u32,
+        direction: RotationDirection,
+    },
     Albums {
         search: String,
         offset: u32,
@@ -148,6 +161,7 @@ pub enum CatalogMetadataRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum CatalogMetadataReply {
+    Rotation(super::super::model::PhotoRotation),
     Albums(AlbumPage),
     ExportHistory(Vec<super::super::metadata_export::model::MetadataExportRecord>),
     TagEditReview(TagEditReview),

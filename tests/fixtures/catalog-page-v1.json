@@ -27,6 +27,7 @@
         "previewState": "unavailable",
         "previewError": "Generated preview unavailable",
         "favorite": true,
+        "rotation": { "version": 1, "turns": 3, "sourceChanged": false },
         "rating": 4,
         "tags": ["Fixture tag", "Café"]
       }
@@ -37,6 +38,9 @@
   },
   "packed": {
     "format": 1,
+    "rotations": {
+      "70000000-0000-4000-8000-000000000001": { "version": 1, "turns": 3, "sourceChanged": false }
+    },
     "rows": [
       [
         "70000000-0000-4000-8000-000000000001",

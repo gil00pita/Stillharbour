@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LibraryRoot, LibraryStatus } from '../../bindings';
-import { libraryData } from '../../ipc';
+import { library, libraryData } from '../../ipc';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { defaultFilter, defaultQuery } from '../../library/model';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
 vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
   libraryData: vi.fn(),
+  library: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: (_path: string, scheme: string) => `${scheme}://cache/`,
@@ -35,6 +36,7 @@ const status: LibraryStatus = {
   previewAvailable: true,
 };
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -58,9 +60,14 @@ beforeEach(() => {
       this.open = false;
     },
   });
+  vi.mocked(library).mockReset().mockResolvedValue({ kind: 'done' });
   vi.mocked(libraryData)
     .mockReset()
     .mockImplementation(async (request) => {
+      if (request.kind === 'viewer_fullscreen') return !request.enabled;
+      if (request.kind === 'viewer_action' && request.action === 'recognize_text')
+        return 'A generated line of text';
+      if (request.kind === 'viewer_action' && request.action === 'preview_png') return 'aW1hZ2U=';
       if (request.kind === 'thumbnails')
         return request.keys.map((key) => ({ ...key, state: 'ready', error: null }));
       if (request.kind === 'neighbors')
@@ -82,6 +89,7 @@ function props() {
     status,
     onClose: vi.fn(),
     onAnnotate: vi.fn(),
+    onRotated: vi.fn().mockResolvedValue(undefined),
     onError: vi.fn(),
   };
 }
@@ -168,9 +176,19 @@ it('provides zoom, optional filmstrip, information panel and an explicit return 
   expect(screen.queryByRole('navigation', { name: 'Nearby photos' })).not.toBeInTheDocument();
   expect(screen.queryByRole('complementary', { name: 'Photo details' })).not.toBeInTheDocument();
   const controls = screen.getByRole('group', { name: 'Photo controls' });
-  expect(controls).toHaveTextContent(/^$/);
+  expect(controls).toHaveTextContent('JPEG');
+  expect(controls).toHaveTextContent('600 × 400');
   expect(screen.queryByRole('button', { name: 'Photo minimap' })).not.toBeInTheDocument();
-  for (const name of ['Zoom out', 'Zoom in', 'Fit image', 'Favorite photo', 'Info', 'Filmstrip']) {
+  for (const name of [
+    'Zoom out',
+    'Zoom in',
+    'Fit image',
+    'Rotate left',
+    'Rotate right',
+    'Favorite photo',
+    'Info',
+    'Filmstrip',
+  ]) {
     const button = screen.getByRole('button', { name });
     expect(controls).toContainElement(button);
     expect(button).toHaveAttribute('title');
@@ -180,8 +198,8 @@ it('provides zoom, optional filmstrip, information panel and an explicit return 
   await waitFor(() => expect(zoom).toBeEnabled());
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   fireEvent.change(zoom, { target: { value: '3' } });
-  expect(zoom).toHaveAttribute('aria-valuetext', '2×');
-  expect(controls).toHaveTextContent(/^$/);
+  expect(zoom).toHaveAttribute('aria-valuetext', '200%');
+  expect(controls).toHaveTextContent('200%');
   fireEvent.click(screen.getByRole('button', { name: 'Fit image' }));
   expect(zoom).toHaveValue('0');
   expect(screen.queryByRole('button', { name: 'Photo minimap' })).not.toBeInTheDocument();
@@ -213,6 +231,308 @@ it('reveals the current thumbnail when the filmstrip no longer fits beside Info'
   expect(callbacks).toHaveLength(1);
   callbacks[0]!([], new ResizeObserver(() => {}));
   expect(strip.scrollLeft).toBe(232);
+});
+
+it('advances the current query every four seconds and cancels playback on pause', async () => {
+  render(<PhotoViewer {...props()} />);
+  const play = screen.getByRole('button', { name: 'Play slideshow' });
+  await waitFor(() => expect(play).toBeEnabled());
+  vi.useFakeTimers();
+  fireEvent.click(play);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(4000);
+  });
+  expect(screen.getByRole('heading', { name: b.name })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Pause slideshow' }));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(8000);
+  });
+  expect(screen.getByRole('heading', { name: b.name })).toBeVisible();
+});
+
+it('restores the previous window state on Escape and when the viewer unmounts', async () => {
+  const callbacks = props();
+  const { unmount } = render(<PhotoViewer {...callbacks} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  await screen.findByRole('button', { name: 'Exit full screen' });
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  await screen.findByRole('button', { name: 'Full screen' });
+  expect(callbacks.onClose).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  await screen.findByRole('button', { name: 'Exit full screen' });
+  unmount();
+  expect(
+    vi
+      .mocked(libraryData)
+      .mock.calls.flatMap(([req]) => (req.kind === 'viewer_fullscreen' ? [req.enabled] : [])),
+  ).toEqual([true, false, true, false]);
+});
+
+it('shows local OCR in place of metadata and clears recognized text on navigation', async () => {
+  render(<PhotoViewer {...props()} />);
+  const recognize = screen.getByRole('button', { name: 'Recognize text' });
+  await waitFor(() => expect(recognize).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Info' }));
+  expect(await screen.findByRole('heading', { name: 'Photo details' })).toBeVisible();
+  fireEvent.click(recognize);
+  expect(await screen.findByText('A generated line of text')).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Photo details' })).toBeNull();
+  expect(libraryData).toHaveBeenCalledWith(
+    {
+      kind: 'viewer_action',
+      action: 'recognize_text',
+      key: { assetId: a.id, revision: a.revision, edge: 2048 },
+      rotation_version: 0,
+    },
+    'viewer_text',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+  expect(screen.queryByText('A generated line of text')).toBeNull();
+});
+
+it.each([/More options/, /Open with/, /Zoom level/])(
+  'keeps viewer shortcuts out of %s while focus is moving to the menu',
+  async (name) => {
+    const callbacks = props();
+    render(<PhotoViewer {...callbacks} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next photo' })).toBeEnabled());
+    const trigger = screen.getByRole('button', { name });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    // Hold the frame that normally positions the portal and moves focus to it.
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    trigger.focus();
+    fireEvent.click(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+    expect(trigger).toHaveFocus();
+    fireEvent.keyDown(trigger, { key: 'ArrowRight' });
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: a.name })).toBeVisible();
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(callbacks.onClose).toHaveBeenCalledOnce();
+  },
+);
+
+it('shows the selected zoom percentage and refits from the dropdown', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  render(<PhotoViewer {...props()} />);
+  const level = screen.getByRole('button', { name: 'Zoom level, 100%' });
+  await waitFor(() => expect(level).toBeEnabled());
+  fireEvent.click(level);
+  const preset = await screen.findByRole('menuitem', { name: '150%' });
+  fireEvent.click(preset);
+  expect(level).toHaveTextContent('150%');
+  await waitFor(() => expect(preset).not.toBeInTheDocument());
+  fireEvent.click(level);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Fit to canvas' }));
+  expect(level).toHaveTextContent('100%');
+});
+
+it('offers the preview actions and copies the original catalog name or displayed path only on demand', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText }, platform: 'Win32' });
+  render(
+    <PhotoViewer
+      {...props()}
+      status={{ ...status, roots: [{ ...root, displayPath: 'D:\\Photos' }] }}
+    />,
+  );
+  const menu = screen.getByRole('button', { name: 'More options' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Recognize text' })).toBeEnabled());
+  fireEvent.click(menu);
+  expect(await screen.findByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-disabled');
+  for (const name of [
+    'Print',
+    'Share',
+    'Edit Image',
+    'Set as…',
+    'Copy file name',
+    'Copy file path',
+  ]) {
+    expect(screen.getByRole('menuitem', { name })).toBeVisible();
+  }
+  const copyName = screen.getByRole('menuitem', { name: 'Copy file name' });
+  fireEvent.click(copyName);
+  expect(await screen.findByText('File name copied.')).toBeVisible();
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(a.name);
+  // Wait for the exiting portal to unmount before querying the reopened menu.
+  await waitFor(() => expect(copyName).not.toBeInTheDocument());
+  fireEvent.click(menu);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy file path' }));
+  expect(await screen.findByText('File path copied.')).toBeVisible();
+  expect(writeText).toHaveBeenCalledTimes(2);
+  expect(writeText).toHaveBeenLastCalledWith('D:\\Photos\\a.jpg');
+  expect(library).not.toHaveBeenCalled();
+});
+
+it('offers the two system picture targets and reports native rejection without touching the original', async () => {
+  vi.mocked(library).mockRejectedValueOnce(new Error('Device does not permit changes.'));
+  render(<PhotoViewer {...props()} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Recognize text' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+  const setAs = await screen.findByRole('menuitem', { name: 'Set as…' });
+  fireEvent.click(setAs);
+  const background = await screen.findByRole('menuitem', { name: 'Background' });
+  expect(screen.getByRole('menuitem', { name: 'Lock screen' })).toBeVisible();
+  fireEvent.click(background);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Device does not permit changes.');
+  expect(library).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'viewer_action', action: 'set_background' }),
+  );
+});
+
+it('prints only the rotated preview and removes its print layer afterwards', async () => {
+  vi.stubGlobal(
+    'Image',
+    class {
+      constructor() {
+        return Object.assign(document.createElement('img'), { decode: async () => {} });
+      }
+    },
+  );
+  let printed: string | null | undefined;
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {
+    printed = document.querySelector('body > .viewer-print')?.getAttribute('src');
+    window.dispatchEvent(new Event('afterprint'));
+  });
+  render(
+    <PhotoViewer
+      {...props()}
+      initial={{ ...a, rotation: { turns: 1, version: 2, sourceChanged: false } }}
+    />,
+  );
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Recognize text' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Print' }));
+  await waitFor(() => expect(print).toHaveBeenCalledOnce());
+  expect(libraryData).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'viewer_action', action: 'preview_png', rotation_version: 2 }),
+    'viewer_png',
+  );
+  expect(printed).toBe('data:image/png;base64,aW1hZ2U=');
+  expect(document.querySelector('.viewer-print')).toBeNull();
+});
+
+it('shares the generated PNG through a supported system share sheet', async () => {
+  const share = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { ...navigator, share, canShare: () => true, platform: 'Win32' });
+  render(<PhotoViewer {...props()} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Recognize text' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share' }));
+  await waitFor(() => expect(share).toHaveBeenCalledOnce());
+  expect(share.mock.calls[0]?.[0].files[0]).toMatchObject({
+    name: 'Stillharbour-preview.png',
+    type: 'image/png',
+  });
+});
+
+it('sends only a revisioned key and the selected external action to the backend', async () => {
+  render(<PhotoViewer {...props()} />);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Recognize text' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Open with' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Default app' }));
+  expect(library).toHaveBeenCalledWith({
+    kind: 'viewer_action',
+    action: 'open_default',
+    key: { assetId: a.id, revision: a.revision, edge: 2048 },
+    rotation_version: 0,
+  });
+});
+
+it('saves each turn for the active revision, refits and keeps the minimap aligned', async () => {
+  const originalRequest = vi.mocked(libraryData).getMockImplementation()!;
+  let turns = 0;
+  let version = 0;
+  vi.mocked(libraryData).mockImplementation(async (request, kind) => {
+    if (request.kind !== 'catalog_metadata' || request.request.kind !== 'rotate_photo')
+      return originalRequest(request, kind);
+    expect(request.request.asset_id).toBe(a.id);
+    expect(request.request.expected_revision).toBe(a.revision);
+    expect(request.request.expected_version).toBe(version);
+    turns = (turns + (request.request.direction === 'right' ? 1 : 3)) % 4;
+    return { kind: 'rotation', data: { turns, version: ++version, sourceChanged: false } };
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
+  const rotate = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    translate: vi.fn(),
+    rotate,
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
+  const callbacks = props();
+  render(<PhotoViewer {...callbacks} />);
+  const left = screen.getByRole('button', { name: 'Rotate left' });
+  const right = screen.getByRole('button', { name: 'Rotate right' });
+  const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Preview zoom' });
+  const viewport = screen.getByLabelText('Photo preview, drag to pan when zoomed');
+  await waitFor(() => expect(left).toBeEnabled());
+  const frame = viewport.querySelector('.viewer-image-frame')!;
+  const preview = viewport.querySelector('.viewer-rendition-high')!;
+  Object.defineProperties(preview, {
+    complete: { value: true },
+    naturalWidth: { value: 400 },
+    naturalHeight: { value: 200 },
+  });
+  fireEvent.load(preview);
+  fireEvent.click(left);
+  expect(right).toBeDisabled();
+  await waitFor(() => expect(callbacks.onRotated).toHaveBeenCalledTimes(1));
+  expect(frame).toHaveStyle({ width: '300px', height: '600px' });
+  expect(getComputedStyle(preview).transform).toContain('rotate(270deg)');
+  const original = viewport.querySelector('.original-image')!;
+  Object.defineProperties(original, {
+    complete: { value: true },
+    naturalWidth: { value: 1600 },
+    naturalHeight: { value: 800 },
+  });
+  fireEvent.load(original);
+  expect(getComputedStyle(original).transform).toContain('rotate(270deg)');
+  fireEvent.change(slider, { target: { value: slider.max } });
+  expect(frame).toHaveStyle({ width: '6400px', height: '12800px' });
+  expect(rotate).toHaveBeenCalledWith((3 * Math.PI) / 2);
+  const map = screen.getByRole('button', { name: 'Photo minimap' }).querySelector('canvas')!;
+  expect([map.width, map.height]).toEqual([160, 320]);
+  fireEvent.click(right);
+  await waitFor(() => expect(callbacks.onRotated).toHaveBeenCalledTimes(2));
+  expect(slider).toHaveValue('0');
+  expect(frame).toHaveStyle({ width: '800px', height: '400px' });
+  expect(getComputedStyle(original).transform).toContain('rotate(0deg)');
+  fireEvent.click(right);
+  await waitFor(() => expect(callbacks.onRotated).toHaveBeenCalledTimes(3));
+  expect(getComputedStyle(original).transform).toContain('rotate(90deg)');
+  fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+  expect(getComputedStyle(document.querySelector('.original-image')!).transform).toContain(
+    'rotate(0deg)',
+  );
+  expect(callbacks.onAnnotate).not.toHaveBeenCalled();
+});
+it('reopens a saved managed photo rotation and retains it if the catalog refuses a stale save', async () => {
+  const callbacks = props();
+  render(
+    <PhotoViewer
+      {...callbacks}
+      initial={{ ...a, rotation: { version: 2, turns: 2, sourceChanged: false } }}
+      status={{ ...status, roots: [{ ...root, mode: 'managed' }] }}
+    />,
+  );
+  const right = screen.getByRole('button', { name: 'Rotate right' });
+  await waitFor(() => expect(right).toBeEnabled());
+  expect(screen.getByText(/File editing is disabled/)).toBeVisible();
+  vi.mocked(libraryData).mockRejectedValueOnce(new Error('Catalog metadata changed'));
+  fireEvent.click(right);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not confirm rotation. Catalog metadata changed',
+  );
+  expect(getComputedStyle(document.querySelector('.original-image')!).transform).toContain(
+    'rotate(180deg)',
+  );
+  expect(right).toBeEnabled();
+  expect(callbacks.onRotated).not.toHaveBeenCalled();
 });
 it('zooms only over the photo by default and leaves scrolling to the viewer in Scroll mode', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -365,6 +685,8 @@ it('adjusts maximum zoom for the loaded preview, viewport and later original', a
 it('tracks the visible photo on the minimap without navigating when panning with arrow keys', async () => {
   const drawImage = vi.fn();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    translate: vi.fn(),
+    rotate: vi.fn(),
     drawImage,
   } as unknown as CanvasRenderingContext2D);
   render(<PhotoViewer {...props()} initial={{ ...a, width: null, height: null }} />);
@@ -397,7 +719,7 @@ it('tracks the visible photo on the minimap without navigating when panning with
     width: '1200px',
     height: '800px',
   });
-  expect(drawImage).toHaveBeenCalledWith(original, 0, 0, 320, 213);
+  expect(drawImage).toHaveBeenCalledWith(original, -160, -106.5, 320, 213);
   const marker = minimap.querySelector('span')!;
   fireEvent.scroll(viewport);
   expect(marker).toHaveStyle({ left: '25%', top: '18.75%', width: '50%', height: '62.5%' });
@@ -452,6 +774,8 @@ it('shows failed previews and retry while keeping navigation and original protec
   const callbacks = props();
   render(<PhotoViewer {...callbacks} />);
   expect(await screen.findByText('Unsupported image format')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Rotate left' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Rotate right' })).toBeDisabled();
   expect(screen.getByText('The original has not been changed.')).toBeVisible();
   const before = vi.mocked(libraryData).mock.calls.length;
   fireEvent.click(screen.getByRole('button', { name: 'Retry preview' }));
@@ -526,7 +850,8 @@ it('places X on the right and the catalog-backed animated heart before Info in t
   const controls = screen.getByRole('group', { name: 'Photo controls' });
   expect(controls).toContainElement(heart);
   expect(heart.nextElementSibling).toBe(screen.getByRole('button', { name: 'Info' }));
-  expect(container.querySelector('.viewer-photo')).toContainElement(controls);
+  expect(container.querySelector('.viewer-photo')).not.toContainElement(controls);
+  expect(container.querySelector('.photo-viewer')?.lastElementChild).toContainElement(controls);
   expect(heart).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(heart);
   await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'true'));

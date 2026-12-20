@@ -467,6 +467,7 @@ export function FolderExplorer({
           query={query}
           status={status}
           onAnnotate={annotate}
+          onRotated={onRefresh}
           onError={onError}
           onClose={() => {
             setViewer(null);

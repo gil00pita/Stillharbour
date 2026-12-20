@@ -1,0 +1,274 @@
+import { Box, Button, Heading, HStack, IconButton, Menu, Portal, Text } from '@chakra-ui/react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Ellipsis,
+  Printer,
+  Trash2,
+  Monitor,
+  Lock,
+  FileText,
+  Image,
+  Maximize2,
+  Minimize2,
+  Share2,
+  X,
+  Pencil,
+} from 'lucide-react';
+import type { RefObject } from 'react';
+import { viewerBar, viewerButtons, viewerMenu } from '@/components/ViewerControls';
+import { AppIcon } from '@/components/AppIcon';
+import type { useViewerActions, useViewerFullscreen } from '../use-viewer-actions';
+
+export function ViewerHeader({
+  name,
+  video,
+  status,
+  closeButton,
+  onClose,
+  fullscreen,
+  actions,
+  edge,
+  openWithMenu,
+  optionsMenu,
+}: {
+  name: string;
+  video: boolean;
+  status: string | null;
+  closeButton: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  fullscreen: ReturnType<typeof useViewerFullscreen>;
+  actions: ReturnType<typeof useViewerActions>;
+  edge: number | undefined;
+  openWithMenu: Pick<Menu.RootProps, 'open' | 'onOpenChange'>;
+  optionsMenu: Pick<Menu.RootProps, 'open' | 'onOpenChange'>;
+}) {
+  const fullLabel = fullscreen.active ? 'Exit full screen' : 'Full screen';
+  const disabled = !edge || !!actions.pending;
+  const mac = /Mac/.test(navigator.platform);
+  const openLabel = mac ? 'Open in Preview' : 'Choose another app…';
+  return (
+    <HStack
+      as="header"
+      className="viewer-toolbar"
+      bg={viewerBar}
+      color="photo.controlFg"
+      gap="1"
+      flexShrink="0"
+      minH="48px"
+      ps="4"
+      pe="2"
+      css={viewerButtons}
+    >
+      <Box
+        flex="1"
+        minW="0"
+        css={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2',
+          '@container viewer (max-width: 720px)': { display: 'block' },
+        }}
+      >
+        <Heading
+          as="h2"
+          unstyled
+          flex="1"
+          minW="0"
+          truncate
+          fontSize="xs"
+          fontWeight="500"
+          m="0"
+          title={name}
+        >
+          <bdi>{name}</bdi>
+          {video && ' · Video'}
+        </Heading>
+        {status && (
+          <Text
+            role="status"
+            fontSize="xs"
+            color="neutral.200"
+            truncate
+            maxW="60%"
+            m="0"
+            title={status}
+            css={{ '@container viewer (max-width: 720px)': { maxWidth: '100%' } }}
+          >
+            {status}
+          </Text>
+        )}
+      </Box>
+      <IconButton
+        unstyled
+        type="button"
+        aria-label={fullLabel}
+        title={fullLabel}
+        disabled={fullscreen.pending}
+        onClick={() => void fullscreen.toggle()}
+      >
+        <AppIcon icon={fullscreen.active ? Minimize2 : Maximize2} />
+      </IconButton>
+      {!video && (
+        <Menu.Root positioning={{ placement: 'bottom-end' }} {...openWithMenu}>
+          <Menu.Trigger asChild>
+            <Button unstyled type="button" className="viewer-dropdown" fontSize="sm" gap="2" px="3">
+              Open with <AppIcon icon={ChevronDown} size={14} />
+            </Button>
+          </Menu.Trigger>
+          <Portal>
+            <Menu.Positioner zIndex="popover">
+              <Menu.Content aria-label="Open with" width="64" css={viewerMenu}>
+                <Text px="2" py="1.5" fontSize="xs" color="neutral.300">
+                  {edge
+                    ? `Temporary PNG preview up to ${edge} px. Use Save As to keep changes.`
+                    : 'Waiting for a cached preview.'}
+                </Text>
+                <Menu.Item
+                  value="default"
+                  disabled={disabled}
+                  onClick={() => void actions.run('open_default')}
+                >
+                  Default app
+                </Menu.Item>
+                <Menu.Item
+                  value="choose"
+                  disabled={disabled}
+                  onClick={() => void actions.run('open_with')}
+                >
+                  {openLabel}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Positioner>
+          </Portal>
+        </Menu.Root>
+      )}
+      <Menu.Root positioning={{ placement: 'bottom-end' }} {...optionsMenu}>
+        <Menu.Trigger asChild>
+          <IconButton unstyled type="button" aria-label="More options" title="More options">
+            <AppIcon icon={Ellipsis} size={20} />
+          </IconButton>
+        </Menu.Trigger>
+        <Portal>
+          <Menu.Positioner zIndex="popover">
+            <Menu.Content aria-label="More options" width="64" css={viewerMenu}>
+              {!video && (
+                <>
+                  <Menu.Item
+                    value="print"
+                    disabled={disabled}
+                    onClick={() => void actions.run('print')}
+                  >
+                    <AppIcon icon={Printer} />
+                    Print
+                  </Menu.Item>
+                  <Menu.Item
+                    value="share"
+                    aria-label="Share"
+                    disabled={disabled || !actions.canShare}
+                    onClick={() => void actions.run('share')}
+                  >
+                    <AppIcon icon={Share2} />
+                    Share
+                    {!actions.canShare && (
+                      <Text as="span" fontSize="xs">
+                        Unavailable on this device
+                      </Text>
+                    )}
+                  </Menu.Item>
+                  <Menu.Item
+                    value="edit"
+                    disabled={disabled}
+                    onClick={() => void actions.run('open_with')}
+                  >
+                    <AppIcon icon={Pencil} />
+                    Edit Image
+                  </Menu.Item>
+                </>
+              )}
+              <Menu.Item
+                value="delete"
+                disabled
+                aria-label="Delete"
+                title="Deleting originals is disabled in this build."
+              >
+                <AppIcon icon={Trash2} />
+                Delete{' '}
+                <Text as="span" fontSize="xs">
+                  Original protected
+                </Text>
+              </Menu.Item>
+              {!video && (
+                <Menu.Root positioning={{ placement: 'left-start' }}>
+                  <Menu.TriggerItem>
+                    <AppIcon icon={Image} />
+                    Set as… <AppIcon icon={ChevronRight} />
+                  </Menu.TriggerItem>
+                  <Portal>
+                    <Menu.Positioner zIndex="popover">
+                      <Menu.Content css={viewerMenu} aria-label="Set as" minW="12rem">
+                        <Menu.Item
+                          value="background"
+                          disabled={disabled}
+                          onClick={() => void actions.run('set_background')}
+                        >
+                          <AppIcon icon={Monitor} />
+                          Background
+                        </Menu.Item>
+                        <Menu.Item
+                          value="lock"
+                          aria-label="Lock screen"
+                          disabled={disabled || mac}
+                          onClick={() => void actions.run('set_lock_screen')}
+                        >
+                          <AppIcon icon={Lock} />
+                          Lock screen{mac && ' (Windows only)'}
+                        </Menu.Item>
+                      </Menu.Content>
+                    </Menu.Positioner>
+                  </Portal>
+                </Menu.Root>
+              )}
+              <Menu.Separator border="0" borderTop="1px solid {colors.neutral.600}" my="1" />
+              <Menu.Item
+                value="name"
+                disabled={!!actions.pending || !actions.canCopy}
+                onClick={() => void actions.run('copy_name')}
+              >
+                <AppIcon icon={FileText} />
+                Copy file name
+              </Menu.Item>
+              <Menu.Item
+                value="path"
+                disabled={!!actions.pending || !actions.canCopy || !actions.hasPath}
+                onClick={() => void actions.run('copy_path')}
+              >
+                <AppIcon icon={Copy} />
+                Copy file path
+              </Menu.Item>
+              {!video && (
+                <Text px="2" py="1.5" my="0" fontSize="xs" color="neutral.300">
+                  {edge
+                    ? `Image actions use a PNG preview up to ${edge} px. Save edits as a new file.`
+                    : 'Image actions need a cached preview.'}
+                </Text>
+              )}
+            </Menu.Content>
+          </Menu.Positioner>
+        </Portal>
+      </Menu.Root>
+      <IconButton
+        unstyled
+        type="button"
+        className="viewer-back"
+        ref={closeButton}
+        onClick={onClose}
+        aria-label={video ? 'Close video player' : 'Close photo viewer'}
+        title="Back to gallery"
+      >
+        <AppIcon icon={X} size={20} />
+      </IconButton>
+    </HStack>
+  );
+}

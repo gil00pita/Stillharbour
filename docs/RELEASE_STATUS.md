@@ -6,17 +6,17 @@ It does not enable original-file mutation or production backup/recovery executio
 
 ## Product boundaries
 
-| Area                                             | Status                                                                                                           |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Default native app                               | Implemented; see [build capabilities](CODEX_SPEC.md)                                                             |
-| Experimental copy and backup workflows           | Implemented behind nondefault features and tested with disposable fixtures; not accepted production capabilities |
-| Original rename/move, duplicate quarantine/purge | Disabled                                                                                                         |
-| Production snapshots, restore and schedules      | Disabled pending preservation/recovery qualification                                                             |
-| Signed distribution                              | Developer ID/notarization, Windows signing and trusted distribution acceptance remain open                       |
-| Clean-machine installation and upgrades          | Acceptance remains open; development hosts and disposable CI runners are not substitutes                         |
-| Formats and operating systems                    | Bounded evidence only; see [format support](FORMAT_SUPPORT.md)                                                   |
-| Accessibility and performance                    | Bounded tests exist; whole-application and declared reference-hardware acceptance remain open                    |
-| Editing, provider imports and mobile             | Not implemented product capabilities                                                                             |
+| Area                                             | Status                                                                                                            |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Default native app                               | Implemented; see [build capabilities](CODEX_SPEC.md)                                                              |
+| Experimental copy and backup workflows           | Implemented behind nondefault features and tested with disposable fixtures; not accepted production capabilities  |
+| Original rename/move, duplicate quarantine/purge | Disabled                                                                                                          |
+| Production snapshots, restore and schedules      | Disabled pending preservation/recovery qualification                                                              |
+| Signed distribution                              | Developer ID/notarization, Windows signing and trusted distribution acceptance remain open                        |
+| Clean-machine installation and upgrades          | Acceptance remains open; development hosts and disposable CI runners are not substitutes                          |
+| Formats and operating systems                    | Bounded evidence only; see [format support](FORMAT_SUPPORT.md)                                                    |
+| Accessibility and performance                    | Bounded tests exist; whole-application and declared reference-hardware acceptance remain open                     |
+| Editing, provider imports and mobile             | Catalog rotation and external preview copies only. Original edits, provider imports and mobile remain unavailable |
 
 ## Gates that remain binding
 

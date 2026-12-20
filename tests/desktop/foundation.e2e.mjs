@@ -4,7 +4,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { warmPhotoForScroll } from './warmPhoto.mjs';
-import { assertViewerControlsOverlay, zoomToMaximum } from './viewer-controls.mjs';
+import {
+  assertViewerCanvasFocus,
+  assertViewerControlsBar,
+  zoomToMaximum,
+} from './viewer-controls.mjs';
 import { createEvidenceDirectory } from './evidence.mjs';
 import { managedDestinationReady } from './managed-destination.mjs';
 
@@ -2037,7 +2041,7 @@ describe('native read-only library', () => {
     const status = await browser.tauri.execute(async ({ core }) =>
       core.invoke('foundation_request', { request: { kind: 'status' } }),
     );
-    assert.equal(status.data.catalogSchema, 17);
+    assert.equal(status.data.catalogSchema, 18);
     assert.equal(await $('.brand-version').getText(), status.data.version);
     assert.equal(await $('.sidebar-footer .brand-version').isExisting(), false);
     assert.equal(
@@ -2317,7 +2321,7 @@ describe('native read-only library', () => {
         completedAfterRelease: true,
         sourcesPreserved: true,
       });
-      assert.equal(receipt.catalogJournal.catalogSchema, 17);
+      assert.equal(receipt.catalogJournal.catalogSchema, 18);
       assert.equal(receipt.renamePlanning.scope, 'simulated-pure-planning-only');
       assert.deepEqual(receipt.relocation, {
         scope: 'generated-relocation-infrastructure-only',
@@ -5097,6 +5101,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       button.click();
       return { id: article.dataset.assetId, position };
     });
+    observations.viewerOpening = opening;
     await $('.photo-viewer[open]').waitForDisplayed();
     await browser.waitUntil(async () =>
       browser.execute(
@@ -5137,7 +5142,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         menuUsable: true,
         nonmodal: true,
       });
-      await assertViewerControlsOverlay(observations);
+      await assertViewerControlsBar(observations);
       await browser.saveScreenshot(`.context/screenshots/viewer-overlay-${name}.png`);
     }
     await browser.execute(() => {
@@ -5153,14 +5158,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       true,
       'Image click must not close the viewer',
     );
-    assert.equal(
-      await browser.execute(() => {
-        const canvas = document.querySelector('.viewer-canvas');
-        canvas.focus({ preventScroll: true });
-        return getComputedStyle(canvas).outlineStyle;
-      }),
-      'none',
-    );
+    await assertViewerCanvasFocus();
 
     await browser.waitUntil(async () =>
       browser.execute(
@@ -5249,7 +5247,6 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await browser.waitUntil(async () => (await $('.viewer-toolbar h2').getText()) === initialName);
     await $('button[aria-label="Filmstrip"]').click();
     await $('.viewer-filmstrip').waitForDisplayed();
-    observations.viewerOpening = opening;
   });
   it('saves viewer catalog notes, restores position and supports the minimum window', async () => {
     const opening = observations.viewerOpening;
@@ -5260,7 +5257,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       ['minimum', 660, 560],
     ]) {
       await browser.setWindowSize(width, height);
-      await assertViewerControlsOverlay(observations);
+      await assertViewerControlsBar(observations);
       await browser.saveScreenshot(`.context/screenshots/viewer-overlay-info-${name}.png`);
     }
     await browser.setWindowSize(1180, 780);

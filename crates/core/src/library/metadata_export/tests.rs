@@ -122,7 +122,20 @@ impl Fixture {
 #[test]
 fn portable_catalog_reopens_independently_with_organization_but_without_runtime_authority_or_secret_artifacts()
  {
+    use crate::library::catalog_metadata::model::{CatalogMetadataRequest, RotationDirection};
     let f = Fixture::new();
+    let sidecar = std::fs::read(&f.companion).unwrap();
+    let revision = f.library.detail(f.asset.clone()).unwrap().asset.revision;
+    f.library
+        .catalog_metadata(CatalogMetadataRequest::RotatePhoto {
+            asset_id: f.asset.clone(),
+            expected_revision: revision.clone(),
+            expected_version: 0,
+            direction: RotationDirection::Right,
+        })
+        .unwrap();
+    assert_eq!(std::fs::read(&f.companion).unwrap(), sidecar);
+    f.audit();
     let review = f.review(MetadataExportKind::Catalog).unwrap();
     let path = f.output.join(&review.files[0].name);
     f.save(review).unwrap();
@@ -144,6 +157,9 @@ fn portable_catalog_reopens_independently_with_organization_but_without_runtime_
         }
     }
     let copy = Catalog::open(path).unwrap();
+    let photo = store::asset(&copy, f.asset.clone()).unwrap();
+    assert_eq!(photo.revision, revision);
+    assert_eq!(photo.rotation.unwrap().turns, 1);
     assert_eq!(
         copy.summary().unwrap().id,
         f.library.catalog.summary().unwrap().id

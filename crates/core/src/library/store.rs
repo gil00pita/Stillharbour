@@ -24,7 +24,9 @@ CASE WHEN json_valid(raw_metadata) THEN
     AND width>0 AND height>0
     AND json_extract(raw_metadata,'$[0].ImageWidth') IN (width,CAST(width AS TEXT))
     AND json_extract(raw_metadata,'$[0].ImageHeight') IN (height,CAST(height AS TEXT))
-ELSE 0 END AS display_transposed";
+ELSE 0 END AS display_transposed,
+(SELECT json_array(version,turns,source_revision=revision) FROM photo_rotations
+ WHERE asset_id=id ORDER BY version DESC LIMIT 1) AS rotation";
 
 pub fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
@@ -173,6 +175,10 @@ fn migrate_to(db: &mut Connection, target: u32, _test_boundaries: bool) -> Resul
     if current < 17 && target >= 17 {
         super::catalog_metadata::migrate_completion(&tx)?;
         tx.pragma_update(None, "user_version", 17)?;
+    }
+    if current < 18 && target >= 18 {
+        super::catalog_metadata::migrate_rotations(&tx)?;
+        tx.pragma_update(None, "user_version", 18)?;
     }
     #[cfg(test)]
     if _test_boundaries {
@@ -678,6 +684,27 @@ pub(super) fn asset_row(row: &Row<'_>) -> rusqlite::Result<AssetSummary> {
         (width, height)
     };
     Ok(AssetSummary {
+        rotation: row
+            .get::<_, Option<String>>("rotation")?
+            .map(|raw| {
+                let (version, turns, same_source): (u32, u8, u8) = serde_json::from_str(&raw)
+                    .map_err(|e| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            row.as_ref().column_index("rotation").unwrap_or_default(),
+                            rusqlite::types::Type::Text,
+                            Box::new(e),
+                        )
+                    })?;
+                if turns > 3 || version == 0 {
+                    return Err(rusqlite::Error::InvalidQuery);
+                }
+                Ok(PhotoRotation {
+                    version,
+                    turns: if same_source == 1 { turns } else { 0 },
+                    source_changed: same_source != 1,
+                })
+            })
+            .transpose()?,
         id: row.get("id")?,
         root_id: row.get("root_id")?,
         name: row.get("name")?,
@@ -1969,6 +1996,7 @@ mod preview_policy_tests {
     #[test]
     fn orientation_projection_retains_unknown_and_already_oriented_geometry() {
         let db = Connection::open_in_memory().unwrap();
+        super::super::catalog_metadata::migrate_rotations(&db).unwrap();
         // Exercise the real projection/mapper against bounded, untrusted retained
         // metadata without involving a source path or writable catalog.
         let fields = "'fixture' AS id,'root' AS root_id,'photo.jpg' AS name,'' AS relative_path,'' AS folder,'jpg' AS extension,NULL AS detected_format,1 AS bytes,'' AS date,'unavailable' AS date_source,NULL AS raw_date,NULL AS offset,NULL AS modified_at,NULL AS born_at,'' AS added_at,'revision' AS revision,'present' AS presence,?1 AS width,?2 AS height,NULL AS camera,'ready' AS metadata_state,NULL AS metadata_error,'ready' AS preview_state,NULL AS preview_error,0 AS favorite,0 AS rating,'[]' AS tags,?3 AS raw_metadata";

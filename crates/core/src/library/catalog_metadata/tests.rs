@@ -45,6 +45,65 @@ fn read_notes(catalog: &Catalog, id: &str) -> AssetNotes {
         _ => panic!("notes response"),
     }
 }
+
+#[test]
+fn rotations_are_versioned_per_source_and_survive_reopening_without_rebasing() {
+    let (temp, catalog, ids) = fixture();
+    let turn = |db: &Catalog, index: usize, version, revision: &str, direction| {
+        request(
+            db,
+            CatalogMetadataRequest::RotatePhoto {
+                asset_id: ids[index].clone(),
+                expected_revision: revision.into(),
+                expected_version: version,
+                direction,
+            },
+        )
+    };
+    use RotationDirection::{Left, Right};
+    let original = "original-revision";
+    turn(&catalog, 0, 0, original, Left).unwrap();
+    assert!(turn(&catalog, 0, 0, original, Right).is_err());
+    assert!(turn(&catalog, 0, 1, "stale", Right).is_err());
+    assert!(turn(&catalog, 2, 0, original, Right).is_err());
+    drop(catalog);
+    let reopened = Catalog::open(temp.path().join("Catalog.stillharbour")).unwrap();
+    let read = || {
+        store::asset(&reopened, ids[0].clone())
+            .unwrap()
+            .rotation
+            .unwrap()
+    };
+    assert_eq!(read().turns, 3);
+    assert!(
+        store::asset(&reopened, ids[1].clone())
+            .unwrap()
+            .rotation
+            .is_none()
+    );
+    turn(&reopened, 0, 1, original, Right).unwrap();
+    assert_eq!(read().turns, 0);
+    turn(&reopened, 0, 2, original, Right).unwrap();
+    assert_eq!(read().turns, 1);
+    reopened
+        .call(|db| {
+            assert!(db.execute("DELETE FROM photo_rotations", []).is_err());
+            assert!(
+                db.execute("UPDATE photo_rotations SET turns=0", [])
+                    .is_err()
+            );
+            db.execute("UPDATE assets SET revision='replacement'", [])?;
+            db.execute("UPDATE roots SET mode='managed'", [])?;
+            Ok(())
+        })
+        .unwrap();
+    assert!(read().source_changed);
+    assert_eq!(read().turns, 0);
+    assert!(turn(&reopened, 0, 3, original, Left).is_err());
+    turn(&reopened, 0, 3, "replacement", Left).unwrap();
+    assert_eq!((read().turns, read().version), (3, 4));
+    assert!(!read().source_changed);
+}
 pub(super) fn selection(ids: &[String]) -> AssetSelection {
     AssetSelection::Ids { ids: ids.to_vec() }
 }

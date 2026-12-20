@@ -31,6 +31,13 @@ A failed process never yields successful metadata. Raw diagnostics, stderr
 and embedded values do not become issue messages. Older generic messages
 are clarified on display without rewriting the catalog.
 
+The [viewer adapter](../src-tauri/src/viewer_actions.rs) checks catalog
+revision and orientation before decoding a bounded PNG from the existing
+cache. It serializes local text recognition, preview copies and system
+picture requests. The renderer can request an action and tier by ID.
+It cannot choose an executable or pass a filesystem path. See
+[ADR 0102](decisions/ADR-0102-viewer-actions.md).
+
 The [video reader](../crates/core/src/media/video.rs) receives an inherited
 read-only handle in a dedicated worker. It seeks to track headers and a
 single video sample. The catalog keeps a null content digest for these partial
