@@ -1277,3 +1277,20 @@ cache checks passed again. Rustfmt, generated bindings, ESLint, the frontend
 build and release preflight passed. Vite warned about large chunks. The
 earlier Clippy runs covered the Rust changes before formatting. Hosted
 Windows and macOS CI must pass before merge.
+
+## 2026-12-20 — Fix Structure Formatter focus in Foundation checks
+
+Windows run 50609265645 found keyboard focus on the body when the simulation
+heading appeared. A temporary React Profiler probe observed the same timing
+at commit in five runs. StructureSimulation now focuses the heading during
+layout. All five repeat probes found the heading focused at commit.
+Updated the component test and desktop spec to check the dialog transition,
+completion focus and disabled execution. Updated the acceptance criteria.
+
+The first desktop run passed the focus check but missed a later drag after
+resizing. The spec now waits for the compact sidebar and all four chips
+before measuring, then uses the existing pointer drag. Both Windows desktop
+reruns passed on the same instrumented build. All 727 frontend tests passed
+across 113 files. Focused ESLint, the production build and release preflight
+passed. Vite warned about large chunks. Hosted Windows and macOS checks
+remain required before merge.

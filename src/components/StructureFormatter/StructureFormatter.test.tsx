@@ -389,8 +389,15 @@ it('confirms a clearly labelled simulation with fresh native validation and no e
   expect(requests('organization_library_page')).toHaveLength(0);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'Simulate plan' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Run simulation' }));
-  expect(await screen.findByRole('heading', { name: 'Simulation complete' })).toHaveFocus();
+  const run = await screen.findByRole('button', { name: 'Run simulation' });
+  const dialog = screen.getByRole('dialog', { name: 'Simulate this plan?' });
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  run.focus();
+  fireEvent.click(run);
+  await waitFor(() => {
+    expect(dialog).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Simulation complete' })).toHaveFocus();
+  });
   expect(
     screen.getByText('No files were moved or renamed. Your real library is unchanged.'),
   ).toBeVisible();
