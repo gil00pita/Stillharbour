@@ -18,7 +18,14 @@ export function SegmentedControl<Value extends string>({
   const id = useId();
   const styles = useSlotRecipe({ recipe: segmentedControlRecipe })();
   return (
-    <Field.Root disabled={disabled} unstyled display="grid" gap="2" minWidth="0">
+    <Field.Root
+      disabled={disabled}
+      unstyled
+      display="grid"
+      gap="2"
+      minWidth="0"
+      containerType="inline-size"
+    >
       <Field.Label id={`${id}-label`} asChild unstyled>
         <span>{label}</span>
       </Field.Label>
@@ -30,6 +37,7 @@ export function SegmentedControl<Value extends string>({
         disabled={disabled}
         aria-labelledby={`${id}-label`}
         css={styles.root}
+        flexWrap="wrap"
         onValueChange={({ value: next }) => {
           const choice = choices.find((item) => item.value === next);
           if (choice && !disabled) onChange(choice.value);
@@ -52,6 +60,7 @@ export function SegmentedControl<Value extends string>({
                   justify="center"
                   minW="0"
                   whiteSpace="nowrap"
+                  css={{ '@container (max-width: 505px)': { flexDirection: 'column', gap: '1' } }}
                 >
                   <Box as="span" display="inline-flex" flexShrink="0" aria-hidden="true">
                     {choice.icon}

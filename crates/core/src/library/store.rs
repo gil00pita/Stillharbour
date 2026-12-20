@@ -382,8 +382,64 @@ pub fn issue(
 ) -> Result<()> {
     catalog.call(move|db|{db.execute("INSERT INTO scan_issues(job_id,relative_path,code,message) SELECT ?1,?2,?3,?4 WHERE (SELECT count(*) FROM scan_issues WHERE job_id=?1)<200",params![id,relative,code,message])?;Ok(())})
 }
-pub fn job_issues(catalog: &Catalog, id: String) -> Result<Vec<String>> {
-    catalog.call(move|db|Ok(db.prepare("SELECT coalesce(a.relative_path,i.relative_path)||': '||i.message FROM scan_issues i LEFT JOIN assets a ON a.id=i.relative_path AND i.job_id LIKE 'thumbnail:%' WHERE job_id=? ORDER BY i.sequence LIMIT 200")?.query_map([id],|r|r.get(0))?.collect::<rusqlite::Result<_>>()?))
+fn job_detail_kind(code: &str, message: &str) -> JobDetailKind {
+    match (code, message) {
+        ("Excluded" | "SkippedLink", _) => JobDetailKind::Skipped,
+        ("SkippedWithIssue", _) => JobDetailKind::SkippedWithIssue,
+        // Earlier scans used Unsupported for both of these cases and for ordinary failures.
+        ("Unsupported", "Link or nonregular file was not followed.") => JobDetailKind::Skipped,
+        (
+            "Unsupported",
+            "A link, reparse point or cloud placeholder was not traversed or downloaded.",
+        ) => JobDetailKind::SkippedWithIssue,
+        _ => JobDetailKind::Issue,
+    }
+}
+
+// Older versions discarded the failure reason. Explain the gap when reading
+// those exact messages without reinterpreting the file or rewriting history.
+fn media_issue_message(message: String, thumbnail: bool) -> String {
+    match message.as_str() {
+        "The metadata/preview worker could not read this file."
+        | "The metadata helper could not interpret this file." => {
+            if thumbnail {
+                "This job did not record why the preview failed. Retry thumbnails to check the file again."
+            } else {
+                "This scan did not record why the metadata could not be read. Retry the scan to check the file again."
+            }
+        }
+        "The metadata/preview worker timed out." => {
+            if thumbnail {
+                "Creating the preview took longer than 12 seconds. Close busy apps and retry thumbnails."
+            } else {
+                "Reading metadata took longer than 12 seconds. Close busy apps and retry the scan."
+            }
+        }
+        _ => return message,
+    }
+    .into()
+}
+
+pub fn job_entries(catalog: &Catalog, id: String) -> Result<Vec<JobDetailEntry>> {
+    catalog.call(move |db| {
+        let mut query = db.prepare(
+            "SELECT coalesce(a.relative_path,i.relative_path), i.code, i.message
+             FROM scan_issues i LEFT JOIN assets a
+             ON a.id=i.relative_path AND i.job_id LIKE 'thumbnail:%'
+             WHERE i.job_id=? ORDER BY i.sequence LIMIT 200",
+        )?;
+        let thumbnail = id.starts_with("thumbnail:");
+        let rows = query.query_map([id], |row| {
+            let code: String = row.get(1)?;
+            let message: String = row.get(2)?;
+            Ok(JobDetailEntry {
+                kind: job_detail_kind(&code, &message),
+                path: row.get(0)?,
+                message: media_issue_message(message, thumbnail),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    })
 }
 
 #[derive(Clone)]
@@ -610,9 +666,11 @@ pub(super) fn asset_row(row: &Row<'_>) -> rusqlite::Result<AssetSummary> {
         height,
         camera: row.get("camera")?,
         metadata_state: row.get("metadata_state")?,
-        metadata_error: row.get("metadata_error")?,
+        metadata_error: row
+            .get::<_, Option<String>>("metadata_error")?
+            .map(|message| media_issue_message(message, false)),
         preview_state,
-        preview_error,
+        preview_error: preview_error.map(|message| media_issue_message(message, true)),
         favorite: row.get("favorite")?,
         rating: row.get("rating")?,
         tags: serde_json::from_str(&tags).map_err(|e| {

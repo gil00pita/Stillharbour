@@ -18,6 +18,9 @@ export function PhotoCollection({
   mode,
   viewerOpen,
   onOpen,
+  onReviewFilters,
+  onClearSearch,
+  onSettings,
   columns,
 }: {
   display: GalleryDisplay;
@@ -27,9 +30,13 @@ export function PhotoCollection({
   status: LibraryStatus;
   mode: ViewMode;
   viewerOpen: boolean;
+  onReviewFilters: () => void;
+  onClearSearch: () => void;
+  onSettings: (id: string) => void;
   onOpen: (id: string, opener: HTMLButtonElement) => void;
 }) {
   const { query, page, loading, feed } = c;
+  const scanRoot = query.rootId ?? status.roots[0]?.id;
   const { ids: selected, frozen, busy: batchBusy } = c.selection;
   const [visibleDate, setVisibleDate] = useState({
     date: '',
@@ -146,6 +153,15 @@ export function PhotoCollection({
           />
         ) : (
           <CollectionEmpty
+            onReviewFilters={onReviewFilters}
+            onClearSearch={query.name ? onClearSearch : undefined}
+            onScanSettings={scanRoot ? () => onSettings(scanRoot) : undefined}
+            busy={batchBusy}
+            unavailable={status.roots.some(
+              (root) =>
+                (!query.rootId || root.id === query.rootId) &&
+                !['online', 'scanning'].includes(root.availability),
+            )}
             loading={loading}
             emptyLibrary={
               page?.total === 0 &&
@@ -235,19 +251,30 @@ function unavailableRoots(status: LibraryStatus) {
   );
 }
 function CollectionEmpty({
+  onReviewFilters,
+  onClearSearch,
+  onScanSettings,
+  busy,
+  unavailable,
   emptyLibrary,
   loading,
   scanning,
   preparing,
   animating,
 }: {
+  onReviewFilters: () => void;
+  onClearSearch: (() => void) | undefined;
+  onScanSettings: (() => void) | undefined;
+  busy: boolean;
+  unavailable: boolean;
   emptyLibrary: boolean;
   loading: boolean;
   scanning: boolean;
   preparing: boolean;
   animating: boolean;
 }) {
-  const showIllustration = emptyLibrary && !loading && !scanning && !preparing;
+  const settled = !loading && !scanning && !preparing;
+  const showIllustration = emptyLibrary && settled;
   return (
     <Box
       className="empty-results"
@@ -255,9 +282,17 @@ function CollectionEmpty({
         flex: '1',
         textAlign: 'center',
         alignContent: 'center',
-        padding: '50px 20px',
+        overflowY: 'auto',
+        padding: '24px 20px',
         '& h2': { fontSize: '22px' },
-        '& p': { fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '1.6' },
+        '& p': {
+          maxWidth: '48ch',
+          textWrap: 'balance',
+          margin: '12px auto 20px',
+          fontSize: 'sm',
+          color: '{colors.fg.muted}',
+          lineHeight: '1.6',
+        },
       }}
     >
       {(preparing || scanning) && <PhotoScanningArt active={animating} />}
@@ -273,15 +308,46 @@ function CollectionEmpty({
                 ? 'Your library is empty'
                 : 'No matching photos yet'}
       </Heading>
-      <Text>
-        {preparing
-          ? 'Photos appear as their previews become ready.'
-          : scanning
-            ? 'Your scan is running. Photos appear as they are indexed.'
-            : showIllustration
-              ? 'No photos or videos were found. Check your scan settings or rescan your library folder.'
-              : 'Check your filters or select a library to rescan its folder.'}
-      </Text>
+      {(!loading || preparing || scanning) && (
+        <Text>
+          {preparing
+            ? 'Photos appear as their previews become ready.'
+            : scanning
+              ? 'Your scan is running. Photos appear as they are indexed.'
+              : showIllustration
+                ? 'No photos or videos were found. Check which files the scan includes.'
+                : unavailable
+                  ? 'Some originals are unavailable. Check library availability in Filters.'
+                  : onClearSearch
+                    ? 'Try another filename, date or place.'
+                    : 'Check the selected library and filters to see more photos.'}
+        </Text>
+      )}
+      {showIllustration && onScanSettings && (
+        <Button type="button" onClick={onScanSettings} disabled={busy}>
+          Review scan settings
+        </Button>
+      )}
+      {settled && !showIllustration && (
+        <Box display="flex" flexWrap="wrap" justifyContent="center" gap="3">
+          {onClearSearch && (
+            <Button type="button" disabled={busy} onClick={onClearSearch}>
+              Clear search
+            </Button>
+          )}
+          <Button
+            type="button"
+            aria-haspopup="dialog"
+            disabled={busy}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              onReviewFilters();
+            }}
+          >
+            Review filters
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 }

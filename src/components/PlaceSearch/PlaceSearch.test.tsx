@@ -75,6 +75,18 @@ it('offers labelled geographic matches and applies only the explicitly chosen pl
   );
 });
 
+it('dismisses suggestions with Escape before allowing the browser to clear the search', async () => {
+  render(<PlaceSearch onChange={changed} />);
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: 'London' } });
+  await screen.findByRole('button', { name: /London, England, United Kingdom/ });
+  expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+  expect(input).toHaveValue('London');
+  expect(input).toHaveAttribute('aria-expanded', 'false');
+  expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+  expect(changed).not.toHaveBeenCalled();
+});
+
 it('clears an existing place and can close without changing the query', async () => {
   render(<PlaceSearch selectedId={london.id} onChange={changed} />);
   act(() => screen.getByRole('searchbox', { name: 'Search filenames, dates or places' }).focus());

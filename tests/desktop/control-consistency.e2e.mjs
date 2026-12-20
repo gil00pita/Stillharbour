@@ -118,7 +118,7 @@ describe('Screenshot feedback control consistency — generated native fixture',
         'Photos',
         'Folders',
         'Albums / Tags',
-        'Structure Formater',
+        'Structure Formatter',
         'Integrity',
         'Storage',
         'Settings',
@@ -161,7 +161,7 @@ describe('Screenshot feedback control consistency — generated native fixture',
           assert(c.right <= width, JSON.stringify(c));
         }
         assert.equal(header.grouped, true, JSON.stringify({ section, header }));
-        if (width === 1180 && ['Structure Formater', 'Storage'].includes(section))
+        if (width === 1180 && ['Structure Formatter', 'Storage'].includes(section))
           await browser.saveScreenshot(
             `${output}/${section.replaceAll(' ', '-').toLowerCase()}.png`,
           );

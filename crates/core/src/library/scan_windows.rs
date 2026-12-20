@@ -70,7 +70,15 @@ impl ScanContext {
                 != 0
             {
                 self.skipped = self.skipped.saturating_add(1);
-                self.issue(&path, AppError::new(ErrorCode::Unsupported, "A link, reparse point or cloud placeholder was not traversed or downloaded."))?;
+                self.errors = self.errors.saturating_add(1);
+                store::issue(
+                    &self.catalog,
+                    self.job.id.clone(),
+                    path.to_string_lossy().into_owned(),
+                    "SkippedWithIssue".into(),
+                    "A link, reparse point or cloud placeholder was not traversed or downloaded."
+                        .into(),
+                )?;
                 store::uncertain(
                     &self.catalog,
                     self.root.view.id.clone(),

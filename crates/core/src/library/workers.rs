@@ -62,7 +62,7 @@ pub(super) async fn inspect(
         command,
         WorkerInput::Bytes(bytes),
         decoder::OUTPUT_LIMIT,
-        true,
+        WorkerKind::Inspection,
         cancel,
     )
     .await?;
@@ -91,10 +91,17 @@ fn read_input_inner(
 ) -> Result<Vec<u8>> {
     let started = crate::performance::clock();
     let volume = crate::performance::file_volume(&file);
-    if !file.metadata()?.is_file() || file.metadata()?.len() > MAX_INPUT_BYTES {
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
         return Err(AppError::new(
             ErrorCode::Unsupported,
-            "This file exceeds the current 32 MiB preview/metadata limit.",
+            "Stillharbour can only read regular files. This item may be a folder or a special file.",
+        ));
+    }
+    if metadata.len() > MAX_INPUT_BYTES {
+        return Err(AppError::new(
+            ErrorCode::Unsupported,
+            crate::media::INPUT_TOO_LARGE,
         ));
     }
     let before = super::native::revision(&file)?;
@@ -144,17 +151,97 @@ fn read_input_inner(
     Ok(bytes)
 }
 
+// Keep OS paths and error text private. Do not infer deletion from an
+// unavailable directory or volume.
+pub(super) fn job_message(error: &AppError) -> &str {
+    use std::io::ErrorKind;
+    match error.io_kind {
+        Some(ErrorKind::PermissionDenied) => {
+            "The system denied access. Check that Stillharbour has permission to use this folder, then retry."
+        }
+        Some(ErrorKind::NotFound) => {
+            "The system could not find the file or folder. Check its location and that the drive is connected, then retry."
+        }
+        Some(ErrorKind::NotConnected | ErrorKind::TimedOut) => {
+            "The storage location did not respond. Check the drive or network connection, then retry."
+        }
+        Some(ErrorKind::StorageFull) => {
+            "The drive ran out of space. Check the available storage before retrying."
+        }
+        _ => &error.message,
+    }
+}
+
 enum WorkerInput {
     Bytes(Vec<u8>),
     #[cfg(target_os = "macos")]
     File(File),
 }
 
+#[derive(Clone, Copy)]
+enum WorkerKind {
+    Metadata,
+    Preview,
+    Inspection,
+}
+
+impl WorkerKind {
+    fn action(self) -> &'static str {
+        match self {
+            Self::Metadata => "Reading metadata",
+            Self::Preview => "Creating the preview",
+            Self::Inspection => "Inspecting the image",
+        }
+    }
+
+    fn failed(self, status: Option<i32>, output: &[u8]) -> AppError {
+        if matches!(self, Self::Metadata) {
+            if cfg!(windows) {
+                if status == Some(1)
+                    && let Some(mut error) = crate::media::read_metadata_failure(output)
+                {
+                    error.message = format!("Metadata unavailable. {}", error.message);
+                    return error;
+                }
+            } else if let Ok(values) = serde_json::from_slice::<Vec<Value>>(output)
+                && let Some(error) = values.first().and_then(|value| value.get("Error"))
+            {
+                return exiftool_failure(error);
+            }
+        }
+        AppError::new(
+            ErrorCode::WorkerFailed,
+            format!(
+                "{} stopped without reporting a reason. Check that the file opens in another app, then retry the job.",
+                self.action()
+            ),
+        )
+    }
+}
+
+// ExifTool may report a JSON error on either exit path. Match known reasons
+// only. Other values can contain untrusted file data or private paths.
+fn exiftool_failure(error: &Value) -> AppError {
+    let message = match error.as_str() {
+        Some("File is empty") => crate::media::EMPTY_FILE,
+        Some("Unknown file type") => {
+            "Stillharbour could not identify the file type. Check that the file opens in another app."
+        }
+        Some("File format error") => {
+            "The file contents do not match the expected format. Check the file type in another app."
+        }
+        _ => {
+            "The metadata reader reported an error without a recognized cause. Check the file details in another photo app."
+        }
+    };
+    AppError::new(ErrorCode::WorkerFailed, message)
+}
+
 async fn run(
     mut command: Command,
     input: WorkerInput,
     limit: u64,
-    monitor_decoder: bool,
+    kind: WorkerKind,
     cancel: Arc<AtomicBool>,
 ) -> Result<Vec<u8>> {
     let input = match input {
@@ -172,7 +259,24 @@ async fn run(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true);
-    let mut child = command.spawn()?;
+    let monitor_decoder = !matches!(kind, WorkerKind::Metadata) || cfg!(windows);
+    let mut child = command.spawn().map_err(|error| {
+        let reason = match error.kind() {
+            std::io::ErrorKind::NotFound => "the required program or its folder was missing",
+            std::io::ErrorKind::PermissionDenied => {
+                "the system denied permission to run the required program"
+            }
+            _ => "the system could not start the required program",
+        };
+        AppError::new(
+            ErrorCode::WorkerFailed,
+            format!(
+                "{} could not start because {reason}. Restart Stillharbour and try again.",
+                kind.action()
+            ),
+        )
+        .caused_by(error)
+    })?;
     let pid = child
         .id()
         .ok_or_else(|| invalid("Missing worker identity."))?;
@@ -201,18 +305,26 @@ async fn run(
                 .await?;
             Ok::<_, std::io::Error>(bytes)
         };
-        let (_, bytes) = tokio::try_join!(writing, reading)?;
+        let (_, bytes) =
+            tokio::try_join!(writing, reading).map_err(|error| {
+                AppError::new(ErrorCode::WorkerFailed, format!(
+                "{} stopped because the connection to the file reader failed. Retry the job.",
+                kind.action()
+            )).caused_by(error)
+            })?;
         if bytes.len() as u64 > limit {
             return Err(AppError::new(
                 ErrorCode::WorkerFailed,
-                "The metadata/preview output exceeded its budget.",
+                format!(
+                    "{} returned more than the allowed {} KiB of data.",
+                    kind.action(),
+                    limit / 1024
+                ),
             ));
         }
-        if !child.wait().await?.success() {
-            return Err(AppError::new(
-                ErrorCode::WorkerFailed,
-                "The metadata/preview worker could not read this file.",
-            ));
+        let status = child.wait().await?;
+        if !status.success() {
+            return Err(kind.failed(status.code(), &bytes));
         }
         Ok(bytes)
     };
@@ -225,7 +337,10 @@ async fn run(
         }
     };
     let result = tokio::select! {
-        result=tokio::time::timeout(Duration::from_secs(12),processing)=>result.unwrap_or_else(|_|Err(AppError::new(ErrorCode::WorkerTimeout,"The metadata/preview worker timed out."))),
+        result = tokio::time::timeout(Duration::from_secs(12), processing) => result.unwrap_or_else(|_| {
+            Err(AppError::new(ErrorCode::WorkerTimeout,
+                format!("{} took longer than 12 seconds. Close busy apps and retry the job.", kind.action())))
+        }),
         error=crate::media::watch_decoder(pid), if monitor_decoder=>Err(error),
         _=cancellation=>Err(AppError::new(ErrorCode::Busy,"The read job was canceled.")),
     };
@@ -269,7 +384,7 @@ pub async fn metadata(
         command,
         WorkerInput::Bytes(bytes),
         1024 * 1024,
-        cfg!(windows),
+        WorkerKind::Metadata,
         cancel,
     )
     .await?;
@@ -280,11 +395,8 @@ pub async fn metadata(
     let value = values
         .first()
         .ok_or_else(|| invalid("Metadata output was empty."))?;
-    if value.get("Error").is_some() {
-        return Err(AppError::new(
-            ErrorCode::WorkerFailed,
-            "The metadata helper could not interpret this file.",
-        ));
+    if let Some(error) = value.get("Error") {
+        return Err(exiftool_failure(error));
     }
     let field = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
     let captured = capture_date(value);
@@ -423,7 +535,7 @@ pub async fn thumbnail_file(
         command,
         input,
         crate::rendition::wire_budget(edge)?,
-        true,
+        WorkerKind::Preview,
         cancel,
     )
     .await?;
@@ -470,7 +582,7 @@ pub async fn thumbnail(
         command,
         WorkerInput::Bytes(bytes),
         crate::rendition::wire_budget(edge)?,
-        true,
+        WorkerKind::Preview,
         cancel,
     )
     .await?;
@@ -480,6 +592,52 @@ pub async fn thumbnail(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn job_messages_explain_known_io_failures_without_private_diagnostics() {
+        use std::io::ErrorKind;
+        for (kind, expected) in [
+            (ErrorKind::PermissionDenied, "permission"),
+            (ErrorKind::NotFound, "location"),
+            (ErrorKind::NotConnected, "connection"),
+            (ErrorKind::StorageFull, "space"),
+        ] {
+            let error = AppError::from(std::io::Error::new(kind, "private-test-data"));
+            assert!(job_message(&error).contains(expected));
+            assert!(!job_message(&error).contains("private-test-data"));
+        }
+    }
+
+    #[test]
+    fn failed_helpers_never_forward_unrecognized_output_or_fake_success() {
+        let private = b"private-test-data";
+        let fake = serde_json::to_vec(&AppError::new(ErrorCode::WorkerFailed, "private-test-data"))
+            .unwrap();
+        for output in [private.as_slice(), &fake, b"[{}]", b"[]", b""] {
+            assert!(crate::media::read_metadata_failure(output).is_none());
+            for kind in [
+                WorkerKind::Metadata,
+                WorkerKind::Preview,
+                WorkerKind::Inspection,
+            ] {
+                let error = kind.failed(Some(1), output);
+                assert!(error.message.contains("without reporting a reason"));
+                assert!(!error.message.contains("private-test-data"));
+            }
+        }
+        assert!(
+            exiftool_failure(&serde_json::json!("File is empty"))
+                .message
+                .contains("0 bytes")
+        );
+        assert!(
+            exiftool_failure(&serde_json::json!("Unknown file type"))
+                .message
+                .contains("file type")
+        );
+        let unknown = exiftool_failure(&serde_json::json!("private-test-data"));
+        assert!(!unknown.message.contains("private-test-data"));
+    }
+
     #[test]
     fn chunked_source_read_preserves_originals_and_respects_native_identity_gate() {
         use std::io::Write;

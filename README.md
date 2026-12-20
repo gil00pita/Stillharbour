@@ -50,14 +50,13 @@ Use Node.js 24, npm 11.16.0, the Rust toolchain pinned in
 
 ```sh
 npm ci
-node scripts/backup-helpers.mjs --download
-node scripts/backup-helpers.mjs --check
 npm run desktop:dev
 ```
 
-Helper preparation verifies the repository's pinned resources; it is a build-time
-step, not an application download. See [Development](docs/DEVELOPMENT.md) for
-platform setup, validation and isolated native test builds.
+The development script prepares missing restic and rclone resources before
+launching Tauri. The first run needs network access unless the pinned archives
+are cached. Changed helpers stop startup for review. See
+[Development](docs/DEVELOPMENT.md) for setup and isolated native test builds.
 
 `npm run dev` starts the frontend server alone. Native filesystem and catalog
 features require the Tauri application. Use generated disposable media for

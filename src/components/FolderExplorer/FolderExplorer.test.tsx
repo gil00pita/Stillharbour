@@ -126,6 +126,20 @@ beforeEach(() => {
 function setup() {
   render(<FolderExplorer status={status} onError={vi.fn()} onRefresh={vi.fn(async () => {})} />);
 }
+it('recovers from a library search with no matches without suggesting a new folder', () => {
+  setup();
+  expect(screen.getByText('1 indexed library')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Up' })).not.toBeInTheDocument();
+  const input = screen.getByRole('searchbox', { name: 'Search libraries' });
+  fireEvent.change(input, { target: { value: 'absent' } });
+  expect(screen.getByText('No matching libraries')).toBeVisible();
+  expect(screen.queryByText(/Add a photo folder/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(input).toHaveFocus();
+  expect(input).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Generated library' })).toBeVisible();
+  expect(libraryData).not.toHaveBeenCalled();
+});
 it('starts with libraries and opens only immediate children, with breadcrumbs and Back', async () => {
   setup();
   expect(libraryData).not.toHaveBeenCalled();
@@ -144,6 +158,19 @@ it('starts with libraries and opens only immediate children, with breadcrumbs an
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(await screen.findByRole('button', { name: 'notes.txt' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'trip.jpg' })).not.toBeInTheDocument();
+});
+it('shows pagination only when another page can be reached', async () => {
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...page(), nextCursor: 'next', total: 4 });
+  setup();
+  fireEvent.click(screen.getByRole('button', { name: 'Generated library' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Next items' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Next items' })).not.toBeInTheDocument(),
+  );
+  expect(libraryData).toHaveBeenLastCalledWith(
+    expect.objectContaining({ kind: 'browse_directory', cursor: 'next' }),
+    'directory',
+  );
 });
 it('constrains media viewer navigation to the exact native directory', async () => {
   setup();

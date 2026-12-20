@@ -188,11 +188,25 @@ pub struct ImportDestinationPreference {
     pub root_id: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum JobDetailKind {
+    Skipped,
+    Issue,
+    SkippedWithIssue,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct JobDetailEntry {
+    pub kind: JobDetailKind,
+    pub path: String,
+    pub message: String,
+}
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct JobDetail {
     pub job: ScanJob,
-    pub issues: Vec<String>,
+    pub entries: Vec<JobDetailEntry>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

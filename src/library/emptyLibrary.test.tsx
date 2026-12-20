@@ -1,8 +1,9 @@
-import { render, screen } from '../test/render';
+import { fireEvent, render, screen, waitFor } from '../test/render';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { LibraryRoot, LibraryStatus } from '../bindings';
 import { libraryData } from '../ipc';
 import { LibraryScreen } from '@/components/LibraryScreen';
+import { defaultQuery } from './model';
 import { fixturePreferences } from './__tests__/fixtures';
 
 vi.mock('../ipc', async (original) => ({
@@ -32,10 +33,17 @@ beforeEach(() => {
     });
 });
 
-function libraryView(roots: LibraryRoot[], jobs: LibraryStatus['jobs'] = []) {
+function libraryView(
+  roots: LibraryRoot[],
+  jobs: LibraryStatus['jobs'] = [],
+  initialQuery = defaultQuery,
+  onSettings = vi.fn(),
+) {
   return (
     <LibraryScreen
+      onShowIssues={vi.fn()}
       defaults={fixturePreferences()}
+      initialQuery={initialQuery}
       status={{
         roots,
         jobs,
@@ -47,7 +55,7 @@ function libraryView(roots: LibraryRoot[], jobs: LibraryStatus['jobs'] = []) {
       section="Photos"
       onError={vi.fn()}
       onRefresh={vi.fn()}
-      onSettings={vi.fn()}
+      onSettings={onSettings}
       onRelink={vi.fn()}
     />
   );
@@ -76,6 +84,59 @@ it.each([
   await screen.findByRole('heading', { name: 'No matching photos yet' });
   expect(document.querySelector('.empty-library-art')).not.toBeInTheDocument();
   expect(document.querySelector('.photo-scanning-art')).not.toBeInTheDocument();
+});
+
+it('opens scan settings for the selected empty library without starting a scan', async () => {
+  const onSettings = vi.fn();
+  const selected = { ...root, id: 'second' };
+  render(libraryView([root, selected], [], { ...defaultQuery, rootId: selected.id }, onSettings));
+  fireEvent.click(await screen.findByRole('button', { name: 'Review scan settings' }));
+  expect(onSettings).toHaveBeenCalledExactlyOnceWith(selected.id);
+  expect(screen.queryByRole('button', { name: 'Review filters' })).not.toBeInTheDocument();
+});
+
+it('clears only the search text and keeps the selected library and tag', async () => {
+  render(
+    libraryView([{ ...root, fileCount: 5 }], [], {
+      ...defaultQuery,
+      rootId: root.id,
+      name: 'Beach',
+      tag: 'Family',
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear search' }));
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  await waitFor(() =>
+    expect(libraryData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'query',
+        query: expect.objectContaining({ name: '', rootId: root.id, tag: 'Family' }),
+      }),
+      'page',
+    ),
+  );
+  expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+});
+
+it('opens the filter draft from unavailable results and returns focus on cancel', async () => {
+  // jsdom does not implement the native dialog methods.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  show([{ ...root, availability: 'offline' }]);
+  const review = await screen.findByRole('button', { name: 'Review filters' });
+  expect(screen.getByText(/Check library availability/)).toBeVisible();
+  review.focus();
+  fireEvent.click(review);
+  const dialog = await screen.findByRole('dialog', { name: 'Filters' });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tag' }), { target: { value: 'Draft' } });
+  fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
+  expect(review).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
 });
 
 it('does not show the illustration while previews are preparing', async () => {

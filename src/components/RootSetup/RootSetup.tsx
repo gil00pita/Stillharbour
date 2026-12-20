@@ -64,11 +64,10 @@ export function RootSetup({
           border: '1px solid {colors.border}',
           borderRadius: '8px',
           padding: '20px',
-          marginTop: '32px',
         },
         marginTop: '0',
         '& > .help': { flexBasis: '100%' },
-        '& .form-grid': { margin: '12px 0' },
+        '& .form-grid': { marginTop: '12px' },
         '&.inline-scan-settings': { minWidth: '0', '& .folder-actions': { marginTop: '20px' } },
       }}
       onSubmit={(event) => {
@@ -79,7 +78,7 @@ export function RootSetup({
     >
       <Box className="folder-information" css={{ minWidth: '0', flex: '1' }}>
         {!embedded && (
-          <Heading as="h3" unstyled>
+          <Heading as="h2" unstyled fontSize="md" fontWeight="600">
             {root ? 'Scan settings' : 'Selected folder'}
           </Heading>
         )}

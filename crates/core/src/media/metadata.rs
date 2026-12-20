@@ -4,12 +4,36 @@ mod keywords;
 use exif::{In, Tag, Value};
 use serde_json::{Map, Value as Json};
 
+const INVALID_EXIF: &str = "The image opened, but its EXIF camera details are incomplete or use an unsupported format. Check the metadata in another photo app.";
+const INVALID_KEYWORDS: &str = "The image opened, but its embedded keywords are invalid or exceed Stillharbour's limits. Check the tags in another photo app.";
+
 fn invalid() -> AppError {
-    AppError::new(
-        ErrorCode::InvalidInput,
-        "The bounded EXIF metadata is malformed or unsupported.",
-    )
+    AppError::new(ErrorCode::InvalidInput, INVALID_EXIF)
 }
+
+// Only known diagnostics from the first-party worker may reach the catalog.
+// Never forward arbitrary helper text, paths, or embedded metadata.
+pub(crate) fn read_failure(output: &[u8]) -> Option<AppError> {
+    if output.len() > 2048 {
+        return None;
+    }
+    let error: AppError = serde_json::from_slice(output).ok()?;
+    match (&error.code, error.message.as_str()) {
+        (ErrorCode::InvalidInput, INVALID_EXIF | INVALID_KEYWORDS)
+        | (ErrorCode::WorkerFailed, EMPTY_FILE | UNKNOWN_FORMAT | INVALID_IMAGE)
+        | (
+            ErrorCode::Unsupported,
+            UNSUPPORTED_FORMAT
+            | HEIF_HEADER
+            | VIDEO_HEADER
+            | ICC_POLICY_UNSUPPORTED
+            | IMAGE_LIMIT
+            | INPUT_TOO_LARGE,
+        ) => Some(error),
+        _ => None,
+    }
+}
+
 fn text(exif: &exif::Exif, tag: Tag) -> Result<Option<String>> {
     let Some(field) = exif.get_field(tag, In::PRIMARY) else {
         return Ok(None);
@@ -66,7 +90,7 @@ fn coordinate(
 }
 fn extract(bytes: &[u8]) -> Result<Json> {
     if bytes.len() as u64 > MAX_INPUT_BYTES {
-        return Err(invalid());
+        return Err(AppError::new(ErrorCode::Unsupported, INPUT_TOO_LARGE));
     }
     let report = decode_bytes(bytes, 32, PreviewFormat::Auto)?;
     // Catalog projection applies the observed orientation to source geometry;
@@ -84,7 +108,8 @@ fn extract(bytes: &[u8]) -> Result<Json> {
         Err(exif::Error::NotFound(_)) => None,
         Err(_) => return Err(invalid()),
     };
-    let keywords = keywords::extract(bytes, exif.as_ref())?;
+    let keywords = keywords::extract(bytes, exif.as_ref())
+        .map_err(|_| AppError::new(ErrorCode::InvalidInput, INVALID_KEYWORDS))?;
     if !keywords.is_empty() {
         value.insert(
             "Keywords".into(),
@@ -140,7 +165,15 @@ pub(super) fn worker() -> Result<()> {
         .lock()
         .take(MAX_INPUT_BYTES + 1)
         .read_to_end(&mut bytes)?;
-    let value = extract(&bytes)?;
+    let value = match extract(&bytes) {
+        Ok(value) => value,
+        Err(error) => {
+            // Keep the nonzero exit and the success array unchanged. AppError
+            // omits private decoder diagnostics from the failure response.
+            serde_json::to_writer(std::io::stdout().lock(), &error).map_err(|_| invalid())?;
+            return Err(error);
+        }
+    };
     serde_json::to_writer(std::io::stdout().lock(), &value).map_err(|_| invalid())?;
     Ok(())
 }

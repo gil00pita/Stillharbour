@@ -111,22 +111,11 @@ export function SettingsScreen({
         className="settings-content"
         css={{
           width: 'min(100%, 1040px)',
-          padding: '24px 40px 56px',
+          padding: '0 40px 56px',
           margin: '0 auto',
           '@media (max-width: 760px)': { paddingInline: '16px' },
         }}
       >
-        <Text
-          className="help"
-          css={{
-            fontSize: '13px',
-            color: '{colors.fg.muted}',
-            lineHeight: '20px',
-            margin: '8px 0',
-          }}
-        >
-          Choose your photo folders and the defaults for your workspace.
-        </Text>
         <LibraryLocations
           status={status}
           busy={formsBusy}

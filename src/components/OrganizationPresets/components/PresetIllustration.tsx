@@ -2,9 +2,24 @@ import { chakra } from '@chakra-ui/react';
 import type { SystemStyleObject } from '@chakra-ui/react';
 
 // Explicit example paths: geometry and text only, with no external SVG assets.
-export function PresetIllustration({ paths, css }: { paths: string[]; css: SystemStyleObject }) {
+export function PresetIllustration({
+  paths,
+  css,
+  compact,
+}: {
+  paths: string[];
+  css: SystemStyleObject;
+  compact: boolean;
+}) {
   return (
-    <chakra.svg viewBox="0 0 280 120" aria-hidden="true" focusable="false" css={css}>
+    <chakra.svg
+      data-compact={compact || undefined}
+      viewBox={compact ? '0 0 205 110' : '0 0 280 120'}
+      preserveAspectRatio="xMinYMin meet"
+      aria-hidden="true"
+      focusable="false"
+      css={css}
+    >
       {paths.slice(1).map((part, index) => (
         <path
           key={`${part}-${index}`}
@@ -40,7 +55,13 @@ export function PresetIllustration({ paths, css }: { paths: string[]; css: Syste
                 strokeWidth="1.3"
               />
             )}
-            <text x="27" y="14" fill="currentColor" fontSize="11" fontFamily="inherit">
+            <text
+              x="27"
+              y="14"
+              fill="currentColor"
+              fontSize={compact ? 14 : 11}
+              fontFamily="inherit"
+            >
               {path}
             </text>
           </g>

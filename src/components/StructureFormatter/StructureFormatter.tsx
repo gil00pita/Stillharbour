@@ -101,7 +101,7 @@ export function StructureFormatter({
           }}
         >
           <Heading as="h1" ref={title} tabIndex={-1}>
-            Structure Formater
+            Structure Formatter
           </Heading>
           <Flex
             className="header-actions"

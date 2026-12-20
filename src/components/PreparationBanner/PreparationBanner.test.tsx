@@ -40,15 +40,22 @@ const status: LibraryStatus = {
   metadataAvailable: true,
   previewAvailable: true,
 };
+const showIssues = vi.fn();
 const refresh = vi.fn(async () => {});
 beforeEach(() => {
+  showIssues.mockClear();
   vi.mocked(library).mockReset().mockResolvedValue({ kind: 'done' });
   refresh.mockReset().mockResolvedValue();
 });
 
 it('keeps discovery indeterminate even when every found file is indexed', () => {
   const { rerender } = render(
-    <PreparationBanner status={status} rootId={null} onRefresh={refresh} />,
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={status}
+      rootId={null}
+      onRefresh={refresh}
+    />,
   );
   expect(screen.getByText('20 files scanned')).toBeVisible();
   expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
@@ -60,6 +67,7 @@ it('keeps discovery indeterminate even when every found file is indexed', () => 
   expect(screen.queryByText(/0 remaining/)).not.toBeInTheDocument();
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...scan, discovered: 27 }] }}
       rootId={null}
       onRefresh={refresh}
@@ -67,6 +75,42 @@ it('keeps discovery indeterminate even when every found file is indexed', () => 
   );
   expect(screen.getByText('27 files scanned')).toBeVisible();
   expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+});
+
+it('places a live issue count before icon-only pause and stop, and opens the displayed scan', () => {
+  const active = { ...scan, id: 'active-scan', errors: 47 };
+  const previews = { ...scan, id: 'previews', kind: 'thumbnails' as const, errors: 9 };
+  const { rerender } = render(
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={{ ...status, jobs: [previews, active] }}
+      rootId={null}
+      onRefresh={refresh}
+    />,
+  );
+  const issues = screen.getByRole('button', { name: 'View 47 scan issues in Jobs' });
+  const pause = screen.getByRole('button', { name: 'Pause scan' });
+  const stop = screen.getByRole('button', { name: 'Stop scan' });
+  expect(screen.getAllByRole('button')).toEqual([issues, pause, stop]);
+  expect(issues).toHaveTextContent(/^47$/);
+  expect(screen.queryByText(/Details in Jobs/)).not.toBeInTheDocument();
+  for (const control of [pause, stop]) {
+    expect(control.textContent).toBe('');
+    expect(control).toHaveAttribute('title', control.getAttribute('aria-label'));
+    expect(control.querySelector('svg')).toBeInTheDocument();
+  }
+  fireEvent.click(issues);
+  expect(showIssues).toHaveBeenCalledWith(active.id);
+  expect(library).not.toHaveBeenCalled();
+  rerender(
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={status}
+      rootId={null}
+      onRefresh={refresh}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: /issues in Jobs/ })).not.toBeInTheDocument();
 });
 
 it('shows actual processed previews after inventory, including unavailable outcomes', () => {
@@ -79,16 +123,26 @@ it('shows actual processed previews after inventory, including unavailable outco
     errors: 5,
   };
   const { rerender } = render(
-    <PreparationBanner status={{ ...status, jobs: [job] }} rootId={null} onRefresh={refresh} />,
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={{ ...status, jobs: [job] }}
+      rootId={null}
+      onRefresh={refresh}
+    />,
   );
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   expect(screen.getByText('40 previews processed')).toBeVisible();
-  expect(screen.getByText('5 previews unavailable · Details in Jobs')).toBeVisible();
+  const issues = screen.getByRole('button', { name: 'View 5 thumbnail issues in Jobs' });
+  expect(issues).toHaveTextContent('5');
+  fireEvent.click(issues);
+  expect(showIssues).toHaveBeenCalledWith(job.id);
+  expect(library).not.toHaveBeenCalled();
   expect(screen.getByRole('progressbar')).toHaveAccessibleDescription(
     'Preparing thumbnails · 40 of 100 · 40%',
   );
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...job, discovered: 0, indexed: 0, skipped: 0, errors: 0 }] }}
       rootId={null}
       onRefresh={refresh}
@@ -102,12 +156,18 @@ it('shows actual processed previews after inventory, including unavailable outco
 it('keeps queued inventory indeterminate and stop requests disabled until confirmed', () => {
   const job = { ...scan, kind: 'thumbnails' as const, state: 'queued' as const };
   const { rerender } = render(
-    <PreparationBanner status={{ ...status, jobs: [job] }} rootId={null} onRefresh={refresh} />,
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={{ ...status, jobs: [job] }}
+      rootId={null}
+      onRefresh={refresh}
+    />,
   );
   expect(screen.getByText('20 previews processed')).toBeVisible();
   expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...job, state: 'cancel_requested' }] }}
       rootId={null}
       onRefresh={refresh}
@@ -121,13 +181,19 @@ it('keeps queued inventory indeterminate and stop requests disabled until confir
 
 it('cancels with the native ID and resumes a paused library explicitly', async () => {
   const { rerender } = render(
-    <PreparationBanner status={status} rootId={null} onRefresh={refresh} />,
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={status}
+      rootId={null}
+      onRefresh={refresh}
+    />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Stop scan' }));
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'cancel', job_id: 'scan' }));
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...scan, state: 'canceled' }] }}
       rootId={null}
       onRefresh={refresh}
@@ -149,12 +215,18 @@ it('retains failures, suppresses stale errors after changing folders and hides a
       }),
   );
   const { rerender } = render(
-    <PreparationBanner status={{ ...status, jobs: [] }} rootId={root.id} onRefresh={refresh} />,
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={{ ...status, jobs: [] }}
+      rootId={root.id}
+      onRefresh={refresh}
+    />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Resume previews' }));
   const other = { ...root, id: 'other', label: 'Another folder' };
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, roots: [other], jobs: [] }}
       rootId={other.id}
       onRefresh={refresh}
@@ -169,6 +241,7 @@ it('retains failures, suppresses stale errors after changing folders and hides a
   expect(await screen.findByRole('alert')).toHaveTextContent('Folder offline');
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, roots: [{ ...other, preparingPreviews: false }], jobs: [] }}
       rootId={null}
       onRefresh={refresh}
@@ -179,13 +252,19 @@ it('retains failures, suppresses stale errors after changing folders and hides a
 
 it('pauses discovery and resumes the same job without starting a new scan', async () => {
   const { rerender } = render(
-    <PreparationBanner status={status} rootId={null} onRefresh={refresh} />,
+    <PreparationBanner
+      onShowIssues={showIssues}
+      status={status}
+      rootId={null}
+      onRefresh={refresh}
+    />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Pause scan' }));
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'pause', job_id: 'scan' }));
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...scan, state: 'paused' }] }}
       rootId={null}
       onRefresh={refresh}
@@ -206,6 +285,7 @@ it('keeps thumbnail pause pending until acknowledgement and resumes the same job
   };
   const { rerender } = render(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [thumbnail] }}
       rootId={null}
       onRefresh={refresh}
@@ -218,6 +298,7 @@ it('keeps thumbnail pause pending until acknowledgement and resumes the same job
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...thumbnail, state: 'pause_requested' }] }}
       rootId={null}
       onRefresh={refresh}
@@ -227,6 +308,7 @@ it('keeps thumbnail pause pending until acknowledgement and resumes the same job
   expect(screen.queryByRole('button', { name: 'Resume previews' })).not.toBeInTheDocument();
   rerender(
     <PreparationBanner
+      onShowIssues={showIssues}
       status={{ ...status, jobs: [{ ...thumbnail, state: 'paused' }] }}
       rootId={null}
       onRefresh={refresh}

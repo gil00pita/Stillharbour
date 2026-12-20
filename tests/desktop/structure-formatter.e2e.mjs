@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
 
-describe('Structure Formater — entire generated library', () => {
+describe('Structure Formatter — entire generated library', () => {
   it('opens directly on rules and previews every indexed item beyond the 240-row page', async function () {
     this.timeout(120000);
     await mkdir('.context/ui-redesign', { recursive: true });
@@ -24,7 +24,7 @@ describe('Structure Formater — entire generated library', () => {
     await $('button=Save & Start scanning').click();
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
     // Leave the gallery before adding catalog-only placeholder observations.
-    await $('button[aria-label="Structure Formater"]').click();
+    await $('button[aria-label="Structure Formatter"]').click();
     await $('button=Preview restructure').waitForDisplayed();
     assert.equal(await $('.structure-source').isExisting(), false);
     assert.equal(
@@ -179,6 +179,24 @@ describe('Structure Formater — entire generated library', () => {
       await browser.execute(() => {
         document.querySelector('.structure-content').scrollTop = 0;
       });
+      const layoutFits = await browser.execute(() => {
+        const group = document.querySelector('.structure-layout-picker .segmented-control');
+        const bounds = group.getBoundingClientRect();
+        const choices = [...group.querySelectorAll('label')];
+        return (
+          choices.length === 5 &&
+          choices.every((choice) => {
+            const rect = choice.getBoundingClientRect();
+            return (
+              rect.left >= bounds.left &&
+              rect.right <= bounds.right &&
+              rect.bottom <= bounds.bottom &&
+              choice.scrollWidth <= choice.clientWidth + 1
+            );
+          })
+        );
+      });
+      assert.ok(layoutFits, 'All five layout choices fit the control');
       await browser.saveScreenshot(`.context/ui-redesign/structure-layouts-rules-${width}.png`);
       await browser.execute(() =>
         document.getElementById('structure-protection-title').scrollIntoView({ block: 'center' }),
@@ -608,7 +626,7 @@ describe('Structure Formater — entire generated library', () => {
       ),
     );
     assert.deepEqual(mutationRequests, []);
-    await $('button[aria-label="Structure Formater"]').click();
+    await $('button[aria-label="Structure Formatter"]').click();
     await $('button[aria-label="Saved presets"]').click();
     await $('button[aria-label="Load preset Native session preset"]').waitForDisplayed();
     await $('button[aria-label="Load preset Native session preset"]').click();

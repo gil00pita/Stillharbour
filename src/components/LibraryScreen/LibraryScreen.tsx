@@ -36,6 +36,7 @@ export function LibraryScreen({
   section,
   onError,
   onRefresh,
+  onShowIssues,
   onSettings,
   onRelink,
 }: {
@@ -51,9 +52,11 @@ export function LibraryScreen({
   section: Section;
   onError: (error: unknown) => void;
   onRefresh: () => Promise<void>;
+  onShowIssues: (jobId: string) => void;
   onSettings: (id: string) => void;
   onRelink: (id: string) => Promise<void>;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
   const viewportHandle = useRef<PhotoViewportHandle>(null);
   const rememberWindow = useCallback(
     (followTop = false) => viewportHandle.current?.remember(followTop),
@@ -100,6 +103,10 @@ export function LibraryScreen({
   }
   const mapScope = mapFilterLabel(query);
   const clearMapScope = () => filter({ mapBounds: null, mapCell: null, location: null });
+  function openFilters() {
+    setDisplayOpen(false);
+    setFilterOpen(true);
+  }
   const header = (
     <LibraryHeader
       jobsControl={jobsControl}
@@ -110,6 +117,7 @@ export function LibraryScreen({
         setFilterOpen(false);
         setDisplayOpen(true);
       }}
+      searchRef={searchRef}
       value={query.name}
       onSearch={(name) => filter({ name })}
       placeId={query.placeId}
@@ -123,10 +131,7 @@ export function LibraryScreen({
           setSelectionMode(false);
         } else setSelectionMode(true);
       }}
-      onFilter={() => {
-        setDisplayOpen(false);
-        setFilterOpen(true);
-      }}
+      onFilter={openFilters}
       filterOpen={filterOpen}
       activeCount={
         Object.entries(query).filter(
@@ -218,7 +223,12 @@ export function LibraryScreen({
               position: 'relative',
             }}
           >
-            <PreparationBanner status={status} rootId={query.rootId} onRefresh={onRefresh} />
+            <PreparationBanner
+              status={status}
+              rootId={query.rootId}
+              onRefresh={onRefresh}
+              onShowIssues={onShowIssues}
+            />
             <Box
               className="library-content-body"
               css={{
@@ -262,6 +272,12 @@ export function LibraryScreen({
                 <QueryFailure loading={loading} onRetry={c.retry} />
               ) : (
                 <PhotoCollection
+                  onReviewFilters={openFilters}
+                  onClearSearch={() => {
+                    filter({ name: '' });
+                    searchRef.current?.focus();
+                  }}
+                  onSettings={onSettings}
                   columns={columns}
                   display={display}
                   viewportHandle={viewportHandle}
@@ -389,7 +405,8 @@ function QueryFailure({ loading, onRetry }: { loading: boolean; onRetry: () => v
         flex: '1',
         textAlign: 'center',
         alignContent: 'center',
-        padding: '50px 20px',
+        padding: '24px 20px',
+        overflowY: 'auto',
         '& h2': { fontSize: '22px' },
         '& p': { fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '1.6' },
       }}
@@ -397,7 +414,7 @@ function QueryFailure({ loading, onRetry }: { loading: boolean; onRetry: () => v
       <Heading as="h2" unstyled>
         Library couldn’t be loaded
       </Heading>
-      <Button disabled={loading} onClick={onRetry}>
+      <Button mt="5" disabled={loading} onClick={onRetry}>
         {loading ? 'Retrying library…' : 'Retry library'}
       </Button>
     </Box>
