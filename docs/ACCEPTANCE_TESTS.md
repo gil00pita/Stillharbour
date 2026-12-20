@@ -114,6 +114,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   and Keychain generation. Reject a missing record, wrong volume UUID,
   changed path or byte-identical replacement. A blocked selection must show
   the native error and quit without a setup panic or library startup.
+- On Windows, run the generated catalog restore tests with multiple test
+  threads. Independent activation fixtures take turns using Credential Manager.
+  Keep the real child exits, generation checks, stale record rejection and
+  byte comparisons inside each scenario.
 - Check the [Theme control](../src/components/SettingsScreen/ThemeSettings.test.tsx)
   at the top of Settings. System, Light and Dark form one labelled radio group
   at both window widths. Verify live OS changes in System, fixed overrides,
@@ -370,8 +374,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Synthetic DOM pointer events alone do not establish CSS hover coverage.
   The [readiness regressions](../tests/desktop/photo-controls-ready.test.mjs)
   cover partial discovery/previews from invalid generated media and reject missing,
-  unfinished, failed or mismatched preparation jobs. A settled partial fixture is
-  not a successful integrity check.
+  unfinished, failed or mismatched preparation jobs. Even after the jobs settle,
+  wait until the preparation banner disappears and the unfiltered gallery count
+  matches the generated root before selecting the first tile. Keep the direct
+  checkbox hit test after resizing. Partial jobs provide no integrity evidence.
 - Component/browser cases do not establish native OS behavior. Instrumented native
   cases do not certify installed/signed packages or authorize real-library mutations.
 - In the [catalog migration crash test](../crates/core/src/catalog.rs), run

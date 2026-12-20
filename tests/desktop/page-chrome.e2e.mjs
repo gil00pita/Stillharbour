@@ -216,6 +216,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
     // Preparation can replace/reorder the first tile while focus is being
     // measured. Wait for this fixture's real background work to settle.
     let preparation;
+    let gallery;
     try {
       await browser.waitUntil(
         async () => {
@@ -224,7 +225,11 @@ describe('Page chrome and explicit photo selection — generated native fixture'
               core.invoke('library_request', { request: { kind: 'status' } }),
             )
           ).data;
-          return photoControlsReady(preparation);
+          gallery = await browser.execute(() => ({
+            count: Number(document.querySelector('.collection-main')?.dataset.feedCount ?? 0),
+            preparing: Boolean(document.querySelector('.preparation-banner')),
+          }));
+          return photoControlsReady(preparation, gallery);
         },
         { timeout: 45000, timeoutMsg: 'Generated page-chrome preparation did not complete' },
       );
@@ -234,13 +239,17 @@ describe('Page chrome and explicit photo selection — generated native fixture'
           '.context/chrome-selection/preparation.json',
           JSON.stringify(
             {
-              ready: photoControlsReady(preparation),
+              ready: Boolean(gallery && photoControlsReady(preparation, gallery)),
+              gallery,
               revision: preparation.revision,
-              roots: preparation.roots.map(({ id, availability, preparingPreviews }) => ({
-                id,
-                availability,
-                preparingPreviews,
-              })),
+              roots: preparation.roots.map(
+                ({ id, availability, preparingPreviews, fileCount }) => ({
+                  id,
+                  availability,
+                  preparingPreviews,
+                  fileCount,
+                }),
+              ),
               jobs: preparation.jobs.map(({ id, rootId, kind, state, errors }) => ({
                 id,
                 rootId,

@@ -1675,3 +1675,29 @@ The undelayed test passed in a four-thread Windows core run with all three
 CI features. The remaining core tests were still running at push time.
 Core all-target Clippy with warnings denied, rustfmt, Prettier and Git
 whitespace checks passed. Both platforms need fresh CI results.
+
+## 2026-12-20 — Stabilize activation and photo selection on PR #39
+
+The four-thread Windows core run at 70fc84e finished with 553 passes and
+14 ignored. The migration test also passed in [Foundation CI](https://github.com/gil00pita/Stillharbour/actions/runs/50661156746).
+That run failed during Windows catalog activation setup and macOS photo selection.
+
+With 12 Windows test threads, two activation fixtures failed on the second
+local run, one at the same initialization step as CI. A Windows test guard
+now isolates generated activation scenarios across the credential, session,
+restart and retained snapshot tests. Each still uses the real OS store,
+child processes where applicable and the same safety assertions. Production
+code and suite membership are unchanged. Eight consecutive 12-thread
+catalog restore runs then passed all 20 default cases each time.
+
+The macOS screenshots showed 9 photos at menu open and 20 after resize.
+The page-chrome fixture now waits for the gallery count and preparation
+banner to agree with native status. Updated the readiness tests, diagnostic
+receipt, acceptance criteria and development guide.
+
+All 16 readiness tests, focused ESLint, Prettier, Git whitespace checks,
+rustfmt, core Clippy, the instrumented Windows build, production rebuild
+and release preflight passed. The local
+desktop window did not receive native hover in three runs. An isolated
+diagnostic without that setup passed selection, hit testing and header
+geometry. Both target platforms still need full CI with hover coverage intact.

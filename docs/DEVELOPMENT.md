@@ -265,7 +265,9 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   page-chrome readiness helper accepts `completed` or `partial` for both discovery
   and the exact root's initial-thumbnail job: intentionally invalid media can make
   both jobs partial on Windows. Require an online, prepared root and no unfinished
-  or failed jobs. This UI fixture rule grants no integrity or mutation authority
+  or failed jobs. The WebView can lag behind native status. For this single-page
+  fixture, also wait for the banner to disappear and the feed count to match
+  the root's file count. This UI fixture rule grants no integrity or mutation authority
   and does not relax the stricter managed-destination checks above. Setup writes
   a path-free root/job receipt even when its readiness wait times out.
   Cursor movement is permitted only by `tauri.test.conf.json` instrumentation;
