@@ -1427,3 +1427,18 @@ with generated data. TypeScript, focused ESLint, Prettier, diff checks,
 production build and release preflight passed. Vite still warns about large
 chunks. The earlier page-chrome hover timeout remains open. Full Windows
 and macOS CI and assistive technology checks remain pending.
+
+## 2026-12-20 — Refresh the design guide and live panel
+
+Refreshed DESIGN.md and .impeccable/design.json from the Chakra theme and
+component recipes. Preserved the photo canvas direction, Cool neutral names
+and flat workspace. Linked both references from docs/README.md. Documented
+desktop and container sizing, disclosure widths, focus and selection states.
+
+Parsed YAML and JSON, checked 19 colours against the theme, verified type
+and component references, narrative agreement and local design links.
+Rendered eight examples in isolated shadow roots in light and dark in
+Chrome. The first render clipped the standalone batch toolbar. Using half
+the preview viewport in place of half the app workspace fixed the clipping
+on recheck. Prettier and git diff checks passed. Documentation only.
+Native tests were not rerun and existing release gates remain unchanged.
