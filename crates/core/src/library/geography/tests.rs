@@ -416,7 +416,13 @@ fn jsonq_upgrade_backfills_old_observations_without_rewriting_raw_metadata() {
     let mut db = database_version(14);
     let raw = r#"[{"GPSLatitude":"0","GPSLongitude":"0"}]"#;
     insert(&db, "previous-scan", raw);
-    assert_eq!(view(&db, AssetQuery::default(), world(), 0).located, 0);
+    // Check the v14 index directly. Current photo projections require v18.
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM asset_locations", [], |row| row
+            .get::<_, u32>(0))
+            .unwrap(),
+        0
+    );
     store::migrate(&mut db).unwrap();
     assert_eq!(view(&db, AssetQuery::default(), world(), 0).located, 1);
     assert_eq!(

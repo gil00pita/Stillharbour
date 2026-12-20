@@ -159,6 +159,20 @@ it('keeps the tiny preview until the clear image actually loads, then reveals wi
   expect(container.querySelector('.t-skel')).not.toHaveClass('is-revealed');
   expect(container.querySelectorAll('img')).toHaveLength(1);
 });
+it('applies catalog rotation to both thumbnail tiers without changing the cached pixels', () => {
+  const asset = { ...props.asset, rotation: { version: 1, turns: 3, sourceChanged: false } };
+  const { container } = render(
+    <TileImage
+      {...props}
+      asset={asset}
+      smallerPreview={result(32, 'ready')}
+      preview={result(256, 'ready')}
+    />,
+  );
+  const images = container.querySelectorAll('img');
+  expect(images).toHaveLength(2);
+  images.forEach((image) => expect(getComputedStyle(image).transform).toContain('rotate(270deg)'));
+});
 it('retains a tiny cached image when clear decoding fails and keeps offline status explicit', () => {
   const { container, getByText } = render(
     <TileImage

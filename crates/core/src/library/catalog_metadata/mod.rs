@@ -1,6 +1,7 @@
 //! Catalog-only organization. Nothing here opens media, sidecars or helpers.
 mod albums;
 pub mod model;
+mod rotations;
 mod tags;
 use super::{
     filters::invalid,
@@ -13,6 +14,7 @@ use crate::{
 };
 pub(super) use albums::import_scanned_keywords;
 use model::*;
+pub(crate) use rotations::migrate as migrate_rotations;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter, types::Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
 pub(crate) use tags::migrate as migrate_completion;
@@ -96,6 +98,8 @@ fn bump(db: &Connection) -> Result<()> {
 pub fn request(catalog: &Catalog, request: CatalogMetadataRequest) -> Result<CatalogMetadataReply> {
     use CatalogMetadataRequest::*;
     catalog.call(move |db| match request {
+        RotatePhoto { asset_id, expected_revision, expected_version, direction } =>
+            Ok(CatalogMetadataReply::Rotation(rotations::save(db, &asset_id, &expected_revision, expected_version, direction)?)),
         Albums { search, offset } => Ok(CatalogMetadataReply::Albums(albums::list(db, search, offset)?)),
         CreateAlbum { name, asset_ids } => Ok(CatalogMetadataReply::Collection(albums::create(db, name, asset_ids)?)),
         ExportHistory {} => {

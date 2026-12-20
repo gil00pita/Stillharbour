@@ -23,6 +23,13 @@ Direct declarations are in [package.json](../package.json),
 | Tokio / ts-rs                | 1.54.2 / 12.0.1        | Native work orchestration and generated IPC types         |
 | WebdriverIO / Tauri service  | 10.1.0 / 1.5.1         | Development-only native automation                        |
 
+The [viewer adapter](../src-tauri/src/viewer_actions.rs) uses the locked
+image PNG codec, base64 0.22.1 and tempfile 3.27.0 for preview copies.
+Windows uses windows 0.62.2 for WinRT OCR, personalization and Shell APIs.
+macOS uses cc 1.14.0 to compile the local Objective-C adapter with ARC and
+blocks, linking the system AppKit, Vision and Foundation frameworks.
+No OCR model or new executable is bundled.
+
 The [video worker](../crates/core/src/media/video.rs) uses mp4parse 0.17.0
 (MPL-2.0) and rust_h264 0.6.1 (MIT or Apache-2.0). The pinned `dev-internals`
 feature exposes the sequence header for checking coded size before decoding.

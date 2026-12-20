@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
-import { assertViewerControlsOverlay, zoomToMaximum } from './viewer-controls.mjs';
+import { assertViewerControlsBar, zoomToMaximum } from './viewer-controls.mjs';
 
 const toastSelector = '[data-scope="toast"][data-part="root"]';
 const previewError = 'The requested preview asset is unavailable.';
@@ -43,7 +43,7 @@ async function showPickerError(message) {
 
 describe('Viewer controls after an expected generated-preview error', () => {
   it('acknowledges the fixture notification before testing targets and preserves unexpected errors', async function () {
-    this.timeout(60000);
+    this.timeout(95000);
     const selection = await browser.tauri.execute(async ({ core }) =>
       core.invoke('test_library_fixture', { verify: false }),
     );
@@ -71,11 +71,60 @@ describe('Viewer controls after an expected generated-preview error', () => {
         [660, 560],
       ]) {
         await browser.setWindowSize(width, height);
-        await assertViewerControlsOverlay(observations);
+        await assertViewerControlsBar(observations);
         assert.equal(await $(toastSelector).isExisting(), false);
       }
     }
     assert.deepEqual(observations.viewerPreviewErrorsAcknowledged, [previewError]);
+    for (const [direction, clockwise] of [
+      ['right', true],
+      ['left', false],
+    ]) {
+      const rotate = $(`button[aria-label="Rotate ${direction}"]`);
+      await rotate.waitForEnabled();
+      await rotate.click();
+      await browser.waitUntil(() =>
+        browser.execute((clockwise) => {
+          const viewer = document.querySelector('.photo-viewer');
+          const image = [...viewer.querySelectorAll('.viewer-canvas img')]
+            .reverse()
+            .find((item) => item.complete && item.naturalWidth);
+          if (
+            !image ||
+            !viewer
+              .querySelector('.viewer-toolbar [role="status"]')
+              ?.textContent.includes('saved in catalog')
+          )
+            return false;
+          const matrix = new DOMMatrix(getComputedStyle(image).transform);
+          const bounds = image.getBoundingClientRect();
+          const frame = viewer.querySelector('.viewer-image-frame').getBoundingClientRect();
+          return (
+            Math.abs(matrix.b - (clockwise ? 1 : 0)) < 0.001 &&
+            Math.abs(bounds.width - frame.width) < 1 &&
+            Math.abs(bounds.height - frame.height) < 1
+          );
+        }, clockwise),
+      );
+      await assertViewerControlsBar(observations);
+      if (clockwise) {
+        await $('.viewer-back').click();
+        await $('.photo-viewer').waitForExist({ reverse: true });
+        const turned = $('.asset-open .photo-layers[data-turns="1"]');
+        await turned.waitForDisplayed();
+        await turned.click();
+        await $('.photo-viewer[open]').waitForDisplayed();
+        await $('button[aria-label="Info"]').click();
+        await assertViewerControlsBar(observations);
+        assert.equal(
+          await browser.execute(() => {
+            const image = document.querySelector('.viewer-canvas img');
+            return new DOMMatrix(getComputedStyle(image).transform).b;
+          }),
+          1,
+        );
+      }
+    }
     assert.equal(await wheelOverPhoto(-100), false);
     await $('.viewer-minimap').waitForDisplayed();
     assert.equal(await wheelOverPhoto(100), false);
@@ -125,6 +174,46 @@ describe('Viewer controls after an expected generated-preview error', () => {
     assert(Math.abs(maximum.height - maximum.expectedHeight) < 1, JSON.stringify(maximum));
     await $('button[aria-label="Fit image"]').click();
     await $('.viewer-minimap').waitForExist({ reverse: true });
+    await $('button[aria-label="Info"]').click();
+    await $('.photo-viewer .inspector').waitForExist({ reverse: true });
+    await $('button[aria-label="Full screen"]').click();
+    await $('.photo-viewer[data-fullscreen=true]').waitForDisplayed();
+    await browser.waitUntil(() =>
+      browser.execute(() => {
+        const viewer = document.querySelector('.photo-viewer');
+        const bounds = viewer.getBoundingClientRect();
+        return (
+          Math.abs(bounds.left) < 1 &&
+          Math.abs(bounds.width - innerWidth) < 1 &&
+          viewer.contains(document.elementFromPoint(3, innerHeight / 2))
+        );
+      }),
+    );
+    await $('button[aria-label="Exit full screen"]').click();
+    await $('.photo-viewer[data-fullscreen=false]').waitForDisplayed();
+    await $('button[aria-label="More options"]').click();
+    await $('[role="menuitem"][data-value="print"]').waitForDisplayed();
+    await browser.saveScreenshot('.context/screenshots/viewer-options.png');
+    await browser.keys('Escape');
+    await $('[role="menuitem"][data-value="print"]').waitForExist({ reverse: true });
+    await $('button[aria-label="Recognize text"]').waitForEnabled();
+    await $('button[aria-label="Recognize text"]').click();
+    await browser.waitUntil(
+      () =>
+        browser.execute(() => {
+          const result = document.querySelector('[aria-label="Recognized text"]');
+          return (
+            (result && !result.textContent.includes('Recognizing text…')) ||
+            !!document
+              .querySelector('.viewer-notice')
+              ?.textContent.includes('Text recognition is unavailable')
+          );
+        }),
+      { timeout: 15000, timeoutMsg: 'No local OCR result or system language diagnostic' },
+    );
+    if (await $('button[aria-label="Close recognized text"]').isExisting()) {
+      await $('button[aria-label="Close recognized text"]').click();
+    }
     await $('.viewer-back').click();
     await $('.photo-viewer').waitForExist({ reverse: true });
     if (process.platform === 'darwin') {
@@ -146,7 +235,7 @@ describe('Viewer controls after an expected generated-preview error', () => {
     }
     await showPickerError('Generated unexpected catalog failure');
     await assert.rejects(
-      assertViewerControlsOverlay(),
+      assertViewerControlsBar(),
       /Unexpected application error before viewer control checks/,
     );
     assert.equal(await $(toastSelector).isDisplayed(), true);

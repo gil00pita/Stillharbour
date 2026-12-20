@@ -17,6 +17,7 @@ import { errorMessage, library, libraryData } from '../../ipc';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
 import { previewKey, previewUrl, usePreviews } from '../../library/previews';
+import { photoTransform } from '../../library/photoRotation';
 import { mapPhotoQuery, WORLD, type MapBrowseState } from '../../map/state';
 import { PlaceSearch } from '@/components/PlaceSearch';
 
@@ -491,7 +492,17 @@ export function MapScreen({
                     onClick={() => setViewer({ scope: viewerScope, asset })}
                   >
                     {edge ? (
-                      <CachedPreviewImage src={previewUrl(asset, edge)} alt="" />
+                      <Box
+                        position="relative"
+                        overflow="hidden"
+                        css={{ width: '132px', height: '92px', containerType: 'size' }}
+                      >
+                        <CachedPreviewImage
+                          src={previewUrl(asset, edge)}
+                          alt=""
+                          style={photoTransform(asset.rotation?.turns ?? 0)}
+                        />
+                      </Box>
                     ) : (
                       <Text
                         as="span"
@@ -559,6 +570,7 @@ export function MapScreen({
           status={status}
           onClose={() => setViewer(null)}
           onError={previewFailure}
+          onRotated={async () => setAttempt((v) => v + 1)}
           onAnnotate={async (patch, id) => {
             await library({
               kind: 'annotate',

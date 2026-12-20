@@ -1,6 +1,7 @@
 import { Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
+import { photoTransform } from '../../library/photoRotation';
 import { useEffect, useRef, useState } from 'react';
 import type { AssetSummary, LibraryStatus } from '../../bindings';
 import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library/previews';
@@ -144,7 +145,7 @@ export function ComparisonViewer({
           const edge = previewEdges([preview])[0];
           return (
             <figure key={asset.id}>
-              <Box>
+              <Box position="relative" overflow="hidden" css={{ containerType: 'size' }}>
                 {edge ? (
                   <ComparisonImage
                     key={`${asset.id}:${asset.revision}:${edge}`}
@@ -178,6 +179,7 @@ function ComparisonImage({ asset, edge }: { asset: AssetSummary; edge: number })
   return (
     <CachedPreviewImage
       src={previewUrl(asset, edge)}
+      style={photoTransform(asset.rotation?.turns ?? 0)}
       alt={asset.name}
       onError={() => setFailed(true)}
     />

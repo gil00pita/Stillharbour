@@ -15,6 +15,7 @@ const TABLES: &[&str] = &[
     "directories",
     "asset_notes",
     "asset_note_history",
+    "photo_rotations",
     "catalog_collections",
     "catalog_collection_members",
     "catalog_tag_categories",

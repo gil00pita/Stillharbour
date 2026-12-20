@@ -15,9 +15,12 @@ export function photoOrigin(opener: HTMLElement | null): PhotoOrigin | undefined
   if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight) return;
   // Contained images can have letterboxing inside a tile's image element.
   if (getComputedStyle(image).objectFit === 'contain') {
-    const scale = Math.min(rect.width / image.naturalWidth, rect.height / image.naturalHeight);
-    const width = image.naturalWidth * scale;
-    const height = image.naturalHeight * scale;
+    const sideways = Number(image.closest<HTMLElement>('[data-turns]')?.dataset.turns ?? 0) % 2;
+    const sourceWidth = sideways ? image.naturalHeight : image.naturalWidth;
+    const sourceHeight = sideways ? image.naturalWidth : image.naturalHeight;
+    const scale = Math.min(rect.width / sourceWidth, rect.height / sourceHeight);
+    const width = sourceWidth * scale;
+    const height = sourceHeight * scale;
     return {
       src: image.currentSrc || image.src,
       rect: new DOMRect(
@@ -86,33 +89,56 @@ function zoomSteps(limit: number) {
 }
 
 export function usePhotoZoom(key: string) {
-  const [state, setState] = useState({ key, step: 0, limit: 1.25 });
+  const [state, setState] = useState({ key, step: 0, limit: 1.25, fit: 1, preset: 0 });
   const measure = useCallback(
-    (limit: number, resized: boolean) => {
+    (fit: number, resized: boolean) => {
+      const limit = Math.max(1.25, pixelsAtMaximum / fit);
       setState((previous) => {
-        if (previous.key === key && previous.limit === limit) return previous;
+        if (previous.key === key && previous.fit === fit && previous.limit === limit)
+          return previous;
         const step = previous.key === key ? previous.step : 0;
         const atMaximum = resized && step === zoomSteps(previous.limit);
         const maxStep = zoomSteps(limit);
-        return { key, limit, step: atMaximum ? maxStep : Math.min(step, maxStep) };
+        return { key, limit, fit, preset: 0, step: atMaximum ? maxStep : Math.min(step, maxStep) };
       });
     },
     [key],
   );
   const step = state.key === key ? state.step : 0;
   const maxStep = zoomSteps(state.limit);
-  const scale = step === maxStep ? state.limit : 2 ** (step / stepsPerDoubling);
+  const scale =
+    state.key === key && state.preset
+      ? state.preset / state.fit
+      : step === maxStep
+        ? state.limit
+        : 2 ** (step / stepsPerDoubling);
+  const percent = Math.round(scale * state.fit * 100);
+  const presets = [10, 25, 50, 75, 100, 150, 200, 300, 400, 600, 800].filter(
+    (value) =>
+      value > Math.round(state.fit * 100) && value <= Math.round(state.limit * state.fit * 100),
+  );
+  function setPercent(value: number) {
+    if (!presets.includes(value)) return;
+    const preset = value / 100;
+    const step = Math.min(
+      maxStep,
+      Math.max(1, Math.round(Math.log2(preset / state.fit) * stepsPerDoubling)),
+    );
+    setState({ ...state, key, step, preset });
+  }
   const setStep = useCallback(
     (value: number | ((step: number) => number)) => {
       setState((current) => {
         const next = typeof value === 'function' ? value(current.step) : value;
         const step = Math.max(0, Math.min(next, zoomSteps(current.limit)));
-        return current.key === key && current.step === step ? current : { ...current, key, step };
+        return current.key === key && current.step === step && !current.preset
+          ? current
+          : { ...current, key, step, preset: 0 };
       });
     },
     [key],
   );
-  return { step, maxStep, scale, measure, setStep };
+  return { step, maxStep, scale, measure, setStep, percent, presets, setPercent };
 }
 
 export function usePhotoWheel(
@@ -174,8 +200,9 @@ export function usePhotoMotion(
   closeHandleRef: RefObject<(() => void) | null>,
   canvas: RefObject<HTMLDivElement | null>,
   zoom: number,
-  measureZoom: (limit: number, resized: boolean) => void,
+  measureZoom: (fit: number, resized: boolean) => void,
 ) {
+  const turns = asset.rotation?.turns ?? 0;
   const frame = useRef<HTMLDivElement>(null);
   const callback = useRef(onClose);
   useLayoutEffect(() => {
@@ -193,13 +220,17 @@ export function usePhotoMotion(
           : 1;
     const fit = (resized: boolean) => {
       const image = loadedPhoto(viewport);
-      const ratio = image ? image.naturalWidth / image.naturalHeight : fallbackRatio;
+      const sideways = turns % 2 !== 0;
+      const sourceRatio = image ? image.naturalWidth / image.naturalHeight : fallbackRatio;
+      const ratio = sideways ? 1 / sourceRatio : sourceRatio;
       const fittedWidth = Math.min(viewport.offsetWidth, viewport.offsetHeight * ratio);
       if (!fittedWidth) return;
-      const sourceWidth = image?.naturalWidth ?? asset.width;
+      const sourceWidth = sideways
+        ? (image?.naturalHeight ?? asset.height)
+        : (image?.naturalWidth ?? asset.width);
       const width = fittedWidth * zoom;
       if (sourceWidth) {
-        measureZoom(Math.max(1.25, (sourceWidth * pixelsAtMaximum) / fittedWidth), resized);
+        measureZoom(fittedWidth / sourceWidth, resized);
       }
       element.style.imageRendering =
         zoom > 1 && sourceWidth && width >= sourceWidth * 2 ? 'pixelated' : 'auto';
@@ -208,13 +239,13 @@ export function usePhotoMotion(
     const loaded = () => fit(false);
     fit(false);
     const observer = new ResizeObserver(() => fit(true));
-    observer.observe(viewport);
+    observer.observe(viewport, { box: 'border-box' });
     viewport.addEventListener('load', loaded, true);
     return () => {
       observer.disconnect();
       viewport.removeEventListener('load', loaded, true);
     };
-  }, [asset.width, asset.height, origin, canvas, zoom, measureZoom]);
+  }, [asset.width, asset.height, origin, canvas, zoom, measureZoom, turns]);
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;

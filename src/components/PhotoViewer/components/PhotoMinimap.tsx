@@ -2,7 +2,13 @@ import { Box, IconButton } from '@chakra-ui/react';
 import { useLayoutEffect, useRef, type PointerEvent, type RefObject } from 'react';
 import { centerPhoto, loadedPhoto } from '@/library/viewerMotion';
 
-export function PhotoMinimap({ canvas }: { canvas: RefObject<HTMLDivElement | null> }) {
+export function PhotoMinimap({
+  canvas,
+  turns,
+}: {
+  canvas: RefObject<HTMLDivElement | null>;
+  turns: number;
+}) {
   const minimap = useRef<HTMLButtonElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const indicator = useRef<HTMLDivElement>(null);
@@ -43,9 +49,14 @@ export function PhotoMinimap({ canvas }: { canvas: RefObject<HTMLDivElement | nu
       const image = loadedPhoto(viewport);
       if (!image) return;
       const scale = 320 / Math.max(image.naturalWidth, image.naturalHeight);
-      thumbnail.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      thumbnail.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      context.drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
+      const width = Math.max(1, Math.round(image.naturalWidth * scale));
+      const height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const sideways = turns % 2 !== 0;
+      thumbnail.width = sideways ? height : width;
+      thumbnail.height = sideways ? width : height;
+      context.translate(thumbnail.width / 2, thumbnail.height / 2);
+      context.rotate((turns * Math.PI) / 2);
+      context.drawImage(image, -width / 2, -height / 2, width, height);
       observer.observe(image);
       resize();
     };
@@ -58,7 +69,7 @@ export function PhotoMinimap({ canvas }: { canvas: RefObject<HTMLDivElement | nu
       viewport.removeEventListener('load', draw, true);
       viewport.removeEventListener('scroll', track);
     };
-  }, [canvas]);
+  }, [canvas, turns]);
 
   function pan(event: PointerEvent<HTMLButtonElement>) {
     const viewport = canvas.current;
@@ -80,7 +91,7 @@ export function PhotoMinimap({ canvas }: { canvas: RefObject<HTMLDivElement | nu
       title="Click, drag or use the arrow keys to pan. Press Enter to centre."
       position="absolute"
       right="5"
-      bottom="{sizes.24}"
+      bottom="5"
       border="0"
       p="0"
       display="none"

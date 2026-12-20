@@ -293,7 +293,18 @@ impl Default for AssetQuery {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct PhotoRotation {
+    pub version: u32,
+    pub turns: u8,
+    pub source_changed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct AssetSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rotation: Option<PhotoRotation>,
     pub id: String,
     pub root_id: String,
     pub name: String,
@@ -420,6 +431,10 @@ impl From<AssetSummary> for PackedAsset {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PackedAssetPage {
+    // Sparse metadata keeps the v1 rows and unrotated pages unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rotations: Option<std::collections::BTreeMap<String, PhotoRotation>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub start_index: Option<u32>,
@@ -431,7 +446,18 @@ pub struct PackedAssetPage {
 }
 impl From<AssetPage> for PackedAssetPage {
     fn from(page: AssetPage) -> Self {
+        let rotations: std::collections::BTreeMap<_, _> = page
+            .assets
+            .iter()
+            .filter_map(|asset| {
+                asset
+                    .rotation
+                    .clone()
+                    .map(|rotation| (asset.id.clone(), rotation))
+            })
+            .collect();
         Self {
+            rotations: (!rotations.is_empty()).then_some(rotations),
             start_index: page.start_index,
             format: 1,
             rows: page.assets.into_iter().map(Into::into).collect(),
@@ -563,8 +589,27 @@ pub struct MaintenanceResult {
 }
 
 #[derive(Debug, Deserialize, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ViewerAction {
+    RecognizeText,
+    PreviewPng,
+    SetBackground,
+    SetLockScreen,
+    OpenDefault,
+    OpenWith,
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    ViewerFullscreen {
+        enabled: bool,
+    },
+    ViewerAction {
+        key: ThumbnailKey,
+        rotation_version: u32,
+        action: ViewerAction,
+    },
     Places {
         text: String,
         selected_id: Option<String>,
@@ -1031,6 +1076,9 @@ pub enum LibraryRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
+    ViewerText(String),
+    ViewerPng(String),
+    ViewerFullscreen(bool),
     Places(super::places::PlaceSearchReply),
     MetadataExportReview(super::metadata_export::model::MetadataExportReview),
     MetadataExportSaved(super::metadata_export::model::MetadataExportSaved),

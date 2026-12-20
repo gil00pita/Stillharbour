@@ -1489,3 +1489,66 @@ reported zero vulnerabilities. The focused Linux core test build was blocked
 before execution by snapshot test imports whose helper is only compiled on
 Windows and macOS. Current-head Windows/macOS native and transport CI remains
 the required merge gate.
+
+## 2026-12-20 — Save left and right rotation from the viewer toolbar
+
+Added 90° turns to ViewerControls and PhotoViewer. Gallery, folder, map,
+comparison, filmstrip and minimap views apply the saved orientation. Schema
+18, catalog_metadata, portable export, the generated IPC bindings and page
+transport retain per-source history and reject stale changes. Updated the
+guide, specification, release status, acceptance criteria and ADR 0101.
+Read only and Managed folders both use catalog saves. The requested Managed
+file rewrite remains blocked by the preservation contract until exact-version
+recovery, reviewed execution and native failure checks pass.
+
+Passed 102 focused frontend cases and 88 Rust cases (two gated tests ignored).
+The first Rust run exposed a schema 14 fixture querying the new table. The
+fixture now checks the old location index directly before migration. The
+Windows viewer-controls test verified both turns, thumbnail reopen and
+generated source preservation. WDIO logged a hook error, JSON diagnostics
+and a shutdown error despite passing. A Chrome fixture checked four widths
+with and without Info. Types, lint, bindings, core Clippy, formatting,
+documentation paths, whitespace, ordinary build and release preflight passed.
+Vite warned about chunk sizes and React Doctor flagged PhotoViewer complexity.
+Full Windows and macOS CI remains pending.
+
+## 2026-12-20 — Preview bars, system actions and right-hand details
+
+Redesigned PhotoViewer and ViewerControls around a filename header and a
+full-width bottom bar. Added full screen, Open with, the requested More
+options and Set as menus, slideshow, file facts, selectable local OCR and
+percentage zoom presets. Info stays on the right at every width. Compact
+controls wrap and keep 44 px bottom targets. Updated viewerMotion, minimap,
+component tests and the shared desktop geometry assertions.
+
+The Tauri viewer_actions adapters, IPC model and bindings, build files and
+lockfile support bounded rotated PNG handoffs. External edits require Save As.
+Delete and original-file rotation remain disabled by the preservation gates.
+Updated the specification, user guide, acceptance criteria, architecture,
+dependencies, release status, decision index and ADR 0102.
+
+The final generated Windows viewer smoke passed five sizes with Info open
+and closed, full screen, menu dismissal, OCR result or language diagnostic,
+zoom, rotation, reopen and source verification. Chrome fixture checks covered
+nine widths including the compact toolbar. The latest viewer run passed 125
+focused frontend cases and the native bounded PNG test passed. TypeScript,
+ESLint, bindings drift, shell Clippy, Rustfmt, the ordinary build, 15 policy
+tests and release preflight passed. Vite reported large chunks. Clipboard,
+printing, external apps, sharing and system picture changes used mocks or
+were not exercised against live devices. macOS and complete two-platform
+CI remain pending.
+
+## 2026-12-20 — Merge peachy-insect into pretty-wolverine
+
+Fetched and fast-forwarded through 9e4bf97, then 70a4ba0. Restored the
+in-progress changes and resolved conflicts in the shell, bindings, tile,
+map, viewer, tests and docs. Kept the incoming video player and filmstrip
+behaviour alongside catalog rotation. Regenerated IPC types, retained both
+implementation histories and renumbered the rotation decision to 0101.
+The first combined run exposed the renamed smallerPreview prop. Fixed the
+fixture and reran its tests. The incoming Jobs tests passed all 27 cases.
+The combined core run passed 67 cases including the updated generated
+rename controller, migration recovery, metadata and geography. Two Windows
+library cases passed for preview reuse and stale or disconnected video reads.
+Prettier, 174 local documentation links and Git whitespace checks passed.
+No unmerged paths remain. Full GitHub CI is still required before merge.

@@ -1,6 +1,7 @@
 import { diagnosticClock, diagnosticSince } from '../performance';
 import { displayBytes } from '../inspection/format';
 import { justifiedLayout } from './justifiedLayout';
+import { displayDimensions } from './photoRotation';
 import {
   DEFAULT_PHOTO_EXTENSIONS,
   type AssetQuery,
@@ -50,8 +51,9 @@ export const PHOTO_GUTTER = 6;
 export const DATE_HEADING_HEIGHT = 36;
 export const THUMBNAIL_SIZES = { compact: 150, comfortable: 220, large: 300 } as const;
 function ratio(asset: AssetSummary): number {
-  return asset.width && asset.height && Number.isFinite(asset.width / asset.height)
-    ? Math.max(0.05, Math.min(20, asset.width / asset.height))
+  const { width, height } = displayDimensions(asset);
+  return width && height && Number.isFinite(width / height)
+    ? Math.max(0.05, Math.min(20, width / height))
     : 1.4;
 }
 

@@ -428,7 +428,7 @@ export async function finishMetadataExports(directory) {
     );
     assert.equal(audit.neighborUnchanged, true);
     const catalog = audit.exports.find((file) => file.name.endsWith('.stillharbour'));
-    assert.equal(catalog.detail.schema, 17);
+    assert.equal(catalog.detail.schema, 18);
     assert.equal(catalog.detail.nativeAuthorities, 0);
     assert.equal(catalog.detail.credentialScheduleApprovalRows, 0);
     assert.equal(catalog.detail.media, 8);

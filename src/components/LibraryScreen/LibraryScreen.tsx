@@ -371,6 +371,7 @@ export function LibraryScreen({
             query={query}
             status={status}
             onAnnotate={c.annotate}
+            onRotated={onRefresh}
             onError={onError}
             onClose={() => {
               setViewerInitial(null);
