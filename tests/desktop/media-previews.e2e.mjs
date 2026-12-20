@@ -113,6 +113,12 @@ describe('Generated movies and tagged image', () => {
           }
         } else {
           assert.equal(await $('button=Retry playback').isDisplayed(), true);
+          await browser.waitUntil(async () =>
+            (await $('.video-preview [role="status"]').getText()).includes(
+              'The original is available',
+            ),
+          );
+          assert.equal(await $('button=Prepare playback copy').isExisting(), false);
           assert.equal(await $('.video-preview .viewer-quality').isExisting(), false);
         }
       }
@@ -129,6 +135,7 @@ describe('Generated movies and tagged image', () => {
         codec ? 'Video details' : 'Photo details',
       );
       const text = await fields.getText();
+      if (name === 'Pattern.MP4') assert.ok(text.includes('AAC'), 'Expected an AAC track in Info');
       for (const value of codec
         ? [codec, '0:01', '2 fps']
         : ['Canon Test', 'f/2.8', '1/125 s', '50 mm', '400', 'Prime 50mm']) {

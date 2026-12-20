@@ -47,6 +47,9 @@ const MAIN10: &[u8] = include_bytes!("fixtures/generated-main10-bt709.mov");
 const PQ: &[u8] = include_bytes!("fixtures/generated-main10-smpte2084.mov");
 const HLG: &[u8] = include_bytes!("fixtures/generated-main10-arib-std-b67.mov");
 
+#[path = "ffmpeg_probe/playback.rs"]
+mod playback;
+
 fn with_matrix(values: [i32; 5]) -> Vec<u8> {
     let mut clip = PORTRAIT.to_vec();
     let offset = clip.windows(4).position(|b| b == b"tkhd").unwrap() + 44;
@@ -66,7 +69,7 @@ async fn rendition(
 }
 
 #[tokio::test]
-async fn main10_previews_require_sdr_and_preserve_hdr_metadata() {
+async fn main10_previews_map_known_hdr_to_srgb_and_preserve_sdr() {
     for bytes in [MAIN10, PQ, HLG] {
         let metadata = run(bytes, "--video-metadata-file-v1").await;
         assert!(metadata.status.success());
@@ -74,15 +77,47 @@ async fn main10_previews_require_sdr_and_preserve_hdr_metadata() {
         assert_eq!(tags[0]["VideoCodec"], "HEVC");
         assert_eq!(
             tags[0]["StillharbourMetadataPolicy"],
-            "ffmpeg-hevc-fixture-v1"
+            "ffmpeg-video-fixture-v2"
         );
         assert_eq!(tags[0]["ImageWidth"], 128);
         assert_eq!(tags[0]["ImageHeight"], 96);
     }
-    for bytes in [PQ, HLG] {
-        let err = rendition(bytes, 256).await.unwrap_err();
-        assert_eq!(err.code, stillharbour_core::domain::ErrorCode::Unsupported);
-        assert!(err.message.contains("HDR"), "{err:?}");
+    for (bytes, label, reference, reduced) in [
+        (
+            PQ,
+            "PQ",
+            [[52, 0, 0], [21, 40, 0], [54, 0, 13]],
+            [[131, 0, 0], [51, 41, 0], [133, 0, 12]],
+        ),
+        (
+            HLG,
+            "HLG",
+            [[70, 1, 0], [39, 55, 0], [72, 0, 28]],
+            [[120, 9, 0], [66, 56, 0], [122, 0, 31]],
+        ),
+    ] {
+        let frame = rendition(bytes, 256).await.unwrap();
+        assert!(frame.color_policy.contains(label));
+        let image = image::load_from_memory(&frame.png).unwrap().into_rgba8();
+        for (x, rgb) in [10, 50, 90].into_iter().zip(reference) {
+            let pixel = image.get_pixel(x, 5);
+            assert_eq!(pixel[3], 255);
+            for (i, value) in rgb.into_iter().enumerate() {
+                assert!(pixel[i].abs_diff(value) <= 3, "{label} {x}: {pixel:?}");
+            }
+        }
+        let small = rendition(bytes, 32).await.unwrap();
+        assert_eq!((small.thumbnail_width, small.thumbnail_height), (32, 24));
+        let pixels = image::load_from_memory(&small.png).unwrap().into_rgb8();
+        for (x, rgb) in [2, 12, 22].into_iter().zip(reduced) {
+            let pixel = pixels.get_pixel(x, 1);
+            for (i, value) in rgb.into_iter().enumerate() {
+                assert!(
+                    pixel[i].abs_diff(value) <= 3,
+                    "{label} thumbnail at {x}: {pixel:?}"
+                );
+            }
+        }
     }
     let report = rendition(MAIN10, 256).await.unwrap();
     assert!(report.color_policy.contains("10-bit BT.709"));
@@ -179,7 +214,7 @@ async fn generated_clips_have_real_frames_and_typed_metadata() {
             if container == "ISO BMFF/QuickTime" {
                 "ffmpeg-fixture-v1"
             } else {
-                "ffmpeg-ebml-fixture-v1"
+                "ffmpeg-video-fixture-v2"
             }
         );
         let frame = run(bytes, "--fixture-ffmpeg-poster").await;

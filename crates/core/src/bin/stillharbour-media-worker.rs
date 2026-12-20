@@ -1,6 +1,16 @@
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
     #[cfg(feature = "ffmpeg-probe")]
+    if args.len() == 2 && args[1] == "--fixture-ffmpeg-playback" {
+        if let Err(error) = stillharbour_core::media::playback_worker() {
+            std::process::exit(match error.code {
+                stillharbour_core::domain::ErrorCode::Unsupported => 2,
+                _ => 1,
+            });
+        }
+        return;
+    }
+    #[cfg(feature = "ffmpeg-probe")]
     if args.len() == 2
         && matches!(
             args[1].to_str(),

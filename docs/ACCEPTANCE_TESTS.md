@@ -281,7 +281,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   discovery, separate scan and poster failures, cached pixels after reopen,
   and stale revision rejection after replacement. Verify exact quarter turns,
   all five preview sizes, refusal of mirrored and skewed transforms, the
-  shared read limit and denied playback for experimental metadata. Confirm
+  shared read limit and denied original playback for experimental metadata. Confirm
   ordinary H.264 still follows its existing route.
   Use an explicit MKV and WebM filter. Check H.264 and HEVC in MKV and VP8,
   VP9 and AV1 in WebM, including mixed case and swapped suffixes. Confirm
@@ -289,8 +289,24 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   can recognize a previously skipped file on rescan without changing its ID.
   Reject duplicate, oversized and unknown document headers and H.264
   mislabeled as WebM inside the file. Check 10-bit BT.709 HEVC color bars.
-  PQ and HLG clips must retain metadata and report an HDR preview error
-  without caching a frame. The production graph must reject the probe feature.
+  Check the limited-range BT.2020 PQ and HLG previews against the pinned
+  sRGB references, including reduced and full-size pixels. Preserve metadata
+  on unsupported combinations. The production graph must reject the probe feature.
+  Check generated MTS, M2TS, VOB, MPG, FLV, AVI, MOV, WMV, WebM and MKV
+  discovery, exact container and codec labels, thumbnail pixels and source
+  bytes. Omit unreliable transport and program stream duration estimates.
+  In the ordinary desktop, show AAC in Info for the generated MP4. After
+  playback fails, distinguish a reachable original from an offline or
+  changed file. Retain the poster, retry action and controls. Hide conversion.
+  In the fixture build, require an explicit request, session-only storage,
+  unchanged compatible packet payloads, decodable video after seeking and
+  a decoded 440 Hz tone for sound fixtures. Reject stale, oversized and
+  truncated input, stale policies and wrong cancellation IDs. Exercise
+  timeout, excess output, memory pressure, cancellation and copy failure.
+  Verify Jobs counts and history, stale viewer replies and no failure loop.
+  Compare generated 4K frame hashes, time and working set. Require packaged
+  playback, audible sound, sustained performance and battery tests on
+  both platforms before extending desktop claims.
   Exercise invalid sample offsets, truncated headers,
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck

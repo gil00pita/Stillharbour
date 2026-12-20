@@ -1811,3 +1811,40 @@ release preflight, all 16 fixture hashes, documentation links, Prettier
 and Git whitespace checks passed. HDR tone mapping, playback fallback,
 minimal reviewed platform builds, licensing review, packaged Windows and
 macOS checks and full CI remain open.
+
+## 2026-12-20 — Extend video compatibility through the Windows fixture gate
+
+Continued the [video plan](decisions/ADR-0103-video-compatibility.md) through
+the remaining local checks. Updated the Rust ISO reader, catalog policy,
+playback service, IPC bindings, Tauri dispatch, video viewer, Info and Jobs.
+The ordinary build shows known ISO audio codecs and checks source access
+after playback errors. It retains the six default video extensions and
+rejects conversion. Existing v1 records still permit playback during the
+transition to v2 metadata.
+
+In the isolated worker and C adapters, added ten generated container
+fixtures, BT.2020 PQ and HLG previews and opt-in, session-only MP4 copies.
+The worker remuxes compatible tracks or converts eligible short SDR clips.
+The single 16 MiB cache rechecks the original on every request. Updated
+the test suites, fixture recipes, SDK runner, benchmark, ADRs, specification,
+acceptance criteria, format guide, dependency inventory and release notes.
+All media work used generated inputs and temporary libraries.
+
+Passed 33 focused default core tests, 28 probe core tests, 11 Windows
+library tests (one manual scan timing test ignored), two media process
+tests, one Tauri range test and 73 frontend tests. The pinned SDK runner
+passed 12 integration tests and repeated two worker limit tests. It
+verified seeking across 19 playback copies, packet preservation, the
+decoded 440 Hz tone, cancellation and rejection of stale sources.
+The Windows instrumented media test passed after rebuilding the ordinary
+worker, including AAC in Info, MP4 seeking and the AVI fallback. The 4K
+comparison produced identical CPU and GPU frame hashes. See ADR 0103
+for timing and working sets. The production frontend build passed with
+the large chunk warning. All 17 release policy tests, release preflight,
+both Clippy configurations, Rustfmt, TypeScript, bindings drift, focused
+ESLint, Prettier, fixture hashes, local links and Git whitespace passed.
+
+The SDK includes networking and remains excluded from production. Reviewed
+minimal Windows and macOS builds, licensing and notices, packaged checks,
+device samples, audible output, longer clips, battery measurements and
+full two-platform CI remain open. No release or preservation gate changed.

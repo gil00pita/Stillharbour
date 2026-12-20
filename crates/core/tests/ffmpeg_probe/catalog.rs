@@ -22,6 +22,7 @@ fn stage_worker(data: &Path) -> PathBuf {
     for name in [
         "avformat-62.dll",
         "avcodec-62.dll",
+        "avfilter-11.dll",
         "avutil-60.dll",
         "swscale-9.dll",
         "swresample-6.dll",
@@ -62,6 +63,160 @@ fn settle(library: &Arc<Library>) {
         assert!(Instant::now() < deadline, "Jobs did not settle: {jobs:?}");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+fn settled_copy(library: &Arc<Library>) -> PlaybackStatus {
+    let deadline = Instant::now() + Duration::from_secs(16);
+    loop {
+        let job = library.status().unwrap().playback_job.unwrap();
+        if job.state != PlaybackStage::Preparing {
+            return job;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn extended_scan_and_session_copy_require_fresh_authorization_for_every_seek() {
+    use super::playback::CLIPS;
+    use PlaybackStage::*;
+    let data = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    let worker = stage_worker(data.path());
+    let library = open(data.path(), &worker);
+    for clip in CLIPS {
+        fs::write(source.path().join(clip.name), clip.bytes).unwrap();
+    }
+    fs::write(source.path().join("unsupported.mov"), PQ).unwrap();
+    fs::write(source.path().join("opus.xmp"), b"sidecar").unwrap();
+    let filter = ScanFilter {
+        extensions: CLIPS
+            .iter()
+            .map(|c| c.name.split_once('.').unwrap().1.to_owned())
+            .collect(),
+        ..Default::default()
+    };
+    library
+        .register(
+            source.path().to_owned(),
+            None,
+            "Generated".into(),
+            RootMode::Referenced,
+            filter.clone(),
+        )
+        .unwrap();
+    settle(&library);
+    let page = library.query(AssetQuery::default(), None, 64).unwrap();
+    let find = |name: &str| {
+        page.assets
+            .iter()
+            .find(|a| a.name == name)
+            .unwrap_or_else(|| panic!("missing {name}"))
+    };
+    for clip in CLIPS {
+        let asset = find(clip.name);
+        assert_eq!(
+            asset.metadata_state, "ready",
+            "{} {:?}",
+            clip.name, asset.metadata_error
+        );
+        assert_eq!(
+            asset.preview_state, "ready",
+            "{} {:?}",
+            clip.name, asset.preview_error
+        );
+        let detail = library.detail(asset.id.clone()).unwrap();
+        assert_eq!(detail.root.filter, filter);
+        assert_eq!(
+            asset.detected_format.as_deref(),
+            Some(clip.container.to_ascii_lowercase().as_str())
+        );
+        let png = library
+            .cached_thumbnail(key(asset), THUMBNAIL_POLICY)
+            .unwrap();
+        assert_eq!(image::load_from_memory(&png).unwrap().width(), 64);
+        assert_eq!(
+            library
+                .playback_status(&asset.id, &asset.revision)
+                .unwrap()
+                .state,
+            CanPrepare,
+            "{}",
+            clip.name
+        );
+    }
+    assert!(library.status().unwrap().playback_job.is_none());
+    let item = find("opus.webm");
+    let prepare = |asset: &AssetSummary| {
+        library
+            .prepare_playback(&asset.id, &asset.revision)
+            .unwrap()
+    };
+    let first = prepare(item);
+    assert_eq!(first.state, Preparing);
+    assert!(library.cancel_playback("wrong").is_err());
+    library
+        .cancel_playback(first.job_id.as_deref().unwrap())
+        .unwrap();
+    assert_eq!(settled_copy(&library).state, Canceled);
+    let second = prepare(item);
+    assert_ne!(second.job_id, first.job_id);
+    let ready = settled_copy(&library);
+    assert_eq!(ready.state, Ready, "{}", ready.message);
+    assert_eq!(prepare(item).job_id, ready.job_id);
+    let policy = ready.policy.as_deref().unwrap();
+    let read = |range, head| library.video_chunk(&item.id, &item.revision, policy, range, head);
+    let head = read(None, true).unwrap();
+    assert_eq!(head.mime, "video/mp4");
+    assert!(head.bytes.is_empty());
+    let mp4 = read(None, false).unwrap().bytes;
+    assert_eq!(&mp4[4..8], b"ftyp");
+    assert_eq!(
+        read(Some("bytes=-16"), false).unwrap().bytes,
+        mp4[mp4.len() - 16..]
+    );
+    assert!(read(Some("bytes=99999999-"), false).unwrap().span.is_none());
+    assert!(
+        library
+            .video_chunk(&item.id, &"0".repeat(64), policy, None, false)
+            .is_err()
+    );
+    assert!(
+        library
+            .video_chunk(
+                &item.id,
+                &item.revision,
+                "compatibility-mp4-v0",
+                None,
+                false
+            )
+            .is_err()
+    );
+    for clip in CLIPS {
+        assert_eq!(fs::read(source.path().join(clip.name)).unwrap(), clip.bytes);
+    }
+    assert_eq!(
+        fs::read(source.path().join("opus.xmp")).unwrap(),
+        b"sidecar"
+    );
+    let path = source.path().join("opus.webm");
+    let away = source.path().join("away.webm");
+    fs::rename(&path, &away).unwrap();
+    assert!(read(None, false).is_err());
+    assert_eq!(
+        library
+            .playback_status(&item.id, &item.revision)
+            .unwrap()
+            .state,
+        Unavailable
+    );
+    fs::write(&path, WEBM).unwrap();
+    assert!(read(None, false).is_err());
+    assert_eq!(prepare(find("unsupported.mov")).state, Preparing);
+    assert_eq!(settled_copy(&library).state, Failed);
+    library.cancel_all();
+    assert!(library.status().unwrap().playback_job.is_none());
 }
 
 fn key(item: &AssetSummary) -> ThumbnailKey {
@@ -140,7 +295,10 @@ fn explicit_filter_indexes_matroska_and_webm_by_content_without_granting_playbac
         let tags = &raw[0];
         assert_eq!(tags["FileType"], container);
         assert_eq!(tags["VideoCodec"], codec);
-        assert_eq!(tags["StillharbourMetadataPolicy"], "ffmpeg-ebml-fixture-v1");
+        assert_eq!(
+            tags["StillharbourMetadataPolicy"],
+            "ffmpeg-video-fixture-v2"
+        );
         assert_eq!(tags["Duration"], 1.0);
         assert_eq!(tags["VideoFrameRate"], 2.0);
         assert_eq!(
@@ -235,7 +393,7 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
         .into_iter()
         .find(|job| matches!(job.kind, Some(JobKind::Thumbnails)))
         .unwrap();
-    assert_eq!((previews.indexed, previews.errors), (4, 3));
+    assert_eq!((previews.indexed, previews.errors), (6, 1));
     let page = library.query(AssetQuery::default(), None, 64).unwrap();
     assert_eq!(page.assets.len(), clips.len());
     let mut ready = Vec::new();
@@ -255,9 +413,9 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
         assert_eq!(
             tags["StillharbourMetadataPolicy"],
             if ordinary {
-                "video-v1"
+                "video-v2"
             } else {
-                "ffmpeg-hevc-fixture-v1"
+                "ffmpeg-video-fixture-v2"
             }
         );
         assert_eq!(tags["Duration"], 1.0);
@@ -276,10 +434,9 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
         );
         assert_eq!(chunk.is_ok(), ordinary);
         let png = library.cached_thumbnail(key(item), THUMBNAIL_POLICY);
-        let hdr = matches!(name, "pq.mov" | "hlg.mov");
-        if name == "damaged.mov" || hdr {
+        if name == "damaged.mov" {
             assert_eq!(item.preview_state, "unavailable");
-            assert_eq!(item.preview_error.as_deref().unwrap().contains("HDR"), hdr);
+            assert!(item.preview_error.is_some());
             assert!(png.is_err());
         } else {
             assert_eq!(item.preview_state, "ready", "{:?}", item.preview_error);
@@ -289,7 +446,7 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
                 (image.width(), image.height()),
                 match name {
                     "portrait.MP4" => (192, 256),
-                    "main10.mov" => (128, 96),
+                    "main10.mov" | "pq.mov" | "hlg.mov" => (128, 96),
                     _ => (64, 48),
                 }
             );
@@ -314,7 +471,7 @@ fn scan_caches_oriented_hevc_posters_and_keeps_failures_separate_from_metadata()
     let warm = library.generate_thumbnails(job.root_id.clone()).unwrap();
     settle(&library);
     let reused = library.job_details(warm.id).unwrap().job;
-    assert_eq!((reused.indexed, reused.skipped, reused.errors), (0, 4, 3));
+    assert_eq!((reused.indexed, reused.skipped, reused.errors), (0, 6, 1));
     for (name, bytes) in clips {
         assert_eq!(fs::read(source.path().join(name)).unwrap(), bytes);
     }

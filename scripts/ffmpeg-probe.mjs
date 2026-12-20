@@ -33,16 +33,15 @@ try {
     CARGO_TARGET_DIR: target,
     PATH: [join(sdk, 'bin'), process.env.PATH].join(delimiter),
   };
-  const args = [
-    '--locked',
-    '-p',
-    'stillharbour-core',
-    '--features',
-    'ffmpeg-probe',
-    '--test',
-    'ffmpeg_probe',
-  ];
-  execFileSync('cargo', ['test', ...args], { env, stdio: 'inherit' });
+  const args = ['test', '--locked', '-p', 'stillharbour-core', '--features', 'ffmpeg-probe'];
+  execFileSync('cargo', [...args, '--test', 'ffmpeg_probe'], { env, stdio: 'inherit' });
+  execFileSync('cargo', [...args, '--lib', 'playback_worker_'], {
+    env,
+    stdio: 'inherit',
+  });
+  if (process.argv.includes('--benchmark')) {
+    execFileSync('python', ['scripts/ffmpeg-benchmark.py'], { env, stdio: 'inherit' });
+  }
 } finally {
   assert.equal(dirname(temp), root);
   rmSync(temp, { recursive: true, force: true, maxRetries: 3 });

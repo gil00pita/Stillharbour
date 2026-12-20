@@ -2,13 +2,51 @@
 use super::*;
 use std::ffi::c_void;
 
-pub(super) mod ebml;
+mod ebml;
 
-pub(super) const HEVC_POLICY: &str = "ffmpeg-hevc-fixture-v1";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub(super) enum Container {
+    Matroska = 1,
+    WebM = 2,
+    Transport = 3,
+    M2ts = 4,
+    Program = 5,
+    Asf = 6,
+    Flv = 7,
+    Avi = 8,
+}
+
+pub(super) fn identify(source: &mut Source<File>) -> Result<Option<Container>> {
+    let head = source.bytes(0, 12)?;
+    if head.starts_with(b"\x1a\x45\xdf\xa3") {
+        return ebml::identify(source, &head).map(Some);
+    }
+    if head.starts_with(b"FLV\x01") && head[4] & !5 == 0 && head[5..9] == [0, 0, 0, 9] {
+        return Ok(Some(Container::Flv));
+    }
+    if head.starts_with(b"\0\0\x01\xba") {
+        return Ok(Some(Container::Program));
+    }
+    if head.starts_with(b"\x30\x26\xb2\x75")
+        && source.bytes(4, 12)? == b"\x8e\x66\xcf\x11\xa6\xd9\x00\xaa\x00\x62\xce\x6c"
+    {
+        return Ok(Some(Container::Asf));
+    }
+    for (start, stride, container) in [(0, 188, Container::Transport), (4, 192, Container::M2ts)] {
+        if head[start] == 0x47 && source.size > (start + 2 * stride) as u64 {
+            let packets = source.bytes((start + stride) as u64, (stride + 1) as u64)?;
+            if packets[0] == 0x47 && packets[stride] == 0x47 {
+                return Ok(Some(container));
+            }
+        }
+    }
+    Ok(None)
+}
 
 pub(super) enum Target<'a> {
-    Hevc(&'a Track),
-    Ebml(ebml::Container),
+    Selected(&'a Track),
+    Container(Container),
     StandaloneIso,
 }
 
@@ -22,6 +60,10 @@ struct Info {
     thumb_height: i32,
     orientation: i32,
     bit_depth: i32,
+    transfer: i32,
+    audio: i32,
+    primaries: i32,
+    space: i32,
     duration: f64,
     fps: f64,
 }
@@ -64,6 +106,14 @@ impl Expected {
 }
 
 unsafe extern "C" {
+    fn stillharbour_playback(
+        source: *mut c_void,
+        read: unsafe extern "C" fn(*mut c_void, i64, *mut u8, i32) -> i32,
+        size: i64,
+        container: i32,
+        mp4: *mut u8,
+        capacity: i32,
+    ) -> i32;
     fn stillharbour_probe(
         source: *mut c_void,
         read: unsafe extern "C" fn(*mut c_void, i64, *mut u8, i32) -> i32,
@@ -107,8 +157,15 @@ fn probe(
     target: Target<'_>,
 ) -> Result<(Info, Vec<u8>)> {
     let (container, expected) = match target {
-        Target::Hevc(track) => (0, Some(Expected::from_track(track, edge.is_some())?)),
-        Target::Ebml(kind) => (kind as i32, None),
+        Target::Selected(track) => (
+            if track.container == "AVI" {
+                Container::Avi as i32
+            } else {
+                0
+            },
+            Some(Expected::from_track(track, edge.is_some())?),
+        ),
+        Target::Container(kind) => (kind as i32, None),
         Target::StandaloneIso if source.bytes(4, 4)? == b"ftyp" => (0, None),
         Target::StandaloneIso => return Err(invalid()),
     };
@@ -153,40 +210,119 @@ fn probe(
         -1 => Err(codec()),
         -2 => Err(AppError::new(
             ErrorCode::Unsupported,
-            "HDR video previews require tone mapping, which is unavailable in this build.",
+            "This HDR profile cannot be mapped to a reliable preview.",
         )),
         _ => Err(invalid()),
     }
 }
 
-pub(super) fn is_hevc(source: &mut Source<File>, track: &Track) -> Result<bool> {
-    let (info, _) = probe(source, None, Target::Hevc(track))?;
-    Ok(info.codec == 2)
+fn stream_tags(tags: &mut Value, info: &Info) {
+    let audio = match info.audio {
+        1 => Some("AAC"),
+        2 => Some("Opus"),
+        3 => Some("Vorbis"),
+        4 => Some("MP3"),
+        5 => Some("AC-3"),
+        6 => Some("E-AC-3"),
+        7 => Some("FLAC"),
+        _ => None,
+    };
+    if let Some(codec) = audio {
+        tags["AudioCodec"] = codec.into();
+    }
+    // Only expose known labels. Missing container tags stay unknown until
+    // decode and must never be inferred from a bit depth or filename.
+    for (key, name) in [
+        (
+            "ColorPrimaries",
+            match info.primaries {
+                1 => Some("BT.709"),
+                9 => Some("BT.2020"),
+                _ => None,
+            },
+        ),
+        (
+            "MatrixCoefficients",
+            match info.space {
+                1 => Some("BT.709"),
+                9 => Some("BT.2020 NCL"),
+                _ => None,
+            },
+        ),
+        (
+            "TransferCharacteristics",
+            match info.transfer {
+                1 => Some("BT.709"),
+                16 => Some("PQ"),
+                18 => Some("HLG"),
+                _ => None,
+            },
+        ),
+    ] {
+        if let Some(name) = name {
+            tags[key] = name.into();
+        }
+    }
 }
 
-pub(super) fn metadata(
+pub(super) fn enrich_track(
     source: &mut Source<File>,
-    container: Option<ebml::Container>,
-) -> Result<Value> {
-    let (family, policy) = match container {
-        Some(ebml::Container::Matroska) => ("MKV", "ffmpeg-ebml-fixture-v1"),
-        Some(ebml::Container::WebM) => ("WebM", "ffmpeg-ebml-fixture-v1"),
-        None => ("ISO BMFF/QuickTime", "ffmpeg-fixture-v1"),
-    };
-    let target = container.map_or(Target::StandaloneIso, Target::Ebml);
-    let (info, _) = probe(source, None, target)?;
-    let codec = match info.codec {
+    track: &Track,
+    tags: &mut Value,
+) -> Result<()> {
+    let (info, _) = probe(source, None, Target::Selected(track))?;
+    if info.codec != 0 {
+        tags["StillharbourMetadataPolicy"] = "ffmpeg-video-fixture-v2".into();
+        tags["VideoCodec"] = codec_name(info.codec)?.into();
+        stream_tags(tags, &info);
+    }
+    Ok(())
+}
+
+fn codec_name(codec: i32) -> Result<&'static str> {
+    Ok(match codec {
         1 => "H.264",
         2 => "HEVC",
         3 => "VP9",
         4 => "VP8",
         5 => "AV1",
+        6 => "MPEG-2",
+        7 => "WMV2",
+        8 => "MPEG-4 Part 2",
+        9 => "ProRes",
+        10 => "MPEG-1",
+        11 => "WMV3",
+        12 => "VC-1",
+        13 => "FLV1",
         _ => return Err(invalid()),
+    })
+}
+
+pub(super) fn metadata(source: &mut Source<File>, container: Option<Container>) -> Result<Value> {
+    let family = match container {
+        Some(Container::Matroska) => "MKV",
+        Some(Container::WebM) => "WebM",
+        Some(Container::Transport) => "MPEG-TS",
+        Some(Container::M2ts) => "M2TS",
+        Some(Container::Program) => "MPEG-PS",
+        Some(Container::Asf) => "ASF",
+        Some(Container::Flv) => "FLV",
+        Some(Container::Avi) => "AVI",
+        None => "ISO BMFF/QuickTime",
     };
+    let policy = if container.is_some() {
+        "ffmpeg-video-fixture-v2"
+    } else {
+        "ffmpeg-fixture-v1"
+    };
+    let target = container.map_or(Target::StandaloneIso, Target::Container);
+    let (info, _) = probe(source, None, target)?;
+    let codec = codec_name(info.codec)?;
     let mut tags = json!({
         "StillharbourMetadataPolicy":policy,
         "FileType":family,"VideoCodec":codec,"ImageWidth":info.width,"ImageHeight":info.height
     });
+    stream_tags(&mut tags, &info);
     if info.orientation != 0 {
         tags["Orientation"] = info.orientation.into();
     }
@@ -220,9 +356,11 @@ pub(super) fn poster(
     result.source_width = info.width as u32;
     result.source_height = info.height as u32;
     result.input_read_bytes = source.read;
-    result.color_policy = match info.bit_depth {
-        8 => "FFmpeg fixture, 8-bit YUV 4:2:0 SDR approximation",
-        10 => "FFmpeg fixture, 10-bit BT.709 YUV 4:2:0 SDR to 8-bit RGBA",
+    result.color_policy = match (info.bit_depth, info.transfer) {
+        (8, _) => "FFmpeg fixture, 8-bit YUV 4:2:0 SDR approximation",
+        (10, 16) => "BT.2020 PQ, Hable tone mapping to sRGB",
+        (10, 18) => "BT.2020 HLG, Hable tone mapping to sRGB",
+        (10, _) => "FFmpeg fixture, 10-bit BT.709 YUV 4:2:0 SDR to 8-bit RGBA",
         _ => return Err(invalid()),
     }
     .into();
@@ -233,7 +371,7 @@ fn fixture_metadata() -> Result<Value> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
     let mut source = Source::new(inherited()?)?;
-    let container = ebml::identify(&mut source)?;
+    let container = identify(&mut source)?;
     metadata(&mut source, container)
 }
 
@@ -241,7 +379,7 @@ fn fixture_poster() -> Result<MediaReport> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
     let mut source = Source::new(inherited()?)?;
-    let target = ebml::identify(&mut source)?.map_or(Target::StandaloneIso, Target::Ebml);
+    let target = identify(&mut source)?.map_or(Target::StandaloneIso, Target::Container);
     poster(source, 256, target)
 }
 
@@ -251,4 +389,62 @@ pub fn run_probe(want_poster: bool) -> Result<()> {
     } else {
         super::super::metadata::write_result(fixture_metadata())
     }
+}
+
+pub(crate) const COPY_LIMIT: usize = 16 * 1024 * 1024;
+
+pub fn playback_worker() -> Result<()> {
+    use std::io::Write;
+    #[cfg(windows)]
+    let _budget = memory_budget()?;
+    let mut source = Source::new(inherited()?)?;
+    if source.size > MAX_INPUT_BYTES {
+        return Err(limit());
+    }
+    let container = match identify(&mut source)? {
+        Some(kind) => kind as i32,
+        None => match source.track(false)?.container {
+            "AVI" => Container::Avi as i32,
+            "MP4" | "MOV" | "3GP" | "3G2" | "M4V" => 0,
+            _ => return Err(invalid()),
+        },
+    };
+    let mut bytes = vec![0u8; COPY_LIMIT];
+    let mut input = Input {
+        source: &mut source,
+        failure: None,
+    };
+    let size = input.source.size as i64;
+    // SAFETY: synchronous, exclusive borrow. All output seeks and writes
+    // stay in the supplied capacity. No bytes are published on failure.
+    let length = unsafe {
+        stillharbour_playback(
+            std::ptr::from_mut(&mut input).cast(),
+            read_at,
+            size,
+            container,
+            bytes.as_mut_ptr(),
+            COPY_LIMIT as i32,
+        )
+    };
+    if let Some(err) = input.failure {
+        return Err(err);
+    }
+    if length == -3 {
+        return Err(limit());
+    }
+    if !(1..=COPY_LIMIT as i32).contains(&length) {
+        return Err(codec());
+    }
+    bytes.truncate(length as usize);
+    let rendered = Source::new(Cursor::new(&bytes))?.track(false)?;
+    if rendered.container != "MP4"
+        || rendered.codec != "H.264"
+        || rendered.frame.is_none()
+        || rendered.duration.is_none_or(|d| !(d > 0.0 && d <= 120.0))
+    {
+        return Err(invalid());
+    }
+    std::io::stdout().lock().write_all(&bytes)?;
+    Ok(())
 }

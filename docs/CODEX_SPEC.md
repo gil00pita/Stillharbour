@@ -108,12 +108,22 @@ build, test HEVC MOV and MP4 through the supervised metadata and thumbnail
 jobs. Exercise MKV and WebM through an explicit filter and identify their
 container from the EBML header. Share the existing read limits, honor
 quarter turns and isolate the experimental cache policy. Permit 10-bit
-4:2:0 BT.709 SDR previews in the experiment. An unsupported HDR preview
-must explain the limitation and preserve readable metadata.
+4:2:0 BT.709 SDR previews and tone-map tagged BT.2020 PQ and HLG
+samples to sRGB in the experiment. Unsupported color combinations must
+preserve readable metadata. Test transport and program streams, ASF, FLV,
+MPEG-4 Part 2 AVI and ProRes MOV with explicit filters.
+
+After an original fails to play, check the current catalog identity and
+source availability before suggesting a retry. Only the Windows fixture
+build may prepare a temporary MP4 after a separate request. Keep at most
+one copy in memory per library, scoped to asset, revision and policy.
+Revalidate the original on every range read. Expose progress, cancellation
+and errors in Jobs. No transcoder or copy action ships in the default app.
 
 For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
-compatible H.264 and Motion JPEG tracks. Report duration, frame rate, codec,
+compatible H.264 and Motion JPEG tracks. Report duration, frame rate, video
+codec, the first enabled ISO audio track's known codec,
 dimensions and available creation time in Info. A frame is a derived preview
 and never establishes whole-video integrity.
 

@@ -46,6 +46,45 @@ beforeEach(() => {
 function open() {
   return screen.getByRole('region', { name: 'Jobs' });
 }
+it('counts temporary playback preparation, cancels by job ID and moves errors to Past Jobs', async () => {
+  const playbackJob = {
+    jobId: 'job-1',
+    assetId: 'asset',
+    revision: 'rev',
+    state: 'preparing' as const,
+    policy: null,
+    message: 'Preparing a temporary playback copy…',
+  };
+  const { rerender } = render(
+    <JobsPage status={{ ...status, jobs: [], playbackJob }} onRefresh={refresh} />,
+  );
+  expect(screen.getByRole('tab', { name: 'Current Jobs (1)' })).toBeVisible();
+  const row = within(screen.getByRole('region', { name: 'Temporary playback copy' }));
+  fireEvent.click(row.getByRole('button', { name: 'Details' }));
+  fireEvent.click(row.getByRole('button', { name: 'Cancel preparation' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(libraryData).toHaveBeenCalledWith(
+    { kind: 'cancel_playback', job_id: 'job-1' },
+    'playback',
+  );
+  rerender(
+    <JobsPage
+      status={{
+        ...status,
+        jobs: [],
+        playbackJob: {
+          ...playbackJob,
+          state: 'failed',
+          message: 'Playback preparation timed out.',
+        },
+      }}
+      onRefresh={refresh}
+    />,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  expect(await screen.findByText('Playback preparation timed out.')).toBeVisible();
+  expect(screen.queryByText('No past jobs.')).toBeNull();
+});
 it('keeps progress visible on the collapsed card and the controls expanded through a pause', async () => {
   const root = {
     id: job.rootId,

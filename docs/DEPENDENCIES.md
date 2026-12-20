@@ -171,7 +171,9 @@ for the [FFmpeg-Builds archive](https://github.com/FFmpeg-Builds/FFmpeg-Builds/r
 before extracting headers, import libraries and binaries. It uses Windows
 x86-64 FFmpeg n8.1.4-43-gfc652537fd, built with GCC 16.2.0. The archive
 contains the LGPL v3 license. The probe dynamically links avformat, avcodec,
-avutil and swscale. The CLI only generated fixtures. No binary is committed
+avutil, avfilter and swscale, with swresample available for audio conversion.
+The experiment uses zimg, OpenH264 and the AAC encoder. The pinned CLI and
+ffprobe generate or inspect disposable test media. No SDK binary is committed
 or shipped. Review third-party licenses and codec obligations separately
 before distribution. The upstream build includes network functionality.
 The worker limits input to custom I/O and refuses secondary opens. Shipping
@@ -181,6 +183,8 @@ requires a minimal build with networking disabled and a separate review.
 | ---------------- | ------------------------------------------------------------------ |
 | avformat-62.dll  | `99fbaac35cd379b193c9c40367def34aac8c7fc6f1c73e0beea6ab45d24ea742` |
 | avcodec-62.dll   | `f79d052a242a8da7670ac0525155552f43314a8392860e9e09b500f46ccd021e` |
+| avfilter-11.dll  | `8543c75ba731391859beae80d4f8d32338291c941687f3f5f10222458a3a9105` |
+| ffprobe.exe      | `7bee41e988c567bb9a840c4f04e55734057f61bb6a0af7ba9c9598a4fc6f2b0b` |
 | avutil-60.dll    | `b0925bb303c84e74b6599ca03f28d6a1c44623c1001e360bfab91c65faae0c6a` |
 | swscale-9.dll    | `819853bda8dcacb3608c77a23b8e5743134ea93b048add8022118d897ca901e1` |
 | swresample-6.dll | `b1abda89af11b67ec03a77b7a4a030adb0a62cc2a94063ebfb1841e4be2e8487` |

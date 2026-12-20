@@ -78,6 +78,50 @@ export function JobsPage({
   const activeCopies = copyJobs.filter(copyJobActive);
   const originalJobs = status?.originalJobs ?? [];
   const inspections = status?.inspectionJobs ?? [];
+  const playback = status?.playbackJob;
+  const preparing = playback?.state === 'preparing';
+  const [cancelError, setCancelError] = useState('');
+  const [canceling, setCanceling] = useState(false);
+  async function cancelPlayback(jobId: string) {
+    setCanceling(true);
+    setCancelError('');
+    try {
+      await libraryData({ kind: 'cancel_playback', job_id: jobId }, 'playback');
+      await onRefresh();
+    } catch (error) {
+      setCancelError(errorMessage(error));
+    } finally {
+      setCanceling(false);
+    }
+  }
+  const playbackCard = playback && (
+    <JobCard
+      key={playback.jobId}
+      kind="playback"
+      running={preparing}
+      label="Temporary playback copy"
+      title="Video playback"
+      summary={<Text role="status">{playback.message}</Text>}
+    >
+      <Flex align="center" justify="space-between" gap="3" wrap="wrap">
+        <Text color="fg.muted">
+          Only the latest copy is kept in memory. The original stays unchanged.
+        </Text>
+        {preparing && playback.jobId && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={canceling}
+            onClick={() => playback.jobId && void cancelPlayback(playback.jobId)}
+          >
+            <AppIcon icon={Square} size={15} />
+            Cancel preparation
+          </Button>
+        )}
+        {preparing && cancelError && <Text role="alert">{cancelError}</Text>}
+      </Flex>
+    </JobCard>
+  );
   const activeCount = activeJobCount(status);
   const scanCard = (job: ScanJob) => (
     <JobEntry
@@ -97,6 +141,7 @@ export function JobsPage({
   // Sort a new list, keeping the backend order for ties and the same card
   // keys through queue handoffs. Past Jobs retains its original chronology.
   const currentCards = [
+    ...(preparing ? [{ state: 'running', card: playbackCard }] : []),
     ...active.map((job) => ({ state: job.state, card: scanCard(job) })),
     ...activeCopies.map((job) => ({
       state: job.state,
@@ -270,6 +315,7 @@ export function JobsPage({
               </Tabs.Content>
               <Tabs.Content value="past" p={{ base: '4', md: '6' }}>
                 {recent.length === 0 &&
+                  (!playback || preparing) &&
                   copyJobs.every(copyJobActive) &&
                   inspections.every((job) =>
                     ['queued', 'running', 'cancel_requested'].includes(job.state),
@@ -279,6 +325,7 @@ export function JobsPage({
                       No past jobs.
                     </Text>
                   )}
+                {!preparing && playbackCard}
                 {recent.map(scanCard)}
                 {copyJobs
                   .filter((job) => !copyJobActive(job))

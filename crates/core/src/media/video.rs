@@ -124,6 +124,7 @@ struct Track {
     probe_track_id: Option<u32>,
     container: &'static str,
     codec: String,
+    audio_codec: Option<&'static str>,
     width: u32,
     height: u32,
     duration: Option<f64>,
@@ -139,19 +140,21 @@ pub(super) fn metadata() -> Result<Value> {
     let _budget = memory_budget()?;
     let mut source = Source::new(inherited()?)?;
     #[cfg(feature = "ffmpeg-probe")]
-    if let Some(container) = ffmpeg::ebml::identify(&mut source)? {
+    if let Some(container) = ffmpeg::identify(&mut source)? {
         return ffmpeg::metadata(&mut source, Some(container));
     }
     let track = source.track(false)?;
     let mut raw = json!({
-        "StillharbourMetadataPolicy":"video-v1","FileType":track.container,
+        "StillharbourMetadataPolicy":"video-v2","FileType":track.container,
         "ImageWidth":track.width, "ImageHeight":track.height, "Orientation":track.orientation,
         "VideoCodec":track.codec
     });
+    if let Some(audio) = track.audio_codec {
+        raw["AudioCodec"] = audio.into();
+    }
     #[cfg(feature = "ffmpeg-probe")]
-    if track.probe_track_id.is_some() && ffmpeg::is_hevc(&mut source, &track)? {
-        raw["StillharbourMetadataPolicy"] = ffmpeg::HEVC_POLICY.into();
-        raw["VideoCodec"] = "HEVC".into();
+    if track.probe_track_id.is_some() {
+        ffmpeg::enrich_track(&mut source, &track, &mut raw)?;
     }
     if let Some(t) = track.duration.filter(|v| v.is_finite() && *v > 0.0) {
         raw["Duration"] = t.into();
@@ -174,13 +177,13 @@ pub(super) fn file_poster(edge: u32) -> Result<MediaReport> {
     let mut source = poster_source(inherited()?, edge)?;
     // Only the supervised file worker can enter the native fallback.
     #[cfg(feature = "ffmpeg-probe")]
-    if let Some(container) = ffmpeg::ebml::identify(&mut source)? {
-        return ffmpeg::poster(source, edge, ffmpeg::Target::Ebml(container));
+    if let Some(container) = ffmpeg::identify(&mut source)? {
+        return ffmpeg::poster(source, edge, ffmpeg::Target::Container(container));
     }
     let track = source.track(true)?;
     #[cfg(feature = "ffmpeg-probe")]
     if track.probe_track_id.is_some() {
-        return ffmpeg::poster(source, edge, ffmpeg::Target::Hevc(&track));
+        return ffmpeg::poster(source, edge, ffmpeg::Target::Selected(&track));
     }
     builtin_poster(source, track, edge)
 }
@@ -236,6 +239,29 @@ fn builtin_poster(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(all(windows, feature = "ffmpeg-probe"))]
+    #[test]
+    fn playback_worker_enforces_private_memory_limit() {
+        // Attaching the test runner to the job would constrain unrelated tests.
+        const CHILD: &str = "STILLHARBOUR_TEST_MEMORY_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let _budget = super::memory_budget().unwrap();
+            let mut buffer = Vec::<u8>::new();
+            assert!(buffer.try_reserve_exact(513 * 1024 * 1024).is_err());
+            return;
+        }
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "media::video::tests::playback_worker_enforces_private_memory_limit",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(child.status.success());
+        assert!(String::from_utf8_lossy(&child.stdout).contains("1 passed"));
+    }
+
     use super::*;
     const AVC: &[u8] = include_bytes!("../../tests/fixtures/generated-avc.mp4");
     const MJPEG: &[u8] = include_bytes!("../../tests/fixtures/generated-mjpeg.avi");

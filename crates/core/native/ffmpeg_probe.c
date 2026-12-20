@@ -16,6 +16,7 @@ typedef struct {
 
 typedef struct {
     int width, height, codec, thumb_width, thumb_height, orientation, bit_depth;
+    int transfer, audio, primaries, space;
     double duration, fps;
 } Info;
 
@@ -77,9 +78,10 @@ static int hdr_transfer(enum AVColorTransferCharacteristic transfer) {
     return transfer == AVCOL_TRC_SMPTE2084 || transfer == AVCOL_TRC_ARIB_STD_B67;
 }
 
-static int hdr_frame(const AVFrame *frame) {
-    return hdr_transfer(frame->color_trc) ||
-        av_frame_get_side_data(frame, AV_FRAME_DATA_DOVI_RPU_BUFFER) ||
+int stillharbour_tonemap(AVFrame *, int, int, int, uint8_t *);
+
+static int dynamic_hdr(const AVFrame *frame) {
+    return av_frame_get_side_data(frame, AV_FRAME_DATA_DOVI_RPU_BUFFER) ||
         av_frame_get_side_data(frame, AV_FRAME_DATA_DOVI_METADATA) ||
         av_frame_get_side_data(frame, AV_FRAME_DATA_DYNAMIC_HDR_PLUS) ||
         av_frame_get_side_data(frame, AV_FRAME_DATA_DYNAMIC_HDR_VIVID);
@@ -98,7 +100,7 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info,
                   const Expected *expected, int edge, uint8_t *rgba) {
     int ok = -1;
     AVCodecParameters *params = stream->codecpar;
-    if (hdr_transfer(params->color_trc) || av_packet_side_data_get(params->coded_side_data,
+    if (av_packet_side_data_get(params->coded_side_data,
         params->nb_coded_side_data, AV_PKT_DATA_DOVI_CONF)) return -2;
     const AVCodec *codec = avcodec_find_decoder(params->codec_id);
     if (!codec || !info->orientation || edge < 1 || edge > 2048) return -1;
@@ -129,14 +131,10 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info,
         result = avcodec_receive_frame(decoder, frame);
     if (result < 0 || frame->decode_error_flags || frame->flags & AV_FRAME_FLAG_CORRUPT ||
         frame->width != info->width || frame->height != info->height) goto done;
-    if (hdr_frame(frame)) {
+    if (dynamic_hdr(frame)) {
         ok = -2;
         goto done;
     }
-    if (frame->format == AV_PIX_FMT_YUV420P) info->bit_depth = 8;
-    else if (frame->format == AV_PIX_FMT_YUV420P10LE && bt709_sdr(frame, params))
-        info->bit_depth = 10;
-    else goto done;
     // A decoder can propagate the stream matrix to its frames. Apply it
     // exactly once, in Rust, and refuse conflicting per-frame transforms.
     const AVFrameSideData *matrix = av_frame_get_side_data(frame, AV_FRAME_DATA_DISPLAYMATRIX);
@@ -144,6 +142,23 @@ static int poster(AVFormatContext *format, AVStream *stream, Info *info,
     int longest = FFMAX(edge, FFMAX(frame->width, frame->height));
     info->thumb_width = FFMAX(1, frame->width * edge / longest);
     info->thumb_height = FFMAX(1, frame->height * edge / longest);
+    if (hdr_transfer(params->color_trc) || hdr_transfer(frame->color_trc)) {
+        ok = -2;
+        if ((params->color_trc != AVCOL_TRC_UNSPECIFIED && params->color_trc != frame->color_trc) ||
+            (params->color_space != AVCOL_SPC_UNSPECIFIED && params->color_space != frame->colorspace) ||
+            (params->color_primaries != AVCOL_PRI_UNSPECIFIED && params->color_primaries != frame->color_primaries) ||
+            params->color_range == AVCOL_RANGE_JPEG) goto done;
+        info->transfer = frame->color_trc;
+        info->bit_depth = 10;
+        if (stillharbour_tonemap(frame, info->thumb_width, info->thumb_height, edge * 4, rgba))
+            ok = 1;
+        goto done;
+    }
+    if (frame->format == AV_PIX_FMT_YUV420P) info->bit_depth = 8;
+    else if ((frame->format == AV_PIX_FMT_YUV420P10LE ||
+              (info->codec == 9 && frame->format == AV_PIX_FMT_YUV422P10LE)) && bt709_sdr(frame, params))
+        info->bit_depth = 10;
+    else goto done;
     scale = sws_getContext(frame->width, frame->height, (enum AVPixelFormat)frame->format,
                            info->thumb_width, info->thumb_height, AV_PIX_FMT_RGBA,
                            SWS_BILINEAR, NULL, NULL, NULL);
@@ -166,15 +181,31 @@ done:
     return ok;
 }
 
-enum Container { ISO = 0, MATROSKA = 1, WEBM = 2 };
+enum Container { ISO = 0, MATROSKA, WEBM, TRANSPORT, M2TS, PROGRAM, ASF, FLV, AVI };
 
-int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int container,
-                     const Expected *expected, Info *info, int edge, uint8_t *rgba) {
-    if (container < ISO || container > WEBM || (expected && container != ISO)) return 0;
+static const char *demuxer_name(int container) {
+    switch (container) {
+        case ISO: return "mov";
+        case MATROSKA: case WEBM: return "matroska";
+        case TRANSPORT: case M2TS: return "mpegts";
+        case PROGRAM: return "mpeg";
+        case ASF: return "asf";
+        case FLV: return "flv";
+        case AVI: return "avi";
+        default: return NULL;
+    }
+}
+
+int stillharbour_make_copy(AVFormatContext *, uint8_t *, int);
+
+static int process_input(void *source, ReadAt read_at, int64_t size, int container,
+                     const Expected *expected, Info *info, int edge, uint8_t *rgba,
+                     uint8_t *mp4, int capacity) {
+    if (!demuxer_name(container) || (expected && container != ISO && container != AVI)) return 0;
     av_log_set_level(AV_LOG_QUIET);
     av_max_alloc(64 * 1024 * 1024);
     Input input = {read_at, source, size, 0};
-    const AVInputFormat *demuxer = av_find_input_format(container == ISO ? "mov" : "matroska");
+    const AVInputFormat *demuxer = av_find_input_format(demuxer_name(container));
     if (!demuxer) return 0;
     uint8_t *buf = av_malloc(32768);
     if (!buf) return 0;
@@ -185,20 +216,50 @@ int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int container
     if (!format) goto done;
     format->pb = io;
     format->flags |= AVFMT_FLAG_CUSTOM_IO;
+    if (mp4) format->flags |= AVFMT_FLAG_GENPTS;
     format->io_open = deny_open;
     format->max_streams = 32;
     format->max_index_size = 4 * 1024 * 1024;
     format->protocol_whitelist = av_strdup("");
     if (!format->protocol_whitelist ||
         avformat_open_input(&format, NULL, demuxer, NULL) < 0) goto done;
-    // Never run automatic codec probing or decode audio during indexing.
+    // Packetized formats often carry dimensions only in the elementary
+    // stream. Only playback may decode AAC to determine the ADTS layout.
+    if (container == TRANSPORT || container == M2TS || container == PROGRAM || container == FLV) {
+        format->probesize = 2 * 1024 * 1024;
+        format->max_analyze_duration = AV_TIME_BASE;
+        format->max_probe_packets = 64;
+        format->codec_whitelist = av_strdup(mp4 ? "aac" : "");
+        if (!format->codec_whitelist || avformat_find_stream_info(format, NULL) < 0) goto done;
+    }
+    if (mp4) {
+        ok = stillharbour_make_copy(format, mp4, capacity);
+        goto done;
+    }
+    for (unsigned i = 0; i < format->nb_streams; ++i) {
+        AVCodecParameters *p = format->streams[i]->codecpar;
+        if (p->codec_type != AVMEDIA_TYPE_AUDIO) continue;
+        switch (p->codec_id) {
+            case AV_CODEC_ID_AAC: info->audio = 1; break;
+            case AV_CODEC_ID_OPUS: info->audio = 2; break;
+            case AV_CODEC_ID_VORBIS: info->audio = 3; break;
+            case AV_CODEC_ID_MP3: info->audio = 4; break;
+            case AV_CODEC_ID_AC3: info->audio = 5; break;
+            case AV_CODEC_ID_EAC3: info->audio = 6; break;
+            case AV_CODEC_ID_FLAC: info->audio = 7; break;
+            default: break;
+        }
+        break;
+    }
     for (unsigned i = 0; i < format->nb_streams; ++i) {
         AVStream *stream = format->streams[i];
         AVCodecParameters *p = stream->codecpar;
         if (p->codec_type != AVMEDIA_TYPE_VIDEO || stream->disposition & AV_DISPOSITION_ATTACHED_PIC)
             continue;
-        if (expected && stream->id != expected->track_id) continue;
-        if (expected && p->codec_id != AV_CODEC_ID_HEVC) {
+        if (expected && (container == AVI ? stream->index + 1 : stream->id) != expected->track_id) continue;
+        if (expected && (container == AVI ?
+            (p->codec_id != AV_CODEC_ID_MPEG4 && p->codec_id != AV_CODEC_ID_H264) :
+            (p->codec_id != AV_CODEC_ID_HEVC && p->codec_id != AV_CODEC_ID_PRORES))) {
             // Preserve the original reader's metadata for other unknown codecs.
             ok = rgba ? -1 : 1;
             break;
@@ -219,17 +280,31 @@ int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int container
                 if (container == ISO) goto done;
                 info->codec = 5;
                 break;
+            case AV_CODEC_ID_MPEG2VIDEO: info->codec = 6; break;
+            case AV_CODEC_ID_WMV2: info->codec = 7; break;
+            case AV_CODEC_ID_MPEG4: info->codec = 8; break;
+            case AV_CODEC_ID_PRORES: info->codec = 9; break;
+            case AV_CODEC_ID_MPEG1VIDEO: info->codec = 10; break;
+            case AV_CODEC_ID_WMV3: info->codec = 11; break;
+            case AV_CODEC_ID_VC1: info->codec = 12; break;
+            case AV_CODEC_ID_FLV1: info->codec = 13; break;
             default: goto done;
         }
         info->width = p->width;
         info->height = p->height;
+        info->transfer = p->color_trc;
+        info->primaries = p->color_primaries;
+        info->space = p->color_space;
         const AVPacketSideData *matrix = av_packet_side_data_get(p->coded_side_data,
             p->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
         info->orientation = matrix ? matrix_orientation(matrix->data, matrix->size) : 1;
         if (expected && (info->width != expected->width || info->height != expected->height ||
             (rgba && info->orientation != expected->orientation))) goto done;
-        if (stream->duration > 0) info->duration = stream->duration * av_q2d(stream->time_base);
-        else if (format->duration > 0) info->duration = (double)format->duration / AV_TIME_BASE;
+        // A bounded MPEG probe can only estimate the duration from sparse PTS.
+        if (container != TRANSPORT && container != M2TS && container != PROGRAM) {
+            if (stream->duration > 0) info->duration = stream->duration * av_q2d(stream->time_base);
+            else if (format->duration > 0) info->duration = (double)format->duration / AV_TIME_BASE;
+        }
         if (stream->avg_frame_rate.den > 0) info->fps = av_q2d(stream->avg_frame_rate);
         ok = rgba ? poster(format, stream, info, expected, edge, rgba) : 1;
         break;
@@ -239,4 +314,15 @@ done:
     av_freep(&io->buffer);
     avio_context_free(&io);
     return ok;
+}
+
+int stillharbour_probe(void *source, ReadAt read_at, int64_t size, int container,
+                      const Expected *expected, Info *info, int edge, uint8_t *rgba) {
+    return process_input(source, read_at, size, container, expected, info, edge, rgba, NULL, 0);
+}
+
+int stillharbour_playback(void *source, ReadAt read_at, int64_t size, int container,
+                          uint8_t *mp4, int capacity) {
+    if (!mp4 || capacity < 1 || capacity > 16 * 1024 * 1024) return -3;
+    return process_input(source, read_at, size, container, NULL, NULL, 0, NULL, mp4, capacity);
 }

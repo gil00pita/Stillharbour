@@ -49,13 +49,18 @@ The large viewer uses the desktop webview's local video and audio decoders.
 Playback depends on the container, codec and operating system. Gallery
 posters use a separate decoder, so a visible poster does not guarantee that
 the movie will play. An unsupported clip keeps its available still and Info.
-There is no automatic conversion or external player launch.
+When playback fails, the viewer checks whether the original is still
+reachable. Info shows recognized AAC, MP3, FLAC and Opus sample descriptions
+in ISO movies. There is no automatic conversion or external player launch.
 The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
 only in a separate Windows fixture build. The gallery tests include HEVC MOV
 and MP4, H.264 and HEVC in MKV, and VP8, VP9 and AV1 in WebM. The MKV and WebM
-tests use an explicit filter. The worker can convert tagged 10-bit BT.709
-4:2:0 SDR to an 8-bit preview. PQ and HLG samples keep their video details
-and show an HDR preview error. These cases have no desktop support claim.
+tests use an explicit filter. Other generated samples cover MTS/M2TS, MPG,
+VOB, WMV, FLV, MPEG-4 Part 2 AVI and ProRes MOV. The worker converts tagged
+10-bit BT.709 SDR and tone-maps selected 10-bit BT.2020 PQ and HLG frames
+for 8-bit display. An independent test makes short in-memory MP4 copies
+from compatible SDR samples. HDR playback copies remain unavailable.
+These cases have no desktop support claim.
 
 The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
 in 4,096 bounded requests, with at most 16 MiB per read. Container size

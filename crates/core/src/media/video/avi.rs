@@ -80,6 +80,7 @@ fn stream<R: Read + Seek>(source: &mut Source<R>, mut range: Range<u64>) -> Resu
         probe_track_id: None,
         container: "AVI",
         codec,
+        audio_codec: None,
         width,
         height,
         duration: Some(f64::from(frames) / fps),
@@ -146,7 +147,14 @@ pub(super) fn track<R: Read + Seek>(
     let movie = movie
         .filter(|range| !range.is_empty())
         .ok_or_else(invalid)?;
-    if poster && track.codec == "Motion JPEG" {
+    #[cfg(feature = "ffmpeg-probe")]
+    if matches!(
+        track.codec.as_str(),
+        "FMP4" | "XVID" | "DIVX" | "DX50" | "H264" | "X264"
+    ) {
+        track.probe_track_id = Some(index + 1);
+    }
+    if poster && (track.codec == "Motion JPEG" || cfg!(feature = "ffmpeg-probe")) {
         track.frame = sample(source, movie, format!("{index:02}").as_bytes(), false)?;
     }
     Ok(track)

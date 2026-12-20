@@ -660,10 +660,12 @@ pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) 
                    WHEN 'windows-basic-v1' THEN 1
                    WHEN 'windows-exif-v2' THEN 1
                    WHEN 'windows-exif-v3' THEN 1
-                   WHEN 'video-v1' THEN ?3 AND json_extract(raw_metadata,'$[0].VideoCodec')='Unknown'
+                   WHEN 'video-v1' THEN 1
+                   WHEN 'video-v2' THEN ?3 AND json_extract(raw_metadata,'$[0].VideoCodec')='Unknown'
                      AND json_extract(raw_metadata,'$[0].FileType') IN ('MP4','MOV')
-                   WHEN 'ffmpeg-hevc-fixture-v1' THEN NOT ?3
-                   WHEN 'ffmpeg-ebml-fixture-v1' THEN NOT ?3
+                   WHEN 'ffmpeg-hevc-fixture-v1' THEN 1
+                   WHEN 'ffmpeg-ebml-fixture-v1' THEN 1
+                   WHEN 'ffmpeg-video-fixture-v2' THEN NOT ?3
                  END
                END
              END,0) FROM assets WHERE id=?1 AND revision=?2",
@@ -784,6 +786,7 @@ pub(super) fn playback_source(
     catalog: &Catalog,
     id: String,
     revision: String,
+    allow_fixture: bool,
 ) -> Result<(String, PathBuf, String)> {
     catalog.call(move |db| {
         let (root, raw, kind): (String, Vec<u8>, String) = db
@@ -794,9 +797,17 @@ pub(super) fn playback_source(
              AND r.availability IN ('online','scanning') AND a.metadata_state='ready'
              AND CASE WHEN length(CAST(a.raw_metadata AS BLOB))<=1048576 THEN
                CASE WHEN json_valid(a.raw_metadata) THEN
-                 json_extract(a.raw_metadata,'$[0].StillharbourMetadataPolicy')='video-v1'
+                 CASE json_extract(a.raw_metadata,'$[0].StillharbourMetadataPolicy')
+                   WHEN 'video-v1' THEN 1
+                   WHEN 'video-v2' THEN 1
+                   WHEN 'ffmpeg-video-fixture-v2' THEN ?3
+                   ELSE 0 END
                END END",
-                params![id, revision],
+                params![
+                    id,
+                    revision,
+                    allow_fixture && cfg!(feature = "ffmpeg-probe")
+                ],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?
@@ -1986,23 +1997,31 @@ mod preview_policy_tests {
                 false,
             ),
             (
-                r#"[{"StillharbourMetadataPolicy":"video-v1","FileType":"MOV","VideoCodec":"Unknown"}]"#,
+                r#"[{"StillharbourMetadataPolicy":"video-v2","FileType":"MOV","VideoCodec":"Unknown"}]"#,
                 cfg!(feature = "ffmpeg-probe"),
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"video-v1","FileType":"MP4","VideoCodec":"H.264"}]"#,
+                true,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"video-v2","FileType":"MP4","VideoCodec":"H.264"}]"#,
                 false,
             ),
             (
-                r#"[{"StillharbourMetadataPolicy":"video-v1","FileType":"AVI","VideoCodec":"Unknown"}]"#,
+                r#"[{"StillharbourMetadataPolicy":"video-v2","FileType":"AVI","VideoCodec":"Unknown"}]"#,
                 false,
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"ffmpeg-hevc-fixture-v1","FileType":"MP4","VideoCodec":"HEVC"}]"#,
-                !cfg!(feature = "ffmpeg-probe"),
+                true,
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"ffmpeg-ebml-fixture-v1","FileType":"WebM","VideoCodec":"AV1"}]"#,
+                true,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"ffmpeg-video-fixture-v2","FileType":"WebM","VideoCodec":"AV1"}]"#,
                 !cfg!(feature = "ffmpeg-probe"),
             ),
             ("not JSON", false),

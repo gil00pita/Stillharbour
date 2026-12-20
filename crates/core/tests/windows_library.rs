@@ -924,7 +924,7 @@ fn playback_rejects_changed_and_disconnected_video_sources_between_reads() {
     let source = fixture.path().join("generated");
     fs::create_dir(&source).unwrap();
     let path = source.join("clip.MP4");
-    fs::write(&path, include_bytes!("fixtures/generated-avc.mp4")).unwrap();
+    fs::write(&path, include_bytes!("fixtures/generated-playback.mp4")).unwrap();
     let data = tempfile::tempdir().unwrap();
     let (_catalog, library) = open(data.path());
     let job = library
@@ -953,12 +953,48 @@ fn playback_rejects_changed_and_disconnected_video_sources_between_reads() {
         )
     };
     assert_eq!(read().unwrap().bytes.len(), 2);
+    let raw = library
+        .detail(asset.id.clone())
+        .unwrap()
+        .raw_metadata
+        .unwrap();
+    let tags: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(tags[0]["AudioCodec"], "AAC");
+    let diagnose = || {
+        library
+            .playback_status(&asset.id, &asset.revision)
+            .unwrap()
+            .state
+    };
+    #[cfg(not(feature = "ffmpeg-probe"))]
+    {
+        assert_eq!(diagnose(), PlaybackStage::Unsupported);
+        assert!(
+            library
+                .prepare_playback(&asset.id, &asset.revision)
+                .is_err()
+        );
+        assert!(library.cancel_playback("job").is_err());
+        assert!(
+            library
+                .video_chunk(
+                    &asset.id,
+                    &asset.revision,
+                    "compatibility-mp4-v1",
+                    None,
+                    true
+                )
+                .is_err()
+        );
+    }
     let offline = fixture.path().join("offline");
     fs::rename(&source, &offline).unwrap();
     assert!(read().is_err());
+    assert_eq!(diagnose(), PlaybackStage::Unavailable);
     fs::rename(&offline, &source).unwrap();
     fs::write(&path, b"generated replacement").unwrap();
     assert!(read().is_err());
+    assert_eq!(diagnose(), PlaybackStage::Unavailable);
     assert_eq!(fs::read(&path).unwrap(), b"generated replacement");
 }
 

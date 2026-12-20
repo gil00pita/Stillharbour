@@ -15,7 +15,9 @@ use tokio::{io::AsyncReadExt, process::Command};
 mod color;
 mod video;
 #[cfg(feature = "ffmpeg-probe")]
-pub use video::ffmpeg::run_probe;
+pub(crate) use video::ffmpeg::COPY_LIMIT;
+#[cfg(feature = "ffmpeg-probe")]
+pub use video::ffmpeg::{playback_worker, run_probe};
 pub fn video_metadata_worker() -> Result<()> {
     metadata::write_result(video::metadata())
 }
@@ -80,7 +82,8 @@ impl PreviewFormat {
             "pef" => Self::Pef,
             "mp4" | "m4v" | "mov" | "avi" | "3gp" | "3g2" => Self::Video,
             #[cfg(feature = "ffmpeg-probe")]
-            "mkv" | "webm" => Self::Video,
+            "mkv" | "webm" | "mts" | "m2ts" | "ts" | "mpg" | "mpeg" | "vob" | "wmv" | "asf"
+            | "flv" => Self::Video,
             _ => Self::Auto,
         }
     }

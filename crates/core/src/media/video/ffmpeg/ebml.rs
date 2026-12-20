@@ -2,13 +2,6 @@
 //! distinguish them, never the filename, a tag string or the video codec.
 use super::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(i32)]
-pub enum Container {
-    Matroska = 1,
-    WebM = 2,
-}
-
 const MAX_HEADER: u64 = 64 * 1024;
 
 // RFC 8794 §§4–6. Element IDs retain the width marker. Size fields
@@ -52,18 +45,14 @@ fn document_type(mut header: &[u8]) -> Result<Container> {
     kind.ok_or_else(invalid)
 }
 
-pub fn identify(source: &mut Source<File>) -> Result<Option<Container>> {
-    let head = source.bytes(0, 12)?;
-    if !head.starts_with(b"\x1a\x45\xdf\xa3") {
-        return Ok(None);
-    }
+pub(super) fn identify(source: &mut Source<File>, head: &[u8]) -> Result<Container> {
     let mut size = &head[4..];
     let length = vint(&mut size, false)?;
     if length > MAX_HEADER {
         return Err(limit());
     }
     let start = (head.len() - size.len()) as u64;
-    document_type(&source.bytes(start, length)?).map(Some)
+    document_type(&source.bytes(start, length)?)
 }
 
 #[cfg(test)]

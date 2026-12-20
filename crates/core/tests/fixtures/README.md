@@ -27,8 +27,15 @@ ffmpeg -n -f lavfi -i testsrc2=size=64x48:rate=2:duration=1 -an -c:v mjpeg -thre
 
 Use the same pinned 7.1 generator for these three silent 128 × 96 clips.
 They use the same test pattern with different transfer signals in the
-encoded frames. The PQ and HLG cases test recognition and preview refusal.
-They do not measure HDR rendering accuracy.
+encoded frames. For the fixed SDR pixel references use the following filter
+with the pinned Windows SDK and output the first frame as `rgb24`. For HLG
+change `tin=16` to `tin=18`. For thumbnails use `w=32:h=24`. Sample
+positions and byte tolerances are in [the worker test](../ffmpeg_probe.rs).
+These values check a fixed tone mapping policy, without qualifying any display.
+
+```text
+zscale=w=128:h=96:pin=2020:min=2020_ncl:tin=16:rin=limited:t=linear:p=709:m=gbr:r=full:npl=100,format=gbrpf32le,tonemap=tonemap=hable:desat=0:peak=10,zscale=t=iec61966-2-1:p=709:m=gbr:r=full:dither=ordered,format=gbrp
+```
 
 ```sh
 ffmpeg -nostdin -v error -n -f lavfi -i testsrc2=size=128x96:rate=2:duration=1 -an -c:v libx265 -pix_fmt yuv420p10le -threads 1 -x265-params pools=none:frame-threads=1:log-level=error:colorprim=1:transfer=1:colormatrix=1 -color_trc 1 -colorspace 1 -color_primaries 1 -movflags +write_colr -tag:v hvc1 -bitexact generated-main10-bt709.mov
@@ -78,3 +85,37 @@ The landscape HEVC MP4 is an intermediate file. The portrait MP4 retains
 | generated-vp8.webm          | `84bef73c0d43edb6a229255081a00f7632ebc6a0a280cc76b8da938da111ba2d` |
 | generated-av1.webm          | `ff3a62ba1ce7b38c76f22d86c0d3b350c64e138a5c5dc1cd3d22fb5e871a5789` |
 | generated-hevc.mkv          | `fd479ef9e07a0c676d23265c5d5197c34e907e0a20c1b7314c71013e282c094a` |
+
+## Playback and camera containers
+
+Using the [Windows fixture SDK](../../../../docs/DEPENDENCIES.md#ffmpeg-fixture-sdk)
+in a scratch directory with a copy of `generated-playback.mp4`, run the
+following commands. The source contains two synthetic frames and a 440 Hz
+tone. VOB and MPG use 25 frames per second. ProRes carries explicit BT.709
+tags. These commands refuse to overwrite an existing output.
+
+```sh
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -c copy generated-remux.mkv
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -c:v libvpx-vp9 -c:a libopus -b:a 32k generated-opus.webm
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -c copy -f mpegts -mpegts_m2ts_mode 0 generated-camera.mts
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -c copy -f mpegts -mpegts_m2ts_mode 1 generated-camera.m2ts
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -an -r 25 -c:v mpeg2video -f mpeg generated-mpeg.mpg
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -an -r 25 -c:v mpeg2video -f vob generated-dvd.vob
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -an -c:v wmv2 -f asf generated-wmv.wmv
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -an -c:v mpeg4 generated-mpeg4.avi
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -an -c:v prores_ks -profile:v 2 -pix_fmt yuv422p10le -bsf:v prores_metadata=color_primaries=bt709:color_trc=bt709:colorspace=bt709 -movflags +write_colr generated-prores.mov
+ffmpeg -nostdin -v error -n -i generated-playback.mp4 -threads 1 -bitexact -c copy -f flv generated-flash.flv
+```
+
+| Fixture               | SHA-256                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| generated-remux.mkv   | `de06a73976410af0112318a7b3973c4edd94b70e2318a1e6c6ad6969b2dd8c8c` |
+| generated-opus.webm   | `38fbc406414347605b5e2e8d442f90c5f845b868df8368a1569243262ec84a0f` |
+| generated-camera.mts  | `880d9f5295c65f3c7cefb29453e1b1ad94295e69c75e21d17d54360df922e179` |
+| generated-camera.m2ts | `2f0d3e9b22d6a0d1426837e38f9d39464c3def1570cbddeedb42e86a811742b2` |
+| generated-mpeg.mpg    | `a123b6110bf45a5a4fa0cf7100ad45c145617b51dbab4d221889b380350d7e38` |
+| generated-dvd.vob     | `439334ac775112c65970643defcd62d37df141bd2990b7fc2bdf23e23b792656` |
+| generated-wmv.wmv     | `8771d626284a8f56e66aaf2f5a8cdf6f867d88d8e531b2885288894a1e6f5341` |
+| generated-mpeg4.avi   | `1e1682bb17581d85704b76f5fdf13baac7bce942dbbc48c08d18b0670d76a735` |
+| generated-prores.mov  | `b24e4fe6da17224ca72912442fc47161b321c08f610c09cb1679aa4ee4f7f2f6` |
+| generated-flash.flv   | `5cb990f99a408b3dd316da048fb72c7b077a35b700df90fe1438b966c766c576` |

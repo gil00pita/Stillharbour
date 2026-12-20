@@ -3,7 +3,9 @@ import { STORAGE_FILE_TYPES, type AssetSummary } from '../bindings';
 const videoTypes = new Set<string>(STORAGE_FILE_TYPES.find(([type]) => type === 'Videos')?.[1]);
 
 export function isVideo(asset: Pick<AssetSummary, 'extension' | 'detectedFormat'>) {
-  return videoTypes.has((asset.detectedFormat || asset.extension || '').toLowerCase());
+  const detected = asset.detectedFormat?.toLowerCase();
+  if (detected && ['mpeg-ts', 'm2ts', 'mpeg-ps', 'asf', 'flv'].includes(detected)) return true;
+  return videoTypes.has(detected || asset.extension?.toLowerCase() || '');
 }
 
 // The two metadata workers return one bounded JSON record. Treat all tags
@@ -37,6 +39,10 @@ export function mediaDetails(raw: string | null): [string, string][] {
     if (value) rows.push([label, value]);
   };
   add('Video codec', text('VideoCodec'));
+  add('Audio codec', text('AudioCodec'));
+  add('Color primaries', text('ColorPrimaries'));
+  add('Transfer function', text('TransferCharacteristics'));
+  add('Color matrix', text('MatrixCoefficients'));
   const duration = positive('Duration');
   if (duration) {
     const h = Math.floor(duration / 3600);
