@@ -30,6 +30,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   rail and confirm Jobs is unavailable until status loads. Verify the complete
   Structure Formatter label at compact width. The [notification fixture](../tests/desktop/error-toast.e2e.mjs)
   checks that the picker error clears both the sidebar and the folder button.
+  After the sidebar settles at each width, showing the error must leave the
+  welcome section in the same position.
 - [Empty Photos results](../src/library/emptyLibrary.test.tsx) must preserve
   library and tag filters when clearing search and return focus to the search
   field. Cancel a filter draft and verify focus returns to Review filters.
@@ -98,9 +100,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   A custom missing-date folder must be a single valid name. Check that examples,
   saved presets and [native review](../tests/desktop/structure-formatter.e2e.mjs)
   agree on that folder and respect stem case. After editing the folder, focus
-  the selected stem case and use the arrow keys to select lowercase and then
-  uppercase. Dated and date-independent paths stay unchanged. Reject unsafe
-  names and selected-photo plan creation for custom rules.
+  the selected stem case and confirm all five rule groups still occupy space.
+  Use the arrow keys to select lowercase and then uppercase. Dated and
+  date-independent paths stay unchanged. Reject unsafe names and
+  selected-photo plan creation for custom rules.
 
 - [Preparation banner](../src/components/PreparationBanner/PreparationBanner.test.tsx)
   checks cover the alert count, pause and stop icons in that order. At zero

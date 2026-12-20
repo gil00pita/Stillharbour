@@ -917,3 +917,24 @@ All 69 focused frontend tests, desktop-test Clippy, Rustfmt, ESLint,
 Prettier, Git whitespace checks, both builds and release preflight passed.
 Vite warned about chunk sizes. Full Windows and macOS CI remains the merge
 gate.
+
+## 2026-12-20 — Keep formatter controls visible and wait for desktop readiness
+
+In Foundation run `50567822064`, macOS passed all checks including Jobs.
+Windows again lost the formatter's radio groups after editing the custom
+folder. Waiting for focus alone failed.
+Moved the size container outside the fieldset in StructureEditing and
+adjusted OrganizationPresets and SegmentedControl to share the available
+width. The desktop spec checks all five groups. The notification case now
+waits for the responsive sidebar before measuring. Storage and metadata
+tests wait for enabled controls, including inherited fieldset state.
+Updated development and acceptance guidance.
+
+All 121 focused frontend tests passed. Windows desktop checks passed for
+notifications, Storage, metadata export, Jobs and Structure Formatter,
+including a second formatter run at 1028 × 741. The isolated processes
+exited as verified despite WDIO setup and disconnect diagnostics.
+TypeScript, test and production builds, release preflight, focused ESLint,
+Prettier and Git whitespace checks passed. Vite warned about large chunks.
+The hosted Windows WebView2 version differs from the local version.
+Both hosted platforms must pass before merge.

@@ -58,7 +58,7 @@ export function OrganizationPresets({
     if (!category && tab !== 'custom') setTab(selected?.group ?? 'custom');
   }
   return (
-    <Box className="structure-layout-picker">
+    <Box className="structure-layout-picker" containerType={folderOnly ? undefined : 'inline-size'}>
       <SegmentedControl
         label="Layout type"
         value={tab}

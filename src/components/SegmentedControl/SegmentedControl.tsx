@@ -18,14 +18,7 @@ export function SegmentedControl<Value extends string>({
   const id = useId();
   const styles = useSlotRecipe({ recipe: segmentedControlRecipe })();
   return (
-    <Field.Root
-      disabled={disabled}
-      unstyled
-      display="grid"
-      gap="2"
-      minWidth="0"
-      containerType="inline-size"
-    >
+    <Field.Root disabled={disabled} unstyled display="grid" gap="2" minWidth="0">
       <Field.Label id={`${id}-label`} asChild unstyled>
         <span>{label}</span>
       </Field.Label>
