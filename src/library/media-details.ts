@@ -1,6 +1,6 @@
-import type { AssetSummary } from '../bindings';
+import { STORAGE_FILE_TYPES, type AssetSummary } from '../bindings';
 
-const videoTypes = new Set(['mp4', 'm4v', 'mov', 'avi', 'mkv', 'mts', 'm2ts', 'webm']);
+const videoTypes = new Set<string>(STORAGE_FILE_TYPES.find(([type]) => type === 'Videos')?.[1]);
 
 export function isVideo(asset: Pick<AssetSummary, 'extension' | 'detectedFormat'>) {
   return videoTypes.has((asset.detectedFormat || asset.extension || '').toLowerCase());

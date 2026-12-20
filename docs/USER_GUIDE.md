@@ -25,9 +25,9 @@ location** to reconnect it. Opening the folder does not start a scan.
 
 Advanced settings include extensions, hidden files/folders, exclusions, dates and
 size limits. Minimum and maximum sizes each contain an amount and unit selector.
-New scan defaults include MP4, MOV and AVI. Existing libraries keep their saved
-extensions. If MOV is missing, add `mov` in **Settings → Scan settings** and
-rescan. This includes both `.mov` and `.MOV` files. Add `m4v` separately if needed.
+New scan defaults include MP4, MOV, AVI, M4V, 3GP and 3G2. Existing libraries
+keep their saved extensions. Add any missing extensions in **Settings → Scan
+settings** and rescan. For example, `mov` includes both `.mov` and `.MOV` files.
 Scan filters do not establish complete backup coverage.
 
 Follow discovery and preview preparation in the progress banner and **Jobs**.
@@ -50,8 +50,9 @@ fullscreen. Opening **Info** or the filmstrip keeps your place. Switching
 to another item or closing the viewer stops playback.
 
 Some videos can show a thumbnail even when your device cannot play them.
-Stillharbour can prepare frames from compatible H.264 clips in MP4, MOV and
-M4V files and Motion JPEG clips in AVI files. If the original is offline,
+Stillharbour can prepare frames from compatible H.264 clips in MP4, MOV,
+M4V, 3GP and 3G2 files and Motion JPEG clips in AVI files. Older phone
+videos can use other codecs and may have no thumbnail. If the original is offline,
 reconnect the drive and select **Retry playback**. For a codec your device
 doesn’t support, try another video player.
 

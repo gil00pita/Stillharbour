@@ -1,4 +1,24 @@
 fn main() {
+    if std::env::var_os("CARGO_FEATURE_FFMPEG_PROBE").is_some() {
+        println!("cargo:rerun-if-env-changed=STILLHARBOUR_FFMPEG_SDK");
+        println!("cargo:rerun-if-changed=native/ffmpeg_probe.c");
+        let sdk = std::path::PathBuf::from(
+            std::env::var_os("STILLHARBOUR_FFMPEG_SDK")
+                .expect("Use scripts/ffmpeg-probe.mjs with the pinned fixture SDK"),
+        );
+        assert!(sdk.is_absolute());
+        cc::Build::new()
+            .file("native/ffmpeg_probe.c")
+            .include(sdk.join("include"))
+            .compile("stillharbour_ffmpeg_probe");
+        println!(
+            "cargo:rustc-link-search=native={}",
+            sdk.join("lib").display()
+        );
+        for library in ["avformat", "avcodec", "avutil", "swscale"] {
+            println!("cargo:rustc-link-lib=dylib={library}");
+        }
+    }
     println!("cargo:rerun-if-changed=native/imageio.c");
     println!("cargo:rerun-if-changed=native/backup_parent_guard.c");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {

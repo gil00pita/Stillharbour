@@ -91,6 +91,8 @@ pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Resu
                 container = match source.bytes(start + header_len, 4)?.as_slice() {
                     b"qt  " => "MOV",
                     b"M4V " => "M4V",
+                    [b'3', b'g', b'p', _] => "3GP",
+                    [b'3', b'g', b'2', _] => "3G2",
                     _ => "MP4",
                 };
             }

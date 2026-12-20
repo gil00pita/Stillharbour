@@ -1,5 +1,17 @@
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
+    #[cfg(feature = "ffmpeg-probe")]
+    if args.len() == 2
+        && matches!(
+            args[1].to_str(),
+            Some("--fixture-ffmpeg-metadata" | "--fixture-ffmpeg-poster")
+        )
+    {
+        if stillharbour_core::media::run_probe(args[1] == "--fixture-ffmpeg-poster").is_err() {
+            std::process::exit(1);
+        }
+        return;
+    }
     if args
         .get(1)
         .is_some_and(|arg| arg == "--video-metadata-file-v1")

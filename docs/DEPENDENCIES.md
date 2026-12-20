@@ -161,3 +161,36 @@ ordinary Node/TypeScript and prerelease range semantics, and rejects crafted lon
 prefixes in disposable child processes with a ten-second timeout. This bounds a
 regression's test hang; it is not a parser throughput or release-safety claim.
 See the implementation log for fresh installation/audit/check outcomes and CI limits.
+
+## FFmpeg fixture SDK
+
+Only the [Windows fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe) uses
+this SDK. The [runner](../scripts/ffmpeg-probe.mjs) checks SHA-256
+`3fb0f39d042aa5ad724ec7b32286dc25154c1b7843fa973cc46458648cdc022f`
+for the [FFmpeg-Builds archive](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-20-12-53/ffmpeg-n8.1.4-43-gfc652537fd-win64-lgpl-shared-8.1.zip)
+before extracting headers, import libraries and binaries. It uses Windows
+x86-64 FFmpeg n8.1.4-43-gfc652537fd, built with GCC 16.2.0. The archive
+contains the LGPL v3 license. The probe dynamically links avformat, avcodec,
+avutil and swscale. The CLI only generated fixtures. No binary is committed
+or shipped. Review third-party licenses and codec obligations separately
+before distribution. The upstream build includes network functionality.
+The worker limits input to custom I/O and refuses secondary opens. Shipping
+requires a minimal build with networking disabled and a separate review.
+
+| File             | SHA-256                                                            |
+| ---------------- | ------------------------------------------------------------------ |
+| avformat-62.dll  | `99fbaac35cd379b193c9c40367def34aac8c7fc6f1c73e0beea6ab45d24ea742` |
+| avcodec-62.dll   | `f79d052a242a8da7670ac0525155552f43314a8392860e9e09b500f46ccd021e` |
+| avutil-60.dll    | `b0925bb303c84e74b6599ca03f28d6a1c44623c1001e360bfab91c65faae0c6a` |
+| swscale-9.dll    | `819853bda8dcacb3608c77a23b8e5743134ea93b048add8022118d897ca901e1` |
+| swresample-6.dll | `b1abda89af11b67ec03a77b7a4a030adb0a62cc2a94063ebfb1841e4be2e8487` |
+| ffmpeg.exe       | `5eab5c1379f111330944e77d631aaabac3f63b9b502857c221741bd2a12f4247` |
+
+<details>
+<summary>Upstream build configuration</summary>
+
+```text
+--prefix=/ffbuild/prefix --pkg-config-flags=--static --pkg-config=pkg-config --cross-prefix=x86_64-w64-mingw32- --arch=x86_64 --target-os=mingw32 --enable-version3 --disable-debug --enable-shared --disable-static --disable-w32threads --enable-pthreads --enable-iconv --enable-zlib --enable-libxml2 --enable-libvmaf --enable-fontconfig --enable-libharfbuzz --enable-libfreetype --enable-libfribidi --enable-lcms2 --enable-vulkan --enable-libshaderc --enable-libdav1d --enable-libvorbis --enable-librav1e --enable-librsvg --disable-libxcb --disable-xlib --disable-libpulse --enable-gmp --enable-lzma --enable-liblcevc-dec --enable-opencl --enable-amf --enable-libaom --disable-avisynth --enable-chromaprint --disable-libdavs2 --disable-libdvdread --disable-libdvdnav --disable-libfdk-aac --enable-ffnvcodec --enable-cuda-llvm --disable-frei0r --enable-libgme --enable-libkvazaar --enable-libaribb24 --enable-libaribcaption --enable-libass --enable-libbluray --enable-libjxl --enable-libmp3lame --enable-libopus --enable-libplacebo --enable-librist --enable-libssh --enable-libtheora --enable-libvpx --enable-libwebp --enable-libzmq --enable-lv2 --enable-libvpl --enable-openal --enable-liboapv --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenh264 --enable-libopenjpeg --enable-libopenmpt --disable-librubberband --enable-schannel --enable-sdl2 --enable-libsnappy --enable-libsoxr --enable-libsrt --enable-libsvtav1 --enable-libtwolame --enable-libuavs3d --disable-libdrm --enable-vaapi --enable-vapoursynth --disable-libvidstab --enable-libvvenc --disable-whisper --disable-libx264 --disable-libx265 --disable-libxavs2 --disable-libxvid --enable-libzimg --disable-libzvbi --extra-cflags=-DLIBTWOLAME_STATIC --extra-cxxflags= --extra-libs=-lgomp --extra-ldflags=-pthread --extra-ldexeflags= --cc=x86_64-w64-mingw32-gcc --cxx=x86_64-w64-mingw32-g++ --ar=x86_64-w64-mingw32-gcc-ar --ranlib=x86_64-w64-mingw32-gcc-ranlib --nm=x86_64-w64-mingw32-gcc-nm --extra-version=20261220
+```
+
+</details>

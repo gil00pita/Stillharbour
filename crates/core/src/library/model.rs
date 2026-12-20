@@ -5,7 +5,8 @@ use ts_rs::TS;
 pub const DEFAULT_PHOTO_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "jfif", "heic", "heif", "hif", "png", "tif", "tiff", "webp", "avif", "gif",
     "bmp", "dng", "cr3", "cr2", "crw", "nef", "nrw", "arw", "sr2", "srf", "raf", "orf", "rw2",
-    "raw", "pef", "srw", "x3f", "3fr", "fff", "iiq", "rwl", "mp4", "mov", "avi",
+    "raw", "pef", "srw", "x3f", "3fr", "fff", "iiq", "rwl", "mp4", "mov", "avi", "m4v", "3gp",
+    "3g2",
 ];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, PartialEq, Eq)]

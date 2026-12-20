@@ -963,11 +963,81 @@ fn playback_rejects_changed_and_disconnected_video_sources_between_reads() {
 }
 
 #[test]
-fn default_media_scan_keeps_uppercase_mp4_and_mov_with_unsupported_content() {
+fn default_scan_indexes_mobile_clips_and_caches_posters_without_changing_sources() {
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let clips: [(&str, &[u8], &str); 3] = [
+        (
+            "phone.3Gp",
+            include_bytes!("fixtures/generated-avc.3gp"),
+            "video/3gpp",
+        ),
+        (
+            "second.3G2",
+            include_bytes!("fixtures/generated-avc.3g2"),
+            "video/3gpp2",
+        ),
+        (
+            "movie.M4V",
+            include_bytes!("fixtures/generated-avc.m4v"),
+            "video/mp4",
+        ),
+    ];
+    for (name, bytes, _) in clips {
+        fs::write(source.path().join(name), bytes).unwrap();
+    }
+    let (_catalog, library) = open(data.path());
+    let job = library
+        .register(
+            source.path().to_owned(),
+            None,
+            "Generated mobile clips".into(),
+            RootMode::Referenced,
+            ScanFilter {
+                extensions: DEFAULT_PHOTO_EXTENSIONS
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    wait(&library, &job.id);
+    settle(&library);
+    let page = library.query(AssetQuery::default(), None, 240).unwrap();
+    assert_eq!(page.assets.len(), clips.len());
+    for (name, bytes, mime) in clips {
+        let item = page.assets.iter().find(|item| item.name == name).unwrap();
+        assert_eq!(item.metadata_state, "ready", "{:?}", item.metadata_error);
+        assert_eq!(item.preview_state, "ready", "{:?}", item.preview_error);
+        assert_eq!((item.width, item.height), (Some(64), Some(48)));
+        let chunk = library
+            .video_chunk(
+                &item.id,
+                &item.revision,
+                stillharbour_core::library::VIDEO_PLAYBACK_POLICY,
+                Some("bytes=4-11"),
+                false,
+            )
+            .unwrap();
+        assert_eq!(chunk.mime, mime);
+        assert_eq!(chunk.bytes, bytes[4..12]);
+        assert_eq!(fs::read(source.path().join(name)).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn default_media_scan_keeps_uppercase_videos_with_unsupported_content() {
     let source = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
     let bytes = b"generated unsupported video bytes; preserve unchanged";
-    let names = ["clip.MP4", "movie.MOV"];
+    let names = [
+        "clip.MP4",
+        "movie.MOV",
+        "phone.3GP",
+        "clip.3G2",
+        "movie.M4V",
+    ];
     for name in names {
         fs::write(source.path().join(name), bytes).unwrap();
     }
@@ -989,7 +1059,7 @@ fn default_media_scan_keeps_uppercase_mp4_and_mov_with_unsupported_content() {
         .unwrap();
     wait(&library, &job.id);
     let page = library.query(AssetQuery::default(), None, 240).unwrap();
-    assert_eq!(page.total, 2);
+    assert_eq!(page.total as usize, names.len());
     settle(&library);
     for name in names {
         let asset = page.assets.iter().find(|asset| asset.name == name).unwrap();

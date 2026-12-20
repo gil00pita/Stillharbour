@@ -1741,3 +1741,27 @@ Verified that the Jobs source stayed unchanged and the Rust and desktop
 tests matched main. All 53 JobsPage, ScanJobProgress and photo controls
 readiness tests passed, along with Git whitespace checks. Native and full
 two-platform CI checks remain pending.
+
+## 2026-12-20 — Start broader video compatibility
+
+Planned discovery, posters, playback and performance in
+[ADR 0103](decisions/ADR-0103-video-compatibility.md). Added M4V, 3GP
+and 3G2 to new scan defaults. Updated the Rust filter, storage, metadata
+export inventory, media worker, playback types, bindings, frontend video
+classification and tests. Stored filters and same-stem companion handling
+stay intact. Added six generated clips and updated the guide, spec, format
+limits, dependencies, development and acceptance checks.
+
+Added the fixture-only FFmpeg feature, C adapter, Rust worker commands,
+Windows SDK runner and release guard test. The pinned Windows x64 build
+read HEVC MOV, H.264 MKV and VP9 WebM metadata and decoded real frames,
+including a 640 × 480 to 256 × 192 preview. The tests rejected playlist
+and truncated input and checked source bytes. No personal library was used.
+
+Passed 95 frontend tests, 31 focused core tests, four Windows library
+tests, two FFmpeg tests and 17 release and dependency checks. ESLint,
+Rustfmt, default and probe Clippy, bindings drift, frontend build, release
+preflight, fixture hashes, documentation paths, Prettier and Git whitespace
+checks passed. Vite warned about large chunks. The FFmpeg build is for
+generated fixtures only. Production integration, playback fallback, macOS,
+packaged desktop verification and full CI remain open.

@@ -26,7 +26,7 @@ notarization or every codec combination. See [release status](RELEASE_STATUS.md)
 | HEIC/HEIF                                    | macOS native previews; detected still-image originals on compatible macOS WebKit within the original-route limits               |
 | TIFF, GIF, BMP                               | Bounded macOS native preview evidence; no every-frame or multipage validation claim                                             |
 | Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim |
-| MP4, MOV, M4V                                | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
+| MP4, MOV, M4V, 3GP, 3G2                      | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
 | AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                 |
 | Other video codecs                           | Track details can remain available when the desktop media engine cannot play a codec                                            |
 | Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                    |
@@ -50,6 +50,9 @@ Playback depends on the container, codec and operating system. Gallery
 posters use a separate decoder, so a visible poster does not guarantee that
 the movie will play. An unsupported clip keeps its available still and Info.
 There is no automatic conversion or external player launch.
+The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
+only in a separate fixture build. Its HEVC, MKV and WebM cases do not
+establish availability in the desktop app.
 
 The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
 in 4,096 bounded requests, with at most 16 MiB per read. Container size

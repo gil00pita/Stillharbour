@@ -9,6 +9,8 @@ Historical status text is not a new validation result.
 reads video metadata and prepares still frames for the gallery and viewer.
 [ADR 0100](decisions/ADR-0100-video-playback.md) covers read-only video
 playback and seeking in the large viewer.
+[ADR 0103](decisions/ADR-0103-video-compatibility.md) records mobile video
+discovery, the isolated FFmpeg evaluation and the remaining compatibility plan.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

@@ -100,9 +100,11 @@ read, content digest, worker isolation and revision checks. Report header and
 metadata errors during indexing and pixel decoding failures during preview
 generation. Successful indexing alone cannot establish image integrity.
 
-Include MP4, MOV and AVI in new scan defaults, regardless of extension case.
-Keep stored filters and MOV companion handling for metadata export unchanged.
-For MP4, MOV, M4V and AVI, read video track metadata through a supervised
+Include MP4, MOV, AVI, M4V, 3GP and 3G2 in new scan defaults, regardless of
+extension case. Keep stored filters and same-stem video companion handling
+for metadata export unchanged. Keep the [FFmpeg probe](decisions/ADR-0103-video-compatibility.md)
+out of the default app and playback authorization.
+For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
 compatible H.264 and Motion JPEG tracks. Report duration, frame rate, codec,
 dimensions and available creation time in Info. A frame is a derived preview

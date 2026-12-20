@@ -262,7 +262,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   known access errors identify permissions, storage or connection problems.
   Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
-  36-extension defaults including MOV, mixed-case names, film markers, gallery posters,
+  39-extension defaults including MOV, M4V, 3GP and 3G2, mixed-case names, film markers, gallery posters,
   codec, duration, frame rate and camera settings. Open the MP4 paused, play,
   pause and seek across a clip with its index beyond the first response.
   Check that the playback controls remain clear of viewer actions. Keep
@@ -270,6 +270,14 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   navigation. Verify unsupported playback retains the available poster, Info
   and retry. Reject stale, offline, replaced and non-video sources, invalid
   ranges and unknown policies. Compare original bytes after the test.
+  In the [Windows library cases](../crates/core/tests/windows_library.rs),
+  verify generated M4V, 3GP and 3G2 scans, thumbnail readiness, matching
+  range bytes and MIME types, and failed playback admission for unreadable
+  clips. Confirm stored filters and same-stem export companions survive the
+  preset change. Separately run the [FFmpeg fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe)
+  on Windows x64. Check the reported codec and dimensions, real frame pixels,
+  bounded reads, unchanged bytes and rejection of truncated and playlist
+  input. The production graph must reject the probe feature.
   Exercise invalid sample offsets, truncated headers,
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck

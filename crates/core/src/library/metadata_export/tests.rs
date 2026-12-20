@@ -281,6 +281,22 @@ fn changed_catalog_staged_bytes_or_native_session_invalidate_the_exact_export_re
 }
 
 #[test]
+fn new_video_defaults_keep_same_stem_companions_in_the_inventory() {
+    let f = Fixture::new();
+    let root = store::root(&f.library.catalog, f.root.clone()).unwrap();
+    let clips = ["Photo.MOV", "Photo.M4V", "Photo.3GP", "Photo.3g2"];
+    for clip in clips {
+        std::fs::write(root.path.join(clip), b"generated companion").unwrap();
+    }
+    let (companions, peers, _) =
+        inventory::inspect(&root, Path::new("Photo.jpg"), "Photo.jpg").unwrap();
+    assert_eq!(peers, 1);
+    for clip in clips {
+        assert!(companions.iter().any(|entry| entry.name == clip));
+    }
+}
+
+#[test]
 fn fresh_companion_inventory_covers_unindexed_additions_and_refuses_ambiguous_variants() {
     let f = Fixture::new();
     let review = f.review(MetadataExportKind::Xmp).unwrap();

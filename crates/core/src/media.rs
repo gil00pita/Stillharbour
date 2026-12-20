@@ -14,6 +14,8 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command};
 mod color;
 mod video;
+#[cfg(feature = "ffmpeg-probe")]
+pub use video::ffmpeg::run_probe;
 pub fn video_metadata_worker() -> Result<()> {
     metadata::write_result(video::metadata())
 }
@@ -76,7 +78,7 @@ impl PreviewFormat {
             "rw2" => Self::Rw2,
             "crw" => Self::Crw,
             "pef" => Self::Pef,
-            "mp4" | "m4v" | "mov" | "avi" => Self::Video,
+            "mp4" | "m4v" | "mov" | "avi" | "3gp" | "3g2" => Self::Video,
             _ => Self::Auto,
         }
     }

@@ -51,6 +51,8 @@ fn video_mime(kind: &str, header: &[u8; 12]) -> Result<&'static str> {
     match kind {
         "AVI" if &header[..4] == b"RIFF" && &header[8..] == b"AVI " => Ok("video/x-msvideo"),
         "MP4" | "M4V" if &header[4..8] == b"ftyp" => Ok("video/mp4"),
+        "3GP" if &header[4..11] == b"ftyp3gp" => Ok("video/3gpp"),
+        "3G2" if &header[4..11] == b"ftyp3g2" => Ok("video/3gpp2"),
         "MOV"
             if matches!(
                 &header[4..8],
@@ -141,6 +143,16 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mobile_containers_must_match_the_current_file_header() {
+        let gp = b"\0\0\0 ftyp3gp6";
+        let g2 = b"\0\0\0 ftyp3g2b";
+        assert_eq!(video_mime("3GP", gp).unwrap(), "video/3gpp");
+        assert_eq!(video_mime("3G2", g2).unwrap(), "video/3gpp2");
+        assert!(video_mime("3GP", g2).is_err());
+        assert!(video_mime("3G2", gp).is_err());
+    }
 
     #[test]
     fn handles_probes_seeks_suffixes_and_bounds_large_reads() {

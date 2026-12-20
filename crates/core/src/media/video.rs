@@ -10,12 +10,14 @@ use std::{
 };
 mod avc;
 mod avi;
+#[cfg(feature = "ffmpeg-probe")]
+pub(super) mod ffmpeg;
 mod iso;
 
 pub(super) const INVALID: &str = "No readable video track was found. The video may be incomplete or use an unsupported container.";
 pub(super) const LIMIT: &str =
     "This video exceeds the header, frame or resolution limit for previews.";
-pub(super) const CODEC: &str = "No compatible video frame was found. Previews require H.264 in MP4, MOV or M4V, or Motion JPEG in AVI.";
+pub(super) const CODEC: &str = "No compatible video frame was found. Previews require H.264 in MP4, MOV, M4V, 3GP or 3G2, or Motion JPEG in AVI.";
 fn invalid() -> AppError {
     AppError::new(ErrorCode::InvalidInput, INVALID)
 }
@@ -199,6 +201,35 @@ mod tests {
     use super::*;
     const AVC: &[u8] = include_bytes!("../../tests/fixtures/generated-avc.mp4");
     const MJPEG: &[u8] = include_bytes!("../../tests/fixtures/generated-mjpeg.avi");
+    #[test]
+    fn mobile_clips_use_the_movie_brand_and_decode_an_independent_frame() {
+        let clips: [(&str, &[u8]); 3] = [
+            (
+                "M4V",
+                include_bytes!("../../tests/fixtures/generated-avc.m4v"),
+            ),
+            (
+                "3GP",
+                include_bytes!("../../tests/fixtures/generated-avc.3gp"),
+            ),
+            (
+                "3G2",
+                include_bytes!("../../tests/fixtures/generated-avc.3g2"),
+            ),
+        ];
+        for (brand, bytes) in clips {
+            let track = Source::new(Cursor::new(bytes))
+                .unwrap()
+                .track(false)
+                .unwrap();
+            assert_eq!(track.container, brand);
+            assert_eq!(track.codec, "H.264");
+            assert_eq!(track.duration, Some(1.0));
+            let frame = poster(Cursor::new(bytes), 32).unwrap();
+            crate::rendition::validate(&frame, 32).unwrap();
+            assert_eq!((frame.thumbnail_width, frame.thumbnail_height), (32, 24));
+        }
+    }
     #[test]
     fn posters_are_real_frames_at_gallery_and_viewer_tiers() {
         for bytes in [AVC, MJPEG] {

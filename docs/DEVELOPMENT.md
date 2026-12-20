@@ -149,6 +149,24 @@ npm run build
 npm run release:check
 ```
 
+### FFmpeg fixture probe
+
+On Windows x64 with the MSVC toolchain and Windows tar, save the
+[pinned shared SDK archive](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-20-12-53/ffmpeg-n8.1.4-43-gfc652537fd-win64-lgpl-shared-8.1.zip)
+as `.context/video-probe/ffmpeg.zip`. Run from the repository root.
+
+```sh
+node scripts/ffmpeg-probe.mjs
+```
+
+The [runner](../scripts/ffmpeg-probe.mjs) verifies the
+[archive hash](DEPENDENCIES.md#ffmpeg-fixture-sdk) before extraction,
+uses a temporary SDK and a separate Cargo target under `.context/video-probe`,
+and removes the temporary SDK on exit. The test launches a short-lived
+worker on generated inputs only. Keep the experimental libraries and
+`ffmpeg-probe` feature out of desktop builds. No SDK is needed for
+default builds or the regular fixture suite.
+
 ## Windows indexing probe
 
 Run the following command in a Windows checkout to measure a first scan of

@@ -1,0 +1,75 @@
+# ADR 0103 — Video compatibility and the FFmpeg evaluation
+
+2026-12-20. Accepted for mobile container discovery and a Windows fixture
+probe. Shipping FFmpeg and creating playback copies remain proposed.
+
+## Why
+
+The [video worker](ADR-0099-video-posters.md) can prepare a frame from
+some H.264 tracks. The [viewer](ADR-0100-video-playback.md) relies on
+the desktop media engine for both picture and sound. A file extension
+cannot establish any of these capabilities. For example, a MOV clip can
+contain H.264 or HEVC, and an AVI with a readable poster can fail to play.
+
+Keep direct playback. Evaluate FFmpeg libraries behind the supervised worker
+because its [custom I/O API](https://ffmpeg.org/doxygen/8.0/avio_8h.html)
+can reuse the authorized handle and read budget. A general CLI taking paths
+would introduce another file access boundary. An embedded player would also
+require new rendering, input and accessibility integrations on both platforms.
+
+## What runs today
+
+New scans add M4V, 3GP and 3G2 through the existing ISO reader. Recognition
+uses the movie brand. H.264 posters still require an independent sample.
+Stored filters and existing motion companion classifications stay intact.
+The viewer checks the current mobile container header before serving bytes.
+
+The separate [FFmpeg test](../../crates/core/tests/ffmpeg_probe.rs) uses
+two fixture-only worker commands. Both receive a read-only regular file as
+standard input. Rust meters seeks and reads. The [C adapter](../../crates/core/native/ffmpeg_probe.c)
+chooses only the MOV or Matroska demuxer, refuses secondary opens, sets an
+empty protocol allowlist and limits stream count. Metadata reads stream
+headers without opening a decoder. Poster requests inspect at most 64 packets,
+try the first video packet only if it is a keyframe, and return a PNG through
+the existing 256-pixel rendition protocol. No file paths, raw tags or decoder
+logs go back to the caller. The fixture policy cannot authorize playback.
+The default desktop build does not load these libraries.
+
+Windows x64 tests read generated HEVC MOV, VP9 WebM and H.264 MKV clips,
+verified frame pixels and unchanged file bytes, and rejected short headers
+and playlist input. The probe reports container families and approximate SDR
+color. It does not handle rotation matrices, HDR rendering or audio playback.
+See the [fixture procedure](../DEVELOPMENT.md#ffmpeg-fixture-probe).
+
+## Implementation plan and gates
+
+1. **Discovery and metadata.** The mobile preset is implemented. Next qualify
+   HEVC in MOV and MP4, then MKV and WebM with H.264, HEVC, VP9 and AV1.
+   Identify exact containers, video and audio codecs, duration, rate, rotation,
+   available dates and color tags. Keep unavailable fields unknown. Test
+   mixed-case names, saved filters, malformed inputs, external references,
+   misleading extensions, very large payloads and offline roots. Verify
+   catalog reuse and version metadata before enabling another scan preset.
+2. **Posters.** The fixture decoder works for the three generated cases above.
+   Before desktop integration, review a minimal pinned build for each target,
+   disable network and unused protocols at build time, record source, flags,
+   checksums and notices, and review licensing and security maintenance.
+   Test cancellation, timeout, memory and read exhaustion, orientation,
+   damaged frames, 10-bit and HDR handling, cache invalidation and retained
+   older previews. Bound any later search for a nonblack frame. Require
+   packaged Windows and macOS evidence for each advertised combination.
+3. **Playback.** Try the original first. Distinguish unavailable sources from
+   unsupported codecs. If approved, offer a local playback copy only when
+   needed. Prefer remuxing compatible tracks. Otherwise evaluate H.264/AAC
+   transcoding with reviewed encoders. Keep original bytes unchanged, use
+   a bounded private cache keyed by source revision and policy, and expose
+   preparation, cancellation and errors in Jobs. Verify seek, audible sound,
+   disk limits, cleanup and navigation on both platforms.
+4. **Performance and longer-tail formats.** Measure CPU, latency, peak memory
+   and battery impact on generated 4K clips. Compare hardware decoding with
+   a software fallback and verify color against reference images. Expand
+   the fixture matrix to MTS/M2TS, MPEG, WMV, additional AVI codecs, ProRes,
+   FLV and VOB according to library demand. Test discovery, metadata,
+   thumbnails and playback independently.
+
+No phase grants permission to rewrite an original, sidecar or saved filter.

@@ -8,6 +8,7 @@ license.workspace = true
 [features]
 default = []
 fixture-probes = []
+ffmpeg-probe = ["fixture-probes"]
 copy-workflow = []
 backup-workflow = []
 
