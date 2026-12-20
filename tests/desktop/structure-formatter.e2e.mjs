@@ -391,6 +391,15 @@ describe('Structure Formatter — entire generated library', () => {
     await $('button=Run simulation').waitForDisplayed();
     await $('button=Run simulation').click();
     await $('h2=Simulation complete').waitForDisplayed();
+    await browser.waitUntil(
+      async () =>
+        browser.execute(
+          () =>
+            !document.querySelector('[role="dialog"]') &&
+            document.activeElement === document.querySelector('.structure-completion h2'),
+        ),
+      { timeoutMsg: 'The simulation dialog closed without focusing the completion heading.' },
+    );
     assert.equal(await $('button=Run restructure').isEnabled(), false);
     for (const [width, height] of [
       [1180, 780],
@@ -515,8 +524,22 @@ describe('Structure Formatter — entire generated library', () => {
       await browser.keys('Enter');
     }
     await browser.setWindowSize(660, 560);
+    // The native resize can finish before the responsive sidebar commits.
+    // Measure pointer coordinates only once all four chips have their final width.
+    await browser.waitUntil(
+      () =>
+        browser.execute(
+          () =>
+            document.fonts.status === 'loaded' &&
+            document.querySelector('.sidebar').getBoundingClientRect().width === 184 &&
+            document.querySelectorAll('[data-folder-index]').length === 4,
+        ),
+      { timeoutMsg: 'The compact sidebar and four folder levels did not settle before dragging.' },
+    );
     await browser.execute(() =>
-      document.querySelector('.structure-path-input').scrollIntoView({ block: 'center' }),
+      document
+        .querySelector('.structure-path-input')
+        .scrollIntoView({ block: 'center', behavior: 'instant' }),
     );
     const drag = await browser.execute(() => {
       const handles = [...document.querySelectorAll('[data-folder-index]')];

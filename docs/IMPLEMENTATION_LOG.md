@@ -1297,3 +1297,29 @@ rerun passed. TypeScript, focused ESLint, core Clippy with fixture targets,
 Rustfmt, Prettier and whitespace checks passed. No real library was tested.
 Desktop WebView checks, native macOS and full Windows/macOS CI remain pending;
 merge and preservation gates stay closed.
+
+## 2026-12-20 — Fix Structure Formatter focus in Foundation checks
+
+Windows run 50609265645 found keyboard focus on the body when the simulation
+heading appeared. A temporary React Profiler probe observed the same timing
+at commit in five runs. StructureSimulation now focuses the heading during
+layout. All five repeat probes found the heading focused at commit.
+Updated the component test and desktop spec to check the dialog transition,
+completion focus and disabled execution. Updated the acceptance criteria.
+
+The first desktop run passed the focus check but missed a later drag after
+resizing. The spec now waits for the compact sidebar and all four chips
+before measuring, then uses the existing pointer drag. Both Windows desktop
+reruns passed on the same instrumented build. All 727 frontend tests passed
+across 113 files. Focused ESLint, the production build and release preflight
+passed. Vite warned about large chunks. Hosted Windows and macOS checks
+remain required before merge.
+
+## 2026-12-20 — Merge mundane-rat into peachy-insect
+
+Integrated `origin/mundane-rat` at `84f559d` and retained both entries in
+this log, the only conflict. The Structure Formatter focus and drag changes
+and their acceptance criteria merged cleanly alongside the Jobs queue fix.
+All 45 focused Jobs, status hook and Structure Formatter tests passed.
+Prettier and Git whitespace checks passed. Full Windows and macOS CI remains
+required before merging into main.

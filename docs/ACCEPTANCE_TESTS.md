@@ -127,7 +127,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the selected stem case and confirm all five rule groups still occupy space.
   Use the arrow keys to select lowercase and then uppercase. Dated and
   date-independent paths stay unchanged. Reject unsafe names and
-  selected-photo plan creation for custom rules.
+  selected-photo plan creation for custom rules. Cancel a simulation, reopen
+  the dialog and confirm. After successful revalidation, the dialog must
+  close and keyboard focus must move to **Simulation complete**. Check in
+  both the component and desktop tests that real execution stays disabled.
+  At compact width, wait for the sidebar and four folder levels before
+  measuring the wrapped drag. Verify that the drag preview appears and
+  the pattern changes only when the pointer is released.
 
 - [Preparation banner](../src/components/PreparationBanner/PreparationBanner.test.tsx)
   checks cover the alert count, pause and stop icons in that order. At zero
