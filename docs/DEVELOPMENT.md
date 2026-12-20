@@ -32,9 +32,23 @@ verify installed helpers. See [dependencies](DEPENDENCIES.md) for the pins.
 `desktop:dev` starts the native app and Vite. It uses `CONDUCTOR_PORT` when set,
 otherwise port 1420. The desktop Vite cache and lock are separate from
 `npm run dev`, so both servers can run on different ports. Vite ignores Cargo's
-`target` output. Debug catalog data is isolated under `.context/native-data`;
-do not automate a running personal-catalog development session. A frontend-only
-`npm run dev` cannot provide native catalog or filesystem behavior.
+`target` output. A frontend-only `npm run dev` cannot provide native catalog
+or filesystem behavior.
+
+### Development catalog
+
+`npm run desktop:dev` reuses the same local catalog and preview cache across
+restarts and worktrees for your OS account. Close the running dev app before
+switching worktrees. The catalog allows one owner at a time.
+
+- Windows uses `%LOCALAPPDATA%\local.stillharbour.foundation.dev`.
+- macOS uses `~/Library/Application Support/local.stillharbour.foundation.dev`.
+
+Add and scan a folder once in the new location. Earlier worktree catalogs in
+`.context/native-data` stay in place. Their native identity checks bind them
+to the original location, so the app does not move or import them. Packaged
+release builds keep their existing data directory and desktop automation
+continues to use isolated fixtures. Do not automate a personal catalog.
 
 ## Commands
 

@@ -17,7 +17,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { RefObject } from 'react';
-import { viewerBar, viewerButtons, viewerMenu } from '@/components/ViewerControls';
+import { viewerBar, viewerMenu } from '@/components/ViewerControls';
 import { AppIcon } from '@/components/AppIcon';
 import type { useViewerActions, useViewerFullscreen } from '../use-viewer-actions';
 
@@ -52,14 +52,12 @@ export function ViewerHeader({
     <HStack
       as="header"
       className="viewer-toolbar"
-      bg={viewerBar}
-      color="photo.controlFg"
       gap="1"
       flexShrink="0"
       minH="48px"
       ps="4"
       pe="2"
-      css={viewerButtons}
+      css={viewerBar}
     >
       <Box
         flex="1"
@@ -89,7 +87,7 @@ export function ViewerHeader({
           <Text
             role="status"
             fontSize="xs"
-            color="neutral.200"
+            color="fg.secondary"
             truncate
             maxW="60%"
             m="0"
@@ -105,8 +103,12 @@ export function ViewerHeader({
         type="button"
         aria-label={fullLabel}
         title={fullLabel}
-        disabled={fullscreen.pending}
-        onClick={() => void fullscreen.toggle()}
+        aria-disabled={fullscreen.pending}
+        onClick={(event) => {
+          // Keep Escape inside the viewer while the native window changes state.
+          event.currentTarget.focus({ preventScroll: true });
+          void fullscreen.toggle();
+        }}
       >
         <AppIcon icon={fullscreen.active ? Minimize2 : Maximize2} />
       </IconButton>

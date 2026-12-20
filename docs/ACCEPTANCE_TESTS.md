@@ -38,7 +38,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   header at 64 px. Open a long album name and check both navigation and Add photos.
   With Info open at all widths, check that details scroll independently on
   the right and leave usable canvas space. Both bars span the viewer without
-  overlapping the canvas. Verify 44 px bottom targets, non-overlapping groups,
+  overlapping the canvas. Check both bars against the navigation sidebar
+  background in light and dark themes, with readable text and icons.
+  Verify 44 px bottom targets, non-overlapping groups,
   visible file facts, percentage presets and the fit control after resizing.
   Open a long filmstrip and check both ends and the current item after resize.
 
@@ -78,6 +80,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   must resolve polls and concurrent refreshes out of order and verify that old
   results cannot resurrect finished jobs or surface superseded polling errors.
 
+- Check the [development directory](../src-tauri/src/catalog_startup.rs) with
+  a temporary local data root. Reopen the same catalog ID without creating
+  release data. In an isolated OS account, scan a generated folder in one dev
+  worktree, quit and open another. Verify the same photos and previews appear
+  without starting another scan. Desktop tests must still use their own fixtures.
 - [Startup and navigation](../src/components/App/App.test.tsx) must preserve
   distinct failure messages, show a shared failure once and retry failed
   requests together. Check the Library button's accessible name in the icon
@@ -153,7 +160,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 - In the [photo viewer](../src/components/PhotoViewer/PhotoViewer.test.tsx)
   check slideshow timing and pause, full screen restoration, menu focus,
-  selectable local OCR and clearing on navigation. Exercise generated previews
+  selectable local OCR and clearing on navigation. Each successful full screen
+  entry shows the Esc hint for three seconds or until exit. Failed entry shows
+  no hint. Escape returns to the window with Info still open. Exercise generated previews
   and mocked OS actions only. Check the PNG handoff, print isolation, share
   support, both Set as targets, copy name and path, protected Delete and
   native failures. Verify a current asset, source revision and rotation version
@@ -249,7 +258,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   known access errors identify permissions, storage or connection problems.
   Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
-  35-extension defaults, mixed-case names, film markers, gallery posters,
+  36-extension defaults including MOV, mixed-case names, film markers, gallery posters,
   codec, duration, frame rate and camera settings. Open the MP4 paused, play,
   pause and seek across a clip with its index beyond the first response.
   Check that the playback controls remain clear of viewer actions. Keep

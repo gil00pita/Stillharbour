@@ -1571,3 +1571,42 @@ app locked the usual Windows executable during Cargo's final copy. The
 generated-fixture viewer-controls test passed using the freshly linked
 desktop-test binary under a separate name. The app stayed open. Full
 Windows and macOS Foundation CI remains the merge gate.
+
+## 2026-12-20 — Full screen reminder, preview colours and development scans
+
+PhotoViewer and ViewerHeader show a three-second Esc reminder on successful
+full screen entry and keep keyboard focus in the viewer. Escape dismisses
+menus first, then exits full screen with the current details panel intact.
+ViewerControls and the header share the sidebar background and theme-aware
+controls. Updated the viewer tests, user guide, spec and acceptance checks.
+
+Native startup in main.rs and catalog_startup.rs now gives debug worktrees
+one local catalog and preview cache per OS account. Development documents
+the new location and one-time scan. Existing worktree data stays in place.
+Release and desktop-test paths are unchanged.
+
+On Windows, 43 frontend cases, six catalog startup tests and the generated
+viewer-controls desktop spec passed. Checked the full screen screenshot,
+Escape and both themes. TypeScript, ESLint, desktop Clippy, production
+frontend build and release preflight passed. React Doctor reported no new
+findings. Vite warned about large chunks.
+
+The generated windows_library test reopened the same photo and preview
+bytes without another job. Its Clippy check, formatting, documentation paths
+and Git whitespace checks passed. No personal catalog was opened. A two-worktree
+launch in an isolated account and macOS verification remain untested locally.
+Full Windows and macOS CI is required before merge.
+
+## 2026-12-20 — Include MOV in new scans
+
+Added `mov` to the Rust discovery preset and regenerated the TypeScript
+bindings. Existing preferences and library filters stay unchanged. Kept
+same-stem MOV companions in metadata export inventories. Updated the spec,
+guide, acceptance criteria, filter, preferences, RootSetup, Foundation and
+Windows scan tests for the 36 extensions.
+
+Passed 52 frontend tests, 18 core tests and two Windows library tests,
+including uppercase MOV discovery with unchanged source bytes. Bindings
+verification, lint, Clippy, formatting, Git whitespace checks, frontend
+build and release preflight passed. Vite warned
+about large chunks. Full Foundation and macOS checks remain for CI.

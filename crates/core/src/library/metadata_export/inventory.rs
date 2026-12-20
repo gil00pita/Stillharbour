@@ -72,7 +72,8 @@ pub(super) fn inspect(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
-        if DEFAULT_PHOTO_EXTENSIONS.contains(&extension.as_str()) {
+        // Same-stem MOV files remain motion companions even when scanned by default.
+        if extension != "mov" && DEFAULT_PHOTO_EXTENSIONS.contains(&extension.as_str()) {
             peers += 1;
         } else {
             companions.push(Companion {

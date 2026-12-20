@@ -206,7 +206,14 @@ mod tests {
     fn defaults_are_valid_and_roundtrip_without_filesystem_mutation() {
         let settings = AppPreferences::default();
         settings.validate().unwrap();
-        assert_eq!(settings.scan_filter.extensions.len(), 35);
+        assert_eq!(settings.scan_filter.extensions.len(), 36);
+        assert!(
+            settings
+                .scan_filter
+                .extensions
+                .iter()
+                .any(|ext| ext == "mov")
+        );
         let encoded = serde_json::to_vec(&settings).unwrap();
         assert_eq!(
             serde_json::from_slice::<AppPreferences>(&encoded).unwrap(),
@@ -231,7 +238,7 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let store = PreferencesStore::new(data.path()).unwrap();
         let mut settings = store.get().unwrap();
-        assert_eq!(settings.scan_filter.extensions.len(), 35);
+        assert_eq!(settings.scan_filter.extensions.len(), 36);
         settings.root_mode = RootMode::Referenced;
         settings.gallery_view = GalleryView::List;
         settings.photo_wheel_action = PhotoWheelAction::Scroll;

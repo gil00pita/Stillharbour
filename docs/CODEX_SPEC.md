@@ -95,7 +95,8 @@ read, content digest, worker isolation and revision checks. Report header and
 metadata errors during indexing and pixel decoding failures during preview
 generation. Successful indexing alone cannot establish image integrity.
 
-Include AVI alongside MP4 in new scan defaults. Keep stored filters unchanged.
+Include MP4, MOV and AVI in new scan defaults, regardless of extension case.
+Keep stored filters and MOV companion handling for metadata export unchanged.
 For MP4, MOV, M4V and AVI, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
 compatible H.264 and Motion JPEG tracks. Report duration, frame rate, codec,
@@ -143,6 +144,9 @@ app data directory without replacing any existing file.
 
 The native window title starts with `[Testing]` in desktop-test builds.
 Ordinary development and production windows retain the configured title.
+Native debug builds share a per-user [development catalog](DEVELOPMENT.md#development-catalog)
+and preview cache across worktrees. Release data and desktop-test fixtures
+remain separate.
 
 Current and past scan details filter the first 200 recorded entries locally
 by All, Skipped or Issues. A skip that also counts as an issue appears in
@@ -190,7 +194,8 @@ in comparison captions and preserve the complete name on truncation.
 
 Use the width left after navigation for Albums / Tags and viewer layout.
 Keep the album search usable by folding secondary labels before the primary
-label. The photo viewer uses full-width dark bars above and below the canvas.
+label. The photo viewer's full-width bars above and below the canvas match
+the navigation sidebar background in both themes.
 The header shows the filename, Full screen, Open with, More options and Close.
 The bottom bar groups thumbnails, slideshow and file facts on the left,
 favourite, Info, text recognition and both quarter turns near the centre,
@@ -224,7 +229,10 @@ previous results and a different asset revision uses a new preview URL.
 Play slideshow advances through the filtered neighbours every four seconds
 until the end, a video, manual navigation or pause. Preserve native video
 controls. Full screen covers the workspace and restores the previous window
-state on exit. While a viewer menu is open, Escape dismisses the menu and
+state on exit. Each successful entry shows “Press Esc to exit full screen”
+for three seconds without moving focus or resizing the photo. Escape exits
+full screen before closing Info, recognized text or a slideshow.
+While a viewer menu is open, Escape dismisses the menu and
 arrow keys leave the current photo unchanged. Keep keyboard focus visible on
 the photo canvas. Local OCR provides selectable text in place of Info.
 
