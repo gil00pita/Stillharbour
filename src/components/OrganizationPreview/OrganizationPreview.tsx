@@ -276,7 +276,7 @@ export function OrganizationPreview({
                   margin: '8px 0',
                 }}
               >
-                This missing-date rule is available for preview in Structure Formater. Destination
+                This missing-date rule is available for preview in Structure Formatter. Destination
                 and copy planning are unavailable for this saved rule.
               </Text>
             ) : (

@@ -2925,7 +2925,10 @@ fn main() {
                 .dev_url
                 .as_ref()
                 .map(|url| url.origin().ascii_serialization());
-            let main_window = tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
+            let config = &app.config().app.windows[0];
+            let main_window = tauri::WebviewWindowBuilder::from_config(app, config)?;
+            #[cfg(feature = "desktop-test")]
+            let main_window = main_window.title(format!("[Testing] {}", config.title));
             main_window
                 .on_navigation(move |url| {
                     (url.scheme() == "tauri" && url.host_str() == Some("localhost"))

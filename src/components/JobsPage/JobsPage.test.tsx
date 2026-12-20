@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { LibraryStatus, ScanJob } from '../../bindings';
+import type { JobDetailEntry, LibraryStatus, ScanJob } from '../../bindings';
 import { library, libraryData } from '../../ipc';
 import { JobsPage } from '@/components/JobsPage';
 import { defaultFilter } from '../../library/model';
@@ -159,14 +159,248 @@ it('loads issue details lazily, renders them as text and handles failure', async
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Details unavailable');
   fireEvent.click(screen.getByRole('button', { name: 'Hide details' }));
-  vi.mocked(libraryData).mockResolvedValueOnce({
-    job,
-    issues: ['<script>untrusted</script>', '<script>untrusted</script>'],
-  });
+  const entry = {
+    kind: 'issue',
+    path: '<script>untrusted</script>',
+    message: 'Cannot read',
+  } as const;
+  vi.mocked(libraryData).mockResolvedValueOnce({ job, entries: [entry, entry] });
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   expect(await screen.findByText('<script>untrusted</script>')).toBeVisible();
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
   expect(libraryData).toHaveBeenCalledWith({ kind: 'job_details', job_id: job.id }, 'job_details');
+});
+
+const mixedDetails: JobDetailEntry[] = [
+  { kind: 'skipped', path: 'Issue.jpg', message: 'Outside date range' },
+  { kind: 'issue', path: 'Skipped.jpg', message: 'Cannot read file' },
+  { kind: 'skipped_with_issue', path: 'Cloud.jpg', message: 'Unavailable placeholder' },
+];
+
+it.each(['running', 'partial'])(
+  'filters %s scan details locally and shows overlapping entries once',
+  async (state) => {
+    const scan = { ...job, state };
+    vi.mocked(libraryData).mockResolvedValue({ job: scan, entries: mixedDetails });
+    render(<JobsPage status={{ ...status, jobs: [scan] }} onRefresh={refresh} />);
+    if (state === 'partial') fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const group = within(await screen.findByRole('radiogroup', { name: 'Filter details' }));
+    expect(group.getByRole('radio', { name: 'All' })).toBeChecked();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(group.getByRole('radio', { name: 'Skipped' }));
+    expect(await screen.findByText('2 of 3 entries')).toBeVisible();
+    expect(screen.getByText('Issue.jpg')).toBeVisible();
+    expect(screen.queryByText('Skipped.jpg')).not.toBeInTheDocument();
+    expect(screen.getByText('Cloud.jpg')).toBeVisible();
+    fireEvent.click(group.getByRole('radio', { name: 'Issues' }));
+    expect(await screen.findByText('Skipped.jpg')).toBeVisible();
+    expect(screen.queryByText('Issue.jpg')).not.toBeInTheDocument();
+    expect(screen.getByText('Cloud.jpg')).toBeVisible();
+    fireEvent.click(group.getByRole('radio', { name: 'All' }));
+    expect(await screen.findByText('3 entries')).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(libraryData).toHaveBeenCalledOnce();
+    expect(library).not.toHaveBeenCalled();
+  },
+);
+
+it('opens only the requested issues, follows completion and releases the shortcut on tab change', async () => {
+  const other = { ...job, id: 'other' };
+  const finished = { ...job, state: 'partial' };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ job, entries: mixedDetails })
+    .mockResolvedValueOnce({ job: finished, entries: mixedDetails });
+  const view = (target: ScanJob) => (
+    <JobsPage
+      initialIssueJobId={target.id}
+      status={{ ...status, jobs: [other, target] }}
+      onRefresh={refresh}
+    />
+  );
+  const { rerender } = render(view(job));
+  expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Issues' })).toHaveFocus());
+  expect(screen.getByRole('tab', { name: 'Current Jobs' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(screen.queryByText('Issue.jpg')).not.toBeInTheDocument();
+  expect(screen.getByText('Skipped.jpg')).toBeVisible();
+  expect(screen.getByText('Cloud.jpg')).toBeVisible();
+  expect(libraryData).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'job_details', job_id: job.id },
+    'job_details',
+  );
+  rerender(view(finished));
+  expect(await screen.findByRole('button', { name: 'Retry scan' })).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true'),
+  );
+  expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
+  fireEvent.click(screen.getByRole('tab', { name: 'Current Jobs' }));
+  expect(await screen.findByRole('button', { name: 'Details' })).toBeVisible();
+  expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument();
+  expect(library).not.toHaveBeenCalled();
+});
+
+it('opens thumbnail issues that finished before Jobs mounted without showing scan filters', async () => {
+  const thumbnail = { ...job, kind: 'thumbnails', state: 'partial' } as const;
+  vi.mocked(libraryData).mockResolvedValue({ job: thumbnail, entries: [mixedDetails[1]!] });
+  render(
+    <JobsPage
+      initialIssueJobId={thumbnail.id}
+      status={{ ...status, jobs: [thumbnail] }}
+      onRefresh={refresh}
+    />,
+  );
+  expect(await screen.findByText('Cannot read file')).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Job details' })).toHaveFocus());
+});
+
+it('keeps filters independent when two jobs are expanded', async () => {
+  const other = { ...job, id: 'other', rootId: 'other-root' };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ job, entries: mixedDetails })
+    .mockResolvedValueOnce({ job: other, entries: mixedDetails });
+  render(<JobsPage status={{ ...status, jobs: [job, other] }} onRefresh={refresh} />);
+  for (const button of screen.getAllByRole('button', { name: 'Details' })) fireEvent.click(button);
+  await waitFor(() => expect(screen.getAllByRole('radiogroup')).toHaveLength(2));
+  const groups = screen.getAllByRole('radiogroup', { name: 'Filter details' });
+  fireEvent.click(within(groups[0]!).getByRole('radio', { name: 'Issues' }));
+  expect(await screen.findByText('2 of 3 entries')).toBeVisible();
+  expect(within(groups[1]!).getByRole('radio', { name: 'All' })).toBeChecked();
+  expect(screen.getByText('3 entries')).toBeVisible();
+});
+
+it('keeps the selected filter on refresh and distinguishes empty results from the job totals', async () => {
+  const entries = Array.from({ length: 200 }, (_, index) => ({
+    ...mixedDetails[0]!,
+    path: String(index),
+  }));
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ job, entries })
+    .mockResolvedValueOnce({ job, entries: mixedDetails });
+  const { rerender } = render(<JobsPage status={status} onRefresh={refresh} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Issues' }));
+  expect(await screen.findByText('No issues in the saved details.')).toBeVisible();
+  expect(screen.getByText(/Only the first 200 entries/)).toBeVisible();
+  rerender(<JobsPage status={{ ...status, jobs: [{ ...job, errors: 3 }] }} onRefresh={refresh} />);
+  expect(await screen.findByText('2 of 3 entries')).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Issues' })).toBeChecked();
+  expect(screen.queryByText('Issue.jpg')).not.toBeInTheDocument();
+});
+
+it('does not present cached thumbnails as skipped files', async () => {
+  const thumbnails = { ...job, kind: 'thumbnails' } as const;
+  vi.mocked(libraryData).mockResolvedValueOnce({ job: thumbnails, entries: [] });
+  render(<JobsPage status={{ ...status, jobs: [thumbnails] }} onRefresh={refresh} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+  expect(await screen.findByText('No issues in the saved details.')).toBeVisible();
+  expect(screen.queryByRole('radio', { name: 'Skipped' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/retry from Past Jobs/)).toBeVisible();
+});
+
+it.each(['scan', 'thumbnails'] as const)(
+  'retries a finished %s from its issue details once and follows the job',
+  async (kind) => {
+    const original = { ...job, kind, state: 'partial' };
+    const next = { ...original, id: 'retry', state: 'queued' };
+    let accept!: (value: ScanJob) => void;
+    vi.mocked(libraryData)
+      .mockResolvedValueOnce({
+        job: original,
+        entries: mixedDetails.filter((entry) => entry.kind === 'issue'),
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise<ScanJob>((resolve) => {
+            accept = resolve;
+          }),
+      );
+    const { rerender } = render(
+      <JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const details = within(screen.getByRole('group', { name: 'Job details' }));
+    if (kind === 'scan') fireEvent.click(await details.findByRole('radio', { name: 'Issues' }));
+    const button = await details.findByRole('button', { name: `Retry ${kind}` });
+    expect(screen.getAllByRole('button', { name: /Retry/ })).toHaveLength(1);
+    expect(details.getByText(kind === 'scan' ? /whole library/ : /cached previews/)).toBeVisible();
+    fireEvent.click(button);
+    expect(details.getByRole('button', { name: 'Retrying…' })).toBeDisabled();
+    fireEvent.click(button);
+    expect(libraryData).toHaveBeenCalledTimes(2);
+    expect(libraryData).toHaveBeenLastCalledWith({ kind: 'retry', job_id: original.id }, 'job');
+    expect(refresh).not.toHaveBeenCalled();
+    await act(async () => accept(next));
+    expect(refresh).toHaveBeenCalledOnce();
+    const current = screen.getByRole('tab', { name: 'Current Jobs' });
+    await waitFor(() => expect(current).toHaveAttribute('aria-selected', 'true'));
+    expect(current).toHaveFocus();
+    rerender(
+      <JobsPage
+        status={{ ...status, jobs: [{ ...next, state: 'completed' }, original] }}
+        onRefresh={refresh}
+      />,
+    );
+    expect(await screen.findByText(/retry has finished/)).toBeVisible();
+  },
+);
+
+it('keeps issue details open and allows another retry after native refusal', async () => {
+  const original = { ...job, state: 'partial' };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ job: original, entries: mixedDetails })
+    .mockRejectedValueOnce(new Error('Reconnect the library.'))
+    .mockResolvedValueOnce({ ...job, id: 'retry' });
+  render(<JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Issues' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry scan' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Reconnect the library.');
+  expect(screen.getByRole('radio', { name: 'Issues' })).toBeChecked();
+  expect(refresh).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry scan' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+});
+
+it('distinguishes an accepted retry from a failed status refresh', async () => {
+  const original = { ...job, state: 'partial' };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ job: original, entries: mixedDetails })
+    .mockResolvedValueOnce({ ...job, id: 'retry' });
+  refresh.mockRejectedValueOnce(new Error('Catalog is busy.'));
+  render(<JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  const details = within(screen.getByRole('group', { name: 'Job details' }));
+  fireEvent.click(await details.findByRole('button', { name: 'Retry scan' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Retry accepted, but Jobs could not refresh. Catalog is busy.',
+  );
+  expect(libraryData).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a full rescan available outside details when every entry was intentionally skipped', async () => {
+  const original = { ...job, state: 'completed', errors: 0 };
+  vi.mocked(libraryData).mockResolvedValueOnce({
+    job: original,
+    entries: [{ kind: 'skipped', path: '.hidden.png', message: 'Hidden file excluded' }],
+  });
+  render(<JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  const details = within(screen.getByRole('group', { name: 'Job details' }));
+  expect(await details.findByText('.hidden.png')).toBeVisible();
+  expect(details.queryByRole('button', { name: 'Retry scan' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry scan' })).toBeEnabled();
 });
 
 it('starts a separate thumbnail job for a selected saved library and exposes thumbnail cancellation', async () => {
@@ -281,8 +515,11 @@ it('pauses and resumes the same job and retries terminal work by native identity
     <JobsPage status={{ ...status, jobs: [{ ...job, state: 'partial' }] }} onRefresh={refresh} />,
   );
   fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...job, id: 'new-scan' });
   fireEvent.click(await screen.findByRole('button', { name: 'Retry scan' }));
-  await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'retry', job_id: job.id }));
+  await waitFor(() =>
+    expect(libraryData).toHaveBeenCalledWith({ kind: 'retry', job_id: job.id }, 'job'),
+  );
 });
 
 it('shows empty history and supports keyboard tab focus with explicit activation', async () => {

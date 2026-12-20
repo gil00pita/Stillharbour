@@ -11,6 +11,6 @@ run(
     JSON.stringify({ build: { devUrl: `http://127.0.0.1:${port}` } }),
   ],
   {
-    env: { STILLHARBOUR_PORT: String(port) },
+    env: { STILLHARBOUR_PORT: String(port), STILLHARBOUR_DESKTOP_DEV: '1' },
   },
 );

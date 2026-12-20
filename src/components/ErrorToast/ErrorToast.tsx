@@ -2,16 +2,15 @@ import { X } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { IconButton, Portal, Stack, Toast, Toaster, createToaster } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/Button';
 
 type Props = {
   error: string | null;
   onDismiss: () => void;
-  onReconnect?: (() => void) | undefined;
+  workspaceInset?: string;
 };
 
 /** Chakra's toaster composition, scoped to this application session. */
-export function ErrorToast({ error, onDismiss, onReconnect }: Props) {
+export function ErrorToast({ error, onDismiss, workspaceInset = '0' }: Props) {
   const [toaster] = useState(() =>
     createToaster({ placement: 'bottom', max: 1, duration: Infinity, offsets: '16px' }),
   );
@@ -25,18 +24,9 @@ export function ErrorToast({ error, onDismiss, onReconnect }: Props) {
       duration: Infinity,
       removeDelay: 0,
       closable: true,
-      action: onReconnect
-        ? {
-            label: 'Reconnect',
-            onClick: () => {
-              toaster.remove('application-error');
-              onReconnect();
-            },
-          }
-        : undefined,
     });
     return () => toaster.remove(id);
-  }, [error, onReconnect, toaster]);
+  }, [error, toaster]);
   function dismiss() {
     toaster.remove('application-error');
     onDismiss();
@@ -44,9 +34,10 @@ export function ErrorToast({ error, onDismiss, onReconnect }: Props) {
 
   return (
     <Portal>
-      <Toaster toaster={toaster} aria-live="off">
+      <Toaster marginInlineStart={workspaceInset} toaster={toaster} aria-live="off">
         {(toast) => (
           <Toast.Root
+            css={{ '@media (max-height: 620px)': { padding: '3', gap: '2' } }}
             role="alert"
             aria-live="assertive"
             onKeyDown={(event) => {
@@ -61,11 +52,6 @@ export function ErrorToast({ error, onDismiss, onReconnect }: Props) {
             <Stack gap="2" minWidth="0" align="start">
               <Toast.Title>{toast.title}</Toast.Title>
               <Toast.Description tabIndex={0}>{toast.description}</Toast.Description>
-              {toast.action && (
-                <Toast.ActionTrigger asChild>
-                  <Button>{toast.action.label}</Button>
-                </Toast.ActionTrigger>
-              )}
             </Stack>
             <Toast.CloseTrigger asChild>
               <IconButton aria-label="Dismiss error" onClick={dismiss} variant="outline">

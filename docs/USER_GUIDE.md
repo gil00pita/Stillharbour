@@ -7,7 +7,7 @@ backup of the photographs. Read [format support](FORMAT_SUPPORT.md) and
 
 ## Add a photo folder
 
-Choose a folder, review its name and scan settings, then select
+Select **Choose a folder**, review its name and scan settings, then select
 **Save & Start scanning**. Additional folders must not overlap registered roots.
 Selection authorizes the reviewed scan, not moving or deleting originals.
 Use generated disposable folders for development tests.
@@ -24,9 +24,16 @@ Discovery of a video or RAW extension does not imply preview/playback support.
 Scan filters do not establish complete backup coverage.
 
 Follow discovery and preview preparation in the progress banner and **Jobs**.
-Discovery can have no known total. Pause, resume, cancellation and retry use the
-actual job state. Offline roots retain earlier observations and available cached
-previews; they are not empty libraries.
+While a scan runs, use the two bars to pause it or the square to stop it.
+When an alert icon and count appear beside those buttons, select the count
+to open that job in **Jobs** with **Issues** selected. For thumbnails the
+count opens the unavailable previews. If the job finishes while you are
+reading, its details move to **Past Jobs**. Select **Jobs** in the sidebar
+again to return to your photos.
+
+Discovery can have no known total. Pause, resume, cancellation and retry use
+the actual job state. Offline roots retain earlier observations and available
+cached previews.
 
 ## Browse and select photos
 
@@ -39,6 +46,17 @@ The **Filter** icon opens query choices and shows their active count. Applying
 filters is independent of display choices. Search accepts filenames and full
 dates as `DD-MM-YYYY` or `YYYY-MM-DD`, using the catalog's capture-date policy and
 existing fallback. Other active constraints still apply.
+
+In Photos, when a search finds no matches, **Clear search** removes the text and returns
+focus to the search box. Your other filters stay in place. **Review filters**
+opens the same draft as the Filter button. Escape closes place suggestions
+without erasing the search text. For an empty library after a completed scan,
+**Review scan settings** opens Settings without starting another scan.
+
+In **Folders**, search by library name from the library list or by filename
+inside a folder. When there are no matches, **Clear search** keeps the current
+location. Back retraces your steps. Up and the folder path appear inside a
+library. Paging controls appear only when another page is available.
 
 Hover or focus a thumbnail to reveal its checkbox and favourite heart. The heart
 fills only after the catalog confirms the save. The **Select** checkbox icon
@@ -127,6 +145,9 @@ it does not continuously monitor every original or start a copy/backup operation
 History keeps the selected earlier report visible. Offline roots need reconnecting
 before new inspections.
 
+In **Duplicates**, choose a **Match mode** to set up your first scan. After
+a scan, use **Scan settings** in the header to change your choices.
+
 Duplicates distinguishes exact bytes, property candidates and its declared
 normalized static-pixel policy. Normalized pixels require manual review and do
 not prove identical files. Keeper suggestions, cached hashes and offline images
@@ -182,6 +203,30 @@ including queued, paused and stopping jobs with their existing controls.
 reviews; it replaces the Recent jobs accordion. Empty and connecting states are
 shown explicitly.
 
+Open **Details** on a current or past scan and choose **All**, **Skipped** or
+**Issues**. A file skipped because of a problem can appear in both filters.
+**All** lists each distinct entry once. Changing the filter never starts or
+stops a scan. Stillharbour saves up to 200 entries per scan, so the job totals
+can be higher than the number shown. Cached thumbnails are counted separately.
+
+Under **Issues**, check the explanation next to each file. An empty file
+has 0 bytes, so check that it finished copying. An unsupported image format
+can still open in another app. On Windows, the metadata reader first opens
+the image as JPEG, PNG or WebP. If it cannot open the image, it cannot
+read its tags. A file that opens can still have unreadable camera details
+or keywords. These messages alone do not establish that a file is damaged.
+For access errors, check the folder permissions and the connection to the
+drive before you retry.
+
+Older jobs may say the reason was never recorded. Retry the job and check
+the new entry in **Past Jobs** for details. The original job stays in history.
+
+If a finished job has issues, open **Past Jobs → Details** and select
+**Retry scan** or **Retry thumbnails**. The detail filters only change what
+you see. A retry checks the whole library with its current settings and
+reuses unchanged metadata or cached previews. After the retry starts,
+**Current Jobs** opens. Check **Past Jobs** for the result when it finishes.
+
 Choose **Generate Thumbnails** in the Jobs header, then choose an online registered
 library to start its background thumbnail job. Opening the menu starts nothing;
 unavailable libraries are disabled, and failures stay visible. Thumbnail generation
@@ -193,7 +238,7 @@ sidebar destination to navigate normally.
 
 ## Preview folder structures
 
-**Structure Formater** opens directly on **Folder structure** with **Year → Month**
+**Structure Formatter** opens directly on **Folder structure** with **Year → Month**
 selected. It keeps original filenames by default, for example `2026/11/IMG_0421.jpg`.
 The preview covers the whole catalog regardless of gallery filters, albums or
 photo selections. Date, indexed location, catalog-tag, camera and custom rules propose
@@ -231,8 +276,12 @@ packets block export. Changed sources or destinations require a new preview.
 
 ## Handle errors and closed capabilities
 
-Global errors remain visible until dismissed. Retry controls are explicit;
-notifications do not automatically replay an operation. If completion could not
+If the workspace cannot connect at startup, **Reconnect** retries the catalog
+connection and any failed settings load. If only settings failed, use **Retry
+settings**. Jobs becomes available once the library status has loaded.
+
+Other global errors appear at the bottom of the workspace and remain until
+dismissed or cleared. Notifications never replay an operation automatically. If completion could not
 be confirmed after a lost catalog reply, reopen and check the result before
 repeating an edit. A stopped catalog worker needs reopening, not a catalog reset.
 

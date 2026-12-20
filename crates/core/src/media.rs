@@ -13,6 +13,7 @@ use std::{
 };
 use tokio::{io::AsyncReadExt, process::Command};
 mod metadata;
+pub(crate) use metadata::read_failure as read_metadata_failure;
 
 pub fn metadata_worker() -> Result<()> {
     metadata::worker()
@@ -21,8 +22,21 @@ pub fn metadata_worker() -> Result<()> {
 pub const MAX_INPUT_BYTES: u64 = 32 * 1024 * 1024;
 pub const MAX_NATIVE_FILE_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_OUTPUT_BYTES: u64 = 2 * 1024 * 1024;
-const ICC_POLICY_UNSUPPORTED: &str =
-    "ICC-managed previews require the later tested color pipeline.";
+const ICC_POLICY_UNSUPPORTED: &str = "This image has an embedded ICC color profile that Stillharbour cannot process. Try a separate copy exported in sRGB without an embedded profile.";
+pub(crate) const EMPTY_FILE: &str =
+    "This file is empty (0 bytes). Check that it finished copying or downloading.";
+pub(crate) const INPUT_TOO_LARGE: &str = "This file is larger than the 32 MiB limit for reading metadata or creating previews here. Try a smaller copy.";
+const UNKNOWN_FORMAT: &str = "The file header does not match JPEG, PNG or WebP. Check the file type and try opening it in another app.";
+const UNSUPPORTED_FORMAT: &str =
+    "Stillharbour cannot read this image format here. Try a JPEG, PNG or WebP copy.";
+const HEIF_HEADER: &str = "The file has a HEIF or HEIC header. Stillharbour can read only JPEG, PNG and WebP images here. Try an exported JPEG copy.";
+const VIDEO_HEADER: &str = "The file has an MP4 or QuickTime header. Stillharbour can read only JPEG, PNG and WebP images here. Try opening it in a video player.";
+// File-backed JPEG previews on macOS have a different side limit.
+#[cfg(target_os = "macos")]
+const IMAGE_LIMIT: &str = "This image exceeds the preview dimension or memory budget.";
+#[cfg(not(target_os = "macos"))]
+const IMAGE_LIMIT: &str = "The image exceeds the 12,000-pixel width or height limit or needs more than 128 MiB to decode. Try a smaller copy.";
+const INVALID_IMAGE: &str = "Stillharbour recognized the image format but could not read the image data. Check that the file finished copying and opens in another app.";
 
 /// Internal worker protocol; derived from catalog filename suffixes, not renderer input.
 #[repr(u32)]
@@ -127,6 +141,9 @@ fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaRep
             "Preview exceeds its input or size budget.",
         ));
     }
+    if bytes.is_empty() {
+        return Err(AppError::new(ErrorCode::WorkerFailed, EMPTY_FILE));
+    }
     #[cfg(not(target_os = "macos"))]
     let _ = hint;
     let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
@@ -166,6 +183,20 @@ fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaRep
     }
     #[cfg(not(target_os = "macos"))]
     {
+        // Describe only the observed container signature. It does not prove
+        // what tracks are present or that the rest of the file is intact.
+        if bytes.get(4..8) == Some(b"ftyp") {
+            let message = match bytes.get(8..12) {
+                Some(b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"msf1") => {
+                    Some(HEIF_HEADER)
+                }
+                Some(b"mp41" | b"mp42" | b"qt  " | b"M4V ") => Some(VIDEO_HEADER),
+                _ => None,
+            };
+            if let Some(message) = message {
+                return Err(AppError::new(ErrorCode::Unsupported, message));
+            }
+        }
         decode_reader(reader, edge)
     }
 }
@@ -181,16 +212,16 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
             "Unknown rendition tier.",
         ));
     }
+    if reader.format().is_none() {
+        return Err(AppError::new(ErrorCode::WorkerFailed, UNKNOWN_FORMAT));
+    }
     if reader.format().is_some_and(|format| {
         !matches!(
             format,
             image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP
         )
     }) {
-        return Err(AppError::new(
-            ErrorCode::Unsupported,
-            "Previews currently support JPEG, PNG and WebP. This original was retained.",
-        ));
+        return Err(AppError::new(ErrorCode::Unsupported, UNSUPPORTED_FORMAT));
     }
     let mut limits = Limits::default();
     limits.max_image_width = Some(12000);
@@ -340,10 +371,7 @@ fn stdin_report(edge: u32, hint: PreviewFormat) -> Result<MediaReport> {
         .take(MAX_INPUT_BYTES + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_INPUT_BYTES {
-        return Err(AppError::new(
-            ErrorCode::Unsupported,
-            "Preview input exceeds 32 MiB.",
-        ));
+        return Err(AppError::new(ErrorCode::Unsupported, INPUT_TOO_LARGE));
     }
     decode_bytes(&bytes, edge, hint)
 }
@@ -362,15 +390,9 @@ fn worker_stdin(edge: u32, hint: PreviewFormat) -> Result<()> {
 
 pub(crate) fn decode_error(error: image::ImageError) -> AppError {
     let (code, message) = if matches!(error, image::ImageError::Limits(_)) {
-        (
-            ErrorCode::Unsupported,
-            "This image exceeds the preview dimension or memory budget.",
-        )
+        (ErrorCode::Unsupported, IMAGE_LIMIT)
     } else {
-        (
-            ErrorCode::WorkerFailed,
-            "The image could not be decoded; its original is unchanged.",
-        )
+        (ErrorCode::WorkerFailed, INVALID_IMAGE)
     };
     AppError::new(code, message).caused_by(error)
 }
@@ -534,10 +556,7 @@ mod tests {
             .unwrap();
         let error = decode_bytes(bytes.get_ref(), 32, PreviewFormat::Auto).unwrap_err();
         assert_eq!(error.code, ErrorCode::Unsupported);
-        assert_eq!(
-            error.message,
-            "This image exceeds the preview dimension or memory budget."
-        );
+        assert_eq!(error.message, IMAGE_LIMIT);
     }
 
     use image::ImageEncoder;

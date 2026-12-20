@@ -1223,7 +1223,7 @@ impl Library {
     pub fn job_details(&self, id: String) -> Result<JobDetail> {
         Ok(JobDetail {
             job: store::job(&self.catalog, id.clone())?,
-            issues: store::job_issues(&self.catalog, id)?,
+            entries: store::job_entries(&self.catalog, id)?,
         })
     }
     pub fn folders(&self, id: String) -> Result<Vec<FolderEntry>> {
@@ -1826,6 +1826,91 @@ mod maintenance_tests {
         );
     }
     #[test]
+    fn job_details_keep_recorded_categories_and_order_for_new_and_legacy_scans() {
+        let (_data, library, root) = removal_fixture();
+        let job = store::begin_job(&library.catalog, root, ScanFilter::default()).unwrap();
+        let cases = [
+            ("Excluded", "Outside date range", JobDetailKind::Skipped),
+            ("SkippedLink", "Link", JobDetailKind::Skipped),
+            (
+                "SkippedWithIssue",
+                "Blocked",
+                JobDetailKind::SkippedWithIssue,
+            ),
+            (
+                "Unsupported",
+                "Link or nonregular file was not followed.",
+                JobDetailKind::Skipped,
+            ),
+            (
+                "Unsupported",
+                "A link, reparse point or cloud placeholder was not traversed or downloaded.",
+                JobDetailKind::SkippedWithIssue,
+            ),
+            ("Unsupported", "Unsupported image", JobDetailKind::Issue),
+            ("Io", "Hidden file excluded", JobDetailKind::Issue),
+        ];
+        for (code, message, _) in cases {
+            store::issue(
+                &library.catalog,
+                job.id.clone(),
+                "Excluded: photo.png".into(),
+                code.into(),
+                message.into(),
+            )
+            .unwrap();
+        }
+        let entries = library.job_details(job.id).unwrap().entries;
+        assert_eq!(entries.len(), cases.len());
+        for (entry, (_, message, kind)) in entries.iter().zip(cases) {
+            assert_eq!(entry.kind, kind);
+            assert_eq!(entry.path, "Excluded: photo.png");
+            assert_eq!(entry.message, message);
+        }
+    }
+
+    #[test]
+    fn older_media_failures_explain_the_missing_reason_without_changing_history() {
+        let (_data, library, root) = removal_fixture();
+        let job = store::begin_job(&library.catalog, root, ScanFilter::default()).unwrap();
+        let original = "The metadata/preview worker could not read this file.";
+        store::issue(
+            &library.catalog,
+            job.id.clone(),
+            "example.jpg".into(),
+            "WorkerFailed".into(),
+            original.into(),
+        )
+        .unwrap();
+        let entries = library.job_details(job.id.clone()).unwrap().entries;
+        assert_eq!(entries[0].kind, JobDetailKind::Issue);
+        assert!(entries[0].message.contains("did not record why"));
+        assert!(entries[0].message.contains("Retry the scan"));
+        let stored: String = library
+            .catalog
+            .call(move |db| {
+                Ok(db.query_row(
+                    "SELECT message FROM scan_issues WHERE job_id=?",
+                    [job.id],
+                    |row| row.get(0),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(stored, original);
+        let thumbnails = store::begin_thumbnail_job(&library.catalog, job.root_id).unwrap();
+        store::issue(
+            &library.catalog,
+            thumbnails.id.clone(),
+            "asset-1".into(),
+            "WorkerFailed".into(),
+            original.into(),
+        )
+        .unwrap();
+        let entries = library.job_details(thumbnails.id).unwrap().entries;
+        assert!(entries[0].message.contains("Retry thumbnails"));
+    }
+
+    #[test]
     fn filename_inventory_counts_without_metadata_and_retry_keeps_sources() {
         let (data, library, root) = removal_fixture();
         fs::write(
@@ -1844,9 +1929,11 @@ mod maintenance_tests {
         assert_eq!(detail.job.processed_files, Some(1));
         assert!(
             detail
-                .issues
+                .entries
                 .iter()
-                .any(|s| s.contains(".hidden.txt: Hidden file excluded"))
+                .any(|entry| entry.kind == JobDetailKind::Skipped
+                    && entry.path == ".hidden.txt"
+                    && entry.message == "Hidden file excluded")
         );
         let retry = library.retry(job.id).unwrap();
         assert_ne!(retry.id, detail.job.id);

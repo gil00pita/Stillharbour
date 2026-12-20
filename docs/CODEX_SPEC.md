@@ -33,6 +33,47 @@ The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field
 is not filled with invented metadata or production sample data.
 
+The sidebar defaults to an icon rail at viewport widths up to 600 CSS pixels.
+An explicit session toggle takes precedence. Startup connection and preference
+failures share a persistent retry panel. In-session error notifications leave
+the sidebar available. Jobs requires a loaded library status.
+
+In the Photos progress banner, show the issue count with an alert icon
+before the icon-only Pause and Stop scan controls. Hide the count at zero.
+Each control has an accessible name and a tooltip. Selecting the count opens
+the matching job by ID, expands its details and selects Issues for scans.
+Keep the linked details open in Past Jobs when the job finishes. Normal
+sidebar navigation opens Current Jobs without preselecting a job.
+
+The native window title starts with `[Testing]` in desktop-test builds.
+Ordinary development and production windows retain the configured title.
+
+Current and past scan details filter the first 200 recorded entries locally
+by All, Skipped or Issues. A skip that also counts as an issue appears in
+both filters and once in All. Each expanded scan keeps its own filter during
+progress updates. Thumbnail jobs show failures separately from cache counts.
+Finished scans and thumbnail jobs with issues offer one retry action in
+expanded details. It retries the library job by ID, independent of the
+display filter. Confirmed retries open Current Jobs after a successful
+status refresh. Active jobs cannot be retried.
+
+Scan and thumbnail issues explain the failed step, the known reason and
+a practical next action. Distinguish an empty file, an unsupported format,
+unreadable image data, unsupported embedded metadata, processing limits
+and known file access problems when reported. Never infer damage from a
+filename or an unsuccessful read. For older records without a reason,
+explain that a retry can check again. Opening details does not read
+originals or change the recorded job.
+
+Photos distinguishes a completed empty library from unavailable folders and
+unmatched searches. The empty library links to scan settings. Unmatched results
+offer filter review and, when text is present, clearing just the search text.
+Escape dismisses open place suggestions without clearing the input.
+Folders shows library search counts, location-specific navigation and a clear
+action for unsuccessful searches. Pagination appears for multi-page results.
+Structure Formatter keeps its layout labels visible by stacking icons above
+the text in narrow controls. Compact folder examples use larger labels.
+
 Viewer zoom adjusts to the decoded image and available space. The buttons and
 slider use three steps per doubling, with the final step set to eight CSS
 pixels per image pixel or at least 1.25 times fit for tiny images. At high
@@ -44,6 +85,9 @@ without a stored choice use Zoom. Scroll preserves native scrolling within an
 enlarged photo. This setting applies to the viewer opened from any browsing
 surface and leaves gallery and map input unchanged. The native preferences
 writer retains its existing platform restrictions.
+
+Duplicates opens directly on Match mode before the first scan. Once a scan
+is saved, Scan settings in the header reopens the controls above the results.
 
 Storage results fill the available page width. The title bar provides live
 filename and folder search and a Filter button with an active count. A right
@@ -63,7 +107,7 @@ only when their type, logical length and allocation agree. Selected-scope
 logical bytes remain separate from drive usage.
 The existing scan scope and original-file protections are unchanged.
 
-Structure Formater supports Undated (default), Skip photo or a single custom
+Structure Formatter supports Undated (default), Skip photo or a single custom
 folder name for missing capture dates. A date-dependent rule falls back to the
 original filename with the selected stem case in either folder. Custom folder
 rules persist in presets and versioned templates and grant no planning authority.

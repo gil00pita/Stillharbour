@@ -121,7 +121,7 @@ async function review() {
 
 it('opens on whole-library rules, working naming choices and labelled examples without selecting photos', async () => {
   render(<StructureFormatter status={status} />);
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Structure Formater');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Structure Formatter');
   expect(screen.queryByText('Entire library')).not.toBeInTheDocument();
   expect(screen.queryByText(/All indexed photos and videos/)).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();

@@ -300,7 +300,9 @@ async function reviewReadOnlyInspections(evidence) {
     await $(`button[aria-label="${section}"]`).click();
     if (section === 'Storage') await $('button[aria-label="Storage measurement"]').click();
     if (!(await $('.inspection-controls').isDisplayed()))
-      await $('.inspection-setup > summary').click();
+      await $(
+        section === 'Duplicates' ? 'button=Scan settings' : '.inspection-setup > summary',
+      ).click();
     await $('.inspection-controls').waitForDisplayed();
     if (section === 'Integrity') await changeSizeUnit('Integrity mode', 'quick');
     const before = (await native({ kind: 'inspection_jobs' })).data.map((job) => job.id);
@@ -1668,7 +1670,7 @@ async function pauseResumePreparation(receipt) {
     totalFiles,
     processedFiles,
   });
-  await banner.$('button=Pause previews').click();
+  await banner.$('button[aria-label="Pause previews"]').click();
   await browser.waitUntil(
     async () => (await native({ kind: 'job_details', job_id: job.id })).data.job.state === 'paused',
     { timeout: 10000, timeoutMsg: 'Banner pause never reached the native job boundary' },
@@ -3529,7 +3531,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       );
       await browser.setWindowSize(1180, 780);
     }
-    await $('.preparation-banner button').click();
+    await $('.preparation-banner').$('button=Resume previews').click();
     await $('.asset-viewport').waitForDisplayed();
     // Diagnostic schedule: deterministically exercise completion before opening
     // Jobs, instead of relying on how fast the host scans the fixture.

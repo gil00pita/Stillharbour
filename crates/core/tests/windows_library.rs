@@ -508,6 +508,46 @@ fn local_ntfs_scan_indexes_filters_reconciles_and_preserves_generated_sources() 
 }
 
 #[test]
+fn media_failures_keep_specific_reasons_in_scan_details_and_on_retry() {
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let files: [(&str, &[u8], &str); 4] = [
+        ("empty.png", b"", "0 bytes"),
+        ("broken.jpg", b"private-test-data", "file header"),
+        ("truncated.png", b"\x89PNG\r\n\x1a\n", "image data"),
+        ("photo.heic", b"\x00\x00\x00\x18ftypheic", "HEIF or HEIC"),
+    ];
+    for (name, bytes, _) in files {
+        fs::write(source.path().join(name), bytes).unwrap();
+    }
+    let (_catalog, library) = open(data.path());
+    let job = library
+        .register(
+            source.path().to_owned(),
+            None,
+            "Generated issue examples".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+    let check = |id: &str| {
+        wait(&library, id);
+        let entries = library.job_details(id.into()).unwrap().entries;
+        for (name, bytes, reason) in files {
+            let entry = entries.iter().find(|entry| entry.path == name).unwrap();
+            assert_eq!(entry.kind, JobDetailKind::Issue);
+            assert!(entry.message.contains(reason), "{entry:?}");
+            assert!(!entry.message.contains("private-test-data"));
+            assert_eq!(fs::read(source.path().join(name)).unwrap(), bytes);
+        }
+        settle(&library);
+    };
+    check(&job.id);
+    let retry = library.retry(job.id).unwrap();
+    check(&retry.id);
+}
+
+#[test]
 fn default_media_scan_keeps_uppercase_mp4_with_unsupported_content() {
     let source = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();

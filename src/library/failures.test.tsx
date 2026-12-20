@@ -19,6 +19,7 @@ describe('native read failure states', () => {
     const onError = vi.fn();
     render(
       <LibraryScreen
+        onShowIssues={vi.fn()}
         defaults={fixturePreferences()}
         status={{
           roots: [],

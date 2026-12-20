@@ -31,7 +31,14 @@ describe('Utility scan lifecycle', () => {
       ['Storage', 'storage', 'Start storage inspection'],
     ]) {
       await $(`button[aria-label="${section}"]`).click();
-      await $('section[aria-label="Scan introduction"]').waitForDisplayed();
+      if (section === 'Duplicates') {
+        await $(`button=${start}`).waitForEnabled();
+        await $('.duplicate-match-options').waitForDisplayed();
+        assert.equal(await $('section[aria-label="Scan introduction"]').isExisting(), false);
+        assert.equal(await $('.inspection-setup > summary').isExisting(), false);
+      } else {
+        await $('section[aria-label="Scan introduction"]').waitForDisplayed();
+      }
       assert.equal(await $('section[aria-label="Duplicate groups"]').isExisting(), false);
       assert.equal(
         (await native({ kind: 'inspection_jobs' })).filter((job) => job.input.task.kind === kind)

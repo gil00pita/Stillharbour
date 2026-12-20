@@ -45,6 +45,7 @@ export function FolderExplorer({
   const [mode, setMode] = useState<'icons' | 'details'>('icons');
   const [viewer, setViewer] = useState<AssetSummary | null>(null);
   const [file, setFile] = useState<AssetSummary | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const restore = useRef<Position | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -86,6 +87,11 @@ export function FolderExplorer({
         .map((entry) => entry.asset) ?? [],
     [page],
   );
+  function searchFolder(search: string) {
+    const next = { ...location, cursor: null, search };
+    restore.current = { location: next, offset: 0, focus: null };
+    setLocation(next);
+  }
   function navigate(next: FolderLocation, focus: string | null = null) {
     setHistory((previous) => [
       ...previous.slice(-63),
@@ -184,12 +190,10 @@ export function FolderExplorer({
             <SearchField
               maxLength={256}
               label={root ? 'Filter files in this folder' : 'Search libraries'}
-              placeholder={root ? 'Filter files in this folder…' : 'Search libraries…'}
+              inputRef={searchInput}
+              placeholder={root ? 'Filter files…' : 'Search libraries…'}
               value={location.search}
-              onChange={(search) => {
-                restore.current = { location, offset: 0, focus: null };
-                setLocation({ ...location, cursor: null, search });
-              }}
+              onChange={searchFolder}
             />
             <Box
               className="explorer-views"
@@ -221,7 +225,7 @@ export function FolderExplorer({
           <Box
             className="explorer-navigation"
             css={{
-              display: 'flex',
+              display: root || history.length ? 'flex' : 'none',
               alignItems: 'center',
               gap: '8px',
               flexWrap: 'wrap',
@@ -264,22 +268,21 @@ export function FolderExplorer({
             <Button onClick={back} disabled={!history.length}>
               Back
             </Button>
-            <Button
-              onClick={() =>
-                navigate(
-                  parent ? { ...location, directoryId: parent.id, cursor: null, search: '' } : HOME,
-                )
-              }
-              disabled={!root}
-            >
-              Up
-            </Button>
-            <chakra.nav aria-label="Folder path">
-              <Button onClick={() => navigate(HOME)} disabled={!root}>
-                Libraries
-              </Button>
-              {root && (
-                <>
+            {root && (
+              <>
+                <Button
+                  onClick={() =>
+                    navigate(
+                      parent
+                        ? { ...location, directoryId: parent.id, cursor: null, search: '' }
+                        : HOME,
+                    )
+                  }
+                >
+                  Up
+                </Button>
+                <chakra.nav aria-label="Folder path">
+                  <Button onClick={() => navigate(HOME)}>Libraries</Button>
                   {(page?.ancestors ?? []).map((directory) => (
                     <Text as="span" key={directory.id}>
                       <Text as="span" aria-hidden="true">
@@ -306,11 +309,16 @@ export function FolderExplorer({
                     </Text>
                     <bdi>{page?.directory.name ?? root.label}</bdi>
                   </Text>
-                </>
-              )}
-            </chakra.nav>
+                </chakra.nav>
+              </>
+            )}
           </Box>
-          <FolderStatus root={root} page={page} libraryCount={status.roots.length} />
+          <FolderStatus
+            root={root}
+            page={page}
+            libraryCount={status.roots.length}
+            matches={items.length}
+          />
           {browse.error && (
             <Text
               role="alert"
@@ -347,7 +355,8 @@ export function FolderExplorer({
                 flex: '1',
                 textAlign: 'center',
                 alignContent: 'center',
-                padding: '50px 20px',
+                padding: '20px',
+                overflowY: 'auto',
                 '& h2': { fontSize: '22px' },
                 '& p': { fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '1.6' },
               }}
@@ -374,7 +383,8 @@ export function FolderExplorer({
                 flex: '1',
                 textAlign: 'center',
                 alignContent: 'center',
-                padding: '50px 20px',
+                padding: '20px',
+                overflowY: 'auto',
                 '& h2': { fontSize: '22px' },
                 '& p': { fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '1.6' },
               }}
@@ -388,14 +398,27 @@ export function FolderExplorer({
                     ? 'No matching libraries'
                     : 'No libraries added'}
               </Heading>
-              <Text>
-                {root
-                  ? 'Choose another folder, or check its scan settings.'
-                  : 'Add a photo folder in Settings to browse its indexed contents.'}
-              </Text>
+              {location.search ? (
+                <Button
+                  type="button"
+                  mt="4"
+                  onClick={() => {
+                    searchFolder('');
+                    searchInput.current?.focus();
+                  }}
+                >
+                  Clear search
+                </Button>
+              ) : (
+                <Text>
+                  {root
+                    ? 'Choose another folder, or check its scan settings.'
+                    : 'Add a photo folder in Settings to browse its indexed contents.'}
+                </Text>
+              )}
             </Box>
           )}
-          {root && page && (
+          {root && page && (page.previousCursor || page.nextCursor) && (
             <Box
               className="explorer-pagination"
               css={{
@@ -469,21 +492,28 @@ function FolderStatus({
   root,
   page,
   libraryCount,
+  matches,
 }: {
   root: LibraryRoot | undefined;
   page: DirectoryPage | null;
   libraryCount: number;
+  matches: number;
 }) {
   return (
     <>
       <Text
         className="explorer-status"
-        css={{ fontSize: '12px', color: '{colors.fg.muted}', margin: '14px 0 4px' }}
+        css={{
+          fontSize: '12px',
+          color: '{colors.fg.muted}',
+          overflowWrap: 'anywhere',
+          margin: root ? '14px 0 4px' : '0 0 12px',
+        }}
         role="status"
       >
         {root
-          ? `${root.label} · ${root.availability.replaceAll('_', ' ')} · ${page?.total.toLocaleString() ?? '…'} indexed items in this folder`
-          : `${libraryCount} indexed libraries`}
+          ? `${root.label} · ${root.availability.replaceAll('_', ' ')} · ${page?.total.toLocaleString() ?? '…'} indexed ${page?.total === 1 ? 'item' : 'items'} in this folder`
+          : `${matches === libraryCount ? '' : matches.toLocaleString() + ' of '}${libraryCount.toLocaleString()} indexed ${libraryCount === 1 ? 'library' : 'libraries'}`}
       </Text>
       {root && !['online', 'scanning'].includes(root.availability) && (
         <Text
@@ -541,18 +571,20 @@ function FolderStatus({
           This folder was not seen in the latest scan. Showing retained catalog contents.
         </Text>
       )}
-      <Text
-        className="explorer-help help"
-        css={{
-          fontSize: '13px',
-          color: '{colors.fg.muted}',
-          lineHeight: '20px',
-          margin: '4px 0 12px',
-        }}
-      >
-        Only items allowed by your scan settings are indexed. Filename filtering keeps folders
-        visible.
-      </Text>
+      {root && (
+        <Text
+          className="explorer-help help"
+          css={{
+            fontSize: '13px',
+            color: '{colors.fg.muted}',
+            lineHeight: '20px',
+            margin: '4px 0 12px',
+          }}
+        >
+          Only items allowed by your scan settings are indexed. Filename filtering keeps folders
+          visible.
+        </Text>
+      )}
     </>
   );
 }

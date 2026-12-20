@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig(({ mode }) => ({
+  // Keep the native dev server's dependency cache and command lock separate from npm run dev.
+  ...(process.env.STILLHARBOUR_DESKTOP_DEV === '1' && { cacheDir: 'node_modules/.vite-desktop' }),
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -16,6 +18,7 @@ export default defineConfig(({ mode }) => ({
     host: '127.0.0.1',
     port: Number(process.env.STILLHARBOUR_PORT ?? 1420),
     strictPort: true,
+    watch: { ignored: ['**/target/**'] },
   },
   clearScreen: false,
   test: {

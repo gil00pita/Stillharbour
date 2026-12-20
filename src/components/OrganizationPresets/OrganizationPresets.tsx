@@ -114,7 +114,7 @@ export function OrganizationPresets({
                             : preset.example
                         }
                         css={styles.illustration}
-                        data-compact={folderOnly || undefined}
+                        compact={folderOnly}
                       />
                       <RadioCard.ItemContent css={styles.content}>
                         <RadioCard.ItemText css={styles.text}>{preset.name}</RadioCard.ItemText>

@@ -347,7 +347,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         'Storage',
         'Backup',
         'Sync',
-        'Structure Formater',
+        'Structure Formatter',
         'Settings',
         'Jobs',
       ]) {

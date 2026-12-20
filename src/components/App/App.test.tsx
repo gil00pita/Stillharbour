@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/components/App';
 import type { ReactNode } from 'react';
 import { defaultQuery } from '../../library/model';
-import type { AlbumSummary, AssetQuery } from '../../bindings';
+import { PreparationBanner } from '@/components/PreparationBanner';
+import type { AlbumSummary, AssetQuery, LibraryStatus, ScanJob } from '../../bindings';
 import { mapPhotoQuery, type MapBrowseState } from '../../map/state';
 import { fixturePreferences } from '../../library/__tests__/fixtures';
 import { getStatus, library, libraryData, pickDirectory, getPreferences } from '../../ipc';
@@ -22,12 +23,24 @@ vi.mock('@/components/LibraryScreen', () => ({
     initialQuery,
     onReturnToMap,
     albumControls,
+    status,
+    onRefresh,
+    onShowIssues,
   }: {
     initialQuery?: AssetQuery;
     onReturnToMap?: () => void;
     albumControls?: ReactNode;
+    status: LibraryStatus;
+    onRefresh: () => Promise<void>;
+    onShowIssues: (jobId: string) => void;
   }) => (
     <div>
+      <PreparationBanner
+        status={status}
+        rootId={null}
+        onRefresh={onRefresh}
+        onShowIssues={onShowIssues}
+      />
       <output aria-label="Photo query">
         {initialQuery?.albumId
           ? 'Album photos'
@@ -98,13 +111,24 @@ describe('native library onboarding', () => {
   it('shows a native failure and retries without presenting a working library', async () => {
     vi.mocked(getStatus).mockRejectedValueOnce(new Error('Desktop connection unavailable.'));
     render(<App />);
-    const toast = await screen.findByRole('alert');
-    expect(toast).toHaveTextContent('Desktop connection unavailable.');
-    expect(toast).toHaveAttribute('data-placement', 'bottom');
-    expect(document.querySelector('.global-error')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Choose a folder' })).toBeDisabled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Desktop connection unavailable.');
+    expect(screen.queryByRole('button', { name: 'Choose a folder' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jobs' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     await ready();
+  });
+  it('offers one persistent retry for a shared connection and settings failure', async () => {
+    const failure = new Error('Desktop app unavailable');
+    vi.mocked(getStatus).mockRejectedValueOnce(failure);
+    vi.mocked(getPreferences).mockRejectedValueOnce(failure);
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(failure.message);
+    expect(screen.getAllByText(failure.message)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Retry settings' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    await ready();
+    expect(getPreferences).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
   it('replaces the welcome with the selected form and waits for explicit Save', async () => {
     vi.mocked(pickDirectory)
@@ -220,6 +244,42 @@ it('keeps failed settings explicit and retries without silently using defaults',
   await ready();
 });
 
+it('opens scan issues from the banner and returns to the same control without changing ordinary Jobs navigation', async () => {
+  const job: ScanJob = {
+    id: 'scan-1',
+    rootId: 'generated',
+    state: 'running',
+    discovered: 45,
+    indexed: 30,
+    skipped: 1,
+    errors: 1,
+    message: 'Scanning',
+    startedAt: '2026-12-20',
+  };
+  registerLibraryForNavigation([job]);
+  render(<App />);
+  const issues = await screen.findByRole('button', { name: 'View 1 scan issue in Jobs' });
+  vi.mocked(libraryData).mockResolvedValueOnce({
+    job,
+    entries: [
+      { kind: 'skipped', path: 'hidden.jpg', message: 'Hidden file excluded' },
+      { kind: 'issue', path: 'empty.png', message: 'This file is empty.' },
+    ],
+  });
+  issues.focus();
+  fireEvent.click(issues);
+  expect(await screen.findByText('This file is empty.')).toBeVisible();
+  expect(screen.queryByText('Hidden file excluded')).not.toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Issues' })).toBeChecked();
+  expect(libraryData).toHaveBeenCalledWith({ kind: 'job_details', job_id: job.id }, 'job_details');
+  const jobs = screen.getByRole('button', { name: 'Jobs' });
+  fireEvent.click(jobs);
+  await waitFor(() => expect(issues).toHaveFocus());
+  fireEvent.click(jobs);
+  expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('This file is empty.')).not.toBeInTheDocument();
+});
+
 it('opens a full Jobs page above Settings and returns to the retained page', async () => {
   render(<App />);
   await ready();
@@ -261,6 +321,7 @@ it('keeps the navigation toggle in the sidebar menu across collapse and page cha
   expect(collapse.previousElementSibling).toHaveAccessibleName('Settings');
   expect(collapse).toHaveAttribute('aria-controls', 'app-sidebar');
   fireEvent.click(collapse);
+  expect(screen.getByRole('button', { name: 'Library' })).toHaveAttribute('title', 'Library');
   expect(screen.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute(
     'aria-expanded',
     'false',
@@ -329,7 +390,7 @@ it('applies the map query only through Show in photos and drops it on ordinary P
   expect(screen.getByLabelText('Photo query')).toHaveTextContent('All photos');
 });
 
-function registerLibraryForNavigation() {
+function registerLibraryForNavigation(jobs: ScanJob[] = []) {
   vi.mocked(libraryData).mockResolvedValue({
     roots: [
       {
@@ -344,7 +405,7 @@ function registerLibraryForNavigation() {
         fileCount: 1,
       },
     ],
-    jobs: [],
+    jobs,
     revision: '1',
     previewGeneration: '0',
     metadataAvailable: true,
@@ -368,8 +429,8 @@ it.each(['map', 'album'] as const)(
     expect(screen.getByLabelText('Photo query')).toHaveTextContent(
       scope === 'map' ? 'Map area' : 'Album photos',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Structure Formater' }));
-    expect(screen.getByRole('heading', { name: 'Structure Formater' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Structure Formatter' }));
+    expect(screen.getByRole('heading', { name: 'Structure Formatter' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();
     expect(screen.getByRole('radiogroup', { name: 'Filename format' })).toBeVisible();
     fireEvent.click(screen.getByText('Advanced path rule'));

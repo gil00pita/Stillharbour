@@ -39,16 +39,8 @@ it('keeps repeated errors in one toast and replaces details without accumulating
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 });
 
-it('retains the explicit reconnect action and removes notifications when the session unmounts', async () => {
-  const reconnect = vi.fn();
-  const view = render(
-    <ErrorToast error="Connection unavailable" onDismiss={vi.fn()} onReconnect={reconnect} />,
-  );
-  await screen.findByRole('alert');
-  fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
-  expect(reconnect).toHaveBeenCalledTimes(1);
-  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
-  view.rerender(<ErrorToast error="Another error" onDismiss={vi.fn()} />);
+it('removes notifications when the session unmounts', async () => {
+  const view = render(<ErrorToast error="Catalog unavailable" onDismiss={vi.fn()} />);
   await screen.findByRole('alert');
   view.unmount();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();

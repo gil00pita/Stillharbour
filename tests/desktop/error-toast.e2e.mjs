@@ -41,12 +41,16 @@ describe('Bottom application error notification', () => {
           placement: node.dataset.placement,
           portal: node.closest('.app-shell') === null,
           opacity: getComputedStyle(node).opacity,
+          sidebarRight: document.querySelector('.sidebar').getBoundingClientRect().right,
           viewportWidth: innerWidth,
           viewportHeight: innerHeight,
           left: rect.left,
           right: rect.right,
           bottom: rect.bottom,
           welcomeTop: document.querySelector('.welcome').getBoundingClientRect().top,
+          pickerBottom: document.querySelector('.welcome button.primary').getBoundingClientRect()
+            .bottom,
+          toastTop: rect.top,
           horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
         };
       });
@@ -56,9 +60,13 @@ describe('Bottom application error notification', () => {
       assert.equal(Number(geometry.opacity), 1);
       assert.match(geometry.text, /16 waiting requests/);
       assert.match(geometry.text, /try again\.$/);
-      assert.ok(geometry.left >= 15 && geometry.right <= geometry.viewportWidth - 15);
+      assert.ok(
+        geometry.left >= geometry.sidebarRight + 15 &&
+          geometry.right <= geometry.viewportWidth - 15,
+      );
       assert.ok(Math.abs(geometry.viewportHeight - geometry.bottom - 16) <= 2);
       assert.equal(geometry.welcomeTop, before);
+      assert.ok(geometry.pickerBottom <= geometry.toastTop, JSON.stringify(geometry));
       assert.equal(geometry.horizontalOverflow, false);
       for (let i = 0; i < 3; i++) await picker.click();
       // Picker rejection and React's toast update settle after the native click returns.

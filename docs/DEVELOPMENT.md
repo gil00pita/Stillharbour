@@ -14,18 +14,25 @@ for the target platform; Python 3 is also used by helper/fixture tooling.
 
 ```sh
 npm ci
-node scripts/backup-helpers.mjs --download
-node scripts/backup-helpers.mjs --check
 npm run desktop:dev
 ```
 
-The helper script verifies pinned archive/executable checksums. Do not disable
-TLS or checksum checks or replace a changed helper without review. Helpers and
-download caches are ignored and must be prepared in fresh workspaces. See
-[dependencies](DEPENDENCIES.md) for manifests and notices.
+`desktop:dev` verifies installed restic and rclone executables before starting
+Tauri. For missing helpers it uses the worktree's ignored `.context/m4-helpers`
+cache or downloads the pinned host archives over HTTPS, then checks both archive
+and executable hashes. Installed helpers need no network or archive cache.
+Changed or linked executables block startup. Review them before replacement.
+Keep TLS and checksum verification enabled.
+
+For standalone builds or to prepare a worktree ahead of time, run
+`node scripts/backup-helpers.mjs --download` followed by
+`node scripts/backup-helpers.mjs --check`. Builds and release checks only
+verify installed helpers. See [dependencies](DEPENDENCIES.md) for the pins.
 
 `desktop:dev` starts the native app and Vite. It uses `CONDUCTOR_PORT` when set,
-otherwise port 1420. Debug catalog data is isolated under `.context/native-data`;
+otherwise port 1420. The desktop Vite cache and lock are separate from
+`npm run dev`, so both servers can run on different ports. Vite ignores Cargo's
+`target` output. Debug catalog data is isolated under `.context/native-data`;
 do not automate a running personal-catalog development session. A frontend-only
 `npm run dev` cannot provide native catalog or filesystem behavior.
 
@@ -144,6 +151,10 @@ use their own configuration and generated/pinned sources. Fixture cleanup must
 prove ownership of the exact directory and preserve failed-session evidence.
 
 ## Native fixture preconditions
+
+The instrumented `desktop-test` window is titled `[Testing] Stillharbour`.
+The main window builder adds the prefix only for this feature. Normal
+`desktop:dev` and production builds keep the title `Stillharbour`.
 
 - Embedded select-option clicks do not reliably change controlled selects. Use
   the established DOM value/change helper and assert the resulting selected value.

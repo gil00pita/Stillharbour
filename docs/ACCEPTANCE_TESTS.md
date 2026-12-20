@@ -24,6 +24,27 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
+- [Startup and navigation](../src/components/App/App.test.tsx) must preserve
+  distinct failure messages, show a shared failure once and retry failed
+  requests together. Check the Library button's accessible name in the icon
+  rail and confirm Jobs is unavailable until status loads. Verify the complete
+  Structure Formatter label at compact width. The [notification fixture](../tests/desktop/error-toast.e2e.mjs)
+  checks that the picker error clears both the sidebar and the folder button.
+- [Empty Photos results](../src/library/emptyLibrary.test.tsx) must preserve
+  library and tag filters when clearing search and return focus to the search
+  field. Cancel a filter draft and verify focus returns to Review filters.
+  Offline and pending results must never imply a completed empty library.
+  Review scan settings opens the selected library without initiating a scan.
+  In [place search](../src/components/PlaceSearch/PlaceSearch.test.tsx), the
+  first Escape with suggestions open must leave the typed text intact.
+- [Duplicates](../src/components/InspectionScreen/InspectionScreen.test.tsx)
+  must open directly on Match mode without an introduction, a settings
+  disclosure or an automatic first scan. Check that Scan settings reopens
+  the selected mode after a scan. Keep the Integrity and Storage introductions.
+- [Folders](../src/components/FolderExplorer/FolderExplorer.test.tsx) must show
+  the filtered library count, clear a search in place and expose paging when
+  another page is available. Verify Back still works from the library list.
+
 - For [catalog startup](../crates/core/src/catalog_restore/activation/tests.rs)
   on macOS, simulate a device renumbering with a disposable catalog. Verify
   the same catalog ID opens using live handles, with unchanged owner marker
@@ -68,19 +89,54 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Discard must restore the saved choice. On macOS check that saving Scroll
   permits native scrolling over zoomed photos and keeps the zoom level unchanged.
 
-- [Structure Formater](../src/components/StructureFormatter/StructureFormatter.test.tsx)
+- [Structure Formatter](../src/components/StructureFormatter/StructureFormatter.test.tsx)
   opens without the introductory scope block. **Year → Month** and **Original**
-  are selected. The whole-catalog scope and separate selected-photo defaults stay unchanged.
+  are selected. At both desktop widths all five layout choices must fit inside
+  their control. Check that the example filenames and the disabled execution
+  reason remain readable. The whole-catalog scope and separate selected-photo
+  defaults stay unchanged.
   A custom missing-date folder must be a single valid name. Check that examples,
   saved presets and [native review](../tests/desktop/structure-formatter.e2e.mjs)
   agree on that folder and respect stem case. Dated and date-independent paths
   stay unchanged. Reject unsafe names and selected-photo plan creation for custom rules.
 
+- [Preparation banner](../src/components/PreparationBanner/PreparationBanner.test.tsx)
+  checks cover the alert count, pause and stop icons in that order. At zero
+  issues the alert must disappear. Verify accessible labels, pending states,
+  stable native job IDs and one-row layout at 1180 and 660 pixels. Selecting
+  the alert must open only the matching job in Jobs, show the Issues filter
+  for scans and exclude ordinary skips. Verify thumbnail issues, completion
+  during navigation, return focus and a fresh sidebar visit without a filter.
+  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks the
+  instrumented window title `[Testing] Stillharbour`. Keep the ordinary native
+  title `Stillharbour`.
+
 - [Jobs component cases](../src/components/JobsPage/JobsPage.test.tsx) verify active/history
   separation, terminal retry and recovery review, empty/connecting states and the
   thumbnail library menu's explicit ID, pending guard, unavailable entries and errors.
+  Check All, Skipped and Issues on both active and past scans. Verify overlapping
+  entries, empty filters, the 200-entry limit, refresh with a selected filter and
+  no new request on filter change. Cached thumbnails must not appear as skips.
+  In expanded details with issues, verify a single retry for a finished scan or
+  thumbnail job and no retry for active work. Confirm the whole-library scope,
+  pending guard, preserved filter on failure, separate refresh errors and
+  Current Jobs focus after a confirmed start. In the Windows and macOS Jobs
+  fixture, retry from Issues and require another finished scan on the same
+  generated root before testing thumbnail generation.
+  The [catalog cases](../crates/core/src/library/service.rs) check new and older
+  job categories, including unsupported files and hidden-file exclusions.
+  For an older generic worker failure, verify the missing reason and retry
+  guidance appear without changing the saved record. In the [Windows scan
+  tests](../crates/core/tests/windows_library.rs), check that empty, unrecognised,
+  truncated and HEIC-header fixtures give distinct reasons before and after
+  retry. Verify unchanged bytes and actionable text under Issues. The
+  [worker tests](../crates/core/tests/media_process.rs) must preserve success
+  data, reject extra arguments and keep raw input and private diagnostics
+  out of errors. Distinguish malformed EXIF and keyword fields in generated
+  JPEGs. Check that unknown helper output cannot become user text and
+  known access errors identify permissions, storage or connection problems.
   The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks both tab views,
-  keyboard library selection, actual thumbnail-job creation, both window widths
+  scan detail filters, keyboard library selection, actual thumbnail-job creation, both window widths
   with content-sized tabs flush below the header, a bottom border only and no introductory copy,
   preserved gallery state on sidebar Jobs return and the generated-source audit.
 

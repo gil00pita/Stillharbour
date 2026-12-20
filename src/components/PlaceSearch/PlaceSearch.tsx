@@ -12,12 +12,13 @@ import {
   Tag,
   Text,
 } from '@chakra-ui/react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import type { PlaceSummary } from '../../bindings';
 import { usePlaceLookup } from './use-place-lookup';
 import { PlaceResults, PlaceStatus } from './components/PlaceResults';
 
 export function PlaceSearch({
+  inputRef,
   selectedId,
   onChange,
   value,
@@ -25,6 +26,7 @@ export function PlaceSearch({
   disabled = false,
   filterScope,
 }: {
+  inputRef?: RefObject<HTMLInputElement | null> | undefined;
   selectedId?: string | null | undefined;
   onChange: (place: PlaceSummary | null) => void;
   value?: string;
@@ -35,7 +37,8 @@ export function PlaceSearch({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const text = value ?? draft;
-  const input = useRef<HTMLInputElement>(null);
+  const localInput = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? localInput;
   const suppressFocus = useRef(false);
   function close() {
     setOpen(false);
@@ -210,7 +213,7 @@ export function PlaceSearch({
                 maxLength={256}
                 value={text}
                 disabled={disabled}
-                placeholder="Search filenames, dates or places…"
+                placeholder="File, date or place"
                 title="Search a filename, DD-MM-YYYY / YYYY-MM-DD, city or country"
                 aria-expanded={showSuggestions}
                 aria-controls={showSuggestions ? id : undefined}
@@ -221,6 +224,7 @@ export function PlaceSearch({
                 onClick={() => setOpen(true)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
+                    if (showSuggestions) event.preventDefault();
                     setOpen(false);
                     event.stopPropagation();
                   }

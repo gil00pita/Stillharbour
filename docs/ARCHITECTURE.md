@@ -17,6 +17,20 @@ IPC bindings in [src/bindings.ts](../src/bindings.ts) are generated from Rust-ow
 types. `npm run bindings:check` checks drift. Do not allow arbitrary shell, SQL,
 executable paths or unapproved filesystem destinations from the renderer.
 
+The `job_details` response carries a display path, message and category for
+each retained scan entry. Rust classifies the stored codes and recognises
+two older Unsupported messages for links and placeholders. The renderer
+filters these records without interpreting filenames or starting native work.
+
+On Windows, the [metadata worker](../crates/core/src/media/metadata.rs)
+keeps the success array and returns a bounded, public error on extraction
+failure with exit code 1. The [supervisor](../crates/core/src/library/workers.rs)
+accepts only known error code and message pairs from that worker. For ExifTool,
+it translates known JSON errors to fixed messages and discards unknown text.
+A failed process never yields successful metadata. Raw diagnostics, stderr
+and embedded values do not become issue messages. Older generic messages
+are clarified on display without rewriting the catalog.
+
 ## Catalog and source ownership
 
 The catalog is a local SQLite database. The backend owns writes, bounded request
@@ -45,7 +59,7 @@ MapLibre stylesheets.
 
 Photos and other browsers share typed catalog scopes and bounded feeds. Display
 options are independent of query filters. Photo selection and saved plans grant
-no mutation authority. Structure Formater queries the whole catalog independently
+no mutation authority. Structure Formatter queries the whole catalog independently
 of Photos' selection and uses bounded native result pages.
 
 MapLibre uses bundled Natural Earth geometry. City/country lookup uses bundled

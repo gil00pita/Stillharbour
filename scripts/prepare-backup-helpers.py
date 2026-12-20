@@ -38,6 +38,7 @@ def verified_archive(path, artifact, download):
     if not path.exists():
         if not download:
             raise SystemExit(f'Missing reviewed archive: {path.name}; use --download explicitly.')
+        print(f'Downloading pinned helper archive: {path.name}', flush=True)
         request = urllib.request.Request(artifact['url'], headers={'User-Agent': 'Stillharbour-build'})
         with urllib.request.urlopen(request, timeout=60) as response:
             data = response.read(MAX_ARCHIVE + 1)
@@ -74,9 +75,22 @@ def unpack(data, artifact):
     return executable
 
 
+def verified_install(target, artifact):
+    if target.is_symlink():
+        raise SystemExit('Refusing a linked helper executable.')
+    if not target.exists():
+        return False
+    if (not target.is_file() or target.stat().st_size > MAX_EXECUTABLE
+            or digest(target.read_bytes()) != artifact['executableSha256']):
+        raise SystemExit(f'Existing helper differs: {artifact["helper"]}. Review rather than overwrite it.')
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--download', action='store_true')
+    parser.add_argument('--missing-only', action='store_true',
+                        help='Verify installed helpers and prepare only missing executables.')
     parser.add_argument('--platform', choices=['windows-x86_64', 'macos-aarch64'])
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
@@ -86,22 +100,24 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     if output.is_symlink() or not output.resolve().is_relative_to(ROOT):
         raise SystemExit('Helper output escaped the workspace.')
+    # Reject changed helpers before fetching anything, even if an earlier one is missing.
+    pending = []
     for artifact in manifest['artifacts']:
         if artifact['platform'] != selected:
             continue
         target = output / artifact['executable']
-        if target.is_symlink():
-            raise SystemExit('Refusing a linked helper executable.')
-        if args.check:
-            if not target.is_file() or digest(target.read_bytes()) != artifact['executableSha256']:
-                raise SystemExit(f'Missing or changed pinned helper: {artifact["helper"]}')
-            continue
+        if verified_install(target, artifact):
+            if args.check or args.missing_only:
+                continue
+        elif args.check:
+            raise SystemExit(f'Missing pinned helper: {artifact["helper"]}. '
+                             'Run node scripts/backup-helpers.mjs --download')
+        pending.append((artifact, target))
+
+    for artifact, target in pending:
         cache = ROOT / '.context/m4-helpers' / artifact['helper'] / artifact['archive']
         executable = unpack(verified_archive(cache, artifact, args.download), artifact)
-        if target.exists():
-            if digest(target.read_bytes()) != artifact['executableSha256']:
-                raise SystemExit('Existing helper differs; review rather than overwrite it.')
-        else:
+        if not verified_install(target, artifact):
             with target.open('xb') as stream:
                 stream.write(executable)
                 stream.flush()

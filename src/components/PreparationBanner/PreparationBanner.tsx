@@ -1,4 +1,7 @@
-import { Box, Text, chakra } from '@chakra-ui/react';
+import { Flex, Grid, IconButton, Text, chakra } from '@chakra-ui/react';
+import { CircleAlert, Pause, Play, Square } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
+import { activeScanJob } from '../../utils/job-activity';
 import { Button } from '@/components/Button';
 import { useState } from 'react';
 import type { LibraryRoot, LibraryStatus, ScanJob } from '../../bindings';
@@ -6,31 +9,25 @@ import { errorMessage, library } from '../../ipc';
 import { ScanJobProgress } from '@/components/ScanJobProgress';
 import { thumbnailProgress } from '../../library/jobProgress';
 
-const activeStates = new Set([
-  'queued',
-  'running',
-  'cancel_requested',
-  'paused',
-  'pause_requested',
-]);
-
 export function PreparationBanner({
   status,
   rootId,
   onRefresh,
+  onShowIssues,
 }: {
   status: LibraryStatus;
   rootId: string | null;
   onRefresh: () => Promise<void>;
+  onShowIssues: (jobId: string) => void;
 }) {
   const roots = status.roots.filter(
     (root) =>
       (!rootId || root.id === rootId) &&
       (root.preparingPreviews ||
-        status.jobs.some((job) => job.rootId === root.id && activeStates.has(job.state))),
+        status.jobs.some((job) => job.rootId === root.id && activeScanJob(job))),
   );
   const jobs = status.jobs.filter(
-    (job) => roots.some((root) => root.id === job.rootId) && activeStates.has(job.state),
+    (job) => roots.some((root) => root.id === job.rootId) && activeScanJob(job),
   );
   const job =
     jobs.find((job) => job.kind !== 'thumbnails') ??
@@ -46,11 +43,11 @@ export function PreparationBanner({
       otherRoots={roots.length - 1}
       pausedMessage={
         status.jobs.find(
-          (item) =>
-            item.rootId === root.id && item.kind === 'thumbnails' && !activeStates.has(item.state),
+          (item) => item.rootId === root.id && item.kind === 'thumbnails' && !activeScanJob(item),
         )?.message
       }
       onRefresh={onRefresh}
+      onShowIssues={onShowIssues}
     />
   );
 }
@@ -61,33 +58,33 @@ function PreparationStatus({
   otherRoots,
   pausedMessage,
   onRefresh,
+  onShowIssues,
 }: {
   root: LibraryRoot;
   job: ScanJob | undefined;
   otherRoots: number;
   pausedMessage: string | undefined;
   onRefresh: () => Promise<void>;
+  onShowIssues: (jobId: string) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<'pause' | 'resume' | 'cancel' | null>(null);
   const [error, setError] = useState('');
   const thumbnails = job?.kind === 'thumbnails' ? thumbnailProgress(job) : null;
-  const stopping = job?.state === 'cancel_requested';
-  async function act(pause = false) {
-    setBusy(true);
+  const pausing = job?.state === 'pause_requested' || pending === 'pause';
+  const stopping = job?.state === 'cancel_requested' || pending === 'cancel';
+  const disabled = pending !== null || pausing || stopping;
+  const pauseLabel = pausing ? 'Pausing…' : thumbnails ? 'Pause previews' : 'Pause scan';
+  const stopLabel = stopping ? 'Stopping…' : 'Stop scan';
+  const issueLabel =
+    job &&
+    `View ${job.errors.toLocaleString()} ${thumbnails ? 'thumbnail' : 'scan'} ${job.errors === 1 ? 'issue' : 'issues'} in Jobs`;
+  async function act(kind: 'pause' | 'resume' | 'cancel') {
+    if (disabled) return;
+    setPending(kind);
     setError('');
     try {
       await library(
-        job
-          ? {
-              kind:
-                job.state === 'paused'
-                  ? 'resume'
-                  : pause || job.kind === 'thumbnails'
-                    ? 'pause'
-                    : 'cancel',
-              job_id: job.id,
-            }
-          : { kind: 'generate_thumbnails', root_id: root.id },
+        job ? { kind, job_id: job.id } : { kind: 'generate_thumbnails', root_id: root.id },
       );
       try {
         await onRefresh();
@@ -97,7 +94,7 @@ function PreparationStatus({
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
   return (
@@ -114,27 +111,15 @@ function PreparationStatus({
           overflowWrap: 'anywhere',
         },
         '& .job-progress': { margin: '0' },
-        '& button': {
-          flex: 'none',
-          padding: '7px 12px',
-          color: 'inherit',
-          background: 'transparent',
-          border: '1px solid {colors.border}',
-          borderRadius: 'var(--control-radius)',
-        },
-        '& button:hover:not(:disabled)': { borderColor: '{colors.brand.solid}' },
       }}
       aria-label="Library preparation"
       title={`${root.label}${otherRoots > 0 ? ` · ${otherRoots} more folders in Jobs` : ''}`}
     >
-      <Box
+      <Grid
         className="preparation-row"
-        css={{
-          display: 'grid',
-          gridTemplateColumns: 'auto minmax(32px, 1fr) auto',
-          gap: '12px',
-          alignItems: 'center',
-        }}
+        templateColumns="auto minmax(2rem, 1fr) auto"
+        gap="3"
+        alignItems="center"
       >
         <Text
           as="span"
@@ -150,45 +135,68 @@ function PreparationStatus({
                 : `${job.discovered.toLocaleString()} files scanned`}
         </Text>
         {job ? <ScanJobProgress job={job} label={root.label} compact /> : <Text as="span" />}
-        <Box className="preparation-actions" css={{ display: 'flex', gap: '8px' }}>
-          {job && job.kind !== 'thumbnails' && job.state !== 'paused' && (
+        <Flex className="preparation-actions" gap="2" align="center">
+          {job && job.errors > 0 && (
             <Button
-              disabled={busy || stopping || job.state === 'pause_requested'}
-              onClick={() => void act(true)}
+              type="button"
+              aria-label={issueLabel}
+              title={issueLabel}
+              onClick={() => onShowIssues(job.id)}
+              px="2.5"
+              gap="1.5"
+              fontVariantNumeric="tabular-nums"
             >
-              {job.state === 'pause_requested' ? 'Pausing…' : 'Pause scan'}
+              <AppIcon icon={CircleAlert} size={16} />
+              {job.errors.toLocaleString()}
             </Button>
           )}
-          <Button
-            disabled={busy || stopping || job?.state === 'pause_requested'}
-            onClick={() => void act()}
-          >
-            {busy
-              ? 'Updating…'
-              : job?.state === 'paused'
-                ? 'Resume job'
-                : job?.state === 'pause_requested'
-                  ? 'Pausing…'
-                  : stopping
-                    ? 'Stopping…'
-                    : !job
-                      ? 'Resume previews'
-                      : job.kind === 'thumbnails'
-                        ? 'Pause previews'
-                        : 'Stop scan'}
-          </Button>
-        </Box>
-      </Box>
+          {!job || job.state === 'paused' ? (
+            <Button
+              type="button"
+              disabled={disabled}
+              loading={pending === 'resume'}
+              loadingText="Resuming…"
+              onClick={() => void act('resume')}
+            >
+              <AppIcon icon={Play} filled size={14} />
+              {job ? 'Resume job' : 'Resume previews'}
+            </Button>
+          ) : (
+            <>
+              {(!thumbnails || !stopping) && (
+                <IconButton
+                  type="button"
+                  aria-label={pauseLabel}
+                  title={pauseLabel}
+                  boxSize="control"
+                  disabled={disabled}
+                  loading={pausing}
+                  onClick={() => void act('pause')}
+                >
+                  <AppIcon icon={Pause} filled size={16} />
+                </IconButton>
+              )}
+              {(!thumbnails || stopping) && (
+                <IconButton
+                  type="button"
+                  aria-label={stopLabel}
+                  title={stopLabel}
+                  boxSize="control"
+                  disabled={disabled}
+                  loading={stopping}
+                  onClick={() => void act('cancel')}
+                >
+                  <AppIcon icon={Square} filled size={15} />
+                </IconButton>
+              )}
+            </>
+          )}
+        </Flex>
+      </Grid>
       {thumbnails && thumbnails.processed > 0 && thumbnails.percentage !== undefined && (
         <Text className="preparation-detail">
           {thumbnails.percentage}% complete
           {job?.message.includes('remaining') ? ` · ${job.message}` : ''}
-        </Text>
-      )}
-      {job && job.errors > 0 && (
-        <Text className="preparation-detail">
-          {job.errors.toLocaleString()} {thumbnails ? 'previews unavailable' : 'scan issues'} ·
-          Details in Jobs
         </Text>
       )}
       {!job && pausedMessage && <Text className="preparation-detail">{pausedMessage}</Text>}
