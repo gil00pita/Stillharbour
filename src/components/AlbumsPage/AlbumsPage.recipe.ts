@@ -5,7 +5,21 @@ export const albumsPageRecipe = defineRecipe({
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    '& .album-search': { maxWidth: '360px', minWidth: 0, flex: 1 },
+    containerType: 'inline-size',
+    containerName: 'albums',
+    '@container albums (max-width: 760px)': {
+      '& .app-page-header.toolbar': { paddingInline: '16px', gap: '8px' },
+      '& .app-page-header > h1': { flexBasis: 'auto' },
+      '& .toolbar-secondary .toolbar-action-label': { display: 'none' },
+      '& .app-page-header .toolbar-secondary': { width: 'control', paddingInline: 0 },
+      '& .albums-content': { padding: '24px 16px' },
+      '& .albums-intro': { alignItems: 'flex-start' },
+      '& .albums-intro h2': { fontSize: '20px' },
+    },
+    '@container albums (max-width: 560px)': {
+      '& .primary .toolbar-action-label': { display: 'none' },
+      '& .app-page-header .primary': { width: 'control', paddingInline: 0 },
+    },
     '& .albums-content': { overflow: 'auto', padding: '32px', flex: 1, minHeight: 0 },
     '& .albums-intro': {
       display: 'flex',
@@ -67,7 +81,7 @@ export const albumsPageRecipe = defineRecipe({
       overflowWrap: 'anywhere',
     },
     '& .tag-origin': {
-      fontSize: '11px',
+      fontSize: 'xs',
       color: 'brand.solid',
       border: '1px solid {colors.border}',
       borderRadius: '4px',
@@ -83,12 +97,5 @@ export const albumsPageRecipe = defineRecipe({
       borderRadius: 'panel',
     },
     '& .albums-empty p': { color: 'fg.muted' },
-    '@media (max-width: 800px)': {
-      '& .albums-content': { padding: '24px 16px' },
-      '& .albums-intro': { alignItems: 'flex-start' },
-      '& .albums-intro > div': { minWidth: 0, flex: 1 },
-      '& .albums-intro > span': { flexShrink: 0, whiteSpace: 'nowrap' },
-      '& .albums-intro h2': { fontSize: '20px' },
-    },
   },
 });

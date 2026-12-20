@@ -426,7 +426,7 @@ export function FolderExplorer({
                 alignItems: 'center',
                 gap: '8px',
                 paddingTop: '12px',
-                fontSize: '11px',
+                fontSize: 'xs',
                 color: '{colors.fg.muted}',
                 flexWrap: 'wrap',
                 '& > span': { marginRight: 'auto' },

@@ -417,14 +417,15 @@ function Sidebar({
           display: 'flex',
           gap: '10px',
           alignItems: 'center',
-          paddingInline: '18px',
+          paddingInlineStart: '18px',
+          paddingInlineEnd: '2',
           fontWeight: '600',
           letterSpacing: '-0.01em',
           '& img': { objectFit: 'contain' },
           '& small': {
             display: 'block',
             marginTop: '4px',
-            fontSize: '11px',
+            fontSize: 'xs',
             lineHeight: '16px',
             fontWeight: '400',
             letterSpacing: '0',
@@ -454,7 +455,7 @@ function Sidebar({
                 as="span"
                 className="brand-version"
                 css={{
-                  fontSize: '11px',
+                  fontSize: 'xs',
                   fontWeight: '400',
                   color: '{colors.fg.muted}',
                   whiteSpace: 'nowrap',
@@ -988,10 +989,10 @@ function WorkspaceContent({
                 css={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '16px',
-                  flexWrap: 'wrap',
-                  padding: '16px 24px',
+                  gap: 'clamp(8px, 2%, 16px)',
+                  padding: '12px clamp(16px, 3%, 24px)',
                   borderBottom: '1px solid {colors.border}',
+                  '& > button': { flexShrink: 0 },
                   '& > div': { flex: '1', minWidth: '0' },
                   '& h2': {
                     fontSize: '18px',
@@ -1006,8 +1007,8 @@ function WorkspaceContent({
                   <AppIcon icon={ArrowLeft} size={16} /> All albums
                 </Button>
                 <Box>
-                  <Heading as="h2" unstyled>
-                    {album.name}
+                  <Heading as="h2" unstyled lineClamp={2} title={album.name}>
+                    <bdi>{album.name}</bdi>
                   </Heading>
                   <Text as="span">
                     {album.fromTags
@@ -1036,8 +1037,8 @@ function WorkspaceContent({
               </Box>
             ) : undefined
           }
-          initialSelectedId={libraryLaunch?.selectedId ?? null}
-          onReturnToMap={libraryLaunch ? onReturnToMap : undefined}
+          initialSelectedId={album ? null : (libraryLaunch?.selectedId ?? null)}
+          onReturnToMap={!album && libraryLaunch ? onReturnToMap : undefined}
           catalogId={foundation?.catalogId ?? null}
           jobsControl={jobsControl}
           defaults={preferences}

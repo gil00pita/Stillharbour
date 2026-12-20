@@ -63,7 +63,8 @@ export function ViewerImage({
           margin: '0',
           padding: '32px',
           color: '{colors.fg.muted}',
-          fontSize: '13px',
+          fontSize: 'sm',
+          overflowWrap: 'anywhere',
           position: 'relative',
           overflow: 'hidden',
           background: '{colors.bg.panel}',
@@ -83,16 +84,19 @@ export function ViewerImage({
           margin: '0',
           padding: '32px',
           color: '{colors.fg.muted}',
-          fontSize: '13px',
+          fontSize: 'sm',
+          overflowWrap: 'anywhere',
         }}
         role="status"
       >
         <Heading as="h3" unstyled>
-          <bdi>{asset.name}</bdi>
+          <Text as="bdi" title={asset.name} lineClamp={2}>
+            {asset.name}
+          </Text>
         </Heading>
         <Text>{error}</Text>
         <Text>The original has not been changed.</Text>
-        <Button unstyled type="submit" onClick={retry}>
+        <Button variant="outline" size="sm" justifySelf="center" type="button" onClick={retry}>
           Retry preview
         </Button>
       </Box>
@@ -164,7 +168,7 @@ export function ViewerImage({
               bottom: '8px',
               left: '8px',
               right: '8px',
-              fontSize: '12px',
+              fontSize: 'sm',
               background: '{colors.bg.panel}',
               padding: '8px',
             }}
@@ -182,7 +186,7 @@ export function ViewerImage({
               bottom: '8px',
               left: '8px',
               right: '8px',
-              fontSize: '12px',
+              fontSize: 'sm',
               background: '{colors.bg.panel}',
               padding: '8px',
             }}
@@ -190,7 +194,7 @@ export function ViewerImage({
           >
             Smaller cached preview ·{' '}
             {failed.has(VIEWER_EDGE) ? 'Higher detail could not be loaded.' : error}{' '}
-            <Button unstyled type="submit" onClick={retry}>
+            <Button variant="outline" size="xs" fontSize="sm" type="button" onClick={retry}>
               Retry higher detail
             </Button>
           </Text>

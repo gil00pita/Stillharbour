@@ -235,10 +235,9 @@ export function SyncWorkflow({
             Replace destination and retain previous version
           </Button>
           <Text id="retained-replacement-gate">
-            Replacement requires a separate native review proving recovery of this exact existing
-            destination version and its required metadata. Back up the old version below, then
-            inspect that snapshot's replacement gate. Unverified independent recovery keeps
-            replacement blocked.
+            Replacement is blocked until a separate review verifies that you can independently
+            recover this exact destination version and its required metadata. Back up the existing
+            version below, then review the snapshot. A backup alone doesn’t allow replacement.
           </Text>
           {run && (
             <OldDestinationBackup

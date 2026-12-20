@@ -64,6 +64,7 @@ export function SettingsScreen({
   const [scanRevision, resetScan] = useState(0);
   const [busy, setBusy] = useState(false);
   const formsBusy = busy || controlsBusy;
+  const windows = /Windows NT/i.test(navigator.userAgent);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -76,7 +77,7 @@ export function SettingsScreen({
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!event.currentTarget.reportValidity()) return;
+    if (windows || formsBusy || !event.currentTarget.reportValidity()) return;
     const value = {
       ...draft,
       scanFilter: scanFilterFromForm(draft.scanFilter, event.currentTarget),
@@ -181,8 +182,14 @@ export function SettingsScreen({
           onInput={() => setSaved(false)}
           onSubmit={(event) => void save(event)}
         >
+          {windows && (
+            <Text color="fg.secondary" fontSize="sm" mt="6" maxW="72ch">
+              Saving application defaults is unavailable on Windows. You can still change the theme,
+              adjust Display in Photos and edit scan settings for individual libraries.
+            </Text>
+          )}
           <chakra.fieldset
-            disabled={formsBusy}
+            disabled={formsBusy || windows}
             className="settings-fields"
             css={{ border: '0', padding: '0', margin: '0', minWidth: '0' }}
           >
@@ -226,6 +233,7 @@ export function SettingsScreen({
             <Text
               role="alert"
               className="error"
+              overflowWrap="anywhere"
               css={{
                 border: '1px solid {colors.border.control}',
                 borderRadius: 'var(--control-radius)',

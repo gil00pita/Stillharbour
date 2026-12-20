@@ -65,6 +65,13 @@ group and keep expansion tied to the job ID. A queued scan or thumbnail job
 has a static empty track and a queue label without a percentage. Other queued
 cards also avoid animated progress. Keep queued work in the tab count.
 
+Reconcile unfinished scan and thumbnail records against native worker ownership
+on status refresh. Move ownerless work into interrupted history, retaining counts,
+issues, inventory and cached previews. Keep live queued/paused work and the initial
+thumbnail job awaiting discovery. Canceling an already finished job preserves its
+outcome and refreshes the list. Older status responses cannot replace a newer
+request's result and bring a finished job back into Current Jobs.
+
 While a job reports `running`, cycle up to three dots beside its card title
 even when the displayed percentage stays the same. Keep the title and controls
 in place and exclude the dots from the accessible name. Show static dots for
@@ -160,6 +167,39 @@ During gallery scrolling, look up cached previews for visible photos only.
 Once settled, request one display tier per photo, including bounded overscan.
 Keep a smaller cached image visible until the larger one loads. Reuse older
 cached tiers when available and keep offline and failure states explicit.
+
+Integrity explains changed checksums, offline files and unchecked results
+separately. Backup distinguishes transfer, repository checks and verified
+restores. Sync identifies the copy direction and protects destination-only
+files. Map distinguishes saved locations from current access and discloses
+which areas Satellite sends to NASA. During catalog switch preparation, tell
+users to wait. Show restart instructions after a prepared or unconfirmed result.
+
+Batch actions show the selection count and identify all-results selections.
+Tag editing keeps the selection visible and retains drafts while hidden.
+Catalog provides direct navigation to collections, categories and reviewed
+metadata export. Omit selectors with no choices after successful loading.
+First-use utilities show setup directly and preserve review and recovery
+controls. Checksum guidance accompanies the modes that use it.
+
+Keep compact badges, counts and filmstrip labels at least 12 px at default
+scale. Use 13 px for toolbar labels and supporting guidance. Limit extended
+explanations to about 72 characters per line, leaving paths and evidence
+tables their available width. Keep filenames separate from availability
+in comparison captions and preserve the complete name on truncation.
+
+Use the width left after navigation for Albums / Tags and viewer layout.
+Keep the album search usable by folding secondary labels before the primary
+label. Keep viewer controls in one row with 44 px button targets. Place Info
+below the photo when there is insufficient room beside it. Both ends of the
+filmstrip must be reachable, with the current thumbnail visible on resize.
+
+Album filters preserve custom membership or the exact source tag through
+search, apply and reset. Select all results uses the applied query and requires
+a matching catalog revision. Later selection changes supersede pending requests.
+Windows shows application defaults as read-only. Settings warns before a
+removal review stops jobs and explains when jobs block preview cleanup.
+Maintenance confirmation requires a valid review for the requested target.
 
 Photos distinguishes a completed empty library from unavailable folders and
 unmatched searches. The empty library links to scan settings. Unmatched results

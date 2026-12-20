@@ -83,7 +83,7 @@ export function Inspector({
         '& dd': { margin: '3px 0 0', overflowWrap: 'anywhere' },
         '& form label': { margin: '12px 0' },
         '& details': { marginTop: '20px', fontSize: '12px' },
-        '& pre': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '11px' },
+        '& pre': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'xs' },
         '& li': { overflowWrap: 'anywhere' },
         '@media (max-width: 760px)': { borderLeft: '0', padding: '0 0 20px', flex: '1' },
       }}

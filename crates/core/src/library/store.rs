@@ -353,6 +353,39 @@ pub fn recover_jobs(catalog: &Catalog) -> Result<Vec<String>> {
     db.execute("UPDATE roots SET availability='unknown' WHERE availability='scanning'",[])?;Ok(roots)
 })
 }
+/// Runtime counterpart to startup recovery. Only the service, while holding
+/// the scan and thumbnail ownership locks, may identify work without an owner.
+pub fn reconcile_job_owners(catalog: &Catalog, live_ids: Vec<String>) -> Result<()> {
+    catalog.call(move |db| {
+        let tx = db.transaction()?;
+        let unfinished = tx
+            .prepare("SELECT id FROM scans WHERE state IN ('queued','running','cancel_requested','pause_requested','paused')")?
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let mut changed = false;
+        for id in unfinished {
+            if !live_ids.contains(&id) {
+                tx.execute(
+                    "UPDATE scans SET state='interrupted',message=? WHERE id=?",
+                    params![
+                        if id.starts_with("thumbnail:") {
+                            "Thumbnail worker is no longer available; cached previews retained. Retry to resume."
+                        } else {
+                            "Scan worker is no longer available; inventory retained. Retry to reconcile."
+                        },
+                        id
+                    ],
+                )?;
+                changed = true;
+            }
+        }
+        if changed {
+            bump(&tx)?;
+        }
+        tx.commit()?;
+        Ok(())
+    })
+}
 pub fn progress(
     catalog: &Catalog,
     id: String,

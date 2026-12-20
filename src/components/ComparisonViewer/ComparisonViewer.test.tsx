@@ -58,6 +58,14 @@ it('distinguishes an offline original library from catalog presence while showin
   expect(screen.getAllByText(/Catalog: present · Original library: offline/)).toHaveLength(2);
   expect(screen.getByText(/does not establish exact duplicates/)).toBeVisible();
 });
+it('keeps the full filename available separately from comparison status', async () => {
+  const name = 'Northumberland-'.repeat(12) + '2026.jpg';
+  const pair = [{ ...assets[0]!, name }, assets[1]!];
+  render(<ComparisonViewer assets={pair} status={status} onClose={vi.fn()} onError={vi.fn()} />);
+  expect(await screen.findByRole('img', { name })).toBeVisible();
+  expect(screen.getByText(name)).toHaveAttribute('title', name);
+  expect(screen.getAllByText(/Catalog: present · Original library: offline/)).toHaveLength(2);
+});
 it('reports a failed cached comparison image without implying original damage', async () => {
   render(<ComparisonViewer assets={assets} status={status} onClose={vi.fn()} onError={vi.fn()} />);
   fireEvent.error(await screen.findByRole('img', { name: assets[0]!.name }));

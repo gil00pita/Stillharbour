@@ -428,7 +428,9 @@ it('renders repository filenames as data and reviews a whole-snapshot restore us
     },
     'backup_snapshots',
   );
-  expect(within(panel).getByText(/does not overwrite an active library/)).toBeVisible();
+  expect(within(panel).getByText(/Restore writes to a new location/)).toHaveTextContent(
+    /leaves your active library unchanged/,
+  );
   expect(
     screen.queryByRole('button', { name: 'Start restore to new output' }),
   ).not.toBeInTheDocument();
@@ -729,6 +731,7 @@ it('inspects an interrupted existing snapshot by concrete ID without retrying it
   const panel = screen.getByRole('region', { name: 'Inspect interrupted snapshot' });
   const id = within(panel).getByRole('textbox', { name: 'Existing snapshot ID (optional)' });
   fireEvent.change(id, { target: { value: 'not-an-id' } });
+  expect(within(panel).getByText(/Enter all 64 characters/)).toBeVisible();
   expect(within(panel).getByRole('button', { name: 'Inspect existing snapshot' })).toBeDisabled();
   fireEvent.change(id, { target: { value: 'a'.repeat(64) } });
   fireEvent.click(within(panel).getByRole('button', { name: 'Inspect existing snapshot' }));
@@ -1035,6 +1038,17 @@ it('discovers scheduled work through bounded metadata refreshes without overlapp
     view.unmount();
     vi.useRealTimers();
   }
+});
+
+it('offers profile creation without an empty selector when no profiles are saved', async () => {
+  const normal = handler;
+  handler = async (request) =>
+    request.kind === 'profiles' ? { kind: 'profiles', data: [] } : normal(request);
+  open();
+  await screen.findByText('Set up your first backup profile');
+  expect(screen.queryByRole('combobox', { name: 'Snapshot profile' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'New snapshot profile' })).toBeEnabled();
+  expect(screen.getByRole('region', { name: 'Latest retained catalog' })).toBeVisible();
 });
 
 it.each(['pending', 'failed'] as const)(

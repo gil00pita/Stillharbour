@@ -1,4 +1,4 @@
-import { Heading, chakra } from '@chakra-ui/react';
+import { Heading, Text, chakra } from '@chakra-ui/react';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/Button';
 
@@ -10,6 +10,7 @@ export function FilterSidebar({
   onClose,
   busy = false,
   applyDisabled = false,
+  validationMessage,
 }: {
   id: string;
   children: ReactNode;
@@ -18,6 +19,7 @@ export function FilterSidebar({
   onClose: () => void;
   busy?: boolean;
   applyDisabled?: boolean;
+  validationMessage?: string | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -32,7 +34,7 @@ export function FilterSidebar({
   }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (event.currentTarget.reportValidity()) {
+    if (!busy && !applyDisabled && event.currentTarget.reportValidity()) {
       onApply();
       onClose();
     }
@@ -120,6 +122,11 @@ export function FilterSidebar({
         >
           {children}
         </chakra.fieldset>
+        {validationMessage && (
+          <Text role="alert" color="fg.error" fontSize="sm" px="5" py="2" m="0" flexShrink="0">
+            {validationMessage}
+          </Text>
+        )}
         <chakra.footer
           className="filter-panel-actions"
           css={{

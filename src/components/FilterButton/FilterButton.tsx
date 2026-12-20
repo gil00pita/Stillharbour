@@ -50,7 +50,7 @@ export function FilterButton({
           bg="brand.solid"
           color="brand.contrast"
           borderRadius="999px"
-          fontSize="10px"
+          fontSize="xs"
           lineHeight="1"
           pointerEvents="none"
         >

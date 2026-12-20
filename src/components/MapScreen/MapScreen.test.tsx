@@ -198,9 +198,7 @@ describe('local map browsing', () => {
   it('loads photo results only after a marker click and keeps markers during viewport requests', async () => {
     render(<Harness />);
     const marker = await screen.findByRole('button', { name: 'Choose cluster 3' });
-    expect(
-      screen.getByText('Click a photo marker to show photos from that location.'),
-    ).toBeVisible();
+    expect(screen.getByText(/Choose a marker to see photos from that location/)).toBeVisible();
     expect(vi.mocked(libraryData).mock.calls.some(([request]) => request.kind === 'query')).toBe(
       false,
     );
@@ -385,7 +383,14 @@ describe('local map browsing', () => {
         'page',
       ),
     );
-    expect(screen.getByText(/Offline originals remain offline/)).toBeVisible();
+    const offline = screen.getByText(
+      /last locations saved in the catalog, even for offline photos/,
+    );
+    expect(offline).toBeVisible();
+    expect(offline).not.toHaveTextContent(/NASA/);
+    expect(screen.getByText(/NASA receives the areas you view/)).toHaveTextContent(
+      /doesn’t send your photos to NASA/,
+    );
   });
   it('lists absent or invalid locations with no zero-coordinate substitution', async () => {
     render(<Harness />);

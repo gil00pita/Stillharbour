@@ -3,6 +3,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { FilterPanel } from '@/components/FilterPanel';
 import { useLibraryController } from '@/hooks/use-library-controller';
 import { libraryData } from '../../ipc';
+import { defaultQuery } from '../../library/model';
+import type { AssetQuery } from '../../bindings';
 vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
   libraryData: vi.fn(),
@@ -40,11 +42,18 @@ beforeEach(() => {
       throw new Error('Unexpected');
     });
 });
-function setup() {
+function setup(albumScope?: AssetQuery) {
   const onApply = vi.fn();
   const onClose = vi.fn();
   function Harness() {
-    const c = useLibraryController({ status, section: 'Photos', onError, onRefresh });
+    const c = useLibraryController({
+      status,
+      section: 'Photos',
+      onError,
+      onRefresh,
+      initialQuery: albumScope,
+      albumScope,
+    });
     return (
       <FilterPanel
         controller={c}
@@ -60,6 +69,56 @@ function setup() {
   render(<Harness />);
   return { onApply, onClose };
 }
+it.each([{ albumId: 'family' }, { tag: '家族 صور 📷' }])(
+  'keeps album membership fixed when resetting %o',
+  async (membership) => {
+    const scope = { ...defaultQuery, includeMissing: true, ...membership };
+    const c = setup(scope);
+    await screen.findByText(/5 matching photos/);
+    expect(screen.queryByRole('button', { name: 'Album' })).not.toBeInTheDocument();
+    if (scope.tag) {
+      expect(screen.getByRole('textbox', { name: 'Tag' })).toHaveAttribute('readonly');
+      expect(screen.getByRole('checkbox', { name: 'Include tag descendants' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Remove Tag filter' })).not.toBeInTheDocument();
+    }
+    fireEvent.change(screen.getByRole('textbox', { name: 'Extension' }), {
+      target: { value: 'png' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(c.onApply).toHaveBeenCalledWith(expect.objectContaining(scope));
+  },
+);
+it('blocks invalid date and byte ranges even on direct form submission', async () => {
+  const c = setup();
+  await screen.findByText(/5 matching photos/);
+  const apply = screen.getByRole('button', { name: 'Apply filters' });
+  for (const [name, value] of [
+    ['Minimum bytes', '9223372036854775808'],
+    ['Minimum bytes', '-1'],
+    ['Minimum bytes', '2.5'],
+  ] as const) {
+    fireEvent.change(screen.getByLabelText(name), { target: { value } });
+    expect(apply).toBeDisabled();
+    fireEvent.submit(apply.closest('form')!);
+  }
+  fireEvent.change(screen.getByLabelText('Minimum bytes'), {
+    target: { value: '9007199254740993' },
+  });
+  fireEvent.change(screen.getByLabelText('Maximum bytes'), {
+    target: { value: '9007199254740992' },
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent('Maximum bytes');
+  fireEvent.change(screen.getByLabelText('Maximum bytes'), {
+    target: { value: '9007199254740993' },
+  });
+  expect(apply).toBeEnabled();
+  fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-06-02' } });
+  fireEvent.change(screen.getByLabelText('Through date'), { target: { value: '2026-06-01' } });
+  expect(apply).toBeDisabled();
+  expect(c.onApply).not.toHaveBeenCalled();
+  expect(c.onClose).not.toHaveBeenCalled();
+});
 it('keeps filters as a draft until Apply without offering display settings', async () => {
   const c = setup();
   await screen.findByText(/5 matching photos/);

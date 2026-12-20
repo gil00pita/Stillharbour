@@ -89,7 +89,10 @@ export function ComparisonViewer({
         className="viewer-status"
         css={{
           color: '{colors.fg.muted}',
-          fontSize: '11px',
+          fontSize: 'sm',
+          lineHeight: '1.55',
+          maxWidth: '72ch',
+          overflowWrap: 'anywhere',
           margin: '0',
           padding: '10px 20px',
           flexShrink: '0',
@@ -124,10 +127,12 @@ export function ComparisonViewer({
           '& figure > div': { flex: '1', minHeight: '0', display: 'grid', placeItems: 'center' },
           '& img': { width: '100%', height: '100%', objectFit: 'contain', minHeight: '0' },
           '& figcaption': {
-            fontSize: '12px',
+            fontSize: 'xs',
+            lineHeight: '1.4',
             color: '{colors.fg.muted}',
             padding: '10px 0',
             overflowWrap: 'anywhere',
+            '& bdi': { display: 'block', truncate: true, color: 'fg', fontWeight: '500' },
           },
         }}
       >
@@ -151,7 +156,8 @@ export function ComparisonViewer({
                 )}
               </Box>
               <figcaption>
-                <bdi>{asset.name}</bdi> · Catalog: {asset.presence} · Original library:{' '}
+                <bdi title={asset.name}>{asset.name}</bdi> Catalog: {asset.presence} · Original
+                library:{' '}
                 {status.roots.find((root) => root.id === asset.rootId)?.availability ??
                   'availability unknown'}
               </figcaption>

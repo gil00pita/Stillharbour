@@ -34,7 +34,7 @@ export function BrowserControls({
         flexWrap: 'wrap',
         '@media (max-width: 760px)': {
           gap: '4px',
-          '& > button': { padding: '7px 8px !important', fontSize: '11px !important' },
+          '& > button': { paddingInline: '2' },
         },
       }}
       aria-label="Library view"
@@ -52,7 +52,7 @@ export function BrowserControls({
               css={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                fontSize: '12px',
+                fontSize: 'sm',
                 gap: '8px',
                 marginLeft: 'auto',
                 '& select': {
@@ -60,10 +60,6 @@ export function BrowserControls({
                   maxWidth: '160px',
                   padding: '7px 36px 7px 12px',
                   fontSize: '13px',
-                },
-                '@media (max-width: 760px)': {
-                  fontSize: '10px',
-                  '& select': { maxWidth: '160px' },
                 },
               }}
             >
@@ -94,7 +90,7 @@ export function BrowserControls({
             css={{
               flexDirection: 'row',
               alignItems: 'center',
-              fontSize: '12px',
+              fontSize: 'sm',
               gap: '8px',
               marginLeft: 'auto',
               '& select': {
@@ -103,7 +99,6 @@ export function BrowserControls({
                 padding: '7px 36px 7px 12px',
                 fontSize: '13px',
               },
-              '@media (max-width: 760px)': { fontSize: '10px', '& select': { maxWidth: '160px' } },
             }}
           >
             <Field.Label asChild unstyled>

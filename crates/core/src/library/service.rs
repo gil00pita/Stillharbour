@@ -817,16 +817,20 @@ impl Library {
         #[cfg(any(unix, windows))]
         let managed_identity =
             filesystem::identity(&native::open_root(&self.options.data_directory, None)?)?;
+        // Publish the durable row and its owner under one lock. Status must not
+        // mistake a newly admitted scan for work whose worker has disappeared.
+        let mut active = self.active.lock().map_err(|_| lock_error())?;
         let job = store::begin_job(&self.catalog, id, filter.clone())?;
         root.view.filter = filter;
         let cancel = permit.cancellation();
         let paused = Arc::new(super::job_control::PauseControl::default());
-        *self.active.lock().map_err(|_| lock_error())? = Some(ActiveScan {
+        *active = Some(ActiveScan {
             paused: paused.clone(),
             id: job.id.clone(),
             root_id: root.view.id.clone(),
             cancel: cancel.clone(),
         });
+        drop(active);
         let owner = self.clone();
         let response = job.clone();
         let job_id = job.id.clone();
@@ -985,7 +989,31 @@ impl Library {
             store::cancel_requested(&self.catalog, id)?;
             return Ok(());
         }
-        Err(invalid("This scan is no longer running."))
+        self.reconcile_job_owners()?;
+        let job = store::job(&self.catalog, id)?;
+        if matches!(
+            job.state.as_str(),
+            "queued" | "running" | "cancel_requested" | "pause_requested" | "paused"
+        ) {
+            return Err(invalid(
+                "This job is still active. Refresh Jobs and try again.",
+            ));
+        }
+        // A completed worker may have left between rendering and this request.
+        // Retain its outcome and let the caller refresh into Past Jobs.
+        Ok(())
+    }
+    fn reconcile_job_owners(&self) -> Result<()> {
+        // Match control/admission lock order and hold both through the catalog
+        // update. A scan-to-thumbnail handoff retains the scan owner throughout.
+        let thumbnails = self.thumbnail_jobs.lock().map_err(|_| lock_error())?;
+        let active = self.active.lock().map_err(|_| lock_error())?;
+        let mut ids: Vec<String> = thumbnails.iter().map(|job| job.id.clone()).collect();
+        if let Some(scan) = active.as_ref() {
+            ids.push(scan.id.clone());
+            ids.push(format!("thumbnail:initial:{}", scan.root_id));
+        }
+        store::reconcile_job_owners(&self.catalog, ids)
     }
     pub fn cancel_all(&self) {
         self.inspections.stop();
@@ -1036,6 +1064,7 @@ impl Library {
     }
     pub fn status(self: &Arc<Self>) -> Result<LibraryStatus> {
         let _cache = self.cache_gate.read().map_err(|_| lock_error())?;
+        self.reconcile_job_owners()?;
         let active_id = self
             .active
             .lock()
@@ -1764,6 +1793,196 @@ mod maintenance_tests {
             ScanFilter::default(),
         )
         .unwrap()
+    }
+    #[test]
+    fn status_recovers_ownerless_jobs_beyond_the_visible_history_limit() {
+        let (data, library, root) = removal_fixture();
+        let saved_root = root.clone();
+        library.catalog.call(move |db| {
+            for (index, state) in ["queued", "running", "paused", "pause_requested", "cancel_requested"]
+                .into_iter().cycle().take(40).enumerate()
+            {
+                db.execute("INSERT INTO scans(id,root_id,state,message,started_at,indexed,errors) VALUES(?,?,?,'Old work','fixture',7,1)", rusqlite::params![format!("thumbnail:orphan:{index}"), saved_root, state])?;
+            }
+            Ok(())
+        }).unwrap();
+        let scan = store::begin_job(&library.catalog, root.clone(), ScanFilter::default()).unwrap();
+        store::issue(
+            &library.catalog,
+            scan.id.clone(),
+            "generated".into(),
+            "Issue".into(),
+            "Retained evidence".into(),
+        )
+        .unwrap();
+        let status = library.status().unwrap();
+        assert!(status.jobs.iter().all(|job| job.state == "interrupted"));
+        assert_eq!(library.status().unwrap().revision, status.revision);
+        let active: u32 = library
+            .catalog
+            .call(|db| {
+                Ok(db.query_row(
+                    "SELECT count(*) FROM scans WHERE state<>'interrupted'",
+                    [],
+                    |row| row.get(0),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(active, 0);
+        let retained = store::job(&library.catalog, "thumbnail:orphan:39".into()).unwrap();
+        assert_eq!((retained.indexed, retained.errors), (7, 1));
+        assert_eq!(
+            store::job_entries(&library.catalog, scan.id).unwrap().len(),
+            1
+        );
+        assert!(
+            store::root(&library.catalog, root)
+                .unwrap()
+                .view
+                .last_scan
+                .is_none()
+        );
+        assert_eq!(
+            fs::read(data.path().join("generated-source/original.txt")).unwrap(),
+            b"generated source retained"
+        );
+    }
+    #[test]
+    fn status_preserves_live_jobs_and_the_pending_discovery_handoff() {
+        let (_data, library, root) = removal_fixture();
+        let scan = store::begin_job(&library.catalog, root.clone(), ScanFilter::default()).unwrap();
+        *library.active.lock().unwrap() = Some(ActiveScan {
+            id: scan.id.clone(),
+            root_id: root.clone(),
+            paused: Arc::new(super::super::job_control::PauseControl::default()),
+            cancel: Arc::new(AtomicBool::new(false)),
+        });
+        let initial = format!("thumbnail:initial:{root}");
+        assert_eq!(
+            library
+                .status()
+                .unwrap()
+                .jobs
+                .iter()
+                .find(|job| job.id == initial)
+                .unwrap()
+                .state,
+            "queued"
+        );
+        assert_eq!(
+            store::job(&library.catalog, scan.id.clone()).unwrap().state,
+            "running"
+        );
+        // Simulate ownership passing to the thumbnail queue before the scan exits.
+        library
+            .thumbnail_jobs
+            .lock()
+            .unwrap()
+            .push(rendition_jobs::ThumbnailJob {
+                id: initial.clone(),
+                root_id: root,
+                paused: Arc::new(super::super::job_control::PauseControl::default()),
+                cancel: Arc::new(AtomicBool::new(false)),
+            });
+        *library.active.lock().unwrap() = None;
+        for state in [
+            "queued",
+            "running",
+            "paused",
+            "pause_requested",
+            "cancel_requested",
+        ] {
+            store::thumbnail_job_state(
+                &library.catalog,
+                initial.clone(),
+                state.into(),
+                "Live work".into(),
+            )
+            .unwrap();
+            assert_eq!(
+                library
+                    .status()
+                    .unwrap()
+                    .jobs
+                    .iter()
+                    .find(|job| job.id == initial)
+                    .unwrap()
+                    .state,
+                state
+            );
+        }
+        assert_eq!(
+            store::job(&library.catalog, scan.id).unwrap().state,
+            "interrupted"
+        );
+        library.thumbnail_jobs.lock().unwrap().clear();
+        assert!(
+            library
+                .status()
+                .unwrap()
+                .jobs
+                .iter()
+                .all(|job| job.state == "interrupted")
+        );
+    }
+    #[test]
+    fn cancel_recovers_ownerless_work_and_accepts_an_already_finished_job() {
+        let (_data, library, root) = removal_fixture();
+        let job = store::begin_job(&library.catalog, root.clone(), ScanFilter::default()).unwrap();
+        library.cancel(job.id.clone()).unwrap();
+        assert_eq!(
+            store::job(&library.catalog, job.id.clone()).unwrap().state,
+            "interrupted"
+        );
+        for state in ["completed", "partial", "failed", "canceled", "interrupted"] {
+            store::finish_job(
+                &library.catalog,
+                job.id.clone(),
+                state.into(),
+                "Retained outcome".into(),
+            )
+            .unwrap();
+            library.cancel(job.id.clone()).unwrap();
+            assert_eq!(
+                store::job(&library.catalog, job.id.clone()).unwrap().state,
+                state
+            );
+        }
+        store::thumbnail_job_state(
+            &library.catalog,
+            format!("thumbnail:initial:{root}"),
+            "completed".into(),
+            "Prepared".into(),
+        )
+        .unwrap();
+        let thumbnail = store::begin_thumbnail_job(&library.catalog, root).unwrap();
+        assert!(!thumbnail.id.starts_with("thumbnail:initial:"));
+        library.cancel(thumbnail.id.clone()).unwrap();
+        assert_eq!(
+            store::job(&library.catalog, thumbnail.id).unwrap().state,
+            "interrupted"
+        );
+        assert!(library.cancel("unknown-job".into()).is_err());
+    }
+    #[test]
+    fn queued_thumbnail_work_coalesces_and_cancel_drains_its_owner() {
+        let (_data, library, root) = removal_fixture();
+        let gate = library.thumbnail_job_gate.try_start().unwrap();
+        let job = library.generate_thumbnails(root.clone()).unwrap();
+        assert_eq!(library.generate_thumbnails(root).unwrap().id, job.id);
+        assert_eq!(library.status().unwrap().jobs[0].state, "queued");
+        library.cancel(job.id.clone()).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !library.thumbnail_jobs.lock().unwrap().is_empty() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        library.cancel(job.id.clone()).unwrap();
+        assert_eq!(
+            store::job(&library.catalog, job.id).unwrap().state,
+            "canceled"
+        );
+        drop(gate);
     }
     fn simulated_scan(library: &Arc<Library>, root: &str) -> (String, std::thread::JoinHandle<()>) {
         let permit = library.scan_gate.try_start().unwrap();

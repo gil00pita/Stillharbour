@@ -154,13 +154,19 @@ export function SnapshotWorkflow({
       css={{
         padding: '24px',
         overflow: 'auto',
-        '& > p': { maxWidth: '90ch', color: '{colors.fg.muted}' },
+        '& > p': { color: '{colors.fg.muted}' },
         '& select': { maxWidth: '100%' },
         '& input': { maxWidth: '100%' },
         '& h2': { fontSize: '20px', fontWeight: '500', margin: '24px 0 12px' },
         flex: '1',
         minHeight: '0',
         '& > *': { maxWidth: '1120px' },
+        '& > p, & :where(.backup-helper-limits, .backup-recovery, .backup-review, .backup-operation) > p:not(.backup-path)':
+          {
+            maxWidth: '72ch',
+            lineHeight: '1.6',
+            overflowWrap: 'anywhere',
+          },
         "& > [aria-label='Saved comparisons']": { maxWidth: '480px', marginBottom: '24px' },
         "& > [aria-label='Saved comparisons'] label": {
           display: 'grid',
@@ -174,59 +180,25 @@ export function SnapshotWorkflow({
         '@media (max-width: 760px)': { paddingInline: '16px' },
       }}
     >
-      {!loading && !profiles.length && (
+      {!loading && !error && !profiles.length ? (
         <UtilityWelcome
-          title="Keep earlier versions within reach."
-          description="Create a versioned backup profile to review its scope and destination. Backups and restores always need a separate review and approval."
+          title="Set up your first backup profile"
+          description="Choose what to back up from your base library and where to store it. Backups and restores need separate approval."
         />
-      )}
-      <Heading as="h2" unstyled>
-        Encrypted versioned backup
-      </Heading>
-      <Text>
-        Snapshots retain earlier versions in a restic repository. They need the repository recovery
-        password and a verified restore to establish recoverability.
-      </Text>
-      <Text>
-        This is separate from a readable safe copy. Removing a source does not automatically delete
-        earlier snapshots.
-      </Text>
-      <chakra.section
-        className="backup-recovery"
-        css={{
-          borderLeft: '2px solid {colors.border}',
-          padding: '12px 16px',
-          marginBlock: '20px',
-          '& h3': { margin: '0 0 8px', fontSize: '14px', fontWeight: '500' },
-          '& p': { color: '{colors.fg.muted}', fontSize: '13px', maxWidth: '80ch' },
-        }}
-        aria-label="Latest retained catalog"
-      >
-        <Heading as="h3" unstyled>
-          Catalog saved before the latest switch
+      ) : (
+        <Heading as="h2" unstyled>
+          Encrypted versioned backup
         </Heading>
-        <Text>
-          Review the local catalog saved before your latest restore. Stillharbour checks that it is
-          available and saves your current edits before preparing another switch.
-        </Text>
-        {capabilities?.latestRetainedCatalogTransactionId && catalogId ? (
-          <RetainedCatalogRestore
-            key={catalogReviewEpoch}
-            transactionId={capabilities.latestRetainedCatalogTransactionId}
-            catalogId={catalogId}
-            disabled={locked}
-            onActivityChange={onRetainedActivity}
-          />
-        ) : (
-          <Text role="status">
-            {!capabilities
-              ? 'Local retained-catalog availability has not been established.'
-              : !capabilities.latestRetainedCatalogTransactionId
-                ? 'No eligible local retained-catalog source is available in this session.'
-                : 'Current catalog identity is unavailable; a retained-catalog review cannot start.'}
-          </Text>
-        )}
-      </chakra.section>
+      )}
+      <Text>
+        Each snapshot saves a version in an encrypted restic repository. Keep the repository
+        password. To check that you can recover your files, restore a copy and verify it against the
+        original.
+      </Text>
+      <Text>
+        Removing a source leaves earlier snapshots in place. For a copy you can browse directly, use
+        Sync.
+      </Text>
       {capabilityError && (
         <Text
           className="error"
@@ -279,7 +251,7 @@ export function SnapshotWorkflow({
           }}
           role="alert"
         >
-          {error}
+          {error} Choose Refresh snapshot profiles to try again.
         </Text>
       )}
       {capabilities?.unavailableReason && (
@@ -316,29 +288,32 @@ export function SnapshotWorkflow({
           },
         }}
       >
-        <Field.Root asChild unstyled>
-          <label>
-            <Field.Label asChild unstyled>
-              <span>Snapshot profile</span>
-            </Field.Label>
-            <NativeSelect
-              value={selectedId}
-              disabled={locked || loading}
-              onChange={(event) => {
-                setSelectedId(event.target.value);
-                setShowSetup(false);
-              }}
-            >
-              <option value="">Choose a snapshot profile</option>
-              {profiles.map((profile) => (
-                <option value={profile.id} key={profile.id}>
-                  {profile.label} · {profile.protocol}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-        </Field.Root>
+        {(profiles.length > 0 || selectedId || loading || error) && (
+          <Field.Root asChild unstyled>
+            <label>
+              <Field.Label asChild unstyled>
+                <span>Snapshot profile</span>
+              </Field.Label>
+              <NativeSelect
+                value={selectedId}
+                disabled={locked || loading}
+                onChange={(event) => {
+                  setSelectedId(event.target.value);
+                  setShowSetup(false);
+                }}
+              >
+                <option value="">Choose a snapshot profile</option>
+                {profiles.map((profile) => (
+                  <option value={profile.id} key={profile.id}>
+                    {profile.label} · {profile.protocol}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          </Field.Root>
+        )}
         <Button
+          className={!profiles.length && !showSetup ? 'primary' : undefined}
           disabled={locked || loading}
           onClick={() => {
             setSelectedId('');
@@ -357,15 +332,48 @@ export function SnapshotWorkflow({
           Refresh snapshot profiles
         </Button>
       </Box>
-      {!loading && !profiles.length && !error && (
-        <Text>
-          No encrypted snapshot profiles are recorded. Create one using the current base library.
-        </Text>
-      )}
+      <chakra.section
+        className="backup-recovery"
+        css={{
+          borderBlock: '1px solid {colors.border}',
+          paddingBlock: '12px',
+          marginBlock: '16px',
+          '& h3': { margin: '0 0 8px', fontSize: '14px', fontWeight: '500' },
+          '& p': { color: '{colors.fg.muted}', fontSize: 'sm' },
+        }}
+        aria-label="Latest retained catalog"
+      >
+        <Heading as="h3" unstyled>
+          Catalog saved before the latest switch
+        </Heading>
+        {capabilities?.latestRetainedCatalogTransactionId && catalogId && (
+          <Text>
+            Review the local catalog saved before your latest restore. Stillharbour checks that it
+            is available and saves your current edits before preparing another switch.
+          </Text>
+        )}
+        {capabilities?.latestRetainedCatalogTransactionId && catalogId ? (
+          <RetainedCatalogRestore
+            key={catalogReviewEpoch}
+            transactionId={capabilities.latestRetainedCatalogTransactionId}
+            catalogId={catalogId}
+            disabled={locked}
+            onActivityChange={onRetainedActivity}
+          />
+        ) : (
+          <Text role="status">
+            {!capabilities
+              ? 'Stillharbour hasn’t confirmed whether a saved catalog is available.'
+              : !capabilities.latestRetainedCatalogTransactionId
+                ? 'There’s no saved local catalog available to review in this session.'
+                : 'Stillharbour can’t identify the open catalog, so it can’t review a switch.'}
+          </Text>
+        )}
+      </chakra.section>
       {selectedId && !selected && !loading && (
         <Text role="alert">
-          This profile is unavailable. Refresh profiles; a missing profile is not an empty
-          repository.
+          This profile is unavailable. Choose Refresh snapshot profiles to try again. The repository
+          may still contain backups.
         </Text>
       )}
       {showSetup && (
@@ -413,6 +421,7 @@ export function SnapshotWorkflow({
         <chakra.aside
           className="backup-helper-limits"
           css={{
+            '& p': { marginTop: '2', fontSize: 'sm' },
             border: '1px solid {colors.border}',
             borderRadius: '8px',
             padding: '20px',
@@ -427,8 +436,9 @@ export function SnapshotWorkflow({
           <Text>{capabilities.helperLimits}</Text>
           <Text>{capabilities.scheduleLimits}</Text>
           <Text>
-            Upload progress, a structural check and a restored-byte comparison are separate evidence
-            levels. None alone proves an independent failure domain.
+            An upload shows data was transferred. A repository check examines its structure.
+            Comparing restored files checks their contents. None of these checks alone tells you
+            whether the same failure could affect both the originals and the backup.
           </Text>
         </chakra.aside>
       )}
@@ -851,8 +861,8 @@ function SnapshotProfileWorkspace({
           losing the secret can make the backup unreadable.
         </Text>
         <Text>
-          Export writes an unencrypted recovery key into a new file selected through the native
-          dialog. Store that file separately and protect it from disclosure.
+          The exported recovery key is unencrypted. Save it in a separate, secure place and keep it
+          private.
         </Text>
         <Text>
           Unlock uses a native secret dialog and creates a new profile credential binding. Previous
@@ -973,7 +983,7 @@ function SnapshotProfileWorkspace({
                 );
               } catch (cause) {
                 throw new Error(
-                  `${errorMessage(cause)} Refresh snapshot history before requesting another action; the start result may be uncertain.`,
+                  `${errorMessage(cause)} The job may have started. Refresh snapshot history before trying again.`,
                   { cause },
                 );
               }
@@ -1822,8 +1832,8 @@ export function SnapshotReviewPanel({
       )}
       <Text>
         {review.action === 'backup'
-          ? 'Encrypted repository data requires the recovery password. Inclusion, structural checks, data reads and restored-byte comparison remain separate evidence.'
-          : 'Restore writes into a new output namespace. It does not overwrite an active library or automatically reopen a restored catalog. Root mappings and history must be reconciled before further actions.'}
+          ? 'Keep the repository password. A file listed in a snapshot may still need a data check and a verified restore.'
+          : 'Restore writes to a new location. It leaves your active library unchanged. The restored catalog stays closed until you switch to it. Check library locations and history before continuing.'}
       </Text>
       <label>
         <input

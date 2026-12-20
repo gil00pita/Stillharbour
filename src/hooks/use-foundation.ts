@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DirectorySelection,
   FoundationStatus,
@@ -18,23 +18,26 @@ export function useFoundation() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState('');
+  const statusRequest = useRef(0);
   const showError = useCallback((error: unknown) => setError(errorMessage(error)), []);
   const reconnect = useCallback(() => {
     setError(null);
     setLoading(true);
     setAttempt((value) => value + 1);
   }, []);
-  const refresh = useCallback(
-    async () => setStatus(await libraryData({ kind: 'status' }, 'status')),
-    [],
-  );
+  const refresh = useCallback(async () => {
+    const request = ++statusRequest.current;
+    const value = await libraryData({ kind: 'status' }, 'status');
+    if (request === statusRequest.current) setStatus(value);
+  }, []);
   useEffect(() => {
     let active = true;
+    const request = ++statusRequest.current;
     Promise.all([getStatus(), libraryData({ kind: 'status' }, 'status')])
       .then(([foundation, status]) => {
         if (active) {
           setFoundation(foundation);
-          setStatus(status);
+          if (request === statusRequest.current) setStatus(status);
           setLoading(false);
         }
       })
@@ -53,11 +56,12 @@ export function useFoundation() {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
+      const request = ++statusRequest.current;
       try {
         const value = await libraryData({ kind: 'status' }, 'status');
-        if (active) setStatus(value);
+        if (active && request === statusRequest.current) setStatus(value);
       } catch (error) {
-        if (active) showError(error);
+        if (active && request === statusRequest.current) showError(error);
       }
       if (active) timer = setTimeout(() => void poll(), 1500);
     }

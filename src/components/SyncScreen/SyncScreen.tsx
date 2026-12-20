@@ -142,28 +142,30 @@ function SyncScreenContent({
       }}
       profileControls={
         <chakra.section aria-label="Saved comparisons">
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Saved comparison </span>
-              </Field.Label>
-              <NativeSelect
-                value={selectedId}
-                disabled={controlsBusy || profileLoading}
-                onChange={(event) => {
-                  setSelectedId(event.target.value);
-                  setRebindFrom(undefined);
-                }}
-              >
-                <option value="">New comparison (current base library)</option>
-                {profiles.map((item) => (
-                  <option value={item.id} key={item.id}>
-                    {item.label} · {item.sourceLabel}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-          </Field.Root>
+          {(profiles.length > 0 || selectedId) && (
+            <Field.Root asChild unstyled>
+              <label>
+                <Field.Label asChild unstyled>
+                  <span>Saved comparison </span>
+                </Field.Label>
+                <NativeSelect
+                  value={selectedId}
+                  disabled={controlsBusy || profileLoading}
+                  onChange={(event) => {
+                    setSelectedId(event.target.value);
+                    setRebindFrom(undefined);
+                  }}
+                >
+                  <option value="">New comparison (current base library)</option>
+                  {profiles.map((item) => (
+                    <option value={item.id} key={item.id}>
+                      {item.label} · {item.sourceLabel}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            </Field.Root>
+          )}
           {profileLoading && <Text role="status">Loading saved comparisons…</Text>}
           {profileError && (
             <Text role="alert">
@@ -512,14 +514,22 @@ function BackupWorkspace({
         css={{
           padding: '24px',
           overflow: 'auto',
-          '& > p': { maxWidth: '90ch', color: '{colors.fg.muted}' },
+          '& > p': { color: '{colors.fg.muted}' },
           '& select': { maxWidth: '100%' },
           '& input': { maxWidth: '100%' },
           '& h2': { fontSize: '20px', fontWeight: '500', margin: '24px 0 12px' },
           flex: '1',
           minHeight: '0',
           '& > *': { maxWidth: '1120px' },
-          "& > [aria-label='Saved comparisons']": { maxWidth: '480px', marginBottom: '24px' },
+          '& > p, & :where(details, .backup-scope, .backup-entry-details) > p:not(.backup-path)': {
+            maxWidth: '72ch',
+            lineHeight: '1.6',
+            overflowWrap: 'anywhere',
+          },
+          "& > [aria-label='Saved comparisons']:not(:empty)": {
+            maxWidth: '480px',
+            marginBottom: '16px',
+          },
           "& > [aria-label='Saved comparisons'] label": {
             display: 'grid',
             gap: '8px',
@@ -527,15 +537,18 @@ function BackupWorkspace({
             margin: '0',
           },
           '& > details > summary': { paddingBlock: '12px', fontWeight: '600', cursor: 'pointer' },
-          '& > details': { borderBlock: '1px solid {colors.border}', paddingBlock: '4px 20px' },
+          '& > details': {
+            borderBlock: run ? '1px solid {colors.border}' : '0',
+            paddingBlock: '4px 20px',
+          },
           '& > h2': { fontSize: '18px', fontWeight: '600' },
           '@media (max-width: 760px)': { paddingInline: '16px' },
         }}
       >
         {!run && !running && (
           <UtilityWelcome
-            title="Keep a second folder in step."
-            description="Choose a destination and comparison type, then scan to see what needs copying. Scanning leaves both folders unchanged. Saved comparisons will appear here next time."
+            title="Compare your library with a destination"
+            description="Choose a destination and a comparison method. Comparing leaves both folders unchanged."
           />
         )}
         {profileControls}
@@ -554,6 +567,7 @@ function BackupWorkspace({
         )}
         <details open={!run || setupOpen}>
           <summary
+            hidden={!run}
             onClick={(event) => {
               event.preventDefault();
               setSetupOpen((value) => !value);
@@ -594,26 +608,22 @@ function BackupWorkspace({
               </label>
             </chakra.section>
           )}
-          <Heading as="h2" unstyled>
-            Compare before copying
-          </Heading>
           <Text>
-            Library → Destination. Comparison leaves both folders unchanged. Review transfer
-            capabilities, proposed actions and any limits below before approving a copy.
+            Sync copies in one direction, from your library to the destination. Files found only at
+            the destination stay there. Review the proposed actions and limits before approving a
+            copy.
           </Text>
           <Box
             className="backup-scope"
             css={{
               display: 'grid',
               gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: '24px',
-              marginBlock: '24px',
+              gap: '16px',
+              marginBlock: '16px',
               '& section': {
                 minWidth: '0',
                 overflowWrap: 'anywhere',
-                border: '1px solid {colors.border}',
-                padding: '20px',
-                borderRadius: '8px',
+                '& h3': { margin: '0 0 8px' },
               },
               '@media (max-width: 850px)': { gridTemplateColumns: '1fr' },
             }}
@@ -663,8 +673,8 @@ function BackupWorkspace({
                 Choose destination
               </Button>
               <Text>
-                Only the proposed Stillharbour dataset is compared. Other files in this folder
-                remain outside the scope. Existing data is not adopted by selecting it.
+                Stillharbour compares only its own set of files in this folder. Choosing the folder
+                leaves unrelated files outside the comparison.
               </Text>
             </chakra.section>
           </Box>

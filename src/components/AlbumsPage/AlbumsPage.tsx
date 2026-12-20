@@ -139,7 +139,12 @@ export function AlbumsPage({
           >
             {jobsControl}
             <CatalogActions status={status} onBrowse={onBrowse} onRefresh={onRefresh} />
-            <Button className="primary" aria-label="New album" onClick={() => setCreating(true)}>
+            <Button
+              className="primary"
+              aria-label="New album"
+              title="New album"
+              onClick={() => setCreating(true)}
+            >
               <AppIcon icon={Plus} size={16} />
               <Text as="span" className="toolbar-action-label">
                 New album

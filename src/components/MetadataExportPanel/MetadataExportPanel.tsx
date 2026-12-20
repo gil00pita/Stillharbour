@@ -91,7 +91,7 @@ export function MetadataExportPanel({
   }
   return (
     <chakra.section aria-labelledby="metadata-export-title">
-      <Heading as="h3" unstyled id="metadata-export-title">
+      <Heading as="h3" unstyled id="metadata-export-title" tabIndex={-1}>
         Export catalog or XMP copies
       </Heading>
       <Text

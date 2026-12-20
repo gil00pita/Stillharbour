@@ -152,15 +152,26 @@ export function CatalogOrganizer({
         '& > header': {
           display: 'flex',
           justifyContent: 'space-between',
-          gap: '20px',
-          alignItems: 'start',
+          gap: '12px',
+          alignItems: 'center',
+          flexWrap: 'wrap',
           flexShrink: '0',
-          padding: '20px 24px',
+          padding: '12px 24px',
           borderBottom: '1px solid {colors.border}',
         },
         '& > header button': { flexShrink: '0' },
-        '& h2': { margin: '0 0 8px' },
-        '& > header p': { margin: '0', color: '{colors.fg.muted}' },
+        '& h2': { margin: '0', fontSize: 'lg' },
+        '& h3': { margin: '0 0 8px', fontSize: 'md', scrollMarginBlock: '16px' },
+        '& h3:focus-visible': { outline: '2px solid {colors.brand.solid}', outlineOffset: '4px' },
+        '& .catalog-form': {
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '8px 12px',
+          alignItems: 'end',
+          marginBlock: '12px',
+          '& label': { flex: '1 1 170px', minWidth: 0, margin: 0 },
+        },
+        '& summary': { cursor: 'pointer', color: 'fg.secondary', fontSize: 'sm' },
         '& label': { display: 'grid', gap: '6px', margin: '10px 0' },
         '& label.check-row': { display: 'flex', alignItems: 'center' },
         '@media (max-width: 760px)': { '& > header': { padding: '16px' } },
@@ -172,20 +183,18 @@ export function CatalogOrganizer({
       }}
     >
       <chakra.header>
-        <Box>
-          <Heading as="h2" unstyled id="catalog-organizer-title">
-            Albums, searches &amp; tags
-          </Heading>
-          <Text>Organize your catalog. Originals stay in their folders.</Text>
-          <chakra.nav
-            className="catalog-section-links"
-            css={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '16px' }}
-            aria-label="Organization sections"
-          >
-            <Button onClick={() => focusSection('collections-title')}>Albums &amp; searches</Button>
-            <Button onClick={() => focusSection('categories-title')}>Tag categories</Button>
-          </chakra.nav>
-        </Box>
+        <Heading as="h2" unstyled id="catalog-organizer-title">
+          Catalog
+        </Heading>
+        <chakra.nav
+          className="catalog-section-links"
+          css={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}
+          aria-label="Organization sections"
+        >
+          <Button onClick={() => focusSection('collections-title')}>Albums &amp; searches</Button>
+          <Button onClick={() => focusSection('categories-title')}>Tag categories</Button>
+          <Button onClick={() => focusSection('metadata-export-title')}>Export</Button>
+        </chakra.nav>
         <Button disabled={busy} onClick={onClose}>
           Close
         </Button>
@@ -196,9 +205,9 @@ export function CatalogOrganizer({
           minHeight: '0',
           overflowY: 'auto',
           overscrollBehavior: 'contain',
-          padding: '0 24px 24px',
+          padding: '20px 24px',
           scrollbarGutter: 'stable',
-          '@media (max-width: 760px)': { padding: '0 16px 16px' },
+          '@media (max-width: 760px)': { padding: '16px' },
         }}
       >
         {error && (
@@ -214,7 +223,9 @@ export function CatalogOrganizer({
             </Button>
           </Box>
         )}
-        <Text role="status">{busy ? 'Updating catalog…' : notice}</Text>
+        <Text role="status" m="0">
+          {busy ? 'Updating catalog…' : notice}
+        </Text>
         <chakra.fieldset
           disabled={busy}
           className="catalog-organizer-body"
@@ -225,12 +236,8 @@ export function CatalogOrganizer({
             display: 'grid',
             gap: '24px',
             minWidth: '0',
-            '& > section': { borderTop: '1px solid {colors.border}', paddingTop: '12px' },
-            '& h3:focus-visible': {
-              outline: '2px solid {colors.brand.solid}',
-              outlineOffset: '4px',
-            },
-            '& h3': { scrollMarginBlock: '16px' },
+            '& > section + section': { borderTop: '1px solid {colors.border}', paddingTop: '16px' },
+            marginBottom: '24px',
           }}
         >
           <chakra.section aria-labelledby="collections-title">
@@ -239,16 +246,6 @@ export function CatalogOrganizer({
             </Heading>
             <chakra.form
               className="catalog-form"
-              css={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px',
-                alignItems: 'end',
-                margin: '12px 0',
-                '& label': { flex: '1', minWidth: '170px' },
-                '& button': { marginBottom: '10px' },
-                '@media (max-width: 760px)': { display: 'grid' },
-              }}
               onSubmit={(event) => {
                 event.preventDefault();
                 void change(async () => {
@@ -296,29 +293,31 @@ export function CatalogOrganizer({
               </Field.Root>
               <Button type="submit">Create collection</Button>
             </chakra.form>
-            <Field.Root asChild unstyled>
-              <label>
-                <Field.Label asChild unstyled>
-                  <span>Catalog collection</span>
-                </Field.Label>
-                <NativeSelect
-                  value={selected}
-                  onChange={(e) => {
-                    setSelected(e.target.value);
-                    setEditingName(collections.find((v) => v.id === e.target.value)?.name ?? '');
-                  }}
-                >
-                  <option value="">Choose a collection</option>
-                  {collections.map((value) => (
-                    <option key={value.id} value={value.id}>
-                      {value.name} ·{' '}
-                      {value.kind === 'album' ? `${value.memberCount} members` : 'saved search'}
-                      {value.archived ? ' · Archived' : ''}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-            </Field.Root>
+            {collections.length > 0 && (
+              <Field.Root asChild unstyled>
+                <label>
+                  <Field.Label asChild unstyled>
+                    <span>Catalog collection</span>
+                  </Field.Label>
+                  <NativeSelect
+                    value={selected}
+                    onChange={(e) => {
+                      setSelected(e.target.value);
+                      setEditingName(collections.find((v) => v.id === e.target.value)?.name ?? '');
+                    }}
+                  >
+                    <option value="">Choose a collection</option>
+                    {collections.map((value) => (
+                      <option key={value.id} value={value.id}>
+                        {value.name} ·{' '}
+                        {value.kind === 'album' ? `${value.memberCount} members` : 'saved search'}
+                        {value.archived ? ' · Archived' : ''}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+              </Field.Root>
+            )}
             {current && (
               <Box className="catalog-collection-detail">
                 <Box
@@ -353,16 +352,6 @@ export function CatalogOrganizer({
                 </Box>
                 <chakra.form
                   className="catalog-form"
-                  css={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '12px',
-                    alignItems: 'end',
-                    margin: '12px 0',
-                    '& label': { flex: '1', minWidth: '170px' },
-                    '& button': { marginBottom: '10px' },
-                    '@media (max-width: 760px)': { display: 'grid' },
-                  }}
                   onSubmit={(event) => {
                     event.preventDefault();
                     void change(async () => {
@@ -511,41 +500,33 @@ export function CatalogOrganizer({
             >
               Group related tags under a parent. Choosing a parent also includes its child tags.
             </Text>
-            <Field.Root asChild unstyled>
-              <label>
-                <Field.Label asChild unstyled>
-                  <span>Category to arrange</span>
-                </Field.Label>
-                <NativeSelect
-                  value={categoryId}
-                  onChange={(e) => {
-                    setCategoryId(e.target.value);
-                    const value = categories.find((n) => n.id === e.target.value);
-                    setCategoryName(value?.label ?? '');
-                    setParent(value?.parentId ?? '');
-                  }}
-                >
-                  <option value="">New category</option>
-                  {categories.map((node) => (
-                    <option key={node.id} value={node.id}>
-                      {node.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-            </Field.Root>
+            {categories.length > 0 && (
+              <Field.Root asChild unstyled>
+                <label>
+                  <Field.Label asChild unstyled>
+                    <span>Category to arrange</span>
+                  </Field.Label>
+                  <NativeSelect
+                    value={categoryId}
+                    onChange={(e) => {
+                      setCategoryId(e.target.value);
+                      const value = categories.find((n) => n.id === e.target.value);
+                      setCategoryName(value?.label ?? '');
+                      setParent(value?.parentId ?? '');
+                    }}
+                  >
+                    <option value="">New category</option>
+                    {categories.map((node) => (
+                      <option key={node.id} value={node.id}>
+                        {node.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </label>
+              </Field.Root>
+            )}
             <chakra.form
               className="catalog-form"
-              css={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px',
-                alignItems: 'end',
-                margin: '12px 0',
-                '& label': { flex: '1', minWidth: '170px' },
-                '& button': { marginBottom: '10px' },
-                '@media (max-width: 760px)': { display: 'grid' },
-              }}
               onSubmit={(event) => {
                 event.preventDefault();
                 void change(async () => {
@@ -576,23 +557,25 @@ export function CatalogOrganizer({
                   />
                 </label>
               </Field.Root>
-              <Field.Root asChild unstyled>
-                <label>
-                  <Field.Label asChild unstyled>
-                    <span>Parent category</span>
-                  </Field.Label>
-                  <NativeSelect value={parent} onChange={(e) => setParent(e.target.value)}>
-                    <option value="">No parent</option>
-                    {categories
-                      .filter((node) => node.id !== categoryId)
-                      .map((node) => (
-                        <option key={node.id} value={node.id}>
-                          {node.label}
-                        </option>
-                      ))}
-                  </NativeSelect>
-                </label>
-              </Field.Root>
+              {categories.length > 0 && (
+                <Field.Root asChild unstyled>
+                  <label>
+                    <Field.Label asChild unstyled>
+                      <span>Parent category</span>
+                    </Field.Label>
+                    <NativeSelect value={parent} onChange={(e) => setParent(e.target.value)}>
+                      <option value="">No parent</option>
+                      {categories
+                        .filter((node) => node.id !== categoryId)
+                        .map((node) => (
+                          <option key={node.id} value={node.id}>
+                            {node.label}
+                          </option>
+                        ))}
+                    </NativeSelect>
+                  </label>
+                </Field.Root>
+              )}
               <Button type="submit">
                 {editingCategory ? 'Save category parent' : 'Create tag category'}
               </Button>

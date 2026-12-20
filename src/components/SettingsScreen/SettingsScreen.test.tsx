@@ -325,11 +325,51 @@ it.each([
   expect(screen.getByRole('button', { name: 'Save import destination' })).toBeDisabled();
 });
 
+it('explains Windows defaults before editing and leaves library controls available', () => {
+  const agent = vi
+    .spyOn(navigator, 'userAgent', 'get')
+    .mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+  try {
+    const c = setup();
+    expect(screen.getByText(/Saving application defaults is unavailable on Windows/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save defaults' })).toBeDisabled();
+    fireEvent.submit(screen.getByRole('form', { name: 'Application defaults' }));
+    expect(c.onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Add photo folder' })).toBeEnabled();
+  } finally {
+    agent.mockRestore();
+  }
+});
+it('explains why a paused job blocks cache cleanup', () => {
+  setup(undefined, {
+    status: {
+      ...status,
+      jobs: [
+        {
+          id: 'paused',
+          rootId: 'root',
+          state: 'paused',
+          discovered: 1,
+          indexed: 0,
+          errors: 0,
+          skipped: 0,
+          startedAt: 'fixture',
+          message: 'Paused',
+        },
+      ],
+    },
+  });
+  expect(screen.getByRole('button', { name: 'Clear preview cache' })).toBeDisabled();
+  expect(screen.getByText(/including paused jobs/)).toBeVisible();
+});
 it('allows a removal review during a scan while keeping relinking disabled', () => {
   setup(undefined, {
     status: { ...status, roots: [{ ...status.roots[0]!, availability: 'scanning' }] },
   });
   expect(screen.getByRole('button', { name: 'Remove library Generated photos' })).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: 'Remove library Generated photos' }),
+  ).toHaveAccessibleDescription(/stops this library’s jobs/);
   expect(
     screen.getByRole('button', { name: 'Change location for Generated photos' }),
   ).toBeDisabled();

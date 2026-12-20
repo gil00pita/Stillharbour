@@ -154,6 +154,8 @@ it('unmounts normal app and backup requests before preparation and retains instr
     expect(screen.getAllByRole('heading', { name: 'Preparing the catalog switch' })).toHaveLength(
       2,
     );
+    expect(screen.getAllByText(/Keep Stillharbour open/)).toHaveLength(2);
+    expect(screen.queryByText(/Close and reopen Stillharbour/)).not.toBeInTheDocument();
     const requests = vi.mocked(libraryData).mock.calls.length;
     await act(async () => {
       rejectLate(new Error('BUSY: normal RPC is stopped'));
@@ -167,7 +169,8 @@ it('unmounts normal app and backup requests before preparation and retains instr
     expect(screen.getAllByRole('heading', { name: 'Catalog switch awaits restart' })).toHaveLength(
       2,
     );
-    expect(screen.getAllByText(/restored catalog is pending startup validation/)).toHaveLength(2);
+    expect(screen.getAllByText(/restored catalog is not confirmed active/)).toHaveLength(2);
+    expect(screen.getAllByText(/Close and reopen Stillharbour/)).toHaveLength(2);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000);
     });

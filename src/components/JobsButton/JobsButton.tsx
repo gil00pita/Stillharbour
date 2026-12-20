@@ -59,7 +59,7 @@ export function JobsButton({
               borderRadius: '12px',
               background: '{colors.brand.solid}',
               color: '{colors.brand.contrast}',
-              fontSize: '10px',
+              fontSize: 'xs',
               fontWeight: '600',
               textAlign: 'center',
             }}

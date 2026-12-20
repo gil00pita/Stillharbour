@@ -331,8 +331,8 @@ export function MapScreen({
                 role="status"
               >
                 <Text>
-                  The map could not be displayed. Your photos and location filters remain available
-                  below.
+                  The map could not be displayed. You can still use the filters and browse photos in
+                  the list.
                 </Text>
                 <Button onClick={() => onState({ ...state, bounds: WORLD, zoom: 0, cell: null })}>
                   Show all locations
@@ -386,15 +386,17 @@ export function MapScreen({
               <Text role="status">
                 {error
                   ? visiblePage
-                    ? 'Showing the last photos loaded. Refresh failed.'
-                    : 'Photos could not be loaded.'
+                    ? 'Refresh failed. The photos shown are from the last successful load.'
+                    : mapFailure?.key === mapKey
+                      ? 'Photo locations couldn’t load. Choose Retry photos to try again.'
+                      : 'Photos couldn’t load. Choose Retry photos to try again.'
                   : visiblePage
                     ? state.unlocated
                       ? `${visiblePage.page.total.toLocaleString()} ${visiblePage.page.total === 1 ? 'photo' : 'photos'} without usable location`
-                      : `${visiblePage.page.total.toLocaleString()} photos in view · ${visiblePage.located.toLocaleString()} located in these folders`
+                      : `${visiblePage.page.total.toLocaleString()} ${visiblePage.page.total === 1 ? 'photo' : 'photos'} in view · ${visiblePage.located.toLocaleString()} located in these folders`
                     : photosRequested
                       ? 'Loading photos…'
-                      : 'Click a photo marker to show photos from that location.'}
+                      : 'Choose a marker to see photos from that location, or select Show photos in view.'}
               </Text>
             </Box>
             <Button
@@ -439,9 +441,11 @@ export function MapScreen({
           )}
           {current && !assets.length && (
             <Text>
-              {state.unlocated
-                ? 'Every photo in these filters has a usable catalog location.'
-                : 'No located photos in this area. Try another area or view photos with no usable location.'}
+              {pageCursor
+                ? 'No photos on this page. Choose First photos to return to the start.'
+                : state.unlocated
+                  ? 'No photos match these filters under No usable location. Try changing the filters.'
+                  : 'No photos match this area and your filters. Try another area or choose No usable location in Filters.'}
             </Text>
           )}
           <List.Root
@@ -522,21 +526,27 @@ export function MapScreen({
               )}
             </Box>
           )}
-          <Text
+          <Box
             className="map-disclosure"
             css={{
-              fontSize: '13px',
+              fontSize: 'sm',
               color: '{colors.fg.muted}',
               lineHeight: '1.6',
-              maxWidth: '100ch',
+              maxWidth: '72ch',
+              overflowWrap: 'anywhere',
+              '& p': { marginBlock: '2' },
             }}
           >
-            Locations are last observed catalog metadata. Offline originals remain offline. Missing,
-            invalid or unextracted coordinates appear under “No usable location”. The offline
-            overview has no street detail; polar markers are shown at the map edge. Satellite is an
-            online NASA overview with limited detail. Selecting it sends viewed map areas to NASA;
-            your photos are not sent.
-          </Text>
+            <Text>
+              The map uses the last locations saved in the catalog, even for offline photos. “No
+              usable location” includes photos with missing, invalid or unread coordinates. The
+              offline map has no street detail and shows polar markers at the edge.
+            </Text>
+            <Text>
+              Satellite uses limited-detail NASA imagery online. NASA receives the areas you view.
+              Stillharbour doesn’t send your photos to NASA.
+            </Text>
+          </Box>
         </chakra.section>
       </Box>
       {activeViewer && (

@@ -50,8 +50,10 @@ export const duplicateStudioRecipe = defineRecipe({
       paddingTop: '6px',
     },
     '& .duplicate-safety-note': {
-      fontSize: '12px',
-      maxWidth: '100ch',
+      fontSize: 'sm',
+      lineHeight: '1.6',
+      maxWidth: '72ch',
+      overflowWrap: 'anywhere',
       marginBottom: '24px',
     },
     '& .duplicate-workspace': {

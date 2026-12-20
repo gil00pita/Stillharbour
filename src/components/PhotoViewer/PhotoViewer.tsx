@@ -163,6 +163,8 @@ export function PhotoViewer({
       open
       className="photo-viewer"
       css={{
+        containerType: 'inline-size',
+        containerName: 'viewer',
         position: 'absolute',
         inset: '0',
         width: '100%',
@@ -182,8 +184,10 @@ export function PhotoViewer({
           padding: '18px',
           background: '{colors.bg.panel}',
         },
-        '@media (max-width: 760px)': {
+        '@container viewer (max-width: 740px)': {
           '& .inspector': {
+            borderLeft: '0',
+            borderTop: '1px solid {colors.border}',
             width: '100%',
             maxHeight: '45%',
             minHeight: '0',
@@ -238,16 +242,10 @@ export function PhotoViewer({
             fontWeight: '500',
             margin: '0',
           },
-          '@media (max-width: 760px)': {
-            flexWrap: 'wrap',
-            padding: '10px',
-            gap: '6px',
-            '& h2': { flexBasis: '45%' },
-            '& button': { padding: '7px 9px !important' },
-          },
+          '@container viewer (max-width: 740px)': { paddingInline: '12px', gap: '6px' },
         }}
       >
-        <Heading as="h2" unstyled>
+        <Heading as="h2" unstyled title={asset.name}>
           <bdi>{asset.name}</bdi>
           {video && ' · Video'}
         </Heading>
@@ -301,7 +299,7 @@ export function PhotoViewer({
           flex: '1',
           minHeight: '0',
           position: 'relative',
-          '@media (max-width: 760px)': {
+          '@container viewer (max-width: 740px)': {
             '&.with-info': { flexDirection: 'column' },
             '&.with-info .viewer-main': { minHeight: '214px' },
           },
@@ -610,14 +608,33 @@ function ViewerFilmstrip({
   previews: ReturnType<typeof usePreviews>;
   onSelect: (asset: AssetSummary) => void;
 }) {
+  const strip = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const row = strip.current;
+    if (!row) return;
+    const revealCurrent = () => {
+      const active = row.querySelector<HTMLElement>('[aria-current="true"]');
+      if (!active) return;
+      const item = active.getBoundingClientRect();
+      const bounds = row.getBoundingClientRect();
+      if (item.left < bounds.left || item.right > bounds.right)
+        row.scrollLeft += item.left - bounds.left + (item.width - bounds.width) / 2;
+    };
+    revealCurrent();
+    const observer = new ResizeObserver(revealCurrent);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [current]);
   return (
     <chakra.nav
+      ref={strip}
       className="viewer-filmstrip"
       css={{
         margin: '0',
         padding: '10px',
         display: 'flex',
-        justifyContent: 'center',
+        '& > button:first-of-type': { marginInlineStart: 'auto' },
+        '& > button:last-of-type': { marginInlineEnd: 'auto' },
         gap: '4px',
         overflowX: 'auto',
         flexShrink: '0',
@@ -631,7 +648,15 @@ function ViewerFilmstrip({
         },
         '& button[aria-current]': { borderColor: '{colors.brand.solid} !important' },
         '& img': { width: '100%', height: '100%', objectFit: 'contain' },
-        '& span': { fontSize: '9px' },
+        '& span': {
+          fontSize: 'xs',
+          color: 'fg.secondary',
+          fontWeight: '400',
+          lineHeight: '1.25',
+          whiteSpace: 'normal',
+          textAlign: 'center',
+          overflowWrap: 'anywhere',
+        },
       }}
       aria-label="Nearby photos"
     >
@@ -661,8 +686,17 @@ function FilmstripImage({
     previews.results[previewKey({ assetId: asset.id, revision: asset.revision, edge: 256 })];
   const edge = previewEdges([result])[0];
   if (failed || (!edge && (result?.state === 'unavailable' || previews.error)))
-    return <Text as="span">Preview unavailable</Text>;
-  if (!edge) return <Text as="span">Preparing preview…</Text>;
+    return (
+      <Text as="span" title="Preview unavailable">
+        No preview
+      </Text>
+    );
+  if (!edge)
+    return (
+      <Text as="span" title="Preparing preview…">
+        Loading
+      </Text>
+    );
   return (
     <CachedPreviewImage src={previewUrl(asset, edge)} alt="" onError={() => setFailed(true)} />
   );

@@ -13,17 +13,20 @@ import { useAssetFeed } from '@/hooks/use-asset-feed';
 import { selectionScope, toggleSelection } from '../library/selection';
 type BrowseState = { query: AssetQuery; period: string | null; index: number | null };
 type BrowseAction =
-  | { type: 'filter'; patch: Partial<AssetQuery> }
+  | { type: 'filter'; query: AssetQuery }
+  | { type: 'patch'; patch: Partial<AssetQuery> }
   | { type: 'period'; period: string }
   | { type: 'index'; index: number };
 function reducer(state: BrowseState, action: BrowseAction): BrowseState {
-  if (action.type === 'filter')
+  if (action.type === 'patch')
     return { query: { ...state.query, ...action.patch }, period: null, index: null };
+  if (action.type === 'filter') return { query: action.query, period: null, index: null };
   if (action.type === 'index') return { ...state, period: null, index: action.index };
   return { ...state, period: action.period, index: null };
 }
 export function useLibraryController({
   initialQuery,
+  albumScope,
   initialSelectedId,
   defaults,
   status,
@@ -33,6 +36,7 @@ export function useLibraryController({
   onWindowChange,
 }: {
   initialQuery?: AssetQuery | undefined;
+  albumScope?: AssetQuery | undefined;
   initialSelectedId?: string | null;
   defaults?: import('../bindings').AppPreferences;
   status: LibraryStatus;
@@ -116,17 +120,33 @@ export function useLibraryController({
   }, [section]);
   function clear() {
     if (busy) return;
+    epoch.current++;
+    setNotice('');
     setIds(new Set());
     setToken(null);
     anchor.current = null;
   }
   function filter(patch: Partial<AssetQuery>) {
     if (busy) return;
-    const filters = { ...patch };
-    delete filters.deferPendingPreviews;
-    epoch.current++;
-    dispatch({ type: 'filter', patch: filters });
+    dispatch({ type: 'patch', patch: scopedFilters(patch) });
     clear();
+  }
+  function replaceQuery(value: AssetQuery) {
+    if (busy) return;
+    dispatch({ type: 'filter', query: scopedFilters(value) });
+    clear();
+  }
+  function scopedFilters<T extends Partial<AssetQuery>>(value: T) {
+    const filters = { ...value };
+    delete filters.deferPendingPreviews;
+    if (albumScope) {
+      filters.albumId = albumScope.albumId ?? null;
+      if (albumScope.tag) {
+        filters.tag = albumScope.tag;
+        filters.tagDescendants = false;
+      }
+    }
+    return filters;
   }
   function select(id: string, range: boolean) {
     if (busy || token || loading) return;
@@ -137,12 +157,18 @@ export function useLibraryController({
       id,
       range,
     );
+    if (commitSelection(next) && (!range || !anchor.current)) anchor.current = id;
+  }
+  function commitSelection(next: ReadonlySet<string>) {
     if (next.size > 500) {
-      setNotice('Choose up to 500 individual photos, or use Select all results in Filter.');
-      return;
+      onError(
+        new Error('Choose up to 500 individual photos, or use Select all results in Filter.'),
+      );
+      return false;
     }
+    epoch.current++;
     setIds(next);
-    if (!range || !anchor.current) anchor.current = id;
+    return true;
   }
   function selectGroup(group: string[]) {
     if (busy || token || loading) return;
@@ -152,15 +178,19 @@ export function useLibraryController({
       if (remove) next.delete(id);
       else next.add(id);
     });
-    if (next.size > 500)
-      setNotice('Choose up to 500 individual photos, or use Select all results in Filter.');
-    else setIds(next);
+    if (commitSelection(next)) anchor.current = null;
   }
   async function freeze() {
-    const generation = epoch.current;
+    if (busy || loading || !page?.total) return false;
+    const generation = ++epoch.current;
     try {
       const value = await libraryData({ kind: 'freeze_selection', query }, 'selection');
       if (generation === epoch.current) {
+        if (value.revision !== page.revision) {
+          setNotice('Results changed. Review the photos and select again.');
+          return false;
+        }
+        anchor.current = null;
         setToken(value.count ? value : null);
         setIds(new Set());
         setNotice(
@@ -172,7 +202,7 @@ export function useLibraryController({
       }
       return false;
     } catch (error) {
-      onError(error);
+      if (generation === epoch.current) onError(error);
       return false;
     }
   }
@@ -249,6 +279,8 @@ export function useLibraryController({
           : null,
     },
     filter,
+    replaceQuery,
+    albumScope,
     select,
     selectGroup,
     clear,

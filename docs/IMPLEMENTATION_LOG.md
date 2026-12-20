@@ -1278,6 +1278,26 @@ build and release preflight passed. Vite warned about large chunks. The
 earlier Clippy runs covered the Rust changes before formatting. Hosted
 Windows and macOS CI must pass before merge.
 
+## 2026-12-20 — Recover stale entries in Current Jobs
+
+Fixed the reported stalled jobs and cancellation failures. The library service
+and store now reconcile unfinished scan/thumbnail records against live owners
+on status refresh, retaining interrupted history, counts and issues. Admission
+publishes the scan row and owner under one lock; queued thumbnail work and the
+discovery handoff remain live. Cancellation accepts a job that already finished
+and still rejects unknown IDs. The foundation hook ignores superseded status
+responses so an older poll cannot restore a finished job. Updated the service,
+Jobs and hook tests, specification, acceptance criteria and user guide.
+
+Passed 81 focused frontend tests, 14 Rust service tests with fixture probes and
+10 generated Windows library integration tests; the manual timing probe was
+ignored. One wider frontend run exposed an existing Jobs tab transition race;
+waiting for the details panel to disappear retained the assertion and the
+rerun passed. TypeScript, focused ESLint, core Clippy with fixture targets,
+Rustfmt, Prettier and whitespace checks passed. No real library was tested.
+Desktop WebView checks, native macOS and full Windows/macOS CI remain pending;
+merge and preservation gates stay closed.
+
 ## 2026-12-20 — Fix Structure Formatter focus in Foundation checks
 
 Windows run 50609265645 found keyboard focus on the body when the simulation
@@ -1295,6 +1315,15 @@ across 113 files. Focused ESLint, the production build and release preflight
 passed. Vite warned about large chunks. Hosted Windows and macOS checks
 remain required before merge.
 
+## 2026-12-20 — Merge mundane-rat into peachy-insect
+
+Integrated `origin/mundane-rat` at `84f559d` and retained both entries in
+this log, the only conflict. The Structure Formatter focus and drag changes
+and their acceptance criteria merged cleanly alongside the Jobs queue fix.
+All 45 focused Jobs, status hook and Structure Formatter tests passed.
+Prettier and Git whitespace checks passed. Full Windows and macOS CI remains
+required before merging into main.
+
 ## 2026-12-20 — Wait for Map filter dismissal in Foundation checks
 
 Windows passed run 50611749017. On macOS the Map desktop test checked
@@ -1306,6 +1335,113 @@ Filters after both Close and Escape. Application behavior is unchanged.
 All 18 Map component tests, focused ESLint and two consecutive Windows
 desktop Map runs with generated fixtures passed. Fresh hosted checks on
 both platforms remain required before merge.
+
+## 2026-12-20 — Integrate the Map test update from mundane-rat
+
+Merged `186d01c` into `peachy-insect`. Kept both implementation log entries
+and verified that the desktop Map spec matches the incoming commit. The Map
+acceptance criteria merged cleanly. All 18 Map component tests and focused
+ESLint passed. Native desktop tests were not rerun. Windows and macOS CI
+remain required before merging into main.
+
+## 2026-12-20 — Harden albums, selection, filters and Settings
+
+Updated App, LibraryScreen, the library controller, AlbumEditor and filter
+components to retain album membership, clear optional filters, explain invalid
+ranges and selection limits, and reject stale selections. Settings uses the
+WebView user agent to disable unsupported Windows defaults. Library locations
+and preview settings explain job effects. LibraryMaintenance checks review
+identity and scope before confirmation. Updated tests, specification,
+acceptance criteria and user guide. No native commands changed.
+
+All 116 focused tests in 15 files, TypeScript and focused ESLint passed.
+Checked generated filter and Settings fixtures in a browser at 1180×780 and
+660×560. Native WebView checks and Windows and macOS CI remain pending.
+
+## 2026-12-20 — Clarify Integrity, Backup, Sync, Map and recovery
+
+Updated InspectionScreen, IntegrityFindings, SnapshotWorkflow,
+SnapshotRecoveryInspection, SyncScreen, SyncWorkflow, MapScreen and
+CatalogSwitchStopped, plus component tests and the guide, specification and
+acceptance criteria. Separated incomplete checks from damage, uploads from
+verified restores and switch preparation from restart. Kept native operations
+and all approval requirements unchanged.
+
+All 147 tests in 13 focused files passed after updating two old wording
+assertions. TypeScript and ESLint passed. Checked browser fixtures for
+Integrity and snapshot inspection at 1180×780 and 660×560 and catalog switch
+messages at 660×560 and 590×390. Native recovery and both platforms’ CI
+remain unverified. No real library or repository was used for testing.
+
+## 2026-12-20 — Adapt viewer and album toolbars to intermediate widths
+
+AlbumsPage and PhotoViewer now use container widths after sidebar layout.
+Moved album label rules out of PageHeader, bounded long album titles in App
+and kept the active filmstrip item visible on resize. Updated component and
+desktop tests, the guide, specification and acceptance criteria.
+
+187 focused tests passed in 19 files. After adding a resize regression, all
+17 PhotoViewer tests passed again. TypeScript, ESLint, formatting and diff
+checks passed. Browser fixtures reproduced the 21 px album search at 761 px
+and measured 165 px after the change. Checked expanded and collapsed layouts.
+
+The default Windows debug executable was in use. An isolated desktop-test
+build under `.context/adapt-test` passed the native viewer test and the page
+header assertions, including intermediate widths. The separate photo checkbox
+hover check timed out twice at `tests/desktop/page-chrome.e2e.mjs:271`.
+The full spec remains red. Restored production output with `npm run build`
+and passed `npm run release:check` with registry access. Resolve the hover
+failure and run Windows and macOS CI before merge.
+
+## 2026-12-20 — Simplify batch actions, Catalog and utility setup
+
+BatchToolbar keeps the selected count and all-results scope visible, hides
+unrelated actions during tagging and drops the disabled export placeholder.
+CatalogOrganizer and MetadataExportPanel provide a direct jump to reviewed
+export and omit empty selectors. UtilityWelcome, InspectionScreen, SyncScreen
+and SnapshotWorkflow reduce repeated setup text and show relevant options
+first. Updated component tests, guide, specification and acceptance criteria.
+Native commands and approval requirements are unchanged.
+
+130 focused tests passed in 15 files. All six CatalogOrganizer tests passed
+again after adding the export focus assertion. TypeScript, focused ESLint,
+Prettier and diff checks passed. Checked generated browser fixtures at
+660×560 and 1180×780. The isolated Windows desktop-test build passed
+utilities-scans and metadata-export with generated data. Restored production
+output and passed release preflight. The prior hover failure remains open.
+Full Windows and macOS CI are pending.
+
+## 2026-12-20 — Typeset functional text and polish long disclosures
+
+Raised small labels and counts to 12 px across navigation, browsing, filters,
+albums, jobs, maps and storage. Kept the local Inter family. Updated viewer
+fallbacks and retry buttons, separated comparison names from availability,
+and constrained longer Map, Inspection, Duplicate Studio, Backup and Sync
+explanations to 72ch. Updated ComparisonViewer and MapScreen tests, the
+guide, specification and acceptance criteria. No native operations changed.
+
+All 200 focused tests in 21 files passed. Impeccable reported no type
+findings. Checked generated viewer, comparison and Backup fixtures at
+660×560 and 1180×780. Windows viewer-controls and utilities-scans passed
+with generated data. TypeScript, focused ESLint, Prettier, diff checks,
+production build and release preflight passed. Vite still warns about large
+chunks. The earlier page-chrome hover timeout remains open. Full Windows
+and macOS CI and assistive technology checks remain pending.
+
+## 2026-12-20 — Refresh the design guide and live panel
+
+Refreshed DESIGN.md and .impeccable/design.json from the Chakra theme and
+component recipes. Preserved the photo canvas direction, Cool neutral names
+and flat workspace. Linked both references from docs/README.md. Documented
+desktop and container sizing, disclosure widths, focus and selection states.
+
+Parsed YAML and JSON, checked 19 colours against the theme, verified type
+and component references, narrative agreement and local design links.
+Rendered eight examples in isolated shadow roots in light and dark in
+Chrome. The first render clipped the standalone batch toolbar. Using half
+the preview viewport in place of half the app workspace fixed the clipping
+on recheck. Prettier and git diff checks passed. Documentation only.
+Native tests were not rerun and existing release gates remain unchanged.
 
 ## 2026-12-20 — Fix the core rename test timeout
 
@@ -1338,3 +1474,18 @@ All 27 Jobs tests passed, along with ten extra runs of the failing case
 and all 727 frontend tests across 113 files on Windows. Focused ESLint,
 Prettier and diff checks passed. Fresh Windows and macOS CI is required
 before merge.
+
+## 2026-12-20 — Resolve PR conflicts with main
+
+Merged `main` at `48befef` into `peachy-insect`. Resolved conflicts in the
+acceptance tests, specification, implementation log, user guide, Jobs test,
+LibraryMaintenance, MapScreen and Settings test. Preserved distinct changes
+from both branches and included the incoming generated-rename controller
+regression update. The design metadata merged without conflict.
+
+All 75 focused UI tests passed in four files. TypeScript, focused ESLint,
+Prettier, Rustfmt, JSON parsing and Git whitespace checks passed. `npm ci`
+reported zero vulnerabilities. The focused Linux core test build was blocked
+before execution by snapshot test imports whose helper is only compiled on
+Windows and macOS. Current-head Windows/macOS native and transport CI remains
+the required merge gate.

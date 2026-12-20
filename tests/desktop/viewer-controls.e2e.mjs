@@ -65,6 +65,9 @@ describe('Viewer controls after an expected generated-preview error', () => {
       if (info) await $('button[aria-label="Info"]').click();
       for (const [width, height] of [
         [1180, 780],
+        [981, 600],
+        [851, 600],
+        [761, 560],
         [660, 560],
       ]) {
         await browser.setWindowSize(width, height);

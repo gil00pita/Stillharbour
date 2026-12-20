@@ -54,6 +54,19 @@ beforeEach(() => {
     this.open = false;
   };
 });
+it('explains the limit and lets a user swap photos without losing the other choices', async () => {
+  const ids = ['a', ...Array.from({ length: 499 }, (_, i) => String(i))];
+  render(<AlbumEditor status={status} initialIds={ids} onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.click(screen.getByText('Select b'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose up to 500');
+  expect(screen.getByText('Select b')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(screen.getByText('Select a'));
+  fireEvent.click(screen.getByText('Select b'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('500 photos selected');
+  expect(screen.getByText('Select b')).toHaveAttribute('aria-pressed', 'true');
+  expect(metadata).not.toHaveBeenCalled();
+});
 it('creates an album with a distinct selection, including the preselected context photo', async () => {
   const onSaved = vi.fn();
   render(<AlbumEditor status={status} initialIds={['a']} onClose={vi.fn()} onSaved={onSaved} />);

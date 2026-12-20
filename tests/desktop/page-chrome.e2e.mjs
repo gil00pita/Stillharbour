@@ -368,6 +368,15 @@ describe('Page chrome and explicit photo selection — generated native fixture'
           `.context/ui-redesign/${label.replaceAll(/[^a-zA-Z]/g, '-').toLowerCase()}-${width}.png`,
         );
         if (label === 'Albums / Tags') {
+          if (width === 1180) {
+            for (const intermediate of [761, 850, 851, 960, 1001]) {
+              await browser.setWindowSize(intermediate, 780);
+              const geometry = await measureHeader(`Albums / Tags ${intermediate}`);
+              assert(geometry.search.width >= 140, `Album search collapsed at ${intermediate}`);
+              headers.push(geometry);
+            }
+            await browser.setWindowSize(width, 780);
+          }
           await $('button[aria-label="Saved plans"]').click();
           await $('button=Close saved plans').waitForDisplayed();
           await $('button=Close saved plans').click();
