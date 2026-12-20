@@ -6,6 +6,103 @@ use std::collections::BTreeMap;
 use ts_rs::TS;
 
 const MAX_OBJECT_MEMBERSHIPS: usize = 250_000;
+pub const STORAGE_FILE_TYPES: &[(&str, &[&str])] = &[
+    (
+        "Videos",
+        &["mp4", "mov", "m4v", "avi", "mkv", "webm", "mts", "m2ts"],
+    ),
+    (
+        "Photos & RAW",
+        &[
+            "jpg", "jpeg", "heic", "heif", "png", "gif", "webp", "tif", "tiff", "avif", "dng",
+            "raw", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2",
+        ],
+    ),
+    (
+        "Audio",
+        &["mp3", "wav", "flac", "aac", "m4a", "ogg", "aiff"],
+    ),
+    (
+        "Documents",
+        &[
+            "pdf", "txt", "md", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "rtf", "xmp",
+        ],
+    ),
+    ("Archives", &["zip", "7z", "rar", "tar", "gz", "bz2"]),
+    (
+        "Design files",
+        &["psd", "psb", "ai", "eps", "sketch", "fig", "svg", "indd"],
+    ),
+    ("Other files", &[]),
+];
+
+#[derive(Default)]
+struct TypeTotals {
+    files: u32,
+    logical: u128,
+    allocated: u128,
+    unknown: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ObjectAllocation {
+    category: &'static str,
+    logical: u64,
+    bytes: Option<u64>,
+}
+
+#[derive(Default)]
+pub(crate) struct VolumeUsage {
+    types: BTreeMap<&'static str, TypeTotals>,
+    objects: BTreeMap<(u64, u64), Option<ObjectAllocation>>,
+}
+
+impl VolumeUsage {
+    pub fn add(&mut self, name: &str, object: (u64, u64), logical: u64, allocated: Option<u64>) {
+        let extension = name
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let category = STORAGE_FILE_TYPES
+            .iter()
+            .find(|(_, extensions)| extensions.contains(&extension.as_str()))
+            .map_or("Other files", |(label, _)| *label);
+        let totals = self.types.entry(category).or_default();
+        totals.files += 1;
+        totals.logical += u128::from(logical);
+        let observation = Some(ObjectAllocation {
+            category,
+            logical,
+            bytes: allocated,
+        });
+        let previous = self.objects.entry(object).or_insert(observation);
+        if *previous != observation {
+            *previous = None;
+        }
+    }
+
+    pub fn finish(mut self) -> Vec<super::model::VolumeFileType> {
+        for allocation in self.objects.into_values().flatten() {
+            if let Some(totals) = self.types.get_mut(allocation.category) {
+                match allocation.bytes {
+                    Some(bytes) => totals.allocated += u128::from(bytes),
+                    None => totals.unknown = true,
+                }
+            }
+        }
+        self.types
+            .into_iter()
+            .map(|(category, totals)| super::model::VolumeFileType {
+                category: category.into(),
+                files: totals.files,
+                logical_bytes: totals.logical.to_string(),
+                allocated_bytes: (!totals.unknown).then(|| totals.allocated.to_string()),
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum InspectionScope {
@@ -223,6 +320,35 @@ fn aggregate_bounded(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn drive_usage_excludes_aliases_with_different_lengths_even_when_allocation_matches() {
+        let mut usage = VolumeUsage::default();
+        usage.add("one.jpg", (1, 1), 100, Some(512));
+        usage.add("two.jpg", (1, 1), 200, Some(512));
+        usage.add("other.jpg", (1, 2), 600, Some(1024));
+        let totals = usage.finish();
+        assert_eq!(totals[0].logical_bytes, "900");
+        assert_eq!(totals[0].allocated_bytes.as_deref(), Some("1024"));
+    }
+    #[test]
+    fn drive_usage_keeps_logical_paths_but_allocates_each_known_object_once() {
+        let mut usage = VolumeUsage::default();
+        usage.add("photo.CR3", (1, 1), 900, Some(512));
+        usage.add("alias.cr3", (1, 1), 900, Some(512));
+        usage.add("clip.mov", (1, 2), 300, Some(512));
+        usage.add("ambiguous.txt", (1, 2), 300, Some(512));
+        usage.add("uncertain.zip", (1, 3), 50, None);
+        usage.add("unknown.bin", (1, 4), 20, Some(1024));
+        let types = usage.finish();
+        let find = |name: &str| types.iter().find(|item| item.category == name).unwrap();
+        assert_eq!(find("Photos & RAW").files, 2);
+        assert_eq!(find("Photos & RAW").logical_bytes, "1800");
+        assert_eq!(find("Photos & RAW").allocated_bytes.as_deref(), Some("512"));
+        assert_eq!(find("Videos").allocated_bytes.as_deref(), Some("0"));
+        assert_eq!(find("Documents").allocated_bytes.as_deref(), Some("0"));
+        assert_eq!(find("Archives").allocated_bytes, None);
+        assert_eq!(find("Other files").allocated_bytes.as_deref(), Some("1024"));
+    }
     fn file(id: &str, bytes: u64, media: bool) -> FileSize {
         FileSize {
             id: id.into(),

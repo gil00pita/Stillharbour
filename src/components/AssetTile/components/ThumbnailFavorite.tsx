@@ -1,3 +1,5 @@
+import { Heart } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, IconButton, Text } from '@chakra-ui/react';
 import { useState } from 'react';
 import type { AssetSummary } from '../../../bindings';
@@ -42,20 +44,7 @@ export function ThumbnailFavorite({
         }}
       >
         <Box as="span" className="thumbnail-control-mark" css={thumbnailMarkStyles}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill={asset.favorite ? 'currentColor' : 'none'}
-            aria-hidden="true"
-          >
-            <path
-              d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <AppIcon icon={Heart} filled={asset.favorite} />
         </Box>
       </IconButton>
       {error && (

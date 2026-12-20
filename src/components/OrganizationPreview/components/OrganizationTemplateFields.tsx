@@ -16,6 +16,7 @@ export function OrganizationTemplateFields({
   submitLabel?: string;
   onChange: (patch: Partial<OrganizationTemplate>) => void;
 }) {
+  const policy = template.missingDate;
   return (
     <chakra.fieldset disabled={busy}>
       <OrganizationPresets
@@ -78,16 +79,21 @@ export function OrganizationTemplateFields({
       >
         <SegmentedControl
           label="When capture date is missing"
-          value={template.missingDate}
+          value={typeof policy === 'string' ? policy : 'custom'}
           disabled={busy}
           choices={[
             { value: 'undated', label: 'Use Undated folder' },
             { value: 'block', label: 'Block photo' },
-            ...(template.missingDate === 'skip'
+            ...(policy === 'skip'
               ? [{ value: 'skip' as const, label: 'Skip photo (preview only)' }]
               : []),
+            ...(typeof policy === 'object'
+              ? [{ value: 'custom' as const, label: 'Custom folder (preview only)' }]
+              : []),
           ]}
-          onChange={(missingDate) => update({ missingDate })}
+          onChange={(missingDate) => {
+            if (missingDate !== 'custom') update({ missingDate });
+          }}
         />
         <SegmentedControl
           label="Filename stem case"
@@ -103,10 +109,15 @@ export function OrganizationTemplateFields({
       </Box>
       <Text
         className="help"
+        overflowWrap="anywhere"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
-        Stem case applies to proposed filenames, including Undated names. Folder names and extension
-        case stay as previewed.
+        {typeof policy === 'object' && (
+          <>
+            Missing dates use <bdi>{policy.custom}</bdi> when a date is required.{' '}
+          </>
+        )}
+        Stem case applies to proposed filenames. Folder names and extension case stay as previewed.
       </Text>
       <Button type="submit" className="primary">
         {busy ? 'Building preview…' : submitLabel}

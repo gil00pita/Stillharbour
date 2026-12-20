@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { mapFilterLabel } from '@/utils/map-filter-label';
 import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
@@ -458,7 +460,7 @@ export function ActiveFilters({
             aria-label={`Remove ${names[key]} filter`}
             onClick={() => filter({ [key]: '' })}
           >
-            {names[key]}: <bdi>{query[key]}</bdi> ×
+            {names[key]}: <bdi>{query[key]}</bdi> <AppIcon icon={X} size={14} />
           </Button>
         ))}
       {mapScope && (
@@ -467,32 +469,32 @@ export function ActiveFilters({
           aria-label={`Remove ${mapScope} filter`}
           onClick={() => filter({ mapBounds: null, mapCell: null, location: null })}
         >
-          {mapScope} ×
+          {mapScope} <AppIcon icon={X} size={14} />
         </Button>
       )}
       {query.favoritesOnly && (
         <Button type="button" onClick={() => filter({ favoritesOnly: false })}>
-          Favorites ×
+          Favorites <AppIcon icon={X} size={14} />
         </Button>
       )}
       {query.placeId && (
         <Button type="button" onClick={() => filter({ placeId: null })}>
-          Place ×
+          Place <AppIcon icon={X} size={14} />
         </Button>
       )}
       {query.albumId && (
         <Button type="button" onClick={() => filter({ albumId: null })}>
-          Album ×
+          Album <AppIcon icon={X} size={14} />
         </Button>
       )}
       {query.minRating !== null && query.minRating !== undefined && (
         <Button type="button" onClick={() => filter({ minRating: null })}>
-          Rating ≥ {query.minRating} ×
+          Rating ≥ {query.minRating} <AppIcon icon={X} size={14} />
         </Button>
       )}
       {query.rejected !== null && query.rejected !== undefined && (
         <Button type="button" onClick={() => filter({ rejected: null })}>
-          {query.rejected ? 'Rejected' : 'Not rejected'} ×
+          {query.rejected ? 'Rejected' : 'Not rejected'} <AppIcon icon={X} size={14} />
         </Button>
       )}
     </Box>

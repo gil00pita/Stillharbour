@@ -14,8 +14,9 @@ Direct declarations are in [package.json](../package.json),
 | Tauri / tauri-build / dialog | 2.12.7 / 2.7.6 / 2.8.4 | Desktop shell and native picker                           |
 | React / React DOM            | 19.3.1                 | Renderer                                                  |
 | Chakra UI / Emotion          | 3.37.0 / 11.14.0       | Component styling, semantic tokens and recipes            |
+| Lucide React                 | 1.93.0                 | Bundled navigation, file type and control icons           |
 | next-themes / Inter Variable | 0.4.6 / 5.3.2          | Local appearance and locally shipped fonts                |
-| Vite / TypeScript            | 8.3.5 / 6.0.3          | Frontend build and strict types                           |
+| Vite / TypeScript            | 8.4.4 / 6.0.3          | Frontend build and strict types                           |
 | MapLibre GL JS               | 6.22.0                 | Bundled-map and explicit satellite rendering              |
 | rusqlite                     | 0.41.0                 | Bundled SQLite, backup API and query functions            |
 | image                        | 0.25.10                | Baseline decoder with only JPEG/PNG/WebP features enabled |
@@ -26,6 +27,12 @@ Rust release builds use thin LTO and stripped symbols. Test fixture and workflow
 features are nondefault; release preflight checks the resolved feature graph.
 Do not install a second styling/state framework or change native helpers without
 an explicit need and review.
+
+[Lucide React](https://lucide.dev/guide/packages/lucide-react) ships locally
+with its [ISC and Feather MIT notices](../public/licenses/lucide-react.txt).
+Native select backgrounds use a [static chevron](../public/icons/lucide-chevron-down.svg).
+When updating Lucide, regenerate it with React DOM's `renderToStaticMarkup`
+on `createElement(ChevronDown, { size: 16, color: '#778190' })`.
 
 ## Helper and data provenance
 
@@ -58,6 +65,12 @@ artifacts and report informational or unsupported-platform warnings explicitly.
 resources. It is a preflight, not signed/installed-package certification.
 Earlier acquisition experiments and audit results are retained in the
 [archived inventory](changelog/2026-11-09/docs/DEPENDENCIES.md).
+
+The 2026-12-18 GitHub Foundation run found a critical Vite advisory in the
+8.3.0–8.3.6 range. The lockfile now resolves Vite 8.4.4 and its compatible
+Rolldown dependencies; the updated locked graph reports zero npm advisories.
+The direct Vite-compatible ranges remain controlled by the pinned frontend
+tooling declarations.
 
 ## 2026-11-27 package refresh
 

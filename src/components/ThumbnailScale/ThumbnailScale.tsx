@@ -1,3 +1,5 @@
+import { LayoutGrid } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Field, Flex } from '@chakra-ui/react';
 import { Input } from '@/components/Input';
 import type { GalleryDisplay } from '@/components/FilterPanel';
@@ -17,9 +19,7 @@ export function ThumbnailScale({
     <Field.Root width="full" disabled={disabled}>
       <Field.Label>Thumbnail size</Field.Label>
       <Flex align="center" gap="2" width="full" color="fg.muted">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M2 2h4v4H2Zm8 0h4v4h-4ZM2 10h4v4H2Zm8 0h4v4h-4Z" stroke="currentColor" />
-        </svg>
+        <AppIcon icon={LayoutGrid} size={14} />
         <Input
           type="range"
           aria-label="Thumbnail scale"

@@ -60,6 +60,25 @@ controls in light and dark appearance. The bottom toolbar icons follow the theme
 foreground colour. **Edit** remains disabled.
 Visual comparison of selected photos does not establish duplicate equality.
 
+The zoom slider and buttons adapt to the photo and window size. Larger photos
+take more steps to reach maximum zoom. At maximum, each image pixel spans at
+least eight screen pixels across, with sharp edges for inspecting detail. If
+only a cached preview is available, zoom shows the pixels in that preview.
+Each new photo opens at **Fit image**.
+
+In **Settings → Browsing defaults → Mouse wheel in photo viewer**, choose
+**Zoom** (the default) or **Scroll**, then select **Save defaults**. With
+**Zoom**, roll up over an open photo to zoom in and down to zoom out. With
+**Scroll**, use the slider or buttons to zoom, then scroll through the enlarged
+photo. The gallery, map and Info panel keep their usual scrolling behaviour.
+Saving defaults is available on macOS. Windows uses the Zoom default while
+preference saving remains unavailable.
+
+Zoom in to show a minimap in the lower right. The outline tracks the visible
+part of the photo. Click a spot or drag the outline to pan. With the minimap
+focused, use the arrow keys to pan or Enter to centre the photo. **Fit image**
+shows the whole photo and hides the minimap.
+
 Favourites, ratings, tags, captions and reject flags save to the catalog, without
 rewriting originals or source sidecars. Save caption/review drafts explicitly;
 unsaved bounded session drafts do not survive app closure or catalog switching.
@@ -88,6 +107,7 @@ country boundaries are approximate. Only indexed GPS can match. Missing GPS is
 different from valid zero coordinates. Old observations may require an explicit
 rescan to acquire previously unextracted GPS.
 
+Use **+** and **−** to zoom or **Whole world** to return to the overview.
 Markers load representative previews. Select a marker or explicitly request
 photos to load the photo strip. **Show in photos** transfers the chosen map scope
 to Photos, where its tag can be removed independently of filename/date filters.
@@ -117,10 +137,35 @@ baselines. A checksum mismatch proves a change, not damage. Failed runs offer
 explicit retry; establishing a baseline requires acknowledgement. There is no
 automatic repair.
 
-Storage distinguishes logical size, unique filesystem objects and reported
-allocation. Hard links, clones, sparse files, snapshots and out-of-scope links
-prevent simple claims about reclaimable space. Partial and unreadable coverage
-remains visible.
+**Storage** uses the full width beside the sidebar. Search filenames and folder
+paths in the title bar as you type. Select **Filter** to open the right sidebar.
+Choose one card per group for file type, camera, last modified date and minimum
+size. **Apply filters** updates the results. **Close** or Escape discards edits.
+To clear the search and all filters, select **Reset filters** then **Apply filters**.
+Search and filters cover loaded files and leave the drive totals unchanged.
+
+Open **Measurement details** to see when the selected report was updated and
+its status. The file inspector shows an icon for the selected file's type.
+Hover over a relative time in either place to see the local date and time.
+
+One bar shows the full drive containing the inspected folder.
+The heading shows used space and total capacity at inspection time. Coloured
+segments show disk space reported for scanned file types. **Other used space**
+includes files outside the scan and space that cannot be attributed to a type.
+**Available** shows the space the drive reported as available. Tiny segments
+appear as thin lines. Select a type in the bar or legend to filter the results.
+The toolbar below the bar shows the matching file count and size.
+
+In **Map**, tile area reflects logical file size. Double-click a folder heading
+to open it, or select the heading and choose **Open folder** in the inspector.
+Use **List** to find empty files.
+
+If libraries span drives, use the drive picker or open a folder to see its drive.
+New scans include all observed files in the bar, even before you load every row.
+Older reports may only break down loaded files. If allocation is unavailable,
+the legend labels logical sizes. If drive usage is unavailable, the bar shows
+only logical file sizes. Hard links, clones, sparse files and snapshots mean
+these values cannot predict how much space deletion would release.
 
 Sync compares the bound base library and a separately chosen destination.
 Quick equality is unverified; full-byte comparison has stronger evidence.
@@ -148,16 +193,24 @@ sidebar destination to navigate normally.
 
 ## Preview folder structures
 
-**Structure Formater** previews the whole catalog independently of Photos'
-selection. Date, indexed location, catalog-tag, camera and custom rules propose
+**Structure Formater** opens directly on **Folder structure** with **Year → Month**
+selected. It keeps original filenames by default, for example `2026/11/IMG_0421.jpg`.
+The preview covers the whole catalog regardless of gallery filters, albums or
+photo selections. Date, indexed location, catalog-tag, camera and custom rules propose
 paths without creating folders. Prefix icons identify layout choices. Location
 uses indexed metadata rather than inventing a trip or online place label.
 
+Under **When capture date is missing**, choose **Use Undated folder** (default),
+**Skip photo** or **Custom folder**. For a custom folder, enter one folder name
+such as `To sort`. When the rule needs a missing date, the preview proposes
+`To sort/IMG_0421.jpg` using the original filename and your stem case choice.
+Paths and reserved device names are blocked. Rules that need no date are unaffected.
+
 **Illustrative preview** uses four invented examples. **Preview restructure**
 builds the actual paged catalog report. Review global counts, before/after paths,
-search, attention and skipped rows. Missing-date Undated/Skip policies apply only
-when the rule needs a date. Session presets survive navigation within the open
-catalog but clear on reload; durable catalog templates are separate.
+search, attention and skipped rows. Session presets remember the custom folder
+within the open catalog and clear on reload. Durable catalog templates are separate.
+Saved custom folder rules are preview-only in selected-photo planning.
 
 **Simulate plan** revalidates the preview and simulates completion. It changes no
 files and starts no backup or Sync job. Selected-photo template and destination
@@ -188,6 +241,11 @@ catalog activation record. macOS may ask for your Mac login password, not a back
 repository password; Stillharbour does not receive it. Trust only builds you
 recognize. Unlock a locked login keychain in Keychain Access before retrying.
 Do not delete credentials or catalogs to bypass an error.
+
+After a Mac restart, Stillharbour checks the existing catalog even if macOS
+changed the disk's device number. If verification fails, the app displays
+the error and quits. Keep the catalog, its companion files and any restore
+copies together in their original location.
 
 The default build does not execute backup snapshots, restore, schedules or
 original-file mutations. Retain sources, catalogs, repository objects and any

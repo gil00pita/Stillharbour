@@ -11,6 +11,7 @@ import type {
   MapBounds,
   MapCluster,
   MapView,
+  PhotoWheelAction,
 } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 import { PhotoViewer } from '@/components/PhotoViewer';
@@ -21,6 +22,7 @@ import { PlaceSearch } from '@/components/PlaceSearch';
 
 const Basemap = lazy(() => import('@/components/Basemap'));
 export function MapScreen({
+  photoWheelAction = 'zoom',
   status,
   state,
   onState,
@@ -28,6 +30,7 @@ export function MapScreen({
   navigationControl,
   jobsControl,
 }: {
+  photoWheelAction?: PhotoWheelAction;
   status: LibraryStatus;
   state: MapBrowseState;
   onState: (value: MapBrowseState) => void;
@@ -524,6 +527,7 @@ export function MapScreen({
       </Box>
       {activeViewer && (
         <PhotoViewer
+          wheelAction={photoWheelAction}
           key={`${activeViewer.id}:${viewerScope}`}
           initial={activeViewer}
           pageAssets={assets}

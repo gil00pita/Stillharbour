@@ -2,6 +2,25 @@ import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '../../../test/render';
 import { OrganizationTemplateFields } from './OrganizationTemplateFields';
 
+it('shows the saved custom folder as preview only and allows switching to Undated', async () => {
+  const onChange = vi.fn();
+  render(
+    <OrganizationTemplateFields
+      template={{
+        pattern: '{capture:%Y}/{original_stem}.{ext}',
+        event: '',
+        missingDate: { custom: 'To sort' },
+      }}
+      busy={false}
+      onChange={onChange}
+    />,
+  );
+  expect(screen.getByRole('radio', { name: 'Custom folder (preview only)' })).toBeChecked();
+  expect(screen.getByText('To sort')).toBeVisible();
+  fireEvent.click(screen.getByRole('radio', { name: 'Use Undated folder' }));
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith({ missingDate: 'undated' }));
+});
+
 it('retains a legacy saved event rule until the user chooses a date-based preset', async () => {
   const onChange = vi.fn();
   const pattern = '{event}/{capture:%Y-%m-%d}/{original_stem}.{ext}';

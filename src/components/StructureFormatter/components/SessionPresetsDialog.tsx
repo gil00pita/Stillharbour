@@ -22,11 +22,15 @@ function description(preset: SessionPreset) {
     sequence: 'Sequence numbers',
     custom: 'Custom filename',
   }[filenameChoice(preset.template.pattern)];
-  const missing = {
-    skip: 'Skip missing dates',
-    undated: 'Undated folder',
-    block: 'Block missing dates',
-  }[preset.template.missingDate];
+  const policy = preset.template.missingDate;
+  const missing =
+    typeof policy === 'object'
+      ? `Missing dates: ${policy.custom}`
+      : {
+          skip: 'Skip missing dates',
+          undated: 'Undated folder',
+          block: 'Block missing dates',
+        }[policy];
   return `${category} · ${naming} · ${missing}`;
 }
 

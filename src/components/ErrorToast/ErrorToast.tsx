@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { IconButton, Portal, Stack, Toast, Toaster, createToaster } from '@chakra-ui/react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/Button';
@@ -67,9 +69,7 @@ export function ErrorToast({ error, onDismiss, onReconnect }: Props) {
             </Stack>
             <Toast.CloseTrigger asChild>
               <IconButton aria-label="Dismiss error" onClick={dismiss} variant="outline">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="m6 6 12 12M6 18 18 6" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
+                <AppIcon icon={X} />
               </IconButton>
             </Toast.CloseTrigger>
           </Toast.Root>

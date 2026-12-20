@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Dialog, Heading, Portal, Text } from '@chakra-ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
@@ -131,10 +133,7 @@ export function StructureSimulationComplete({
   }, []);
   return (
     <Box className="structure-completion">
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
-        <path d="m7 12 3 3 7-7" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
+      <AppIcon icon={CircleCheck} size={40} />
       <Heading as="h2" fontSize="2xl" ref={heading} tabIndex={-1} _focusVisible={focusRing}>
         Simulation complete
       </Heading>

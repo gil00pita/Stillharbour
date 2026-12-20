@@ -1,3 +1,5 @@
+import { History } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Button, IconButton, Popover, Portal, Stack, Text } from '@chakra-ui/react';
 import { useState } from 'react';
 import { formatScanDate } from '../../utils/format-scan-date';
@@ -31,19 +33,7 @@ export function UtilityHistory({
           disabled={disabled}
           variant="outline"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6m3-4v5l3 2" />
-          </svg>
+          <AppIcon icon={History} />
         </IconButton>
       </Popover.Trigger>
       <Portal>

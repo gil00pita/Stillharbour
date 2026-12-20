@@ -44,6 +44,13 @@ pub enum SortOrder {
     Added,
     Modified,
 }
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, TS, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PhotoWheelAction {
+    #[default]
+    Zoom,
+    Scroll,
+}
 #[derive(Debug, Clone, Serialize, Deserialize, TS, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AppPreferences {
@@ -55,6 +62,8 @@ pub struct AppPreferences {
     pub thumbnail_size: ThumbnailSize,
     pub grid_fit: GridFit,
     pub sort: SortOrder,
+    #[serde(default)]
+    pub photo_wheel_action: PhotoWheelAction,
     pub navigation_collapsed: bool,
 }
 impl Default for AppPreferences {
@@ -74,6 +83,7 @@ impl Default for AppPreferences {
             thumbnail_size: ThumbnailSize::Comfortable,
             grid_fit: GridFit::Contain,
             sort: SortOrder::Capture,
+            photo_wheel_action: PhotoWheelAction::Zoom,
             navigation_collapsed: false,
         }
     }
@@ -181,6 +191,18 @@ impl PreferencesStore {
 mod tests {
     use super::*;
     #[test]
+    fn previous_preferences_default_to_wheel_zoom_and_reject_unknown_actions() {
+        let mut legacy = serde_json::to_value(AppPreferences::default()).unwrap();
+        assert_eq!(legacy["photoWheelAction"], "zoom");
+        legacy.as_object_mut().unwrap().remove("photoWheelAction");
+        legacy["sort"] = "name".into();
+        let decoded: AppPreferences = serde_json::from_value(legacy.clone()).unwrap();
+        assert_eq!(decoded.photo_wheel_action, PhotoWheelAction::Zoom);
+        assert_eq!(decoded.sort, SortOrder::Name);
+        legacy["photoWheelAction"] = "unsupported".into();
+        assert!(serde_json::from_value::<AppPreferences>(legacy).is_err());
+    }
+    #[test]
     fn defaults_are_valid_and_roundtrip_without_filesystem_mutation() {
         let settings = AppPreferences::default();
         settings.validate().unwrap();
@@ -212,6 +234,7 @@ mod tests {
         assert_eq!(settings.scan_filter.extensions.len(), 34);
         settings.root_mode = RootMode::Referenced;
         settings.gallery_view = GalleryView::List;
+        settings.photo_wheel_action = PhotoWheelAction::Scroll;
         settings.scan_filter.include_hidden_files = true;
         store.save(settings.clone()).unwrap();
         assert_eq!(

@@ -334,6 +334,17 @@ describe('M5 generated map and catalog metadata desktop slice', () => {
       await browser.waitUntil(
         async () => (await $('.map-photo-heading h2').getText()) === 'Selected location',
       );
+      const zoomStyles = await browser.execute(() => {
+        const globe = getComputedStyle(document.querySelector('.map-world'));
+        return [...document.querySelectorAll('.map-zoom button')].map((button) => {
+          const style = getComputedStyle(button);
+          return { appearance: style.appearance, matchesForeground: style.color === globe.color };
+        });
+      });
+      assert.deepEqual(zoomStyles, [
+        { appearance: 'none', matchesForeground: true },
+        { appearance: 'none', matchesForeground: true },
+      ]);
       await browser.waitUntil(async () => $('button=Show in photos').isEnabled());
       const selectedCount = Number((await $('.map-photo-heading p').getText()).match(/^(\d+)/)[1]);
       await $('button=Show in photos').click();

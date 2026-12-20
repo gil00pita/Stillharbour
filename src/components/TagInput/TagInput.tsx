@@ -1,3 +1,5 @@
+import { X } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { chakra } from '@chakra-ui/react';
 import { Input } from '@/components/Input';
 import { Field, IconButton, Box, List } from '@chakra-ui/react';
@@ -115,14 +117,7 @@ export function TagInput({
                     aria-label={`Remove ${value} from ${label}`}
                     onClick={() => onChange(values.filter((item) => item !== value))}
                   >
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path
-                        d="m4 4 8 8M12 4l-8 8"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                    <AppIcon icon={X} size={14} />
                   </IconButton>
                 </List.Item>
               ))}

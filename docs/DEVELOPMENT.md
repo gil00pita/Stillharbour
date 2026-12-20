@@ -103,6 +103,10 @@ CI uploads `.context/map-photos/` screenshots and the final preservation receipt
 
 ## Component overlay tests
 
+The shared filter sidebar handles Escape from focused children as well as native
+dialog cancellation, preserving busy-state and focus-return rules. Native metadata
+tests check that the bundled Lucide select indicator loads, not a data URI.
+
 Jobs uses manual-activation tabs: arrow keys move focus and Enter/Space selects a
 tab. The thumbnail menu uses its normal keyboard selection path; focus the trigger
 before ArrowDown and wait for the highlighted library before Enter. Opening the

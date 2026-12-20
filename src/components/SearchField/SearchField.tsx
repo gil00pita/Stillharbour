@@ -1,3 +1,5 @@
+import { Search } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Field, Input } from '@chakra-ui/react';
 
 export function SearchField({
@@ -76,10 +78,7 @@ export function SearchField({
           '& .search-text-input:focus-visible': { outline: 'none' },
         }}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" strokeWidth="1.5" />
-          <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <AppIcon icon={Search} size={16} />
         <Input
           className="search-text-input"
           type="search"

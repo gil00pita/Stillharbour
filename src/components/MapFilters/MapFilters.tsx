@@ -1,3 +1,5 @@
+import { SlidersHorizontal } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Field, Popover, Portal, Stack, Text } from '@chakra-ui/react';
 import { useState } from 'react';
 import type { AssetQuery, LibraryStatus } from '../../bindings';
@@ -36,14 +38,7 @@ export function MapFilters({
           className="map-filter-trigger"
           aria-label={count ? `Map filters (${count} active)` : 'Map filters'}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M4 7h16M4 17h16M9 4v6m6 4v6"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
+          <AppIcon icon={SlidersHorizontal} size={16} />
           Filters
           {count > 0 && (
             <Text

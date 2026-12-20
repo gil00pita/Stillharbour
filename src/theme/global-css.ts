@@ -150,8 +150,7 @@ export const globalCss: Record<string, SystemStyleObject> = {
   select: {
     appearance: 'none',
     paddingRight: '36px',
-    backgroundImage:
-      "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a9b3b2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 10 4 4 4-4'/%3E%3C/svg%3E\")",
+    backgroundImage: 'url("/icons/lucide-chevron-down.svg")',
     backgroundPosition: 'right 12px center',
     backgroundRepeat: 'no-repeat',
   },

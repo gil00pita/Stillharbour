@@ -43,7 +43,7 @@ export function InspectionChoiceCards<Value extends string>({
         {label}
       </RadioCard.Label>
       <Box className="inspection-choice-grid">
-        {choices.map((choice) => (
+        {choices.map((choice, index) => (
           <RadioCard.Item
             key={choice.value}
             value={choice.value}
@@ -51,7 +51,7 @@ export function InspectionChoiceCards<Value extends string>({
             css={styles.item}
           >
             <RadioCard.ItemHiddenInput
-              aria-describedby={choice.description ? `${id}-${choice.value}` : undefined}
+              aria-describedby={choice.description ? `${id}-${index}` : undefined}
             />
             <RadioCard.ItemControl css={styles.itemControl}>
               {choice.image && (
@@ -66,10 +66,7 @@ export function InspectionChoiceCards<Value extends string>({
               <RadioCard.ItemContent css={styles.itemContent}>
                 <RadioCard.ItemText css={styles.itemText}>{choice.label}</RadioCard.ItemText>
                 {choice.description && (
-                  <RadioCard.ItemDescription
-                    css={styles.itemDescription}
-                    id={`${id}-${choice.value}`}
-                  >
+                  <RadioCard.ItemDescription css={styles.itemDescription} id={`${id}-${index}`}>
                     {choice.description}
                     {choice.badge && (
                       <Text as="span" className="inspection-choice-badge">

@@ -26,6 +26,11 @@ describe('Structure Formater — entire generated library', () => {
     // Leave the gallery before adding catalog-only placeholder observations.
     await $('button[aria-label="Structure Formater"]').click();
     await $('button=Preview restructure').waitForDisplayed();
+    assert.equal(await $('.structure-source').isExisting(), false);
+    assert.equal(
+      await $('.organization-presets input:checked').getValue(),
+      '{capture:%Y}/{capture:%m}/{original_stem}.{ext}',
+    );
     assert.equal(await $('button=Choose photos').isExisting(), false);
     assert.equal(await $('.asset-check:checked').isExisting(), false);
     await browser.execute(() => {
@@ -76,13 +81,15 @@ describe('Structure Formater — entire generated library', () => {
     await browser.execute(() =>
       document.querySelector('.organization-presets input:checked').focus({ preventScroll: true }),
     );
-    await radioKey('ArrowRight');
+    await radioKey('ArrowLeft');
     await browser.waitUntil(() =>
-      browser.execute(() =>
-        document.querySelector('input[name="structure-pattern"]').value.includes('{capture:%m}'),
+      browser.execute(
+        () =>
+          document.querySelector('input[name="structure-pattern"]').value ===
+          '{capture:%Y}/{original_stem}.{ext}',
       ),
     );
-    await radioKey('ArrowRight');
+    await radioKey('ArrowLeft');
     await browser.waitUntil(() =>
       browser.execute(
         () =>
@@ -119,6 +126,15 @@ describe('Structure Formater — entire generated library', () => {
     await radioKey('ArrowLeft');
     await browser.waitUntil(
       async () => (await segmentValue('When capture date is missing')) === 'undated',
+    );
+    await radioKey('ArrowLeft');
+    const folder = await $('input[name="missing-date-folder"]');
+    await folder.waitForDisplayed();
+    await folder.setValue('To sort');
+    await browser.waitUntil(() =>
+      browser.execute(() =>
+        document.querySelector('.structure-sample-tree')?.textContent.includes('To sort'),
+      ),
     );
     await focusSegment('Filename stem case');
     await radioKey('ArrowRight');
@@ -188,6 +204,7 @@ describe('Structure Formater — entire generated library', () => {
     assert.equal('query' in requests[0], false);
     assert.equal(requests[0].template.event, '');
     assert.equal(requests[0].template.filenameStemCase, 'uppercase');
+    assert.deepEqual(requests[0].template.missingDate, { custom: 'To sort' });
     assert.equal(
       requests[0].template.pattern,
       '{capture:%Y-%m-%d}/{capture:%Y%m%d_%H%M%S}_{original_stem}.{ext}',
@@ -201,6 +218,9 @@ describe('Structure Formater — entire generated library', () => {
     const first = (await native({ kind: 'organization_library_page', preview_id: id, offset: 0 }))
       .data;
     assert(first.total >= 960);
+    assert(
+      first.rows.some((row) => row.usedUndated && row.targetRelativePath?.startsWith('To sort/')),
+    );
     assert.equal(first.processed, first.total);
     assert.equal(first.rows.length, 240);
     assert.equal(first.executionAvailable, false);

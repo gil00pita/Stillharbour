@@ -1,3 +1,5 @@
+import { GripVertical, X } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, Field, IconButton, List, Portal, Text, useRecipe } from '@chakra-ui/react';
 import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
@@ -7,27 +9,6 @@ import { pathParts, withFolders, folderChoices, folderPartLabel } from './path-p
 import { reorderFolders } from './reorder';
 import { useFolderReorder } from './use-folder-reorder';
 
-function ChipIcon({ kind }: { kind: 'grip' | 'remove' }) {
-  return (
-    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      {kind === 'grip' ? (
-        <path
-          d="M5 3h.01M11 3h.01M5 8h.01M11 8h.01M5 13h.01M11 13h.01"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-      ) : (
-        <path
-          d="m4 4 8 8M12 4l-8 8"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-      )}
-    </svg>
-  );
-}
 export function StructurePathBuilder({
   pattern,
   disabled,
@@ -102,7 +83,7 @@ export function StructurePathBuilder({
                     title="Drag to reorder, or click to pick up and place"
                     {...handleProps(index)}
                   >
-                    <ChipIcon kind="grip" />
+                    <AppIcon icon={GripVertical} size={14} />
                     <Text as="span">{label(part)}</Text>
                   </Button>
                   <IconButton
@@ -114,7 +95,7 @@ export function StructurePathBuilder({
                       input.current?.focus();
                     }}
                   >
-                    <ChipIcon kind="remove" />
+                    <AppIcon icon={X} size={14} />
                   </IconButton>
                 </List.Item>
               );
@@ -223,7 +204,7 @@ export function StructurePathBuilder({
               width: interaction.ghost.width,
             }}
           >
-            <ChipIcon kind="grip" />
+            <AppIcon icon={GripVertical} size={14} />
             <Text as="span">{label(folders[interaction.from] ?? '')}</Text>
           </Box>
         </Portal>

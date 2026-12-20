@@ -123,6 +123,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         StorageSummary::decl(&config),
         InspectionReport::decl(&config),
         InspectionVolume::decl(&config),
+        VolumeFileType::decl(&config),
         FolderPage::decl(&config),
         FolderSize::decl(&config),
         InspectionScope::decl(&config),
@@ -251,6 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ThumbnailSize::decl(&config),
         GridFit::decl(&config),
         SortOrder::decl(&config),
+        PhotoWheelAction::decl(&config),
         FoundationRequest::decl(&config),
         FoundationStatus::decl(&config),
         DirectorySelection::decl(&config),
@@ -307,6 +309,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         serde_json::to_string(DEFAULT_PHOTO_EXTENSIONS)?
     ));
     output.push_str(&format!("export const RENDITION_EDGES = {:?} as const;\nexport const GALLERY_MAX_EDGE = {};\nexport const VIEWER_EDGE = {};\nexport const GALLERY_DECODED_BYTES = {};\n", stillharbour_core::rendition::EDGES, stillharbour_core::rendition::GALLERY_MAX_EDGE, stillharbour_core::rendition::VIEWER_EDGE, stillharbour_core::rendition::GALLERY_DECODED_BYTES));
+    output.push_str(&format!(
+        "export const STORAGE_FILE_TYPES = {} as const;\n",
+        serde_json::to_string(stillharbour_core::inspection::STORAGE_FILE_TYPES)?
+    ));
     for declaration in declarations {
         output.push_str("export ");
         output.push_str(&declaration);

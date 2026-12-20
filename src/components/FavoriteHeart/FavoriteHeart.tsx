@@ -1,5 +1,5 @@
-import { chakra } from '@chakra-ui/react';
-import { Text, IconButton } from '@chakra-ui/react';
+import { Icon, Text, IconButton } from '@chakra-ui/react';
+import { Heart } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useDocumentHidden } from '@/hooks/use-document-hidden';
 export function FavoriteHeart({
@@ -141,7 +141,8 @@ export function FavoriteHeart({
             />
           ))}
         </Text>
-        <chakra.svg
+        <Icon
+          asChild
           className="t-like-heart"
           css={{
             position: 'relative',
@@ -165,16 +166,10 @@ export function FavoriteHeart({
               onAnimationEnd();
             }
           }}
-          width="24px"
-          height="24px"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
           aria-hidden="true"
         >
-          <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
-        </chakra.svg>
+          <Heart size={24} />
+        </Icon>
       </Text>
     </IconButton>
   );

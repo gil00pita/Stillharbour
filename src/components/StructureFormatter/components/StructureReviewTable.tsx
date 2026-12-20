@@ -12,7 +12,7 @@ function RowStatus({ row }: { row: OrganizationRow }) {
         ))}
       </>
     );
-  if (row.usedUndated) return <Text>Undated folder</Text>;
+  if (row.usedUndated) return <Text>Fallback folder · no indexed capture date</Text>;
   if (row.sourceComponents?.join('/') === row.targetRelativePath) return <Text>Unchanged</Text>;
   return <Text>Proposed</Text>;
 }

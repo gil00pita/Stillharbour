@@ -53,6 +53,7 @@ export function fixturePreferences(): import('../../bindings').AppPreferences {
     galleryView: 'gallery',
     thumbnailSize: 'comfortable',
     gridFit: 'contain',
+    photoWheelAction: 'zoom',
     sort: 'capture',
     navigationCollapsed: false,
   };
