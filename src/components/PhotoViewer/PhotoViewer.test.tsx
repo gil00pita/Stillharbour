@@ -35,7 +35,10 @@ const status: LibraryStatus = {
   metadataAvailable: true,
   previewAvailable: true,
 };
-afterEach(() => {
+afterEach(async () => {
+  // Flush jsdom's pending render frame before discarding the fake clock.
+  // Otherwise later menu exits can wait forever for requestAnimationFrame.
+  if (vi.isFakeTimers()) await act(async () => vi.runOnlyPendingTimersAsync());
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -248,6 +251,41 @@ it('advances the current query every four seconds and cancels playback on pause'
     await vi.advanceTimersByTimeAsync(8000);
   });
   expect(screen.getByRole('heading', { name: b.name })).toBeVisible();
+});
+
+it('briefly explains Escape on each full screen entry without taking focus', async () => {
+  render(<PhotoViewer {...props()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Info' }));
+  await screen.findByRole('heading', { name: 'Photo details' });
+  const hint = 'Press Esc to exit full screen';
+  const toggle = screen.getByRole('button', { name: 'Full screen' });
+  expect(screen.queryByText(hint)).toBeNull();
+  vi.useFakeTimers();
+  await act(async () => fireEvent.click(toggle));
+  expect(screen.getByText(hint)).toHaveAttribute('role', 'status');
+  expect(toggle).toHaveFocus();
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(screen.queryByText(hint)).toBeNull();
+  expect(toggle).toHaveAccessibleName('Exit full screen');
+  await act(async () => fireEvent.keyDown(toggle, { key: 'Escape' }));
+  expect(toggle).toHaveAccessibleName('Full screen');
+  expect(screen.getByRole('heading', { name: 'Photo details' })).toBeVisible();
+  await act(async () => fireEvent.click(toggle));
+  expect(screen.getByText(hint)).toBeVisible();
+  await act(async () => fireEvent.click(toggle));
+  expect(screen.queryByText(hint)).toBeNull();
+});
+
+it('omits the Escape hint when the window cannot enter full screen', async () => {
+  const callbacks = props();
+  render(<PhotoViewer {...callbacks} />);
+  const toggle = screen.getByRole('button', { name: 'Full screen' });
+  const error = new Error('Window unavailable');
+  vi.mocked(libraryData).mockRejectedValueOnce(error);
+  fireEvent.click(toggle);
+  await waitFor(() => expect(callbacks.onError).toHaveBeenCalledWith(error));
+  expect(toggle).toHaveAccessibleName('Full screen');
+  expect(screen.queryByText('Press Esc to exit full screen')).toBeNull();
 });
 
 it('restores the previous window state on Escape and when the viewer unmounts', async () => {

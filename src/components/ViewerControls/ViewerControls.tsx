@@ -13,7 +13,7 @@ import {
   HardDrive,
   Scaling,
 } from 'lucide-react';
-import { viewerBar, viewerButtons, viewerMenu } from './viewer-styles';
+import { viewerBar, viewerMenu } from './viewer-styles';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Field, HStack, IconButton, Menu, Portal, Text, Button } from '@chakra-ui/react';
 import type { ReactNode, RefObject } from 'react';
@@ -91,11 +91,9 @@ export function ViewerControls({
           '& button[type]': { minWidth: '44px', height: '44px' },
           px: '2',
           gap: '2',
-          color: 'photo.controlFg',
-          bg: viewerBar,
-          ...viewerButtons,
+          ...viewerBar,
           '& .viewer-favorite': {
-            '--like-color': '{colors.photo.controlFg}',
+            '--like-color': '{colors.fg}',
             '--like-fill': '150ms',
             '--like-pop': '800ms',
             '--like-pop-ease': 'cubic-bezier(0.22, 1, 0.36, 1)',
@@ -108,13 +106,13 @@ export function ViewerControls({
             alignItems: 'center',
             minWidth: 0,
             gap: '2',
-            color: 'neutral.200',
+            color: 'fg.secondary',
             fontSize: 'xs',
             whiteSpace: 'nowrap',
             fontVariantNumeric: 'tabular-nums',
             '& > span': { display: 'inline-flex', gap: '1.5', alignItems: 'center' },
             '& > span + span': {
-              borderLeft: '1px solid {colors.neutral.500}',
+              borderLeft: '1px solid {colors.border.control}',
               paddingLeft: '2',
             },
           },
@@ -303,7 +301,7 @@ function ZoomTools({
             width: 'clamp(48px, 9cqw, 150px)',
             minHeight: '24px',
             margin: 0,
-            accentColor: 'color-mix(in srgb, {colors.prism.violet} 35%, {colors.photo.controlFg})',
+            accentColor: 'brand.solid',
             cursor: 'pointer',
           },
         }}

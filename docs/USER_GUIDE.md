@@ -25,10 +25,9 @@ location** to reconnect it. Opening the folder does not start a scan.
 
 Advanced settings include extensions, hidden files/folders, exclusions, dates and
 size limits. Minimum and maximum sizes each contain an amount and unit selector.
-New scan defaults include MP4 and AVI. Existing libraries keep their saved
-extensions. In **Settings → Scan settings**, add any missing extensions
-and rescan to pick up those files or refresh older camera details. Include
-`mov` or `m4v` there if needed.
+New scan defaults include MP4, MOV and AVI. Existing libraries keep their saved
+extensions. If MOV is missing, add `mov` in **Settings → Scan settings** and
+rescan. This includes both `.mov` and `.MOV` files. Add `m4v` separately if needed.
 Scan filters do not establish complete backup coverage.
 
 Follow discovery and preview preparation in the progress banner and **Jobs**.
@@ -136,8 +135,10 @@ theme. Your choice takes effect immediately and is saved on this device.
 
 ## View and annotate
 
-The top bar shows the filename. Choose **Full screen** to fill the display
-or **Close** to return to the gallery. The viewer uses the original when
+The top bar shows the filename. Choose **Full screen** to fill the display.
+A brief reminder shows how to return to the window. Press **Esc** to exit
+full screen or choose **Close** to return to the gallery. If a menu is open,
+the first **Esc** closes it. The viewer uses the original when
 available and labels a cached preview or an unavailable photo.
 
 In the bottom bar, **Filmstrip** shows or hides nearby thumbnails.

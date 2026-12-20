@@ -1,10 +1,9 @@
 import type { SystemStyleObject } from '@chakra-ui/react';
 
-export const viewerBar = 'color-mix(in srgb, {colors.neutral.800} 96%, {colors.prism.violet})';
-export const viewerButtons: SystemStyleObject = {
+export const viewerBar: SystemStyleObject = {
+  bg: 'bg.sidebar',
+  color: 'fg',
   '& button': {
-    // The shared pressed-button rule uses this token in both themes.
-    '--stillharbour-colors-brand-selected': '{colors.neutral.600}',
     appearance: 'none',
     display: 'inline-flex',
     justifyContent: 'center',
@@ -19,12 +18,14 @@ export const viewerButtons: SystemStyleObject = {
     background: 'transparent',
     fontFamily: 'inherit',
     _disabled: { opacity: 0.42, cursor: 'default' },
-    _focusVisible: { outline: '2px solid {colors.photo.controlFg}', outlineOffset: '-2px' },
+    _focusVisible: { outline: '2px solid {colors.brand.focusRing}', outlineOffset: '-2px' },
   },
-  '& button.viewer-dropdown': { bg: 'neutral.700' },
-  '& button:hover:not(:disabled), & button[aria-pressed="true"], & button[data-state="open"]': {
-    background: 'neutral.600',
-    color: 'photo.controlFg',
+  '& button.viewer-dropdown': { bg: 'bg.navigation' },
+  '& button:hover:not(:disabled), & button[data-state="open"]': {
+    bg: 'bg.hover',
+  },
+  '& button[aria-pressed="true"]': {
+    boxShadow: 'inset 0 0 0 1px {colors.brand.focusRing}',
   },
 };
 export const viewerMenu: SystemStyleObject = {

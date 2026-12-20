@@ -6,6 +6,12 @@ use stillharbour_core::{
     domain::{AppError, ErrorCode, Result},
 };
 
+// Share scans across worktrees without nesting dev data inside a release catalog.
+#[cfg(all(debug_assertions, not(feature = "desktop-test")))]
+pub fn development_directory(app_data: &Path) -> std::path::PathBuf {
+    app_data.with_added_extension("dev")
+}
+
 pub struct OpenedCatalog {
     pub activation: Arc<ActivationStore>,
     pub selection: Arc<StartupSelection>,
@@ -67,6 +73,22 @@ pub fn select<T>(
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    #[cfg(all(debug_assertions, not(feature = "desktop-test")))]
+    #[test]
+    fn development_reopens_the_same_local_catalog_outside_release_data() {
+        let local = tempfile::tempdir().unwrap();
+        let release = local.path().join("local.stillharbour.foundation");
+        let dev = development_directory(&release);
+        assert_eq!(dev, local.path().join("local.stillharbour.foundation.dev"));
+        std::fs::create_dir(&dev).unwrap();
+        let launch =
+            || Catalog::open(development_directory(&release).join("catalog.sqlite")).unwrap();
+        let id = launch().summary().unwrap().id;
+        assert_eq!(launch().summary().unwrap().id, id);
+        assert!(!release.exists());
+    }
+
     fn locked() -> AppError {
         AppError::new(
             ErrorCode::CredentialAccessRequired,

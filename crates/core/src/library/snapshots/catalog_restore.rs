@@ -1001,6 +1001,8 @@ mod tests {
     #[ignore = "Actual pinned snapshot activation followed by OS-only retained return without helpers or repository keys"]
     fn native_latest_retained_catalog_reactivation_preserves_both_generations_of_local_edits() {
         use crate::catalog_restore::activation::ActivationStore;
+        #[cfg(windows)]
+        let _guard = crate::backup::credentials::catalog_restore::windows_fixture_guard();
         assert!(std::env::var_os("STILLHARBOUR_M4_GENERATED_REPOSITORY_DRIVE").is_none());
         let mut fixture = Fixture::new();
         let appdata = fixture.library.options.data_directory.clone();

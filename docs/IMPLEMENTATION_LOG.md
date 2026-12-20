@@ -1581,3 +1581,123 @@ action. They verify both clipboard writes in order and reject extra writes.
 All 33 focused tests passed. The two affected cases also passed with 19
 additional repeats each. TypeScript, focused ESLint, Prettier and Git
 whitespace checks passed. The new commit still needs both native CI jobs.
+
+## 2026-12-20 — Full screen reminder, preview colours and development scans
+
+PhotoViewer and ViewerHeader show a three-second Esc reminder on successful
+full screen entry and keep keyboard focus in the viewer. Escape dismisses
+menus first, then exits full screen with the current details panel intact.
+ViewerControls and the header share the sidebar background and theme-aware
+controls. Updated the viewer tests, user guide, spec and acceptance checks.
+
+Native startup in main.rs and catalog_startup.rs now gives debug worktrees
+one local catalog and preview cache per OS account. Development documents
+the new location and one-time scan. Existing worktree data stays in place.
+Release and desktop-test paths are unchanged.
+
+On Windows, 43 frontend cases, six catalog startup tests and the generated
+viewer-controls desktop spec passed. Checked the full screen screenshot,
+Escape and both themes. TypeScript, ESLint, desktop Clippy, production
+frontend build and release preflight passed. React Doctor reported no new
+findings. Vite warned about large chunks.
+
+The generated windows_library test reopened the same photo and preview
+bytes without another job. Its Clippy check, formatting, documentation paths
+and Git whitespace checks passed. No personal catalog was opened. A two-worktree
+launch in an isolated account and macOS verification remain untested locally.
+Full Windows and macOS CI is required before merge.
+
+## 2026-12-20 — Include MOV in new scans
+
+Added `mov` to the Rust discovery preset and regenerated the TypeScript
+bindings. Existing preferences and library filters stay unchanged. Kept
+same-stem MOV companions in metadata export inventories. Updated the spec,
+guide, acceptance criteria, filter, preferences, RootSetup, Foundation and
+Windows scan tests for the 36 extensions.
+
+Passed 52 frontend tests, 18 core tests and two Windows library tests,
+including uppercase MOV discovery with unchanged source bytes. Bindings
+verification, lint, Clippy, formatting, Git whitespace checks, frontend
+build and release preflight passed. Vite warned
+about large chunks. Full Foundation and macOS checks remain for CI.
+
+## 2026-12-20 — Run independent Foundation checks in parallel
+
+Investigated slow GitHub checks. [Foundation run 50636810549](https://github.com/gil00pita/Stillharbour/actions/runs/50636810549)
+took 53 minutes. The macOS core unit tests alone took 21 minutes. Split
+`.github/workflows/check.yml` into workspace, quality, preservation and
+desktop jobs per platform. Keep the required check names, unfiltered workspace
+tests, explicit recovery cases, evidence paths and separate transport workflow.
+Each suite uploads under its own job ID. The workspace uses the previous
+native dependency cache. Parallel jobs use more runners.
+
+Updated package scripts, the Rust check dispatcher, development and dependency
+docs. Pinned the existing yaml package directly for the new workflow tests.
+On Windows, Actionlint 1.7.12 passed. Local shell simulations accepted only
+all-success among 256 result combinations per gate. Checked the original
+workflow commands and evidence paths and simulated Rust argument dispatch.
+The frontend checks passed 764 Vitest and 17 policy tests. Both Clippy modes,
+rustfmt, bindings, production frontend build, release preflight, npm audit,
+lockfile dry run, formatting and Git whitespace checks passed. Vite warned
+about large chunks.
+
+The full Rust, recovery, desktop and transport suites were not rerun locally.
+Measure elapsed and queue times on GitHub. Both platforms and both transport
+jobs must pass before merge.
+
+## 2026-12-20 — Resolve PR #39 conflicts with main
+
+Merged main at efadc78 after the PR #38 squash. Kept the viewer, development
+catalog, MOV and CI changes, both log histories and main's clipboard and zoom
+assertions. Removed an automatic duplicate of the viewer dependency notes.
+The merged PhotoViewer tests timed out waiting for two menus to unmount.
+Both passed alone. Flushing pending timers before restoring the real clock
+lets jsdom finish the render frame needed by later menu tests.
+
+All 35 viewer and motion tests passed. Seven related cases passed three more
+runs. TypeScript, focused ESLint, Prettier, Actionlint, both workflow tests
+and Git whitespace checks passed. Full current-head CI remains required.
+
+## 2026-12-20 — Fix the Windows migration test timeout on PR #39
+
+In [windows-workspace](https://github.com/gil00pita/Stillharbour/actions/runs/50658508780/job/156315834978),
+one migration child exceeded 10 seconds. The original test passed alone on
+Windows. A temporary 11-second delay before opening the first generated
+catalog reproduced the timeout in 10.24 seconds. With a 60-second per-child
+limit, all 45 cases passed with the same delay in 24.24 seconds.
+
+Removed the delay. The test in catalog.rs now identifies the schema and
+crash point on timeout or unexpected exit. Kept the required exit code,
+SQLite recovery and backup assertions. Updated acceptance criteria.
+Production migration logic and timeouts are unchanged.
+
+The undelayed test passed in a four-thread Windows core run with all three
+CI features. The remaining core tests were still running at push time.
+Core all-target Clippy with warnings denied, rustfmt, Prettier and Git
+whitespace checks passed. Both platforms need fresh CI results.
+
+## 2026-12-20 — Stabilize activation and photo selection on PR #39
+
+The four-thread Windows core run at 70fc84e finished with 553 passes and
+14 ignored. The migration test also passed in [Foundation CI](https://github.com/gil00pita/Stillharbour/actions/runs/50661156746).
+That run failed during Windows catalog activation setup and macOS photo selection.
+
+With 12 Windows test threads, two activation fixtures failed on the second
+local run, one at the same initialization step as CI. A Windows test guard
+now isolates generated activation scenarios across the credential, session,
+restart and retained snapshot tests. Each still uses the real OS store,
+child processes where applicable and the same safety assertions. Production
+code and suite membership are unchanged. Eight consecutive 12-thread
+catalog restore runs then passed all 20 default cases each time.
+
+The macOS screenshots showed 9 photos at menu open and 20 after resize.
+The page-chrome fixture now waits for the gallery count and preparation
+banner to agree with native status. Updated the readiness tests, diagnostic
+receipt, acceptance criteria and development guide.
+
+All 16 readiness tests, focused ESLint, Prettier, Git whitespace checks,
+rustfmt, core Clippy, the instrumented Windows build, production rebuild
+and release preflight passed. The local
+desktop window did not receive native hover in three runs. An isolated
+diagnostic without that setup passed selection, hit testing and header
+geometry. Both target platforms still need full CI with hover coverage intact.

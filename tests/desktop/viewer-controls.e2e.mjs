@@ -80,6 +80,36 @@ describe('Viewer controls after an expected generated-preview error', () => {
       }
     }
     assert.deepEqual(observations.viewerPreviewErrorsAcknowledged, [previewError]);
+    const themes = await browser.execute(() => {
+      const root = document.documentElement;
+      const previous = root.className;
+      try {
+        return ['light', 'dark'].map((theme) => {
+          root.classList.remove('light', 'dark');
+          root.classList.add(theme);
+          const style = (selector) => getComputedStyle(document.querySelector(selector));
+          const sidebar = style('#app-sidebar').backgroundColor;
+          const header = style('.viewer-toolbar');
+          const controls = style('.viewer-controls');
+          return {
+            sidebar,
+            header: header.backgroundColor,
+            controls: controls.backgroundColor,
+            title: header.color,
+            icons: controls.color,
+          };
+        });
+      } finally {
+        root.className = previous;
+      }
+    });
+    assert.notEqual(themes[0].sidebar, themes[1].sidebar);
+    assert.notEqual(themes[0].title, themes[1].title);
+    for (const theme of themes) {
+      assert.equal(theme.header, theme.sidebar);
+      assert.equal(theme.controls, theme.sidebar);
+      assert.equal(theme.icons, theme.title);
+    }
     await assertViewerCanvasFocus();
     for (const [direction, clockwise] of [
       ['right', true],
@@ -183,6 +213,7 @@ describe('Viewer controls after an expected generated-preview error', () => {
     await $('.photo-viewer .inspector').waitForExist({ reverse: true });
     await $('button[aria-label="Full screen"]').click();
     await $('.photo-viewer[data-fullscreen=true]').waitForDisplayed();
+    await browser.saveScreenshot('.context/screenshots/viewer-fullscreen.png');
     await browser.waitUntil(() =>
       browser.execute(() => {
         const viewer = document.querySelector('.photo-viewer');
@@ -194,7 +225,7 @@ describe('Viewer controls after an expected generated-preview error', () => {
         );
       }),
     );
-    await $('button[aria-label="Exit full screen"]').click();
+    await browser.keys('Escape');
     await $('.photo-viewer[data-fullscreen=false]').waitForDisplayed();
     await $('button[aria-label="More options"]').click();
     await $('[role="menuitem"][data-value="print"]').waitForDisplayed();

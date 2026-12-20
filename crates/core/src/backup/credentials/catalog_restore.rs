@@ -3,6 +3,15 @@ use super::*;
 
 const MAX_AUTHORITY: usize = 1536;
 
+// Concurrent Windows fixtures intermittently fail to confirm activation
+// against the same OS credential store, even with distinct scopes. Hold the
+// guard across child launches and cleanup, keeping the real store in use.
+#[cfg(all(test, windows))]
+pub(crate) fn windows_fixture_guard() -> std::sync::MutexGuard<'static, ()> {
+    static FIXTURE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    FIXTURE.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Selector {
@@ -205,6 +214,8 @@ mod tests {
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn native_activation_authority_uncertain_write_and_stale_generations_cannot_rollback() {
+        #[cfg(windows)]
+        let _guard = windows_fixture_guard();
         struct Owned(String);
         impl Drop for Owned {
             fn drop(&mut self) {

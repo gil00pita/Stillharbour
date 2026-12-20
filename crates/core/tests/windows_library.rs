@@ -169,7 +169,7 @@ fn first_pass_publishes_gallery_thumbnails_and_larger_requests_reuse_them() {
         .save(&path)
         .unwrap();
     let before = fs::read(&path).unwrap();
-    let (_catalog, library) = open(data.path());
+    let (catalog, library) = open(data.path());
     let job = library
         .register(
             source.path().to_owned(),
@@ -218,6 +218,19 @@ fn first_pass_publishes_gallery_thumbnails_and_larger_requests_reuse_them() {
             .count(),
         1
     );
+
+    // A new session can browse the existing scan and preview without another job.
+    let jobs = library.status().unwrap().jobs.len();
+    drop(library);
+    drop(catalog);
+    let (_catalog, reopened) = open(data.path());
+    let page = reopened.query(AssetQuery::default(), None, 64).unwrap();
+    assert_eq!(page.assets[0].id, key.asset_id);
+    assert_eq!(
+        reopened.cached_thumbnail(key, THUMBNAIL_POLICY).unwrap(),
+        bytes
+    );
+    assert_eq!(reopened.status().unwrap().jobs.len(), jobs);
     assert_eq!(fs::read(path).unwrap(), before);
 }
 
@@ -950,17 +963,20 @@ fn playback_rejects_changed_and_disconnected_video_sources_between_reads() {
 }
 
 #[test]
-fn default_media_scan_keeps_uppercase_mp4_with_unsupported_content() {
+fn default_media_scan_keeps_uppercase_mp4_and_mov_with_unsupported_content() {
     let source = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
-    let bytes = b"generated unsupported MP4 bytes; preserve unchanged";
-    fs::write(source.path().join("clip.MP4"), bytes).unwrap();
+    let bytes = b"generated unsupported video bytes; preserve unchanged";
+    let names = ["clip.MP4", "movie.MOV"];
+    for name in names {
+        fs::write(source.path().join(name), bytes).unwrap();
+    }
     let (_catalog, library) = open(data.path());
     let job = library
         .register(
             source.path().to_owned(),
             None,
-            "Generated MP4 default".into(),
+            "Generated video defaults".into(),
             RootMode::Referenced,
             ScanFilter {
                 extensions: DEFAULT_PHOTO_EXTENSIONS
@@ -973,21 +989,23 @@ fn default_media_scan_keeps_uppercase_mp4_with_unsupported_content() {
         .unwrap();
     wait(&library, &job.id);
     let page = library.query(AssetQuery::default(), None, 240).unwrap();
-    assert_eq!(page.total, 1);
-    assert_eq!(page.assets[0].name, "clip.MP4");
-    assert!(
-        library
-            .video_chunk(
-                &page.assets[0].id,
-                &page.assets[0].revision,
-                stillharbour_core::library::VIDEO_PLAYBACK_POLICY,
-                None,
-                false
-            )
-            .is_err()
-    );
+    assert_eq!(page.total, 2);
     settle(&library);
-    assert_eq!(fs::read(source.path().join("clip.MP4")).unwrap(), bytes);
+    for name in names {
+        let asset = page.assets.iter().find(|asset| asset.name == name).unwrap();
+        assert!(
+            library
+                .video_chunk(
+                    &asset.id,
+                    &asset.revision,
+                    stillharbour_core::library::VIDEO_PLAYBACK_POLICY,
+                    None,
+                    false
+                )
+                .is_err()
+        );
+        assert_eq!(fs::read(source.path().join(name)).unwrap(), bytes);
+    }
 }
 
 #[test]

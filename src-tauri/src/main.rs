@@ -2828,10 +2828,8 @@ fn main() {
             });
         })
         .setup(|app| {
-            // Debug instances have worktree-local catalogs. Production never uses
-            // a cloud-synced checkout as a live catalog location.
             #[cfg(all(debug_assertions, not(feature = "desktop-test")))]
-            let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.context/native-data");
+            let data = catalog_startup::development_directory(&app.path().app_local_data_dir()?);
             #[cfg(not(debug_assertions))]
             let data = app.path().app_local_data_dir()?;
             #[cfg(feature = "desktop-test")]

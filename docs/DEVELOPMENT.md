@@ -32,9 +32,23 @@ verify installed helpers. See [dependencies](DEPENDENCIES.md) for the pins.
 `desktop:dev` starts the native app and Vite. It uses `CONDUCTOR_PORT` when set,
 otherwise port 1420. The desktop Vite cache and lock are separate from
 `npm run dev`, so both servers can run on different ports. Vite ignores Cargo's
-`target` output. Debug catalog data is isolated under `.context/native-data`;
-do not automate a running personal-catalog development session. A frontend-only
-`npm run dev` cannot provide native catalog or filesystem behavior.
+`target` output. A frontend-only `npm run dev` cannot provide native catalog
+or filesystem behavior.
+
+### Development catalog
+
+`npm run desktop:dev` reuses the same local catalog and preview cache across
+restarts and worktrees for your OS account. Close the running dev app before
+switching worktrees. The catalog allows one owner at a time.
+
+- Windows uses `%LOCALAPPDATA%\local.stillharbour.foundation.dev`.
+- macOS uses `~/Library/Application Support/local.stillharbour.foundation.dev`.
+
+Add and scan a folder once in the new location. Earlier worktree catalogs in
+`.context/native-data` stay in place. Their native identity checks bind them
+to the original location, so the app does not move or import them. Packaged
+release builds keep their existing data directory and desktop automation
+continues to use isolated fixtures. Do not automate a personal catalog.
 
 ## Commands
 
@@ -89,8 +103,25 @@ Before merging, require these checks for the current head and an up-to-date base
 - `transports (macos-15)`
 - `transports (windows-latest)`
 
-[Foundation CI](../.github/workflows/check.yml) runs the aggregate, explicit native
-preservation opt-ins, desktop/catalog suites and cross-volume checks.
+[Foundation CI](../.github/workflows/check.yml) runs four independent jobs on
+each platform. The two `native` checks report the results. Each requires all
+four jobs for its own platform to succeed. Open the failed job to see its
+logs. Each job uploads available evidence as `native-evidence-<job-id>`,
+for example `native-evidence-macos-desktop`.
+
+| Job suffix     | Checks                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `workspace`    | `npm run rust:check -- --tests-only` runs the full Rust workspace test suite                        |
+| `quality`      | npm and Cargo audits, `npm run check:frontend`, bindings, Rust lint, production build and preflight |
+| `preservation` | Explicit native recovery, catalog, transfer and cross-volume fixtures                               |
+| `desktop`      | Instrumented desktop build, WebView tests and three-launch catalog tests in order                   |
+
+Locally, `npm run check` still runs the full aggregate in sequence.
+`npm run check:frontend` runs formatting, lint, strict types, Vitest and
+release policy tests. `npm run rust:check -- --lint-only` runs rustfmt and
+both Clippy configurations. The [workflow tests](../scripts/tests/foundation-workflow.test.mjs)
+compare the jobs with the local aggregate on both platforms.
+
 [Transport CI](../.github/workflows/m4-transports.yml) supplies the separate
 disposable transport matrix. Keep both platforms, evidence uploads and required
 gates; canceled/pending runs are not passes. Live branch protection is a repository
@@ -234,7 +265,9 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   page-chrome readiness helper accepts `completed` or `partial` for both discovery
   and the exact root's initial-thumbnail job: intentionally invalid media can make
   both jobs partial on Windows. Require an online, prepared root and no unfinished
-  or failed jobs. This UI fixture rule grants no integrity or mutation authority
+  or failed jobs. The WebView can lag behind native status. For this single-page
+  fixture, also wait for the banner to disappear and the feed count to match
+  the root's file count. This UI fixture rule grants no integrity or mutation authority
   and does not relax the stricter managed-destination checks above. Setup writes
   a path-free root/job receipt even when its readiness wait times out.
   Cursor movement is permitted only by `tauri.test.conf.json` instrumentation;

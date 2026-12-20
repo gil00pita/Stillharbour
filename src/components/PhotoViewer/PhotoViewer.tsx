@@ -182,10 +182,10 @@ export function PhotoViewer({
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (actions.textOpen) closeText();
+      if (fullscreen.active) void fullscreen.toggle();
+      else if (actions.textOpen) closeText();
       else if (info) closeInfo();
       else if (playing) setSlideshow(false);
-      else if (fullscreen.active) void fullscreen.toggle();
       else requestClose();
       return;
     }
@@ -390,6 +390,7 @@ export function PhotoViewer({
               minHeight: '0',
             }}
           >
+            {fullscreen.active && <FullscreenHint />}
             <IconButton
               variant="outline"
               appearance="none"
@@ -693,6 +694,36 @@ function PhotoStage({
       </Box>
       {zoom > 1 && <PhotoMinimap canvas={canvas} turns={turns} />}
     </Box>
+  );
+}
+
+function FullscreenHint() {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <Text
+      role="status"
+      position="absolute"
+      top="4"
+      left="50%"
+      transform="translateX(-50%)"
+      zIndex="2"
+      pointerEvents="none"
+      bg="photo.controlHover"
+      color="photo.controlFg"
+      borderRadius="control"
+      px="4"
+      py="2"
+      m="0"
+      fontSize="sm"
+      whiteSpace="nowrap"
+    >
+      Press Esc to exit full screen
+    </Text>
   );
 }
 
