@@ -61,9 +61,10 @@ impl CacheCleanup {
         }
         #[cfg(windows)]
         {
-            let parent = crate::filesystem::windows::open_root(data)?;
-            // Windows publishes fresh previews by hard link. Allow directory
-            // writers, and retain both handles to recheck membership.
+            // Both app-owned directories must admit writers. The data directory
+            // receives catalog snapshots and the cache receives new previews.
+            // Keep delete sharing denied on both handles and recheck membership.
+            let parent = crate::filesystem::windows::open_owned_data_directory(data)?;
             let directory =
                 crate::filesystem::windows::owned_directory_child(&parent, "thumbnails".as_ref())?;
             crate::filesystem::windows::volume_token(&directory)?;
@@ -217,6 +218,21 @@ mod tests {
             std::fs::read(original).unwrap(),
             b"\x89PNG\r\n\x1a\noriginal"
         );
+    }
+    #[cfg(windows)]
+    #[test]
+    fn pinned_cache_allows_an_independently_openable_sibling_snapshot() {
+        use crate::catalog::Catalog;
+        let data = tempfile::tempdir().unwrap();
+        std::fs::create_dir(data.path().join("thumbnails")).unwrap();
+        let catalog = Catalog::open(data.path().join("Generated.stillharbour")).unwrap();
+        let cleanup = CacheCleanup::open(data.path()).unwrap();
+        let path = data.path().join("Snapshot.stillharbour");
+        catalog.snapshot(path.clone()).unwrap();
+        assert!(catalog.snapshot(path.clone()).is_err());
+        let snapshot = Catalog::open(path).unwrap();
+        assert_eq!(snapshot.summary().unwrap().id, catalog.summary().unwrap().id);
+        cleanup.sync().unwrap();
     }
     #[cfg(windows)]
     #[test]

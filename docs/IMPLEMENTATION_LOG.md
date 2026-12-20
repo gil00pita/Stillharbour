@@ -1225,3 +1225,19 @@ passed. Both worker process tests passed on Windows after correcting the
 oversize assertion to expect each platform’s documented message. The previous
 macOS CI failure requires a fresh macOS run. Audible output and packaged
 playback remain unverified.
+
+## 2026-12-20 — Allow Windows snapshots while the cache is open
+
+Reproduced the PR's Windows catalog snapshot failure with a disposable
+managed destination. Cache cleanup held the app data directory with read
+sharing only. The Windows filesystem adapter and cache cleanup now permit
+directory writers on that app-owned handle while still denying deletion.
+Scanned roots retain their original sharing rules. The snapshot publisher
+and original-file operations are unchanged.
+
+Updated the spec and acceptance tests. Added a regression that publishes a
+sibling snapshot while the cache stays pinned, rejects a name collision and
+reopens the saved catalog. All 22 selected Windows and core tests passed,
+including the original CI failure, short paths, redirected caches, locked
+entries, maintenance and video ranges. The Unix library flow target has
+no runnable tests on Windows. Native CI remains the merge gate.

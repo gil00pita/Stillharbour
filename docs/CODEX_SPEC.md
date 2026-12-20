@@ -130,7 +130,9 @@ names. Check file identity, type, size, signature and single-link ownership.
 Request deletion on the validated handle and verify absence after close
 before committing catalog changes. Missing previews are already clear.
 Unverified files or a substituted directory block completion. Never sweep
-unindexed files or use a source path for cache cleanup.
+unindexed files or use a source path for cache cleanup. Holding the cache
+open must allow independent catalog snapshots to be published in the
+app data directory without replacing any existing file.
 
 The native window title starts with `[Testing]` in desktop-test builds.
 Ordinary development and production windows retain the configured title.

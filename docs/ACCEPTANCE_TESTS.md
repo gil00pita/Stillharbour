@@ -227,7 +227,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   cover preparation, cache-only scope, errors, fresh review and refresh failures.
   [Native cache tests](../crates/core/src/library/cache_cleanup.rs) must preserve
   unrelated files and reject malformed names, hard links, unexpected content,
-  Windows sharing conflicts and redirected directories. Also verify repeat
+  Windows sharing conflicts and redirected directories. While both cache
+  handles are live, publish a sibling catalog snapshot, reject a second copy
+  to the same name and independently reopen the first. Also verify repeat
   cleanup, empty caches and maintenance admission during active jobs. The
   [Windows library tests](../crates/core/tests/windows_library.rs) require a
   fresh review after a sharing conflict and verify the photo, its sidecar
