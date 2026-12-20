@@ -4,7 +4,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { warmPhotoForScroll } from './warmPhoto.mjs';
-import { assertViewerControlsBar, zoomToMaximum } from './viewer-controls.mjs';
+import {
+  assertViewerCanvasFocus,
+  assertViewerControlsBar,
+  zoomToMaximum,
+} from './viewer-controls.mjs';
 import { createEvidenceDirectory } from './evidence.mjs';
 import { managedDestinationReady } from './managed-destination.mjs';
 
@@ -5097,6 +5101,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       button.click();
       return { id: article.dataset.assetId, position };
     });
+    observations.viewerOpening = opening;
     await $('.photo-viewer[open]').waitForDisplayed();
     await browser.waitUntil(async () =>
       browser.execute(
@@ -5153,14 +5158,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       true,
       'Image click must not close the viewer',
     );
-    assert.equal(
-      await browser.execute(() => {
-        const canvas = document.querySelector('.viewer-canvas');
-        canvas.focus({ preventScroll: true });
-        return getComputedStyle(canvas).outlineStyle;
-      }),
-      'none',
-    );
+    await assertViewerCanvasFocus();
 
     await browser.waitUntil(async () =>
       browser.execute(
@@ -5249,7 +5247,6 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await browser.waitUntil(async () => (await $('.viewer-toolbar h2').getText()) === initialName);
     await $('button[aria-label="Filmstrip"]').click();
     await $('.viewer-filmstrip').waitForDisplayed();
-    observations.viewerOpening = opening;
   });
   it('saves viewer catalog notes, restores position and supports the minimum window', async () => {
     const opening = observations.viewerOpening;

@@ -2,6 +2,24 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { browser, $ } from '@wdio/globals';
 
+export async function assertViewerCanvasFocus() {
+  // Programmatic focus inherits the native WebView's input modality.
+  const focus = await browser.execute(() => {
+    const canvas = document.querySelector('.viewer-canvas');
+    canvas.focus({ preventScroll: true });
+    const style = getComputedStyle(canvas);
+    return {
+      focused: document.activeElement === canvas,
+      visible: canvas.matches(':focus-visible'),
+      outline: style.outlineStyle,
+      width: parseFloat(style.outlineWidth),
+    };
+  });
+  assert.equal(focus.focused, true, JSON.stringify(focus));
+  assert.equal(focus.outline, focus.visible ? 'solid' : 'none', JSON.stringify(focus));
+  if (focus.visible) assert.ok(focus.width >= 2, JSON.stringify(focus));
+}
+
 export async function zoomToMaximum() {
   await browser.execute(() => {
     const range = document.querySelector('input[aria-label="Preview zoom"]');

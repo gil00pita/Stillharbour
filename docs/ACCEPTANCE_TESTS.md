@@ -160,6 +160,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   before decoding. Reject invalid or oversized previews. Check video playback
   still owns its controls. Run the [desktop checks](../tests/desktop/viewer-controls.e2e.mjs)
   on disposable fixtures, verifying thumbnails and originals on return.
+- Focus the photo canvas and check for a visible outline of at least 2 px
+  when the WebView matches `:focus-visible`. While More options, Open with
+  or Zoom is opening, arrow keys must leave the current photo unchanged.
+  Escape must dismiss the menu and leave the viewer open, even before focus
+  reaches the menu. After exiting full screen and dismissing More options,
+  verify that text recognition remains reachable.
 - **Rotate left** and **Rotate right** in the bottom toolbar save one 90° turn
   per accepted click. Verify fit, both directions, cached and original display,
   maximum zoom, the minimap, thumbnail layout, navigation and reopening. Check

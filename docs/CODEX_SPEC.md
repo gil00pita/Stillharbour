@@ -224,7 +224,9 @@ previous results and a different asset revision uses a new preview URL.
 Play slideshow advances through the filtered neighbours every four seconds
 until the end, a video, manual navigation or pause. Preserve native video
 controls. Full screen covers the workspace and restores the previous window
-state on exit. Local OCR provides selectable text in place of Info.
+state on exit. While a viewer menu is open, Escape dismisses the menu and
+arrow keys leave the current photo unchanged. Keep keyboard focus visible on
+the photo canvas. Local OCR provides selectable text in place of Info.
 
 Use revision-checked, rotated PNG previews for Print, Share, external editing,
 Open with and system background or lock screen requests. Show availability

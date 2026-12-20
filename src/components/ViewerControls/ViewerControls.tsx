@@ -45,7 +45,7 @@ export function ViewerControls({
   textButtonRef,
   onText,
   textDisabled,
-  onMenu,
+  zoomMenu,
 }: {
   asset: AssetSummary;
   zoom: Zoom;
@@ -66,7 +66,7 @@ export function ViewerControls({
   textButtonRef: RefObject<HTMLButtonElement | null>;
   onText: () => void;
   textDisabled: boolean;
-  onMenu: () => void;
+  zoomMenu: Pick<Menu.RootProps, 'open' | 'onOpenChange'>;
 }) {
   const video = isVideo(asset);
   const rotationScope = managed
@@ -235,7 +235,7 @@ export function ViewerControls({
             </>
           )}
         </HStack>
-        {!video && <ZoomTools zoom={zoom} enabled={imageReady} onMenu={onMenu} />}
+        {!video && <ZoomTools zoom={zoom} enabled={imageReady} zoomMenu={zoomMenu} />}
       </Box>
     </Box>
   );
@@ -244,20 +244,15 @@ export function ViewerControls({
 function ZoomTools({
   zoom,
   enabled,
-  onMenu,
+  zoomMenu,
 }: {
   zoom: Zoom;
   enabled: boolean;
-  onMenu: () => void;
+  zoomMenu: Pick<Menu.RootProps, 'open' | 'onOpenChange'>;
 }) {
   return (
     <HStack className="viewer-zoom-tools" gap="1" justifySelf="end">
-      <Menu.Root
-        positioning={{ placement: 'top-end' }}
-        onOpenChange={({ open }) => {
-          if (open) onMenu();
-        }}
-      >
+      <Menu.Root positioning={{ placement: 'top-end' }} {...zoomMenu}>
         <Menu.Trigger asChild>
           <Button
             unstyled

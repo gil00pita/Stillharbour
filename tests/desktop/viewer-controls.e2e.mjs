@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
-import { assertViewerControlsBar, zoomToMaximum } from './viewer-controls.mjs';
+import {
+  assertViewerCanvasFocus,
+  assertViewerControlsBar,
+  zoomToMaximum,
+} from './viewer-controls.mjs';
 
 const toastSelector = '[data-scope="toast"][data-part="root"]';
 const previewError = 'The requested preview asset is unavailable.';
@@ -76,6 +80,7 @@ describe('Viewer controls after an expected generated-preview error', () => {
       }
     }
     assert.deepEqual(observations.viewerPreviewErrorsAcknowledged, [previewError]);
+    await assertViewerCanvasFocus();
     for (const [direction, clockwise] of [
       ['right', true],
       ['left', false],
@@ -196,6 +201,11 @@ describe('Viewer controls after an expected generated-preview error', () => {
     await browser.saveScreenshot('.context/screenshots/viewer-options.png');
     await browser.keys('Escape');
     await $('[role="menuitem"][data-value="print"]').waitForExist({ reverse: true });
+    assert.equal(
+      await browser.execute(() => document.querySelector('.photo-viewer[open]')?.dataset.motion),
+      'open',
+      'Escape should dismiss the options menu and leave the photo open',
+    );
     await $('button[aria-label="Recognize text"]').waitForEnabled();
     await $('button[aria-label="Recognize text"]').click();
     await browser.waitUntil(

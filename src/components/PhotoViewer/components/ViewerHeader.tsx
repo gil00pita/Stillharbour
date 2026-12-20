@@ -30,7 +30,8 @@ export function ViewerHeader({
   fullscreen,
   actions,
   edge,
-  onMenu,
+  openWithMenu,
+  optionsMenu,
 }: {
   name: string;
   video: boolean;
@@ -40,15 +41,13 @@ export function ViewerHeader({
   fullscreen: ReturnType<typeof useViewerFullscreen>;
   actions: ReturnType<typeof useViewerActions>;
   edge: number | undefined;
-  onMenu: () => void;
+  openWithMenu: Pick<Menu.RootProps, 'open' | 'onOpenChange'>;
+  optionsMenu: Pick<Menu.RootProps, 'open' | 'onOpenChange'>;
 }) {
   const fullLabel = fullscreen.active ? 'Exit full screen' : 'Full screen';
   const disabled = !edge || !!actions.pending;
   const mac = /Mac/.test(navigator.platform);
   const openLabel = mac ? 'Open in Preview' : 'Choose another app…';
-  const onOpenChange = ({ open }: { open: boolean }) => {
-    if (open) onMenu();
-  };
   return (
     <HStack
       as="header"
@@ -112,7 +111,7 @@ export function ViewerHeader({
         <AppIcon icon={fullscreen.active ? Minimize2 : Maximize2} />
       </IconButton>
       {!video && (
-        <Menu.Root positioning={{ placement: 'bottom-end' }} onOpenChange={onOpenChange}>
+        <Menu.Root positioning={{ placement: 'bottom-end' }} {...openWithMenu}>
           <Menu.Trigger asChild>
             <Button unstyled type="button" className="viewer-dropdown" fontSize="sm" gap="2" px="3">
               Open with <AppIcon icon={ChevronDown} size={14} />
@@ -145,7 +144,7 @@ export function ViewerHeader({
           </Portal>
         </Menu.Root>
       )}
-      <Menu.Root positioning={{ placement: 'bottom-end' }} onOpenChange={onOpenChange}>
+      <Menu.Root positioning={{ placement: 'bottom-end' }} {...optionsMenu}>
         <Menu.Trigger asChild>
           <IconButton unstyled type="button" aria-label="More options" title="More options">
             <AppIcon icon={Ellipsis} size={20} />

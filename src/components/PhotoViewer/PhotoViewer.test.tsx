@@ -290,6 +290,30 @@ it('shows local OCR in place of metadata and clears recognized text on navigatio
   expect(screen.queryByText('A generated line of text')).toBeNull();
 });
 
+it.each([/More options/, /Open with/, /Zoom level/])(
+  'keeps viewer shortcuts out of %s while focus is moving to the menu',
+  async (name) => {
+    const callbacks = props();
+    render(<PhotoViewer {...callbacks} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next photo' })).toBeEnabled());
+    const trigger = screen.getByRole('button', { name });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    // Hold the frame that normally positions the portal and moves focus to it.
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    trigger.focus();
+    fireEvent.click(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+    expect(trigger).toHaveFocus();
+    fireEvent.keyDown(trigger, { key: 'ArrowRight' });
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(callbacks.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: a.name })).toBeVisible();
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(callbacks.onClose).toHaveBeenCalledOnce();
+  },
+);
+
 it('shows the selected zoom percentage and refits from the dropdown', async () => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400);

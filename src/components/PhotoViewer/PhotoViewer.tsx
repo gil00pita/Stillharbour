@@ -2,7 +2,7 @@ import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { isVideo } from '../../library/media-details';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
-import { Box, Heading, HStack, Text, chakra, IconButton } from '@chakra-ui/react';
+import { Box, Heading, HStack, Text, chakra, IconButton, type Menu } from '@chakra-ui/react';
 import {
   usePhotoMotion,
   usePhotoWheel,
@@ -42,6 +42,8 @@ import { ViewerHeader } from './components/ViewerHeader';
 import { useViewerActions, useViewerFullscreen } from './use-viewer-actions';
 import { PhotoMinimap } from './components/PhotoMinimap';
 import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library/previews';
+
+type ViewerMenu = 'options' | 'open-with' | 'zoom';
 
 export function PhotoViewer({
   initial,
@@ -98,6 +100,20 @@ export function PhotoViewer({
   const [celebrate, setCelebrate] = useState<string | null>(null);
   const stopCelebration = useCallback(() => setCelebrate(null), []);
   const [slideshow, setSlideshow] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<ViewerMenu | null>(null);
+  function menuProps(name: ViewerMenu): Pick<Menu.RootProps, 'open' | 'onOpenChange'> {
+    return {
+      open: activeMenu === name,
+      onOpenChange({ open }) {
+        if (open) {
+          setSlideshow(false);
+          setActiveMenu(name);
+        } else {
+          setActiveMenu((current) => (current === name ? null : current));
+        }
+      },
+    };
+  }
   const fullscreen = useViewerFullscreen(onError);
   const textButton = useRef<HTMLButtonElement>(null);
   const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
@@ -155,6 +171,15 @@ export function PhotoViewer({
   function keyDown(event: KeyboardEvent<HTMLDialogElement>) {
     if (document.fullscreenElement) return;
     if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    // The menu can be open before the portal has taken focus or installed
+    // its Escape listener, especially during a native full-screen transition.
+    if (activeMenu) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setActiveMenu(null);
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       if (actions.textOpen) closeText();
@@ -317,7 +342,8 @@ export function PhotoViewer({
         fullscreen={fullscreen}
         actions={actions}
         edge={edge}
-        onMenu={() => setSlideshow(false)}
+        openWithMenu={menuProps('open-with')}
+        optionsMenu={menuProps('options')}
         closeButton={closeButton}
         onClose={requestClose}
       />
@@ -527,7 +553,7 @@ export function PhotoViewer({
           setInfo(false);
           setSlideshow(!playing);
         }}
-        onMenu={() => setSlideshow(false)}
+        zoomMenu={menuProps('zoom')}
         textOpen={actions.textOpen}
         textButtonRef={textButton}
         onText={() => {

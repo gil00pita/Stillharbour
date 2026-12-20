@@ -1552,3 +1552,22 @@ rename controller, migration recovery, metadata and geography. Two Windows
 library cases passed for preview reuse and stale or disconnected video reads.
 Prettier, 174 local documentation links and Git whitespace checks passed.
 No unmerged paths remain. Full GitHub CI is still required before merge.
+
+## 2026-12-20 — Merge main and repair the Foundation viewer checks
+
+Merged main at 3257eb9 into PR #38. Its tree matched the earlier peachy-insect
+parent, so resolving the squash conflicts preserved the viewer changes.
+Reproduced the macOS menu timing failure in PhotoViewer tests for More
+options, Open with and Zoom. PhotoViewer, ViewerHeader and ViewerControls
+now keep shortcuts inside an open menu while focus moves. The foundation
+and viewer-controls desktop specs share a focus check that respects the
+WebView's keyboard focus indicator. The former records the opening photo
+immediately and the latter checks that Escape leaves it open before OCR.
+Updated the specification and acceptance criteria.
+
+All 33 viewer and motion tests, focused ESLint, the production build and
+release preflight passed. Vite reported large chunks. A running development
+app locked the usual Windows executable during Cargo's final copy. The
+generated-fixture viewer-controls test passed using the freshly linked
+desktop-test binary under a separate name. The app stayed open. Full
+Windows and macOS Foundation CI remains the merge gate.
