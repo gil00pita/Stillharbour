@@ -1571,3 +1571,13 @@ app locked the usual Windows executable during Cargo's final copy. The
 generated-fixture viewer-controls test passed using the freshly linked
 desktop-test binary under a separate name. The app stayed open. Full
 Windows and macOS Foundation CI remains the merge gate.
+
+### 2026-12-20 — Stabilize the Foundation clipboard and zoom checks
+
+The Windows job on 5ef0747 still showed the first clipboard confirmation
+after the test reopened More options. The PhotoViewer tests now wait for
+the previous menu to unmount before selecting a new clipboard or zoom
+action. They verify both clipboard writes in order and reject extra writes.
+All 33 focused tests passed. The two affected cases also passed with 19
+additional repeats each. TypeScript, focused ESLint, Prettier and Git
+whitespace checks passed. The new commit still needs both native CI jobs.
