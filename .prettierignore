@@ -15,5 +15,8 @@ AGENTS.md
 templates
 vendor
 
+# MPEG transport stream fixture. Other .mts files are TypeScript modules.
+crates/core/tests/fixtures/generated-camera.mts
+
 # Historical snapshots retain their original formatting.
 docs/changelog/

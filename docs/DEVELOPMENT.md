@@ -152,6 +152,11 @@ npm run release:check
 
 ### FFmpeg fixture probe
 
+The generated `crates/core/tests/fixtures/generated-camera.mts` clip uses
+the same extension as a TypeScript module. Prettier and ESLint skip that
+exact binary path. Keep its [checksum](../crates/core/tests/fixtures/README.md#playback-and-camera-containers)
+and the media tests in sync if the sample changes.
+
 On Windows x64 with the MSVC toolchain and Windows tar, save the
 [pinned shared SDK archive](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-20-12-53/ffmpeg-n8.1.4-43-gfc652537fd-win64-lgpl-shared-8.1.zip)
 as `.context/video-probe/ffmpeg.zip`. Run from the repository root.

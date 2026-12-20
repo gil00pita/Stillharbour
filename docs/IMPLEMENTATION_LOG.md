@@ -1848,3 +1848,15 @@ The SDK includes networking and remains excluded from production. Reviewed
 minimal Windows and macOS builds, licensing and notices, packaged checks,
 device samples, audible output, longer clips, battery measurements and
 full two-platform CI remain open. No release or preservation gate changed.
+
+## 2026-12-20 — Fix the PR 40 quality checks
+
+Both platform jobs stopped when Prettier parsed the generated camera
+transport stream as TypeScript. ESLint reproduced the same error locally.
+Updated `.prettierignore`, `eslint.config.js` and the development guide to
+exclude only `crates/core/tests/fixtures/generated-camera.mts` from those
+two tools. The fixture and media tests are unchanged. Repository-wide
+formatting and lint passed. Verified that both tools still check other
+`.mts` paths, the fixture SHA-256 matches its inventory and `git diff --check`
+passes. The full frontend suite and both platform workflows remain to be
+verified on the PR.
