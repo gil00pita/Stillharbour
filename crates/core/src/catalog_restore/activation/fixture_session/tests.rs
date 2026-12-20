@@ -113,6 +113,8 @@ fn native_session_refuses_symlinked_role_without_following_foreign_target() {
 #[cfg(any(windows, target_os = "macos"))]
 #[test]
 fn native_session_cleanup_denies_foreign_store_and_preserves_pending_authority() {
+    #[cfg(windows)]
+    let _guard = authority::windows_fixture_guard();
     struct Owned(String);
     impl Drop for Owned {
         fn drop(&mut self) {

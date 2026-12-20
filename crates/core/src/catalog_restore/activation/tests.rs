@@ -17,6 +17,8 @@ struct Fixture {
     _authority: OwnedAuthority,
     owned: tempfile::TempDir,
     nonce: String,
+    #[cfg(windows)]
+    _guard: std::sync::MutexGuard<'static, ()>,
 }
 struct OwnedAuthority(String);
 #[test]
@@ -84,6 +86,8 @@ impl Drop for OwnedAuthority {
 }
 impl Fixture {
     fn new() -> Self {
+        #[cfg(windows)]
+        let guard = authority::windows_fixture_guard();
         let nonce = uuid::Uuid::new_v4().to_string();
         let owned = tempfile::Builder::new()
             .prefix(&format!("stillharbour-activation-{nonce}-"))
@@ -123,6 +127,8 @@ impl Fixture {
             _authority: authority,
             owned,
             nonce,
+            #[cfg(windows)]
+            _guard: guard,
         }
     }
     fn path(&self) -> PathBuf {
