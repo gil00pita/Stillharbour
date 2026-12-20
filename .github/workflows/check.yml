@@ -11,57 +11,36 @@ permissions:
 env:
   CARGO_INCREMENTAL: '0'
 jobs:
-  native:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+  # Separate runners keep Cargo locks, desktop drivers and fixture data isolated.
+  macos-workspace:
+    runs-on: macos-15
+    steps: &workspace
+      - &checkout
+        uses: actions/checkout@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - name: Install pinned Rust toolchain
+      - &rust
+        name: Install pinned Rust toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: npm ci
-      - name: Audit locked npm dependencies
-        run: npm audit --audit-level=low
-      - name: Install pinned Rust advisory scanner
-        run: cargo install cargo-audit --version 0.22.2 --locked
-      - name: Audit locked Rust dependencies
-        run: cargo audit
-      - uses: actions/setup-python@v5
+        with:
+          # Reuse the previous native job's dependency cache for the longest suite.
+          shared-key: native
+      - &python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Prepare reviewed host backup resources
+      - &helpers
+        name: Prepare reviewed host backup resources
         run: node scripts/backup-helpers.mjs --download
-      - run: npm run check
-      - name: Actual generated snapshot application recovery tests
-        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::application_tests -- --ignored
-      - name: Native catalog preservation, activation authority and recovery
-        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow catalog_restore -- --include-ignored
-      - name: Actual snapshot process-exit and restart recovery
-        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::process_failures -- --ignored
-      - name: Native schedule, multi-root loss and coordination acceptance
-        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::native_acceptance -- --ignored
-      - name: Damaged and unknown media preserve both snapshot versions
-        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::content_preservation -- --ignored
-      - name: Native transfer pause, rate changes and cancellation
-        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow sync_application_native_controls -- --ignored
-      - run: npm run release:check
-      - run: npm run desktop:test:build
-      - run: npm run desktop:test
-      - name: Native catalog activation and retained edits across three launches
-        run: npm run desktop:test:catalog
-      - name: Native cross-volume generated fixtures
-        run: npm run native:cross-volume
-      - uses: actions/upload-artifact@v4
+      - run: npm run rust:check -- --tests-only
+      - &evidence
+        uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-evidence-${{ matrix.os }}
+          name: native-evidence-${{ github.job }}
           path: |
             .context/screenshots
             .context/chrome-selection
@@ -93,3 +72,102 @@ jobs:
             .context/cross-volume/**/*.txt
             .context/cross-volume/**/*.stdout
             .context/cross-volume/**/*.stderr
+  windows-workspace:
+    runs-on: windows-latest
+    steps: *workspace
+
+  macos-quality:
+    runs-on: macos-15
+    steps: &quality
+      - *checkout
+      - &node-npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - *rust
+      - &cache
+        uses: Swatinem/rust-cache@v2
+      - *python
+      - *helpers
+      - run: npm ci
+      - name: Audit locked npm dependencies
+        run: npm audit --audit-level=low
+      - name: Install pinned Rust advisory scanner
+        run: cargo install cargo-audit --version 0.22.2 --locked
+      - name: Audit locked Rust dependencies
+        run: cargo audit
+      - run: npm run check:frontend
+      - run: npm run bindings:check
+      - run: npm run rust:check -- --lint-only
+      - run: npm run build
+      - run: npm run release:check
+      - *evidence
+  windows-quality:
+    runs-on: windows-latest
+    steps: *quality
+
+  macos-preservation:
+    runs-on: macos-15
+    steps: &preservation
+      - *checkout
+      - *node
+      - *rust
+      - *cache
+      - *python
+      - *helpers
+      - name: Actual generated snapshot application recovery tests
+        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::application_tests -- --ignored
+      - name: Native catalog preservation, activation authority and recovery
+        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow catalog_restore -- --include-ignored
+      - name: Actual snapshot process-exit and restart recovery
+        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::process_failures -- --ignored
+      - name: Native schedule, multi-root loss and coordination acceptance
+        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::native_acceptance -- --ignored
+      - name: Damaged and unknown media preserve both snapshot versions
+        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow library::snapshots::content_preservation -- --ignored
+      - name: Native transfer pause, rate changes and cancellation
+        run: cargo test --locked -p stillharbour-core --lib --features fixture-probes,copy-workflow,backup-workflow sync_application_native_controls -- --ignored
+      - name: Native cross-volume generated fixtures
+        run: npm run native:cross-volume
+      - *evidence
+  windows-preservation:
+    runs-on: windows-latest
+    steps: *preservation
+
+  macos-desktop:
+    runs-on: macos-15
+    steps: &desktop
+      - *checkout
+      - *node-npm
+      - *rust
+      - *cache
+      - *python
+      - *helpers
+      - run: npm ci
+      - run: npm run desktop:test:build
+      - run: npm run desktop:test
+      - name: Native catalog activation and retained edits across three launches
+        run: npm run desktop:test:catalog
+      - *evidence
+  windows-desktop:
+    runs-on: windows-latest
+    steps: *desktop
+
+  # Keep the required check names. A failed, skipped or cancelled suite cannot pass.
+  macos:
+    name: native (macos-15)
+    needs: [macos-workspace, macos-quality, macos-preservation, macos-desktop]
+    if: always()
+    runs-on: ubuntu-latest
+    steps: &gate
+      - name: Require all four native suites
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: test "$RESULTS" = 'success,success,success,success'
+  windows:
+    name: native (windows-latest)
+    needs: [windows-workspace, windows-quality, windows-preservation, windows-desktop]
+    if: always()
+    runs-on: ubuntu-latest
+    steps: *gate

@@ -103,8 +103,25 @@ Before merging, require these checks for the current head and an up-to-date base
 - `transports (macos-15)`
 - `transports (windows-latest)`
 
-[Foundation CI](../.github/workflows/check.yml) runs the aggregate, explicit native
-preservation opt-ins, desktop/catalog suites and cross-volume checks.
+[Foundation CI](../.github/workflows/check.yml) runs four independent jobs on
+each platform. The two `native` checks report the results. Each requires all
+four jobs for its own platform to succeed. Open the failed job to see its
+logs. Each job uploads available evidence as `native-evidence-<job-id>`,
+for example `native-evidence-macos-desktop`.
+
+| Job suffix     | Checks                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `workspace`    | `npm run rust:check -- --tests-only` runs the full Rust workspace test suite                        |
+| `quality`      | npm and Cargo audits, `npm run check:frontend`, bindings, Rust lint, production build and preflight |
+| `preservation` | Explicit native recovery, catalog, transfer and cross-volume fixtures                               |
+| `desktop`      | Instrumented desktop build, WebView tests and three-launch catalog tests in order                   |
+
+Locally, `npm run check` still runs the full aggregate in sequence.
+`npm run check:frontend` runs formatting, lint, strict types, Vitest and
+release policy tests. `npm run rust:check -- --lint-only` runs rustfmt and
+both Clippy configurations. The [workflow tests](../scripts/tests/foundation-workflow.test.mjs)
+compare the jobs with the local aggregate on both platforms.
+
 [Transport CI](../.github/workflows/m4-transports.yml) supplies the separate
 disposable transport matrix. Keep both platforms, evidence uploads and required
 gates; canceled/pending runs are not passes. Live branch protection is a repository

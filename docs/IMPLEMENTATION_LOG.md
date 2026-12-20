@@ -1610,3 +1610,27 @@ including uppercase MOV discovery with unchanged source bytes. Bindings
 verification, lint, Clippy, formatting, Git whitespace checks, frontend
 build and release preflight passed. Vite warned
 about large chunks. Full Foundation and macOS checks remain for CI.
+
+## 2026-12-20 — Run independent Foundation checks in parallel
+
+Investigated slow GitHub checks. [Foundation run 50636810549](https://github.com/gil00pita/Stillharbour/actions/runs/50636810549)
+took 53 minutes. The macOS core unit tests alone took 21 minutes. Split
+`.github/workflows/check.yml` into workspace, quality, preservation and
+desktop jobs per platform. Keep the required check names, unfiltered workspace
+tests, explicit recovery cases, evidence paths and separate transport workflow.
+Each suite uploads under its own job ID. The workspace uses the previous
+native dependency cache. Parallel jobs use more runners.
+
+Updated package scripts, the Rust check dispatcher, development and dependency
+docs. Pinned the existing yaml package directly for the new workflow tests.
+On Windows, Actionlint 1.7.12 passed. Local shell simulations accepted only
+all-success among 256 result combinations per gate. Checked the original
+workflow commands and evidence paths and simulated Rust argument dispatch.
+The frontend checks passed 764 Vitest and 17 policy tests. Both Clippy modes,
+rustfmt, bindings, production frontend build, release preflight, npm audit,
+lockfile dry run, formatting and Git whitespace checks passed. Vite warned
+about large chunks.
+
+The full Rust, recovery, desktop and transport suites were not rerun locally.
+Measure elapsed and queue times on GitHub. Both platforms and both transport
+jobs must pass before merge.
