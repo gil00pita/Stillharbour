@@ -7,6 +7,7 @@ import type { usePhotoZoom } from '../../library/viewerMotion';
 export function ViewerControls({
   zoom,
   canZoom,
+  video = false,
   info,
   filmstrip,
   onInfo,
@@ -16,6 +17,7 @@ export function ViewerControls({
 }: {
   zoom: ReturnType<typeof usePhotoZoom>;
   canZoom: boolean;
+  video?: boolean;
   info: boolean;
   filmstrip: boolean;
   onInfo: () => void;
@@ -25,7 +27,7 @@ export function ViewerControls({
 }) {
   return (
     <Box
-      className="viewer-controls viewer-zoom"
+      className={video ? 'viewer-controls' : 'viewer-controls viewer-zoom'}
       css={{
         display: 'flex',
         alignItems: 'center',
@@ -58,61 +60,65 @@ export function ViewerControls({
         },
       }}
       role="group"
-      aria-label="Photo controls"
+      aria-label={video ? 'Video actions' : 'Photo controls'}
     >
-      <IconButton
-        unstyled
-        type="submit"
-        aria-label="Zoom out"
-        title="Zoom out"
-        disabled={zoom.step === 0 || !canZoom}
-        onClick={() => zoom.setStep(zoom.step - 1)}
-      >
-        <AppIcon icon={ZoomOut} size={20} />
-      </IconButton>
-      <input
-        type="range"
-        aria-label="Preview zoom"
-        aria-valuetext={zoom.step === 0 ? 'Fit image' : `${Number(zoom.scale.toFixed(2))}×`}
-        min="0"
-        max={zoom.maxStep}
-        step="1"
-        value={zoom.step}
-        disabled={!canZoom}
-        onChange={(event) => zoom.setStep(Number(event.target.value))}
-      />
-      <IconButton
-        unstyled
-        type="submit"
-        aria-label="Zoom in"
-        title="Zoom in"
-        disabled={zoom.step === zoom.maxStep || !canZoom}
-        onClick={() => zoom.setStep(zoom.step + 1)}
-      >
-        <AppIcon icon={ZoomIn} size={20} />
-      </IconButton>
-      <IconButton
-        unstyled
-        type="submit"
-        aria-label="Fit image"
-        title="Fit image"
-        onClick={() => zoom.setStep(0)}
-      >
-        <AppIcon icon={Maximize} size={20} />
-      </IconButton>
-      <Text
-        as="span"
-        className="viewer-control-divider"
-        css={{ height: '24px', borderLeft: '1px solid {colors.border}', margin: '0 4px' }}
-        aria-hidden="true"
-      />
+      {!video && (
+        <>
+          <IconButton
+            unstyled
+            type="submit"
+            aria-label="Zoom out"
+            title="Zoom out"
+            disabled={zoom.step === 0 || !canZoom}
+            onClick={() => zoom.setStep(zoom.step - 1)}
+          >
+            <AppIcon icon={ZoomOut} size={20} />
+          </IconButton>
+          <input
+            type="range"
+            aria-label="Preview zoom"
+            aria-valuetext={zoom.step === 0 ? 'Fit image' : `${Number(zoom.scale.toFixed(2))}×`}
+            min="0"
+            max={zoom.maxStep}
+            step="1"
+            value={zoom.step}
+            disabled={!canZoom}
+            onChange={(event) => zoom.setStep(Number(event.target.value))}
+          />
+          <IconButton
+            unstyled
+            type="submit"
+            aria-label="Zoom in"
+            title="Zoom in"
+            disabled={zoom.step === zoom.maxStep || !canZoom}
+            onClick={() => zoom.setStep(zoom.step + 1)}
+          >
+            <AppIcon icon={ZoomIn} size={20} />
+          </IconButton>
+          <IconButton
+            unstyled
+            type="submit"
+            aria-label="Fit image"
+            title="Fit image"
+            onClick={() => zoom.setStep(0)}
+          >
+            <AppIcon icon={Maximize} size={20} />
+          </IconButton>
+          <Text
+            as="span"
+            className="viewer-control-divider"
+            css={{ height: '24px', borderLeft: '1px solid {colors.border}', margin: '0 4px' }}
+            aria-hidden="true"
+          />
+        </>
+      )}
       {favorite}
       <IconButton
         unstyled
         type="submit"
         ref={infoButtonRef}
         aria-label="Info"
-        title="Photo information"
+        title={video ? 'Video information' : 'Photo information'}
         aria-pressed={info}
         onClick={onInfo}
       >

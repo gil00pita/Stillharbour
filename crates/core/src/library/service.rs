@@ -31,6 +31,8 @@ use std::{
 mod catalog_quiescence;
 #[path = "original.rs"]
 pub mod original;
+#[path = "playback.rs"]
+pub mod playback;
 #[path = "rendition_jobs.rs"]
 mod rendition_jobs;
 pub use catalog_quiescence::CatalogRestoreLease;
@@ -115,6 +117,7 @@ pub struct Library {
     scan_gate: JobScheduler,
     pub(super) resources: ResourceScheduler,
     original_gate: JobScheduler,
+    playback_gate: JobScheduler,
     original_cancel: Mutex<Option<Arc<AtomicBool>>>,
     #[cfg(feature = "fixture-probes")]
     pub(super) initial_previews_hold: AtomicBool,
@@ -553,6 +556,7 @@ impl Library {
             scan_gate: JobScheduler::new(1)?,
             resources: ResourceScheduler::default(),
             original_gate: JobScheduler::new(1)?,
+            playback_gate: JobScheduler::new(4)?,
             original_cancel: Mutex::new(None),
             #[cfg(feature = "fixture-probes")]
             initial_previews_hold: AtomicBool::new(false),

@@ -37,6 +37,12 @@ single video sample. The catalog keeps a null content digest for these partial
 reads. The renderer receives normal cached PNG tiers and observed metadata.
 See [ADR 0099](decisions/ADR-0099-video-posters.md).
 
+The [video player](../src/components/VideoPlayer/VideoPlayer.tsx) sends
+only the asset ID, revision and policy to the [playback protocol](../src-tauri/src/playback.rs).
+The [native reader](../crates/core/src/library/playback.rs) rechecks the
+video probe, availability and source identity for each bounded byte range.
+The desktop webview decodes the stream. See [ADR 0100](decisions/ADR-0100-video-playback.md).
+
 The [background preview job](../crates/core/src/library/rendition_jobs.rs)
 prepares the 256-pixel tier. The [gallery plan](../src/library/renditionPlan.ts)
 requests a single tier per visible or admitted overscan item. The native cache

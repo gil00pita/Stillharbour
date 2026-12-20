@@ -156,7 +156,14 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
     let mut failures: Vec<(&[u8], &str)> = vec![
         (b"", "0 bytes"),
         (&original[..12], "image data"),
-        (oversized.get_ref(), "limit"),
+        (
+            oversized.get_ref(),
+            if cfg!(target_os = "macos") {
+                "preview dimension or memory budget"
+            } else {
+                "12,000-pixel width or height limit"
+            },
+        ),
         (&invalid_exif, "EXIF"),
         (&invalid_tags, "embedded keywords"),
     ];

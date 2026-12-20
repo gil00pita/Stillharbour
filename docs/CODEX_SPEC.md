@@ -90,11 +90,17 @@ generation. Successful indexing alone cannot establish image integrity.
 
 Include AVI alongside MP4 in new scan defaults. Keep stored filters unchanged.
 For MP4, MOV, M4V and AVI, read video track metadata through a supervised
-seekable file worker. Show a film marker in the gallery and a still frame
-in the viewer for compatible H.264 and Motion JPEG tracks. Report duration,
-frame rate, codec, dimensions and available creation time in Info. Keep
-useful metadata when a decoder is unavailable. A frame is a derived preview
-and never establishes whole-video integrity. Playback remains out of scope.
+seekable file worker. Show a film marker and a still frame in the gallery for
+compatible H.264 and Motion JPEG tracks. Report duration, frame rate, codec,
+dimensions and available creation time in Info. A frame is a derived preview
+and never establishes whole-video integrity.
+
+Open videos paused in the large viewer with native playback controls. Support
+play, pause, seeking, volume and fullscreen where the desktop media engine
+permits. Keep the player mounted when opening Info or the filmstrip. Stop
+playback on navigation or close. If playback fails, retain the available
+poster and metadata, explain the failure and offer retry. Serve bounded,
+read-only ranges of the current scanned video by ID and revision only.
 
 Read camera and lens details, focal length, aperture, shutter time and ISO
 when present. Accept padded camera names. Retain usable tags after optional

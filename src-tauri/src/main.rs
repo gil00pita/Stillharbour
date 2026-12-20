@@ -11,6 +11,7 @@ mod catalog_startup;
 mod catalog_test_session;
 mod native_credentials;
 mod open_folder;
+mod playback;
 
 use std::{
     path::PathBuf,
@@ -2686,6 +2687,17 @@ fn main() {
         library_request
     ]);
     builder
+        .register_asynchronous_uri_scheme_protocol("playback", |context, request, responder| {
+            let foundation = context.app_handle().state::<Foundation>();
+            let library = foundation.library.clone();
+            let admission = foundation.catalog_admission.enter();
+            let main = context.webview_label() == "main";
+            tauri::async_runtime::spawn_blocking(move || {
+                let response = playback::respond(&library, &request, main && admission.is_ok());
+                responder.respond(response);
+                drop(admission);
+            });
+        })
         .register_asynchronous_uri_scheme_protocol("original", |context, request, responder| {
             let library = context.app_handle().state::<Foundation>().library.clone();
             let admission = context

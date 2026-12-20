@@ -1204,3 +1204,24 @@ Desktop-test Clippy, Rust formatting, ESLint, Prettier, documentation links,
 whitespace, the production frontend build and release preflight passed.
 Vite warned about large chunks. Full Windows and macOS CI remains the
 merge gate.
+
+## 2026-12-20 — Play videos in the large viewer
+
+The requested player opens paused. PhotoViewer and VideoPlayer keep the
+native timeline clear of Info, Favorite and filmstrip actions. Seeking keys
+stay with the player. Switching files or closing releases the stream. The
+gallery still uses posters. Added the core and Tauri playback modules,
+generated policy binding, scoped media CSP, tests and [ADR 0100](decisions/ADR-0100-video-playback.md).
+Requests validate the registered video, root and revision and read up to
+2 MiB at a time. Updated the spec, acceptance criteria and guides.
+
+The generated Windows desktop MP4 played, paused and sought across requests.
+Info preserved position. A separate WebView2 probe confirmed fullscreen
+entry and exit and decoded AAC bytes while muted. The Motion JPEG AVI fell
+back to its poster, Info and retry. All three fixture originals were unchanged.
+The focused viewer suite passed 23 tests, core and Windows media checks
+passed nine, Tauri passed the response test and 15 release policy checks
+passed. Both worker process tests passed on Windows after correcting the
+oversize assertion to expect each platform’s documented message. The previous
+macOS CI failure requires a fresh macOS run. Audible output and packaged
+playback remain unverified.

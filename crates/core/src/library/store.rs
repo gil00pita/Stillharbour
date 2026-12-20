@@ -697,6 +697,38 @@ pub fn asset_native(catalog: &Catalog, id: String) -> Result<(String, PathBuf, S
         Ok((root, native::decode_path(&raw)?, revision))
     })
 }
+// Only the video worker's successful track probe authorizes playback. A file
+// extension or a format guessed during enumeration is insufficient.
+pub(super) fn playback_source(
+    catalog: &Catalog,
+    id: String,
+    revision: String,
+) -> Result<(String, PathBuf, String)> {
+    catalog.call(move |db| {
+        let (root, raw, kind): (String, Vec<u8>, String) = db
+            .query_row(
+                "SELECT a.root_id,a.relative_native,json_extract(a.raw_metadata,'$[0].FileType')
+             FROM assets a JOIN roots r ON r.id=a.root_id
+             WHERE a.id=? AND a.revision=? AND a.presence='present' AND a.is_media=1
+             AND r.availability IN ('online','scanning') AND a.metadata_state='ready'
+             AND CASE WHEN length(CAST(a.raw_metadata AS BLOB))<=1048576 THEN
+               CASE WHEN json_valid(a.raw_metadata) THEN
+                 json_extract(a.raw_metadata,'$[0].StillharbourMetadataPolicy')='video-v1'
+               END END",
+                params![id, revision],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?
+            .ok_or_else(|| {
+                AppError::new(
+                    ErrorCode::Unsupported,
+                    "Video unavailable. Reconnect or rescan the folder.",
+                )
+            })?;
+        Ok((root, native::decode_path(&raw)?, kind))
+    })
+}
+
 pub fn detail(catalog: &Catalog, id: String) -> Result<AssetDetail> {
     let item = asset(catalog, id.clone())?;
     let root = root(catalog, item.root_id.clone())?.view;

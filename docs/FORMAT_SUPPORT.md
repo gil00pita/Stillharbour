@@ -28,7 +28,7 @@ notarization or every codec combination. See [release status](RELEASE_STATUS.md)
 | Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim |
 | MP4, MOV, M4V                                | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
 | AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                 |
-| Other video codecs                           | Some track details can remain available. Playback, audio decoding and universal frame extraction are outside the viewer         |
+| Other video codecs                           | Track details can remain available when the desktop media engine cannot play a codec                                            |
 | Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                    |
 
 The direct-original route admits supported static media only within 32 MiB and
@@ -44,6 +44,12 @@ every embedded metadata ecosystem. Normalized-pixel duplicate matching has its
 declared static PNG8 policy and requires manual review.
 
 ## Video and camera details
+
+The large viewer uses the desktop webview's local video and audio decoders.
+Playback depends on the container, codec and operating system. Gallery
+posters use a separate decoder, so a visible poster does not guarantee that
+the movie will play. An unsupported clip keeps its available still and Info.
+There is no automatic conversion or external player launch.
 
 The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
 in 4,096 bounded requests, with at most 16 MiB per read. Container size

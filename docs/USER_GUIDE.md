@@ -45,10 +45,16 @@ cached previews.
 
 ## Video previews and camera details
 
-A film icon marks video files. Open one to see a still frame. Stillharbour
-can prepare a frame from compatible H.264 clips in MP4, MOV and M4V files
-and Motion JPEG clips in AVI files. For playback, use your video player.
-The file extension alone cannot tell you which codec a movie uses.
+A film icon marks videos in the gallery. Open a video and select **Play**.
+Use the controls along the bottom to pause, seek, adjust volume or enter
+fullscreen. Opening **Info** or the filmstrip keeps your place. Switching
+to another item or closing the viewer stops playback.
+
+Some videos can show a thumbnail even when your device cannot play them.
+Stillharbour can prepare frames from compatible H.264 clips in MP4, MOV and
+M4V files and Motion JPEG clips in AVI files. If the original is offline,
+reconnect the drive and select **Retry playback**. For a codec your device
+doesn’t support, try another video player.
 
 Select **Info** in the viewer to see available dimensions, codec, duration
 and frame rate. The video may still have details even if its preview is

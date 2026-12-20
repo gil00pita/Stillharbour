@@ -31,6 +31,7 @@ import {
 import { errorMessage, libraryData } from '../../ipc';
 import { nearbyPhotos, useViewerNeighbors } from '@/hooks/use-viewer-neighbors';
 import { Inspector } from '@/components/Inspector';
+import { VideoPlayer } from '@/components/VideoPlayer';
 import { OriginalPhoto } from '@/components/OriginalPhoto';
 import { FavoriteHeart } from '@/components/FavoriteHeart';
 import { ViewerControls } from '@/components/ViewerControls';
@@ -62,10 +63,12 @@ export function PhotoViewer({
   const close = useRef<(() => void) | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   function requestClose() {
-    close.current?.();
+    if (video) onClose();
+    else close.current?.();
   }
   const infoButton = useRef<HTMLButtonElement>(null);
   const [asset, setAsset] = useState(initial);
+  const video = isVideo(asset);
   const assetKey = `${asset.id}:${asset.revision}`;
   const zoom = usePhotoZoom(assetKey);
   const [originalReadyKey, setOriginalReadyKey] = useState<string | null>(null);
@@ -96,8 +99,9 @@ export function PhotoViewer({
   }, []);
   const { context, retry: retryNavigation } = useViewerNeighbors(asset.id, query);
   const nearby = nearbyPhotos(pageAssets, asset, context?.data);
+  const edges = video ? [512] : [VIEWER_EDGE, 512, 32];
   const keys = [
-    ...[VIEWER_EDGE, 512, 32].map((edge) => ({
+    ...edges.map((edge) => ({
       assetId: asset.id,
       revision: asset.revision,
       edge,
@@ -107,14 +111,15 @@ export function PhotoViewer({
       : []),
   ];
   const previews = usePreviews(keys, onError);
-  const current = keys.slice(0, 3).map((key) => previews.results[previewKey(key)]);
-  const ready = previewEdges(current).length > 0;
-  const canZoom = originalReady || ready;
+  const current = keys.slice(0, edges.length).map((key) => previews.results[previewKey(key)]);
+  const bestEdge = previewEdges(current)[0];
+  const canZoom = originalReady || bestEdge !== undefined;
   function closeInfo() {
     setInfo(false);
     infoButton.current?.focus();
   }
   function keyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (document.fullscreenElement) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       if (info) closeInfo();
@@ -122,6 +127,7 @@ export function PhotoViewer({
       return;
     }
     if (
+      event.target instanceof HTMLVideoElement ||
       event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLTextAreaElement ||
       event.target instanceof HTMLSelectElement
@@ -209,7 +215,7 @@ export function PhotoViewer({
       }}
       aria-modal="false"
       ref={dialog}
-      aria-label="Photo viewer"
+      aria-label={video ? 'Video player' : 'Photo viewer'}
       onKeyDown={keyDown}
     >
       <chakra.header
@@ -243,15 +249,17 @@ export function PhotoViewer({
       >
         <Heading as="h2" unstyled>
           <bdi>{asset.name}</bdi>
-          {isVideo(asset) && ' · Video preview'}
+          {video && ' · Video'}
         </Heading>
-        <Button
-          type="button"
-          disabled
-          title="Editing original files is unavailable here. Catalog edit recipes require the separate editing workflow."
-        >
-          Edit
-        </Button>
+        {!video && (
+          <Button
+            type="button"
+            disabled
+            title="Editing original files is unavailable here. Catalog edit recipes require the separate editing workflow."
+          >
+            Edit
+          </Button>
+        )}
         <IconButton
           variant="outline"
           appearance="none"
@@ -266,7 +274,7 @@ export function PhotoViewer({
           }}
           ref={closeButton}
           onClick={requestClose}
-          aria-label={isVideo(asset) ? 'Close video preview' : 'Close photo viewer'}
+          aria-label={video ? 'Close video player' : 'Close photo viewer'}
           title="Back to gallery"
         >
           <AppIcon icon={X} size={20} />
@@ -311,7 +319,13 @@ export function PhotoViewer({
         >
           <Box
             className="viewer-photo"
-            css={{ display: 'flex', position: 'relative', flex: '1', minHeight: '0' }}
+            css={{
+              display: 'flex',
+              flexDirection: video ? 'column' : 'row',
+              position: 'relative',
+              flex: '1',
+              minHeight: '0',
+            }}
           >
             <IconButton
               variant="outline"
@@ -338,19 +352,34 @@ export function PhotoViewer({
             >
               <AppIcon icon={ArrowLeft} size={20} />
             </IconButton>
-            <PhotoStage
-              key={`${asset.id}:${asset.revision}`}
-              asset={asset}
-              origin={asset.id === initial.id ? origin : undefined}
-              closeHandleRef={close}
-              onClose={onClose}
-              zoom={zoom}
-              wheelZoom={canZoom && wheelAction === 'zoom'}
-              onOriginalReady={originalReadiness}
-              results={current}
-              transportError={previews.error}
-              onRetry={previews.retry}
-            />
+            {video ? (
+              <VideoPlayer
+                key={assetKey}
+                asset={asset}
+                poster={
+                  bestEdge
+                    ? previewUrl(asset, bestEdge)
+                    : asset.id === initial.id
+                      ? origin?.src
+                      : undefined
+                }
+                onRetry={previews.retry}
+              />
+            ) : (
+              <PhotoStage
+                key={assetKey}
+                asset={asset}
+                origin={asset.id === initial.id ? origin : undefined}
+                closeHandleRef={close}
+                onClose={onClose}
+                zoom={zoom}
+                wheelZoom={canZoom && wheelAction === 'zoom'}
+                onOriginalReady={originalReadiness}
+                results={current}
+                transportError={previews.error}
+                onRetry={previews.retry}
+              />
+            )}
             <IconButton
               variant="outline"
               appearance="none"
@@ -391,7 +420,9 @@ export function PhotoViewer({
                   border: '0',
                   background: 'transparent',
                 },
-                position: 'absolute',
+                position: video ? 'static' : 'absolute',
+                flexShrink: '0',
+                py: video ? '2' : '0',
                 inset: 'auto 16px 16px',
                 zIndex: '3',
                 display: 'flex',
@@ -417,6 +448,7 @@ export function PhotoViewer({
               }}
             >
               <ViewerControls
+                video={video}
                 zoom={zoom}
                 canZoom={canZoom}
                 info={info}
@@ -450,7 +482,7 @@ export function PhotoViewer({
           <Inspector
             key={asset.id}
             id={asset.id}
-            video={isVideo(asset)}
+            video={video}
             revision={status.revision}
             onClose={closeInfo}
             onAnnotate={onAnnotate}

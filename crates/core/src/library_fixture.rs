@@ -17,10 +17,17 @@ impl LibraryFixture {
             .prefix("stillharbour-media-")
             .tempdir()?;
         let root = directory.path();
-        std::fs::write(
-            root.join("Pattern.MP4"),
-            include_bytes!("../tests/fixtures/generated-avc.mp4"),
-        )?;
+        // Move the final movie index beyond the first playback chunk without
+        // moving the sample data. The desktop test must seek to start playing.
+        let mp4 = include_bytes!("../tests/fixtures/generated-playback.mp4");
+        let index = mp4.windows(4).rposition(|v| v == b"moov").unwrap() - 4;
+        const PADDING: u32 = 3 * 1024 * 1024;
+        let mut movie = mp4[..index].to_vec();
+        movie.extend(PADDING.to_be_bytes());
+        movie.extend(b"free");
+        movie.resize(index + PADDING as usize, 0);
+        movie.extend(&mp4[index..]);
+        std::fs::write(root.join("Pattern.MP4"), movie)?;
         std::fs::write(
             root.join("Motion.AVI"),
             include_bytes!("../tests/fixtures/generated-mjpeg.avi"),

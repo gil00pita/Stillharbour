@@ -6,7 +6,7 @@ const provider = JSON.parse(
 
 export function assertMapNetworkPolicy(security) {
   const prefix =
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: thumbnail: http://thumbnail.localhost original: http://original.localhost ";
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src playback: http://playback.localhost; img-src 'self' data: thumbnail: http://thumbnail.localhost original: http://original.localhost ";
   const suffix = "; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
   const common = `${prefix}${provider.tileBase}; connect-src ipc: http://ipc.localhost ${provider.tileBase}`;
   assert.equal(

@@ -799,6 +799,7 @@ fn media_failures_keep_specific_reasons_in_scan_details_and_on_retry() {
 #[cfg(feature = "fixture-probes")]
 #[test]
 fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only() {
+    use stillharbour_core::library::VIDEO_PLAYBACK_POLICY;
     let fixture = stillharbour_core::library_fixture::LibraryFixture::generate_media().unwrap();
     let data = tempfile::tempdir().unwrap();
     let (_catalog, library) = open(data.path());
@@ -833,11 +834,21 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
             asset.name, asset.preview_error
         );
         assert_eq!((asset.width, asset.height), (Some(64), Some(48)));
-        let detail = library.detail(asset.id).unwrap();
+        let read = |range, head| {
+            library.video_chunk(
+                &asset.id,
+                &asset.revision,
+                VIDEO_PLAYBACK_POLICY,
+                range,
+                head,
+            )
+        };
+        let detail = library.detail(asset.id.clone()).unwrap();
         let raw: serde_json::Value =
             serde_json::from_str(detail.raw_metadata.as_ref().unwrap()).unwrap();
         let tags = &raw[0];
         if asset.name == "Camera.jpg" {
+            assert!(read(None, false).is_err());
             assert_eq!(asset.camera.as_deref(), Some("Canon Test"));
             assert_eq!(tags["ExposureTime"], 0.008);
             assert_eq!(tags["FNumber"], 2.8);
@@ -850,17 +861,92 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
                     .is_some_and(|name| !name.is_empty())
             );
         } else {
+            let file = fs::read(fixture.path().join(&asset.name)).unwrap();
+            let head = read(None, true).unwrap();
+            assert_eq!(head.total, file.len() as u64);
+            assert!(head.bytes.is_empty());
+            let end = read(Some("bytes=-16"), false).unwrap();
+            assert_eq!(end.bytes, file[file.len() - 16..]);
+            assert_eq!(read(Some("bytes=1-5"), false).unwrap().bytes, file[1..6]);
+            assert!(read(Some("bytes=200-1"), false).unwrap().span.is_none());
+            assert!(
+                library
+                    .video_chunk(&asset.id, &asset.revision, "wrong", None, false)
+                    .is_err()
+            );
+            assert!(
+                library
+                    .video_chunk(
+                        &asset.id,
+                        &"0".repeat(64),
+                        VIDEO_PLAYBACK_POLICY,
+                        None,
+                        false
+                    )
+                    .is_err()
+            );
             assert_eq!(tags["Duration"], 1.0);
             assert_eq!(tags["VideoFrameRate"], 2.0);
             if asset.name == "Pattern.MP4" {
+                assert_eq!(end.mime, "video/mp4");
+                assert_eq!(
+                    read(Some("bytes=0-"), false).unwrap().bytes,
+                    file[..2 * 1024 * 1024]
+                );
                 assert_eq!(tags["VideoCodec"], "H.264");
                 assert_eq!(asset.date, "2020-02-29T12:34:56");
             } else {
+                assert_eq!(end.mime, "video/x-msvideo");
                 assert_eq!(tags["VideoCodec"], "Motion JPEG");
             }
         }
     }
     assert_eq!(fixture.verify_unchanged().unwrap(), 3);
+}
+
+#[test]
+fn playback_rejects_changed_and_disconnected_video_sources_between_reads() {
+    use stillharbour_core::library::VIDEO_PLAYBACK_POLICY;
+    let fixture = tempfile::tempdir().unwrap();
+    let source = fixture.path().join("generated");
+    fs::create_dir(&source).unwrap();
+    let path = source.join("clip.MP4");
+    fs::write(&path, include_bytes!("fixtures/generated-avc.mp4")).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let (_catalog, library) = open(data.path());
+    let job = library
+        .register(
+            source.clone(),
+            None,
+            "Generated movie".into(),
+            RootMode::Referenced,
+            ScanFilter {
+                extensions: vec!["mp4".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    wait(&library, &job.id);
+    settle(&library);
+    let page = library.query(AssetQuery::default(), None, 240).unwrap();
+    let asset = &page.assets[0];
+    let read = || {
+        library.video_chunk(
+            &asset.id,
+            &asset.revision,
+            VIDEO_PLAYBACK_POLICY,
+            Some("bytes=0-1"),
+            false,
+        )
+    };
+    assert_eq!(read().unwrap().bytes.len(), 2);
+    let offline = fixture.path().join("offline");
+    fs::rename(&source, &offline).unwrap();
+    assert!(read().is_err());
+    fs::rename(&offline, &source).unwrap();
+    fs::write(&path, b"generated replacement").unwrap();
+    assert!(read().is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"generated replacement");
 }
 
 #[test]
@@ -889,6 +975,17 @@ fn default_media_scan_keeps_uppercase_mp4_with_unsupported_content() {
     let page = library.query(AssetQuery::default(), None, 240).unwrap();
     assert_eq!(page.total, 1);
     assert_eq!(page.assets[0].name, "clip.MP4");
+    assert!(
+        library
+            .video_chunk(
+                &page.assets[0].id,
+                &page.assets[0].revision,
+                stillharbour_core::library::VIDEO_PLAYBACK_POLICY,
+                None,
+                false
+            )
+            .is_err()
+    );
     settle(&library);
     assert_eq!(fs::read(source.path().join("clip.MP4")).unwrap(), bytes);
 }

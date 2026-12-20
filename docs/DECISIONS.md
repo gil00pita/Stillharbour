@@ -7,6 +7,8 @@ Historical status text is not a new validation result.
 
 [ADR 0099](decisions/ADR-0099-video-posters.md) records how the worker
 reads video metadata and prepares still frames for the gallery and viewer.
+[ADR 0100](decisions/ADR-0100-video-playback.md) covers read-only video
+playback and seeking in the large viewer.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

@@ -101,11 +101,16 @@ setting, not a consequence of a committed workflow.
 Use the [generated clips](../crates/core/tests/fixtures/README.md) and the
 in-memory tagged JPEG. Run the worker and library checks with the pinned
 Rust toolchain. After building the instrumented desktop app, run the
-[media test](../tests/desktop/media-previews.e2e.mjs). Restore the production
-frontend build and run release preflight after desktop testing.
+[media test](../tests/desktop/media-previews.e2e.mjs). The disposable MP4
+has a 3 MiB padding box before its movie index to exercise playback across
+range requests. It contains a generated AAC tone. Automation mutes playback.
+Verify audible output separately on each target. Restore the production frontend build and run release
+preflight after desktop testing.
 
 ```sh
-cargo test --locked -p stillharbour-core --features fixture-probes --lib media::
+cargo test --locked -p stillharbour-core --features fixture-probes --lib -- media:: playback::
+cargo test --locked -p stillharbour --bin stillharbour -- playback::
+npm test -- src/components/PhotoViewer src/components/OriginalPhoto
 cargo test --locked -p stillharbour-core --features fixture-probes --test media_process --test windows_library
 npm run desktop:test:build
 node node_modules/@wdio/cli/bin/wdio.js run wdio.conf.mjs --spec tests/desktop/media-previews.e2e.mjs

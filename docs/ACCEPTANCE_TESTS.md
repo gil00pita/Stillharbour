@@ -161,9 +161,15 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   known access errors identify permissions, storage or connection problems.
   Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
-  35-extension defaults, mixed-case names, film markers, frames in the gallery
-  and viewer, codec, duration, frame rate and camera settings. Compare original
-  bytes after the test. Exercise invalid sample offsets, truncated headers,
+  35-extension defaults, mixed-case names, film markers, gallery posters,
+  codec, duration, frame rate and camera settings. Open the MP4 paused, play,
+  pause and seek across a clip with its index beyond the first response.
+  Check that the playback controls remain clear of viewer actions. Keep
+  seeking keys local to the player and release the stream on close or
+  navigation. Verify unsupported playback retains the available poster, Info
+  and retry. Reject stale, offline, replaced and non-video sources, invalid
+  ranges and unknown policies. Compare original bytes after the test.
+  Exercise invalid sample offsets, truncated headers,
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck
   existing scan filters and old cache policy failures on rescan.
