@@ -205,7 +205,7 @@ export function DateTimeline({
           minHeight: '20px !important',
           borderRadius: '10px',
           color: '{colors.fg} !important',
-          fontSize: '11px !important',
+          fontSize: '{fontSizes.xs} !important',
           lineHeight: '20px !important',
           letterSpacing: '0',
           fontWeight: '500',

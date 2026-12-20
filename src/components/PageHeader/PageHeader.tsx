@@ -62,9 +62,6 @@ export function PageHeader({ children }: { children: ReactElement }) {
           '@media (max-width: 760px)': {
             '&.toolbar': { paddingInline: '16px', gap: '8px' },
             '&:has(.fixed-search) > h1': { flexBasis: 'auto' },
-            '& .toolbar-action-label': { display: 'none' },
-            '& .toolbar-secondary': { width: 'var(--control-height)', paddingInline: '0' },
-            "& [aria-label='New album']": { width: 'var(--control-height)', paddingInline: '0' },
           },
           '& > .fixed-search': { width: '0', flex: '1 1 0%' },
         },

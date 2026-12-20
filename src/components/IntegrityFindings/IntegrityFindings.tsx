@@ -26,8 +26,8 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
         File health findings
       </Heading>
       <Text>
-        Review changed checksums, unreadable files and incomplete checks separately. A checksum
-        mismatch means changed since baseline; it does not prove damage.
+        A different checksum means the file has changed since the saved baseline. An edit can cause
+        this, so it does not prove damage.
       </Text>
       <chakra.dl
         className="inspection-metrics"
@@ -109,7 +109,7 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
       >
         <Table.Root unstyled>
           <Table.Caption unstyled captionSide="top">
-            Retained health observations · current member page
+            Saved checks for files on this page
           </Table.Caption>
           <Table.Header unstyled>
             <Table.Row unstyled>
@@ -134,10 +134,15 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
                 <Table.Cell unstyled>{row.checksum.replaceAll('_', ' ')}</Table.Cell>
                 <Table.Cell unstyled>
                   {row.error?.message ?? row.coverage}
+                  {row.inventory === 'offline' && (
+                    <Text>
+                      Reconnect the library and check again. An offline file may still be there.
+                    </Text>
+                  )}
                   {row.checksum === 'changed_since_baseline' && (
                     <Text>
-                      Preserve this version and compare with independent recovery. Baseline history
-                      is retained.
+                      Keep this version. Compare it with a separate backup before deciding which
+                      version to use.
                     </Text>
                   )}
                 </Table.Cell>
@@ -146,8 +151,10 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
           </Table.Body>
         </Table.Root>
         {!visible.length && (
-          <Text>
-            No findings match this filter on the loaded page. Uninspected scope remains unknown.
+          <Text role="status">
+            {attention && rows.length
+              ? 'No files on this page are flagged. Choose All findings to see unchecked files too.'
+              : 'No file results on this page. Check the scan status to see what was covered.'}
           </Text>
         )}
       </Box>

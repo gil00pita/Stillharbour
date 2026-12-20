@@ -37,7 +37,7 @@ export function DateHeading({
           textOverflow: 'ellipsis',
           margin: '0',
         },
-        '& small': { fontSize: '11px', color: '{colors.fg.muted}', whiteSpace: 'nowrap' },
+        '& small': { fontSize: 'xs', color: '{colors.fg.muted}', whiteSpace: 'nowrap' },
         '& input': { opacity: '0', margin: '0' },
         '&:hover input': { opacity: '1' },
         '&:focus-within input': { opacity: '1' },

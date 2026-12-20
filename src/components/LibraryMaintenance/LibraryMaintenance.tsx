@@ -27,6 +27,20 @@ export function LibraryMaintenance({
     libraryData({ kind: 'prepare_maintenance', target }, 'maintenance_preview')
       .then((value) => {
         if (active) {
+          if (
+            value.target.kind !== target.kind ||
+            (target.kind === 'library' &&
+              (value.target.kind !== 'library' ||
+                value.target.root_id !== target.root_id ||
+                !value.rootLabel?.trim() ||
+                !value.rootDisplayPath?.trim())) ||
+            !value.id.trim() ||
+            !/^\d{1,20}$/.test(value.cacheBytes)
+          ) {
+            throw new Error(
+              'The review could not verify the selected scope. Review again before continuing.',
+            );
+          }
           setPreview(value);
           setError(null);
         }
@@ -185,7 +199,7 @@ export function LibraryMaintenance({
                   </>
                 )}
               </Dialog.Body>
-              <Dialog.Footer flexShrink="0" pt="2">
+              <Dialog.Footer flexShrink="0" pt="2" flexWrap="wrap">
                 <Button type="button" disabled={busy} onClick={onClose}>
                   {completed ? 'Done' : 'Cancel'}
                 </Button>

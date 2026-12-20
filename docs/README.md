@@ -28,10 +28,17 @@ closed; implemented experimental code is not an enabled production capability.
 | [Product identity](PRODUCT_IDENTITY.md)                      | Name, logo and persisted-identity rules                         |
 | [Implementation log](IMPLEMENTATION_LOG.md)                  | Changes recorded after the documentation cleanup                |
 
+## Interface references
+
+The [product summary](../PRODUCT.md) describes the workspace and its users.
+The [design guide](../DESIGN.md) maps theme tokens to desktop layouts,
+controls and interaction states. Refresh its [live panel data](../.impeccable/design.json)
+alongside the guide when shared styles change. Check both against the
+[theme](../src/theme) and the component recipes.
+
 ## Historical material
 
-The root [product](../PRODUCT.md) and [design](../DESIGN.md) summaries also reflect
-the implemented build. The [changelog archive](changelog/README.md) holds previous plans, prompts,
+The [changelog archive](changelog/README.md) holds previous plans, prompts,
 milestone tasks, specifications, architecture records and dated test reports.
 Those pages preserve their original claims and limitations; they are not current
 setup instructions, newly passing evidence or permission to enable a feature.

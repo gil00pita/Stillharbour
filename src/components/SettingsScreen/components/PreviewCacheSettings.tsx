@@ -1,6 +1,7 @@
 import { Heading, Text, chakra } from '@chakra-ui/react';
 import type { LibraryStatus } from '../../../bindings';
 import { Button } from '@/components/Button';
+import { activeScanJob } from '@/utils/job-activity';
 
 export function PreviewCacheSettings({
   status,
@@ -11,6 +12,7 @@ export function PreviewCacheSettings({
   busy: boolean;
   onReview: (opener: HTMLButtonElement) => void;
 }) {
+  const active = status?.jobs.some(activeScanJob);
   return (
     <chakra.section
       className="settings-section"
@@ -41,17 +43,15 @@ export function PreviewCacheSettings({
       >
         Clears indexed previews for all libraries. Originals and catalog notes stay unchanged.
       </Text>
+      {active && (
+        <Text color="fg.secondary" fontSize="sm" mb="3">
+          Finish or cancel scans and thumbnail jobs, including paused jobs, before clearing
+          previews.
+        </Text>
+      )}
       <Button
         type="button"
-        disabled={
-          busy ||
-          !status ||
-          status.jobs.some((job) =>
-            ['queued', 'running', 'cancel_requested', 'pause_requested', 'paused'].includes(
-              job.state,
-            ),
-          )
-        }
+        disabled={busy || !status || active}
         onClick={(event) => {
           onReview(event.currentTarget);
         }}

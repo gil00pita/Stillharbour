@@ -1343,3 +1343,87 @@ and verified that the desktop Map spec matches the incoming commit. The Map
 acceptance criteria merged cleanly. All 18 Map component tests and focused
 ESLint passed. Native desktop tests were not rerun. Windows and macOS CI
 remain required before merging into main.
+
+## 2026-12-20 — Harden albums, selection, filters and Settings
+
+Updated App, LibraryScreen, the library controller, AlbumEditor and filter
+components to retain album membership, clear optional filters, explain invalid
+ranges and selection limits, and reject stale selections. Settings uses the
+WebView user agent to disable unsupported Windows defaults. Library locations
+and preview settings explain job effects. LibraryMaintenance checks review
+identity and scope before confirmation. Updated tests, specification,
+acceptance criteria and user guide. No native commands changed.
+
+All 116 focused tests in 15 files, TypeScript and focused ESLint passed.
+Checked generated filter and Settings fixtures in a browser at 1180×780 and
+660×560. Native WebView checks and Windows and macOS CI remain pending.
+
+## 2026-12-20 — Clarify Integrity, Backup, Sync, Map and recovery
+
+Updated InspectionScreen, IntegrityFindings, SnapshotWorkflow,
+SnapshotRecoveryInspection, SyncScreen, SyncWorkflow, MapScreen and
+CatalogSwitchStopped, plus component tests and the guide, specification and
+acceptance criteria. Separated incomplete checks from damage, uploads from
+verified restores and switch preparation from restart. Kept native operations
+and all approval requirements unchanged.
+
+All 147 tests in 13 focused files passed after updating two old wording
+assertions. TypeScript and ESLint passed. Checked browser fixtures for
+Integrity and snapshot inspection at 1180×780 and 660×560 and catalog switch
+messages at 660×560 and 590×390. Native recovery and both platforms’ CI
+remain unverified. No real library or repository was used for testing.
+
+## 2026-12-20 — Adapt viewer and album toolbars to intermediate widths
+
+AlbumsPage and PhotoViewer now use container widths after sidebar layout.
+Moved album label rules out of PageHeader, bounded long album titles in App
+and kept the active filmstrip item visible on resize. Updated component and
+desktop tests, the guide, specification and acceptance criteria.
+
+187 focused tests passed in 19 files. After adding a resize regression, all
+17 PhotoViewer tests passed again. TypeScript, ESLint, formatting and diff
+checks passed. Browser fixtures reproduced the 21 px album search at 761 px
+and measured 165 px after the change. Checked expanded and collapsed layouts.
+
+The default Windows debug executable was in use. An isolated desktop-test
+build under `.context/adapt-test` passed the native viewer test and the page
+header assertions, including intermediate widths. The separate photo checkbox
+hover check timed out twice at `tests/desktop/page-chrome.e2e.mjs:271`.
+The full spec remains red. Restored production output with `npm run build`
+and passed `npm run release:check` with registry access. Resolve the hover
+failure and run Windows and macOS CI before merge.
+
+## 2026-12-20 — Simplify batch actions, Catalog and utility setup
+
+BatchToolbar keeps the selected count and all-results scope visible, hides
+unrelated actions during tagging and drops the disabled export placeholder.
+CatalogOrganizer and MetadataExportPanel provide a direct jump to reviewed
+export and omit empty selectors. UtilityWelcome, InspectionScreen, SyncScreen
+and SnapshotWorkflow reduce repeated setup text and show relevant options
+first. Updated component tests, guide, specification and acceptance criteria.
+Native commands and approval requirements are unchanged.
+
+130 focused tests passed in 15 files. All six CatalogOrganizer tests passed
+again after adding the export focus assertion. TypeScript, focused ESLint,
+Prettier and diff checks passed. Checked generated browser fixtures at
+660×560 and 1180×780. The isolated Windows desktop-test build passed
+utilities-scans and metadata-export with generated data. Restored production
+output and passed release preflight. The prior hover failure remains open.
+Full Windows and macOS CI are pending.
+
+## 2026-12-20 — Typeset functional text and polish long disclosures
+
+Raised small labels and counts to 12 px across navigation, browsing, filters,
+albums, jobs, maps and storage. Kept the local Inter family. Updated viewer
+fallbacks and retry buttons, separated comparison names from availability,
+and constrained longer Map, Inspection, Duplicate Studio, Backup and Sync
+explanations to 72ch. Updated ComparisonViewer and MapScreen tests, the
+guide, specification and acceptance criteria. No native operations changed.
+
+All 200 focused tests in 21 files passed. Impeccable reported no type
+findings. Checked generated viewer, comparison and Backup fixtures at
+660×560 and 1180×780. Windows viewer-controls and utilities-scans passed
+with generated data. TypeScript, focused ESLint, Prettier, diff checks,
+production build and release preflight passed. Vite still warns about large
+chunks. The earlier page-chrome hover timeout remains open. Full Windows
+and macOS CI and assistive technology checks remain pending.

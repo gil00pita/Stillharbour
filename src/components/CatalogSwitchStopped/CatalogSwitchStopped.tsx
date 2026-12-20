@@ -28,15 +28,15 @@ export function CatalogSwitchStopped({ state }: { state: CatalogSwitchState }) {
       <Text>Backup, library changes and further requests are unavailable in this session.</Text>
       {state.phase === 'preparing' ? (
         <Text role="status">
-          Native preparation is in progress. No prepared switch or catalog activation has been
-          confirmed.
+          Keep Stillharbour open while it prepares the switch. Wait for the result before
+          restarting.
         </Text>
       ) : state.phase === 'prepared' ? (
         <Box role="status">
           <Text>{state.prepared.message}</Text>
           <Text>
-            The current catalog is retained. The restored catalog is pending startup validation; it
-            is not confirmed active.
+            Stillharbour kept your current catalog. The restored catalog is not confirmed active.
+            Stillharbour will check it when you reopen the app.
           </Text>
           <Text>
             Transaction: <code>{state.prepared.transactionId}</code>
@@ -45,10 +45,12 @@ export function CatalogSwitchStopped({ state }: { state: CatalogSwitchState }) {
       ) : (
         <Text role="alert">{state.message}</Text>
       )}
-      <Text>
-        Close and reopen Stillharbour to reconcile this catalog switch before continuing. Startup
-        may reject an invalid or incomplete switch; it does not silently create an empty catalog.
-      </Text>
+      {state.phase !== 'preparing' && (
+        <Text>
+          Close and reopen Stillharbour to check the switch. If the switch is incomplete or invalid,
+          Stillharbour may reject it. It won’t silently create an empty catalog.
+        </Text>
+      )}
       <Text>
         {state.sourceKind === 'retained_pre_restore' ? (
           <>

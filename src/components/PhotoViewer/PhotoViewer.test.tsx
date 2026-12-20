@@ -192,6 +192,28 @@ it('provides zoom, optional filmstrip, information panel and an explicit return 
   fireEvent.click(screen.getByRole('button', { name: 'Close photo viewer' }));
   expect(callbacks.onClose).toHaveBeenCalledOnce();
 });
+it('reveals the current thumbnail when the filmstrip no longer fits beside Info', async () => {
+  const callbacks: ResizeObserverCallback[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(element: Element) {
+        if (element.classList.contains('viewer-filmstrip')) callbacks.push(this.callback);
+      }
+      disconnect() {}
+    },
+  );
+  render(<PhotoViewer {...props()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Filmstrip' }));
+  const strip = screen.getByRole('navigation', { name: 'Nearby photos' });
+  const active = strip.querySelector<HTMLElement>('[aria-current="true"]')!;
+  vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue(new DOMRect(200, 0, 420, 84));
+  vi.spyOn(active, 'getBoundingClientRect').mockReturnValue(new DOMRect(610, 10, 64, 64));
+  expect(callbacks).toHaveLength(1);
+  callbacks[0]!([], new ResizeObserver(() => {}));
+  expect(strip.scrollLeft).toBe(232);
+});
 it('zooms only over the photo by default and leaves scrolling to the viewer in Scroll mode', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);

@@ -4,6 +4,7 @@ import { libraryData } from '../ipc';
 import type { LibraryStatus, SelectionToken } from '../bindings';
 import { useLibraryController } from '@/hooks/use-library-controller';
 import { fixtureAsset } from '../library/__tests__/fixtures';
+import { defaultQuery } from '../library/model';
 vi.mock('../ipc', async (original) => ({
   ...(await original<typeof import('../ipc')>()),
   libraryData: vi.fn(),
@@ -35,6 +36,70 @@ beforeEach(() => {
       if (request.kind === 'annotate') return assets.length;
       throw new Error(`Unexpected request ${request.kind}`);
     });
+});
+it('replaces optional filters without escaping a tag album when selecting all', async () => {
+  const scope = { ...defaultQuery, tag: '家族', includeMissing: true };
+  const { result } = renderHook(() =>
+    useLibraryController({
+      status,
+      section: 'Photos',
+      initialQuery: scope,
+      albumScope: scope,
+      onError,
+      onRefresh,
+    }),
+  );
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() =>
+    result.current.filter({
+      tag: 'other',
+      tagDescendants: true,
+      rejected: false,
+      minRating: 4,
+      placeId: 'city',
+    }),
+  );
+  expect(result.current.query.tag).toBe(scope.tag);
+  act(() => result.current.replaceQuery(defaultQuery));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.query.rejected).toBeUndefined();
+  expect(result.current.query.minRating).toBeUndefined();
+  expect(result.current.query.placeId).toBeUndefined();
+  await act(async () => {
+    await result.current.freeze();
+  });
+  expect(libraryData).toHaveBeenCalledWith(
+    {
+      kind: 'freeze_selection',
+      query: expect.objectContaining({ tag: scope.tag, tagDescendants: false }),
+    },
+    'selection',
+  );
+});
+it('does not replace a newer manual choice with a late selection or a different catalog revision', async () => {
+  const { result } = setup();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {
+    const pending = result.current.freeze();
+    result.current.clear();
+    result.current.select('b', false);
+    expect(await pending).toBe(false);
+  });
+  vi.mocked(libraryData).mockResolvedValueOnce({ id: 'changed', count: 510, revision: '2' });
+  await act(async () => {
+    expect(await result.current.freeze()).toBe(false);
+  });
+  expect(result.current.selection.scope).toEqual({ kind: 'ids', ids: ['b'] });
+});
+it('reports an oversized group without partially changing the selection', async () => {
+  const { result } = setup();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.select('a', false));
+  act(() => result.current.selectGroup(Array.from({ length: 500 }, (_, i) => String(i))));
+  expect(onError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.stringContaining('500 individual') }),
+  );
+  expect(result.current.selection.scope).toEqual({ kind: 'ids', ids: ['a'] });
 });
 it('retains the sought month while progressively loading subsequent rows', async () => {
   const { result } = setup();

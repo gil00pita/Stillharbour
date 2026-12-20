@@ -142,7 +142,7 @@ export const storageExplorerRecipe = defineRecipe({
       justifyContent: 'start',
       border: 0,
       borderRadius: 0,
-      fontSize: '11px',
+      fontSize: 'xs',
       background: 'harbour.sidebar',
       color: 'harbour.ink',
       overflow: 'hidden',

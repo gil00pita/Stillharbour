@@ -32,7 +32,8 @@ export function BatchToolbar({
   onOrganization?: () => void;
   onAlbum?: () => void;
 }) {
-  const [editingTags, setEditingTags] = useState(false);
+  const [tagEditor, setTagEditor] = useState<'closed' | 'open' | 'hidden'>('closed');
+  const editingTags = tagEditor === 'open';
   const [tags, setTags] = useState<string[]>([]);
   async function saveTags(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,7 +47,7 @@ export function BatchToolbar({
     if (!values.length) return;
     if (await onTags(values)) {
       setTags([]);
-      setEditingTags(false);
+      setTagEditor('closed');
     }
   }
   return (
@@ -60,10 +61,8 @@ export function BatchToolbar({
           zIndex: 10,
           maxHeight: '50%',
           overflowY: 'auto',
-          padding: '4',
+          padding: '3',
           background: 'bg.elevated',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid {colors.border}',
           borderRadius: 'panel',
           boxShadow: '0 8px 24px rgb(0 0 0 / 16%)',
           '& .results-heading': { margin: 0 },
@@ -76,13 +75,13 @@ export function BatchToolbar({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '12px',
+          gap: '8px 16px',
           fontSize: '12px',
           margin: '14px 0 10px',
           minHeight: '34px',
           flexWrap: 'wrap',
-          '& p': { margin: '0', color: '{colors.fg.muted}' },
-          '& > div': { display: 'flex', gap: '6px', flexWrap: 'wrap' },
+          '& p': { margin: '0' },
+          '& > div': { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' },
         }}
         role={count ? 'toolbar' : undefined}
         aria-label={count ? 'Selected photo actions' : undefined}
@@ -99,9 +98,19 @@ export function BatchToolbar({
           ]?.focus();
         }}
       >
-        <Text>
-          {loading ? 'Updating library…' : `${total.toLocaleString()} photos & videos`}
-          {count > 0 && ` · ${count.toLocaleString()} selected`}
+        <Text role="status" fontWeight="medium" fontSize="sm">
+          {count > 0
+            ? `${count.toLocaleString()} selected`
+            : loading
+              ? 'Updating library…'
+              : `${total.toLocaleString()} photos & videos`}
+          {count > 0 && frozen && (
+            <Text as="span" color="fg.muted">
+              {' '}
+              · All matching results
+            </Text>
+          )}
+          {count > 0 && loading && ' · Updating library…'}
         </Text>
         <Box>
           {count === 0 ? (
@@ -110,50 +119,49 @@ export function BatchToolbar({
             </Button>
           ) : (
             <>
-              <Text
-                as="span"
-                className="selection-scope"
-                css={{ fontSize: '11px', color: '{colors.fg.muted}', alignSelf: 'center' }}
-              >
-                {frozen ? 'All matching results' : 'Explicitly selected photos'}
-              </Text>
-              <Button disabled={busy} onClick={() => setEditingTags((value) => !value)}>
-                Add tags
-              </Button>
-              <Button disabled={busy} onClick={onFavorite}>
-                Favorite selected
-              </Button>
               <Button
-                disabled={busy || !canCompare}
-                title={
-                  canCompare
-                    ? 'Open a read-only visual comparison'
-                    : 'Choose 2–4 individual photos to compare'
-                }
-                onClick={onCompare}
+                disabled={busy}
+                aria-expanded={editingTags}
+                onClick={() => setTagEditor(editingTags ? 'hidden' : 'open')}
               >
-                Compare
+                {editingTags ? 'Hide tags' : 'Add tags'}
               </Button>
-              <Button
-                disabled={busy || !onAlbum}
-                title="Choose a virtual album for this selection"
-                onClick={onAlbum}
-              >
-                Add to album
-              </Button>
-              <OrganizationAction
-                busy={busy}
-                frozen={frozen}
-                count={count}
-                onPreview={onOrganization}
-              />
-              <Button disabled title="Export requires a separate reviewed preservation workflow.">
-                Export
-              </Button>
+              {!editingTags && (
+                <>
+                  <Button disabled={busy} onClick={onFavorite}>
+                    Favorite
+                  </Button>
+                  <Button
+                    disabled={busy || !canCompare}
+                    title={
+                      canCompare
+                        ? 'Open a read-only visual comparison'
+                        : 'Choose 2–4 individual photos to compare'
+                    }
+                    onClick={onCompare}
+                  >
+                    Compare
+                  </Button>
+                  <Button
+                    disabled={busy || !onAlbum}
+                    title="Choose a virtual album for this selection"
+                    onClick={onAlbum}
+                  >
+                    Add to album
+                  </Button>
+                  <OrganizationAction
+                    busy={busy}
+                    frozen={frozen}
+                    count={count}
+                    onPreview={onOrganization}
+                  />
+                </>
+              )}
               <Button
                 disabled={busy}
                 onClick={() => {
-                  setEditingTags(false);
+                  setTagEditor('closed');
+                  setTags([]);
                   onClear();
                 }}
               >
@@ -163,16 +171,17 @@ export function BatchToolbar({
           )}
         </Box>
       </Box>
-      {editingTags && count > 0 && (
+      {count > 0 && tagEditor !== 'closed' && (
         <chakra.form
+          hidden={!editingTags}
           className="batch-tag-form"
           css={{
-            padding: '12px 0',
-            display: 'flex',
+            paddingTop: '8px',
+            display: editingTags ? 'flex' : 'none',
             flexWrap: 'wrap',
             alignItems: 'end',
-            gap: '12px',
-            '& .tag-field': { flex: '1 1 280px' },
+            gap: '8px',
+            '& .tag-field': { flex: '1 1 220px', minWidth: 0 },
             '& .help': { flexBasis: '100%', margin: '0' },
           }}
           onSubmit={(event) => void saveTags(event)}
@@ -185,6 +194,9 @@ export function BatchToolbar({
             disabled={busy}
             onChange={setTags}
           />
+          <Button disabled={busy} type="submit">
+            Save tags to selection
+          </Button>
           <Text
             className="help"
             css={{
@@ -196,9 +208,6 @@ export function BatchToolbar({
           >
             Adds to existing catalog tags. Originals and sidecars stay unchanged.
           </Text>
-          <Button disabled={busy} type="submit">
-            Save tags to selection
-          </Button>
         </chakra.form>
       )}
     </Box>

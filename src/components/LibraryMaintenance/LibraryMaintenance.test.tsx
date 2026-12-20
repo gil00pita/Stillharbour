@@ -75,6 +75,24 @@ it('shows stopping progress until the backend returns a review and explains that
   );
   expect(libraryData).toHaveBeenCalledOnce();
 });
+it.each([
+  ['other', '100'],
+  ['root', 'not a count'],
+])('refuses a mismatched or malformed review (%s, %s)', async (root_id, cacheBytes) => {
+  vi.mocked(libraryData).mockResolvedValueOnce({
+    id: 'wrong-plan',
+    target: { kind: 'library', root_id },
+    rootLabel: 'Generated',
+    rootDisplayPath: 'Generated',
+    assetCount: 1,
+    cachedPreviews: 1,
+    cacheBytes,
+  });
+  setup();
+  expect(await screen.findByRole('alert')).toHaveTextContent('could not verify');
+  expect(screen.getByRole('button', { name: 'Remove library and its previews' })).toBeDisabled();
+  expect(libraryData).toHaveBeenCalledOnce();
+});
 it('executes only the backend-issued reviewed plan and reports actual completion', async () => {
   const c = setup();
   await screen.findByText('Generated library');

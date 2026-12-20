@@ -262,7 +262,7 @@ export function ExplorerCanvas({
                       className="explorer-kind"
                       css={{
                         color: '{colors.fg.muted}',
-                        fontSize: '11px',
+                        fontSize: 'xs',
                         width: '100%',
                         overflow: 'hidden',
                         whiteSpace: 'nowrap',

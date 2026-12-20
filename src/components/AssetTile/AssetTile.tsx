@@ -229,7 +229,7 @@ function ImageTile({
             right: '6px',
             bottom: '6px',
             padding: '6px 9px',
-            fontSize: '11px',
+            fontSize: 'xs',
           }}
           onClick={onRetry}
           aria-label={`Retry preview for ${asset.name}`}
@@ -286,8 +286,8 @@ export function TileImage({
         '& img': { width: '100%', height: '100%', objectFit: 'contain' },
         '&[data-unavailable]::after': {
           content: 'attr(data-unavailable)',
-          color: '{colors.fg.muted}',
-          fontSize: '11px',
+          color: 'fg.secondary',
+          fontSize: 'xs',
           padding: '12px',
         },
       }}
@@ -339,8 +339,9 @@ export function TileImage({
               as="span"
               className="preview-fallback"
               css={{
-                fontSize: '11px',
-                color: '{colors.fg.muted}',
+                fontSize: 'xs',
+                lineHeight: '1.4',
+                color: 'fg.secondary',
                 textAlign: 'center',
                 padding: '12px',
                 display: 'flex',
@@ -349,13 +350,13 @@ export function TileImage({
                 overflowWrap: 'anywhere',
                 maxHeight: '100%',
                 overflow: 'hidden',
-                '& bdi': { fontWeight: '500' },
+                '& bdi': { fontWeight: '500', lineClamp: 2, maxWidth: '100%' },
               }}
               title={status}
             >
               {unavailable && smallerPreview?.state !== 'pending' ? (
                 <>
-                  <bdi>{asset.name}</bdi>
+                  <bdi title={asset.name}>{asset.name}</bdi>
                   <Text as="span">{status}</Text>
                 </>
               ) : (
@@ -432,7 +433,7 @@ function PhotoBadges({
             background: '{colors.bg.sidebar}',
             padding: '4px 6px',
             borderRadius: '4px',
-            fontSize: '10px',
+            fontSize: 'xs',
           }}
         >
           {offline ? 'Offline original' : asset.presence}

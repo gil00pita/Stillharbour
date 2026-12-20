@@ -57,6 +57,7 @@ it('shows custom and tag albums together, opens albums and offers creation witho
   expect(await screen.findByText('From tags')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Catalog' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Saved plans' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'New album' })).toHaveAttribute('title', 'New album');
   expect(screen.getByRole('button', { name: 'Weekends, 0 photos' })).toBeVisible();
   expect(
     screen.queryByRole('button', { name: /all albums|custom albums|tag albums/i }),

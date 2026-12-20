@@ -88,8 +88,8 @@ export function SnapshotRecoveryInspection({
         Inspect existing snapshot
       </Heading>
       <Text>
-        Check the repository's existing content and compare a fresh restore with this job's frozen
-        manifest. This does not retry the backup, remove a lock or delete history.
+        Stillharbour restores a copy and compares it with the file list and checksums saved for this
+        job. This check leaves locks and history in place and does not restart the backup.
       </Text>
       <Field.Root asChild unstyled>
         <label>
@@ -106,13 +106,11 @@ export function SnapshotRecoveryInspection({
         </label>
       </Field.Root>
       <Text>
-        Leave empty to inspect this job's recorded snapshot. If the result is ambiguous, use the
-        exact 64-character snapshot ID reported by the backend.
+        Leave this blank to check the snapshot recorded for this job. If more than one snapshot
+        could match, enter the full snapshot ID from the repository.
       </Text>
       {!valid && (
-        <Text role="status">
-          A concrete snapshot ID must contain exactly 64 hexadecimal characters.
-        </Text>
+        <Text role="status">Enter all 64 characters of the snapshot ID. Use only 0–9 and A–F.</Text>
       )}
       <Button disabled={disabled || !valid} onClick={() => onInspect(snapshotId || null)}>
         Inspect existing snapshot

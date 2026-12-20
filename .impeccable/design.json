@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-07T19:53:53Z",
+  "generatedAt": "2026-12-20T14:08:55Z",
   "title": "Design System: Stillharbour",
   "extensions": {
     "colorMeta": {
@@ -16,7 +16,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#f8f8fa"
       },
       "neutral-100": {
         "role": "neutral",
@@ -30,7 +31,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#f1f2f5"
       },
       "neutral-150": {
         "role": "neutral",
@@ -44,7 +46,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#e6e8ed"
       },
       "neutral-200": {
         "role": "neutral",
@@ -58,7 +61,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#d8dbe2"
       },
       "neutral-300": {
         "role": "neutral",
@@ -72,7 +76,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#b4b9c5"
       },
       "neutral-400": {
         "role": "neutral",
@@ -86,7 +91,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#969cab"
       },
       "neutral-500": {
         "role": "neutral",
@@ -100,7 +106,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#626978"
       },
       "neutral-600": {
         "role": "neutral",
@@ -114,7 +121,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#4b5260"
       },
       "neutral-700": {
         "role": "neutral",
@@ -128,7 +136,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#292d36"
       },
       "neutral-800": {
         "role": "neutral",
@@ -142,7 +151,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#20232b"
       },
       "neutral-850": {
         "role": "neutral",
@@ -156,7 +166,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#191c23"
       },
       "neutral-900": {
         "role": "neutral",
@@ -170,7 +181,8 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#121419"
       },
       "neutral-950": {
         "role": "neutral",
@@ -184,12 +196,13 @@
           "#969cab",
           "#d8dbe2",
           "#f8f8fa"
-        ]
+        ],
+        "canonical": "#0e1014"
       },
       "prism-yellow": {
         "role": "secondary",
         "displayName": "Prism yellow",
-        "purpose": "Original identity hue; small colour-label indicators only. Tonal ramp is a generated panel preview, not an implemented application token scale.",
+        "purpose": "Category and photo label colour. The tonal ramp is illustrative and only the canonical hue is a theme token.",
         "tonalRamp": [
           "oklch(15% 0.0150 93.68)",
           "oklch(26% 0.0450 93.68)",
@@ -199,12 +212,13 @@
           "oklch(73% 0.1000 93.68)",
           "oklch(85% 0.0600 93.68)",
           "oklch(95% 0.0200 93.68)"
-        ]
+        ],
+        "canonical": "#F5CD2A"
       },
       "prism-orange": {
         "role": "secondary",
         "displayName": "Prism orange",
-        "purpose": "Original identity hue; small colour-label indicators only. Tonal ramp is a generated panel preview, not an implemented application token scale.",
+        "purpose": "Category and photo label colour. The tonal ramp is illustrative and only the canonical hue is a theme token.",
         "tonalRamp": [
           "oklch(15% 0.0150 57.36)",
           "oklch(26% 0.0450 57.36)",
@@ -214,12 +228,13 @@
           "oklch(73% 0.1000 57.36)",
           "oklch(85% 0.0600 57.36)",
           "oklch(95% 0.0200 57.36)"
-        ]
+        ],
+        "canonical": "#F78B24"
       },
       "prism-pink": {
         "role": "secondary",
         "displayName": "Prism pink",
-        "purpose": "Original identity hue; small colour-label indicators only. Tonal ramp is a generated panel preview, not an implemented application token scale.",
+        "purpose": "Category and photo label colour. The tonal ramp is illustrative and only the canonical hue is a theme token.",
         "tonalRamp": [
           "oklch(15% 0.0150 16.37)",
           "oklch(26% 0.0450 16.37)",
@@ -229,12 +244,13 @@
           "oklch(73% 0.1000 16.37)",
           "oklch(85% 0.0600 16.37)",
           "oklch(95% 0.0200 16.37)"
-        ]
+        ],
+        "canonical": "#FF1E56"
       },
       "prism-violet": {
         "role": "secondary",
         "displayName": "Prism violet",
-        "purpose": "Original identity hue; small colour-label indicators only. Tonal ramp is a generated panel preview, not an implemented application token scale.",
+        "purpose": "Category and photo label colour. The tonal ramp is illustrative and only the canonical hue is a theme token.",
         "tonalRamp": [
           "oklch(15% 0.0150 284.77)",
           "oklch(26% 0.0450 284.77)",
@@ -244,12 +260,13 @@
           "oklch(73% 0.1000 284.77)",
           "oklch(85% 0.0600 284.77)",
           "oklch(95% 0.0200 284.77)"
-        ]
+        ],
+        "canonical": "#5D24E6"
       },
       "prism-blue": {
         "role": "secondary",
         "displayName": "Prism blue",
-        "purpose": "Original identity hue; small colour-label indicators only. Tonal ramp is a generated panel preview, not an implemented application token scale.",
+        "purpose": "Category and photo label colour. The tonal ramp is illustrative and only the canonical hue is a theme token.",
         "tonalRamp": [
           "oklch(15% 0.0150 249.26)",
           "oklch(26% 0.0450 249.26)",
@@ -259,12 +276,13 @@
           "oklch(73% 0.1000 249.26)",
           "oklch(85% 0.0600 249.26)",
           "oklch(95% 0.0200 249.26)"
-        ]
+        ],
+        "canonical": "#1D84D8"
       },
       "prism-green": {
         "role": "secondary",
         "displayName": "Prism green",
-        "purpose": "Original identity hue; small colour-label indicators only. Tonal ramp is a generated panel preview, not an implemented application token scale.",
+        "purpose": "Category and photo label colour. The tonal ramp is illustrative and only the canonical hue is a theme token.",
         "tonalRamp": [
           "oklch(15% 0.0150 132.71)",
           "oklch(26% 0.0450 132.71)",
@@ -274,7 +292,8 @@
           "oklch(73% 0.1000 132.71)",
           "oklch(85% 0.0600 132.71)",
           "oklch(95% 0.0200 132.71)"
-        ]
+        ],
+        "canonical": "#7AC724"
       }
     },
     "typographyMeta": {
@@ -296,7 +315,15 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Field labels and compact supporting data."
+        "purpose": "Counts, years, active filters and filmstrip states."
+      },
+      "primary": {
+        "displayName": "Primary action",
+        "purpose": "Semibold button and current navigation label."
+      },
+      "field": {
+        "displayName": "Input",
+        "purpose": "Regular weight for editable values."
       }
     },
     "shadows": [
@@ -315,17 +342,17 @@
       {
         "name": "ui-ease",
         "value": "cubic-bezier(0.22, 1, 0.36, 1)",
-        "purpose": "140ms shared button colour feedback; removed for reduced motion."
+        "purpose": "Shared button colour feedback over 140 ms. Reduced motion disables the transition."
       },
       {
         "name": "thumbnail-actions",
         "value": "150ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Hover/focus reveal without geometry changes; removed for reduced motion."
+        "purpose": "Hover reveal for thumbnail actions. Keyboard focus and reduced motion reveal them immediately."
       },
       {
         "name": "preview-reveal",
         "value": "400ms ease-in-out",
-        "purpose": "Existing preview opacity/blur reveal, respecting reduced motion and hidden document."
+        "purpose": "Preview opacity and blur reveal with reduced motion support."
       }
     ],
     "breakpoints": [
@@ -357,16 +384,16 @@
       "kind": "button",
       "refersTo": "button-primary",
       "description": "Shared 36px neutral action with visible focus.",
-      "html": "<button class=\"ds-primary\">Save defaults</button>",
-      "css": ".ds-primary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;min-height:36px;padding:7px 12px;border:1px solid transparent;border-radius:8px;font-weight:600;background:var(--stillharbour-colors-brand-solid,#d8dbe2);color:var(--stillharbour-colors-brand-contrast,#0e1014);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1)}.ds-primary:hover{background:var(--stillharbour-colors-brand-hover,#f1f2f5)}.ds-primary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#b4b9c5);outline-offset:2px;}.ds-primary:active{background:var(--stillharbour-colors-brand-selected,#292d36)}.ds-primary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
+      "html": "<button type=\"button\" class=\"ds-primary\">New snapshot profile</button>",
+      "css": ".ds-primary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:600;background:var(--stillharbour-colors-brand-solid,#20232b);color:var(--stillharbour-colors-brand-contrast,#f8f8fa);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-primary:hover:enabled{background:var(--stillharbour-colors-brand-hover,#292d36)}.ds-primary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-primary:active:enabled{background:var(--stillharbour-colors-brand-solid,#20232b)}.ds-primary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
     },
     {
       "name": "Secondary action",
       "kind": "button",
       "refersTo": "button-secondary",
       "description": "Shared 36px neutral action with visible focus.",
-      "html": "<button class=\"ds-secondary\">Filter</button>",
-      "css": ".ds-secondary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;min-height:36px;padding:7px 12px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#191c23);color:var(--stillharbour-colors-fg,#f1f2f5);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1)}.ds-secondary:hover{background:var(--stillharbour-colors-bg-hover,#292d36)}.ds-secondary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#b4b9c5);outline-offset:2px;}.ds-secondary:active{background:var(--stillharbour-colors-brand-selected,#292d36)}.ds-secondary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
+      "html": "<button type=\"button\" class=\"ds-secondary\">Filter</button>",
+      "css": ".ds-secondary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-secondary:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-secondary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-secondary:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-secondary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
     },
     {
       "name": "Search field",
@@ -374,7 +401,7 @@
       "refersTo": "field",
       "description": "Appearance-aware labelled filename/date/place field.",
       "html": "<label class=\"ds-field-label\">Search<input class=\"ds-field\" placeholder=\"Search filenames, dates or places…\" /></label>",
-      "css": ".ds-field-label{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;display:grid;gap:8px;color:var(--stillharbour-colors-fg-secondary,#b4b9c5)}.ds-field{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;min-height:36px;padding:7px 12px;border:1px solid var(--stillharbour-colors-border-control,#626978);border-radius:8px;background:var(--stillharbour-colors-bg-input,#121419);color:var(--stillharbour-colors-fg,#f1f2f5)}.ds-field::placeholder{color:var(--stillharbour-colors-fg-muted,#969cab)}.ds-field:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#b4b9c5);outline-offset:2px;}.ds-field:hover{border-color:var(--stillharbour-colors-brand-focus-ring,#b4b9c5)}"
+      "css": ".ds-field-label{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:grid;gap:7px;color:var(--stillharbour-colors-fg-secondary,#4b5260)}.ds-field{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:7px 10.5px;border:1px solid var(--stillharbour-colors-border-control,#b4b9c5);border-radius:8px;background:var(--stillharbour-colors-bg-input,#f1f2f5);color:var(--stillharbour-colors-fg,#121419)}.ds-field::placeholder{color:var(--stillharbour-colors-fg-muted,#626978);opacity:1}.ds-field:hover,.ds-field:active{cursor:text}.ds-field:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:2px}.ds-field:disabled{opacity:.55;cursor:default}"
     },
     {
       "name": "Current destination",
@@ -382,75 +409,72 @@
       "refersTo": "navigation-current",
       "description": "Neutral navigation state with semantic current page.",
       "html": "<nav aria-label=\"Main navigation\"><button class=\"ds-nav\" aria-current=\"page\">Photos</button></nav>",
-      "css": ".ds-nav{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;padding:12px;border:0;border-radius:8px;background:var(--stillharbour-colors-bg-navigation,#292d36);color:var(--stillharbour-colors-fg,#f1f2f5);font-weight:600;cursor:pointer}.ds-nav:hover{background:var(--stillharbour-colors-bg-hover,#292d36)}.ds-nav:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#b4b9c5);outline-offset:2px;}"
+      "css": ".ds-nav{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;font-weight:600;padding:8px 12px;min-height:36px;border:0;border-radius:8px;background:var(--stillharbour-colors-bg-navigation,#e6e8ed);color:var(--stillharbour-colors-fg,#121419);cursor:pointer}.ds-nav:hover,.ds-nav:active{background:var(--stillharbour-colors-bg-navigation,#e6e8ed)}.ds-nav:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:2px}"
     },
     {
-      "name": "Scan-list chip",
+      "name": "Active filter",
       "kind": "chip",
-      "refersTo": "scan-list-chip",
-      "description": "Removable literal in the existing scan tag editor.",
-      "html": "<span class=\"ds-chip\">.jpg<button class=\"ds-chip-remove\" aria-label=\"Remove .jpg\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" aria-hidden=\"true\"><path d=\"m6 6 12 12M6 18 18 6\"/></svg></button></span>",
-      "css": ".ds-chip{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;display:inline-flex;align-items:center;padding-left:8px;border-radius:4px;background:var(--stillharbour-colors-bg-navigation,#292d36);color:var(--stillharbour-colors-fg,#f1f2f5)}.ds-chip-remove{display:grid;place-items:center;min-height:28px;width:28px;border:0;background:transparent;color:inherit;border-radius:4px;cursor:pointer}.ds-chip-remove:hover{background:var(--stillharbour-colors-bg-hover,#292d36)}.ds-chip-remove:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#b4b9c5);outline-offset:2px;outline-offset:-2px}"
+      "refersTo": "active-filter",
+      "description": "Remove an individual filter while keeping the other criteria.",
+      "html": "<button type=\"button\" class=\"ds-chip\" aria-label=\"Remove Extension filter\">Extension: <bdi>jpg</bdi><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"m6 6 12 12M6 18 18 6\"/></svg></button>",
+      "css": ".ds-chip{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);font-size:12px;min-height:28px;max-width:200px;padding:3px 7px;white-space:nowrap}.ds-chip:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-chip:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-chip:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-chip:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-chip{transition:none}}.ds-chip bdi{overflow:hidden;text-overflow:ellipsis}.ds-chip svg{flex-shrink:0}"
     },
     {
       "name": "Flat Settings section",
       "kind": "card",
       "refersTo": "settings-section",
-      "description": "Divided section rather than a raised card.",
-      "html": "<section class=\"ds-section\"><h3>Library locations</h3><p>Photo folders indexed in place.</p></section>",
-      "css": ".ds-section{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;padding:32px 0;border-bottom:1px solid var(--stillharbour-colors-border,#292d36);background:var(--stillharbour-colors-bg-canvas,#121419);color:var(--stillharbour-colors-fg,#f1f2f5)}.ds-section h3{font-size:16px;font-weight:600;margin:0 0 8px}.ds-section p{margin:0;color:var(--stillharbour-colors-fg-muted,#969cab)}"
+      "description": "Library locations with a divider and an action to add a folder.",
+      "html": "<section class=\"ds-section\"><div><h2>Library locations</h2><p>Photo folders indexed in place. Your photos stay where they are.</p></div><button type=\"button\" class=\"ds-folder\">Add photo folder</button></section>",
+      "css": ".ds-section{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:32px 0;border-bottom:1px solid var(--stillharbour-colors-border,#d8dbe2);background:var(--stillharbour-colors-bg-canvas,#f8f8fa);color:var(--stillharbour-colors-fg,#121419)}.ds-section h2{font-size:16px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}.ds-section p{margin:8px 0;color:var(--stillharbour-colors-fg-muted,#626978)}.ds-folder{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-folder:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-folder:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-folder:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-folder:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-folder{transition:none}}"
     },
     {
       "name": "Floating selected actions",
       "kind": "custom",
       "refersTo": "selected-actions",
-      "description": "Bounded appearance-aware overlay for an actual selection.",
-      "html": "<div class=\"ds-batch\" role=\"toolbar\" aria-label=\"Selected photo actions\"><span>Selected photos</span><button class=\"ds-batch-action\">Clear selection</button></div>",
-      "css": ".ds-batch{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px;border:1px solid var(--stillharbour-colors-border,#292d36);border-radius:12px;max-height:240px;overflow:auto;background:var(--stillharbour-colors-bg-elevated,rgba(25,28,35,.94));color:var(--stillharbour-colors-fg,#f1f2f5);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgb(0 0 0 / 16%)}.ds-batch-action{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;min-height:36px;padding:7px 12px;border:0;border-radius:8px;background:var(--stillharbour-colors-bg-panel,#191c23);color:inherit;cursor:pointer}.ds-batch-action:hover{background:var(--stillharbour-colors-bg-hover,#292d36)}.ds-batch-action:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#b4b9c5);outline-offset:2px;}"
+      "description": "A sample selection showing the count and a way to clear it.",
+      "html": "<div class=\"ds-batch\" role=\"toolbar\" aria-label=\"Selected photo actions\"><span role=\"status\">3 selected</span><button type=\"button\" class=\"ds-batch-action\">Clear selection</button></div>",
+      "css": ".ds-batch{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:10.5px;border-radius:12px;max-height:50vh;overflow-y:auto;background:var(--stillharbour-colors-bg-elevated,rgba(248,248,250,.94));color:var(--stillharbour-colors-fg,#121419);box-shadow:0 8px 24px rgb(0 0 0 / 16%)}.ds-batch-action{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-batch-action:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-batch-action:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-batch-action:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-batch-action:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-batch-action{transition:none}}"
+    },
+    {
+      "name": "Viewer toggles",
+      "kind": "custom",
+      "refersTo": "viewer-controls",
+      "description": "Info and Filmstrip from the floating photo controls.",
+      "html": "<div class=\"ds-tools\" role=\"group\" aria-label=\"Photo controls\"><button type=\"button\" class=\"ds-tool\" aria-label=\"Info\" aria-pressed=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4M12 8h.01\"/></svg></button><button type=\"button\" class=\"ds-tool\" aria-label=\"Filmstrip\" aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"2\"/><path d=\"M6 2v20M18 2v20M2 7h4m12 0h4M2 12h20M2 17h4m12 0h4\"/></svg></button></div>",
+      "css": ".ds-tools{display:inline-flex;gap:4px;padding:8px;border-radius:12px;background:var(--stillharbour-colors-bg-panel,#f1f2f5);box-shadow:0 6px 24px rgb(0 0 0 / 0.28)}.ds-tool{box-sizing:border-box;display:grid;place-items:center;width:44px;min-height:44px;padding:8px;border:0;background:transparent;color:var(--stillharbour-colors-fg,#121419);cursor:pointer}.ds-tool:hover,.ds-tool:active,.ds-tool[aria-pressed=true]{background:var(--stillharbour-colors-border,#d8dbe2);color:var(--stillharbour-colors-brand-solid,#20232b)}.ds-tool:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:2px}"
     }
   ],
   "narrative": {
     "northStar": "Photo canvas inside the native workspace",
-    "overview": "Stillharbour is an Operate workspace: photographs lead, while cool neutral surfaces, compact Inter text and precise controls support browsing and review. The unchanged multicolour owner aperture is the identity; ordinary actions and selected states stay neutral. First-run setup remains spacious, while galleries, utilities and Settings use the density their tasks require.\n\nThis code-led refresh records the delivered 2026-11-07 redesign. It supersedes conflicting dated charcoal/sage, system-only typography, four-pixel gutter, header and navigation instructions from the previous DESIGN.md. Functional contracts and preservation gates remain in the product documentation. Source authority is `src/theme/` and the owning components; [NEUTRAL_UI.md](docs/NEUTRAL_UI.md) records implementation scope and validation limits. Native gallery captures in `.context/redesign-native/screenshots/` show both appearances at 1180×780 and 660×560; generated media and preparing-preview states are test evidence, not product artwork or a bundled library.",
+    "overview": "Photographs lead. Cool neutral surfaces frame the library, and the owner's unchanged multicolour aperture identifies Stillharbour. A quiet sidebar, aligned page titles and compact controls keep the same landmarks in view as people move from browsing to review.\n\nGive first use room for one decision. In a populated library, keep the current photo, selection scope and available actions close together. When work stops, explain what happened, what remains safe and what the person can do next.",
     "keyCharacteristics": [
-      "Photographs and the unchanged owner mark carry colour; interface state uses cool neutrals.",
-      "Bundled Inter Variable and tabular numbers keep compact controls and data aligned.",
-      "Six-pixel gallery gutters, real date context and restrained final rows preserve image rhythm.",
-      "Loading, unavailable, offline, selected and failed states remain explicit.",
-      "Chakra semantic tokens cover document, native controls and portalled surfaces in both appearances."
+      "Local Inter Variable with tabular numbers for counts and file details.",
+      "Flat workspaces with depth reserved for tools floating over content.",
+      "Visible distinctions between cached previews, catalog records and accessible originals.",
+      "Neutral selection and focus in both appearances."
     ],
     "rules": [
       {
         "name": "The Neutral Frame Rule",
-        "body": "Keep ordinary chrome, focus and selection neutral; reserve prism hues for small colour-label indicators and preserve the original logo fills.",
+        "body": "Keep primary actions and selection neutral. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.",
         "section": "colors"
       },
       {
         "name": "The State Has Words Rule",
-        "body": "Selection, availability, job progress and errors need textual or semantic states alongside colour.",
+        "body": "Pair status with a label or an accessible state. Distinguish an offline library, a missing file, a failed request and an empty result.",
         "section": "colors"
-      },
-      {
-        "name": "The Owned Styles Rule",
-        "body": "Keep component styling in Chakra props, css objects and colocated recipes; keep global theme styles limited to document/native defaults and shared keyframes.",
-        "section": "components"
       }
     ],
     "dos": [
-      "**Do** preserve Stillharbour’s British spelling and the unchanged owner SVG.",
-      "**Do** use semantic neutral tokens across both appearances, including portals and native controls.",
-      "**Do** keep six-pixel gallery geometry and virtual extents in agreement, preserving the visible photo anchor.",
-      "**Do** preserve keyboard focus, explicit selection scopes, retryable failures and return focus after dialogs/viewing.",
-      "**Do** distinguish catalog edits, cached previews, accessible originals and independently proven recovery.",
-      "**Do** reuse shared control recipes and keep component-specific styles beside their owner."
+      "**Do** use Stillharbour's British spelling and the [unchanged owner SVG](assets/branding/stillharbour-logo.svg).",
+      "**Do** keep selection scope, disabled reasons, recovery guidance and retry actions visible.",
+      "**Do** check both appearances, keyboard focus and narrow layouts with long filenames."
     ],
     "donts": [
-      "**Don’t** restore the superseded sage palette, system-only typography or four-pixel gallery gutters.",
-      "**Don’t** recolour the logo, use reference screenshots as shipped assets or invent photographs, histogram values, metadata or smart-album counts.",
-      "**Don’t** present missing, offline or failed observations as successful empty results.",
-      "**Don’t** infer duplicate equality, original integrity or recovery from visual comparison or cached previews.",
-      "**Don’t** enable original-file operations, restore or release claims through a presentation change.",
-      "**Don’t** add application CSS files or generate Emotion rules for every scroll/pointer coordinate."
+      "**Don't** recolour the mark, ship reference screenshots or invent counts, metadata or previews.",
+      "**Don't** imply that a cached preview proves integrity, duplicate equality or recovery.",
+      "**Don't** present a simulation or disabled operation as a real file change.",
+      "**Don't** add global component selectors or generate style rules for every scroll position."
     ]
   }
 }

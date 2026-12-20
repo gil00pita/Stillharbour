@@ -17,6 +17,18 @@ export type GalleryDisplay = {
   size: AppPreferences['thumbnailSize'];
   fit: AppPreferences['gridFit'];
 };
+function rangeError(query: AssetQuery) {
+  if (query.fromDate && query.throughDate && query.fromDate > query.throughDate)
+    return 'Choose an end date on or after the start date.';
+  const { minBytes, maxBytes } = query;
+  for (const size of [minBytes, maxBytes]) {
+    if (size && (!/^\d+$/.test(size) || size.length > 19 || BigInt(size) > 9223372036854775807n))
+      return 'Enter whole byte counts from 0 to 9,223,372,036,854,775,807.';
+  }
+  if (minBytes && maxBytes && BigInt(minBytes) > BigInt(maxBytes))
+    return 'Maximum bytes must be at least the minimum.';
+  return null;
+}
 export function FilterPanel({
   controller: c,
   status,
@@ -35,6 +47,8 @@ export function FilterPanel({
   onRelink: (id: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(c.query);
+  const invalidRange = rangeError(draft);
+  const scope = c.albumScope;
   const [version, resetFields] = useState(0);
   const [selecting, setSelecting] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
@@ -44,7 +58,10 @@ export function FilterPanel({
     const success = await c.freeze();
     setSelecting(false);
     if (success) onClose();
-    else setSelectionError('Selection could not be created. Try again.');
+    else
+      setSelectionError(
+        'Selection could not be created. Review the current results and try again.',
+      );
   }
   const dirty = JSON.stringify(draft) !== JSON.stringify(c.query);
   return (
@@ -53,10 +70,12 @@ export function FilterPanel({
       onClose={onClose}
       onApply={() => onApply(draft)}
       busy={selecting}
-      applyDisabled={c.selection.busy}
+      applyDisabled={c.selection.busy || Boolean(invalidRange)}
+      validationMessage={invalidRange}
       onReset={() => {
         setDraft({
           ...defaultQuery,
+          ...scope,
           deferPendingPreviews: c.query.deferPendingPreviews ?? false,
         });
         resetFields((value) => value + 1);
@@ -71,10 +90,12 @@ export function FilterPanel({
           margin: '8px 0',
         }}
       >
+        {dirty ? 'Before changes · ' : ''}
         {c.page?.total.toLocaleString() ?? '…'} matching photos &amp; videos
       </Text>
+      {scope && <Text fontSize="sm">Filters apply only within this album.</Text>}
       <ActiveFilters
-        query={draft}
+        query={scope ? { ...draft, albumId: null, tag: scope.tag ? '' : draft.tag } : draft}
         filter={(patch) => setDraft((value) => ({ ...value, ...patch }))}
       />
       <chakra.section>
@@ -82,6 +103,7 @@ export function FilterPanel({
           Library &amp; sorting
         </Heading>
         <QueryFields
+          fixedTag={Boolean(scope?.tag)}
           key={version}
           query={draft}
           status={status}
@@ -104,7 +126,7 @@ export function FilterPanel({
             />
           </label>
         </Field.Root>
-        {draft.rootId === c.query.rootId && (
+        {!scope?.tag && draft.rootId === c.query.rootId && (
           <LibraryFacets
             section={section}
             query={draft}
@@ -127,10 +149,21 @@ export function FilterPanel({
       </chakra.section>
       <Button
         type="button"
-        disabled={selecting || dirty || c.loading || c.selection.busy || !c.page?.total}
+        disabled={
+          selecting ||
+          dirty ||
+          c.loading ||
+          c.selection.busy ||
+          c.selection.frozen ||
+          !c.page?.total
+        }
         onClick={() => void selectAll()}
       >
-        Select all results
+        {selecting
+          ? 'Selecting results…'
+          : c.selection.frozen
+            ? 'All results selected'
+            : 'Select all results'}
       </Button>
       {selectionError && <Text role="alert">{selectionError}</Text>}
       {dirty && (

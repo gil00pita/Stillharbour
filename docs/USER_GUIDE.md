@@ -74,7 +74,8 @@ Your photos and sidecars stay on disk. Adding the folder again won’t restore
 catalog favorites, ratings, tags or scan history. Library change history,
 including previous paths, stays in the catalog.
 
-To keep every library and its notes, choose **Clear preview cache** instead.
+Finish or cancel scans and thumbnail jobs, including paused jobs, before
+clearing previews. To keep every library and its notes, choose **Clear preview cache**.
 This clears indexed previews across all libraries. Previews regenerate when
 you view accessible photos. If cleanup fails, read the message in the dialog,
 resolve the problem and select **Review again**.
@@ -99,6 +100,11 @@ filters is independent of display choices. Search accepts filenames and full
 dates as `DD-MM-YYYY` or `YYYY-MM-DD`, using the catalog's capture-date policy and
 existing fallback. Other active constraints still apply.
 
+Inside an album, **Reset filters** keeps you in that album. In a collection
+from tags, the source tag stays fixed. Apply any changes before choosing
+**Select all results**. The count shown while editing reflects the last
+applied filters. You can select up to 500 photos individually.
+
 In Photos, when a search finds no matches, **Clear search** removes the text and returns
 focus to the search box. Your other filters stay in place. **Review filters**
 opens the same draft as the Filter button. Escape closes place suggestions
@@ -115,7 +121,11 @@ fills only after the catalog confirms the save. The **Select** checkbox icon
 reveals selection controls; **Done selecting** clears selection and returns to
 browsing. Right-click or press Shift+F10 on a focused photo for **Select** and
 **Add to album**. Group selection covers displayed members; explicit all-results
-selection can include unloaded matches. Batch actions appear above the canvas.
+selection can include unloaded matches. Batch actions float near the bottom
+of the gallery. **All matching results** identifies a whole-results selection.
+Choose **Add tags** to edit tags for the selection. **Hide tags** keeps your
+draft while you use the other actions. Saving adds tags to existing catalog
+tags and leaves originals and sidecars unchanged.
 
 ## Choose a theme
 
@@ -126,13 +136,17 @@ theme. Your choice takes effect immediately and is saved on this device.
 
 ## View and annotate
 
-Open a photo for zoom, pan, filmstrip and **Info**. The viewer uses admitted
+Open a photo for zoom, pan, filmstrip and **Info**. In a narrow workspace,
+**Info** moves below the photo. Scroll the filmstrip sideways to see nearby
+photos. The viewer uses admitted
 original bytes when supported, otherwise a labelled cached preview or explicit
 unavailable state. Closing returns to the invoking photo and its browsing scope.
 The close and previous/next buttons use the same neutral surfaces as other app
 controls in light and dark appearance. The bottom toolbar icons follow the theme
 foreground colour. **Edit** remains disabled.
-Visual comparison of selected photos does not establish duplicate equality.
+When comparing photos, hover over a shortened filename to see the full name.
+The line below shows the catalog status and whether the original library is
+online. Visual comparison alone cannot confirm that files are identical.
 
 The zoom slider and buttons adapt to the photo and window size. Larger photos
 take more steps to reach maximum zoom. At maximum, each image pixel spans at
@@ -146,7 +160,9 @@ In **Settings → Browsing defaults → Mouse wheel in photo viewer**, choose
 **Scroll**, use the slider or buttons to zoom, then scroll through the enlarged
 photo. The gallery, map and Info panel keep their usual scrolling behaviour.
 Saving defaults is available on macOS. Windows uses the Zoom default while
-preference saving remains unavailable.
+preference saving remains unavailable. On Windows, application defaults
+are read-only. You can still change the theme, adjust Display in Photos
+and edit scan settings for individual libraries.
 
 Zoom in to show a minimap in the lower right. The outline tracks the visible
 part of the photo. Click a spot or drag the outline to pan. With the minimap
@@ -159,11 +175,16 @@ unsaved bounded session drafts do not survive app closure or catalog switching.
 
 Open **Catalog** and **Saved plans** from the **Albums / Tags** header. Catalog
 provides reviewed tag changes, retained undo history and observed-keyword import.
+Use **Albums & searches**, **Tag categories** or **Export** to jump to a section.
+Existing collection and category lists appear once you have entries to choose.
 An edit made against an older catalog version needs a fresh review.
 
 ## Organize albums
 
 **Albums / Tags** shows custom albums and tag-derived collections together.
+When space is tight, **Catalog** and **Saved plans** show just their icons.
+In the narrowest layout, use the plus button for **New album**. Hover over
+an icon to see its name.
 **From tags** marks collections gathered from observed photo tags. A photo can
 belong to several albums; membership never moves it.
 
@@ -199,6 +220,11 @@ records. Attribution, loading/failure state and limited-detail disclosure remain
 visible. Return to **Map** for bundled offline geometry. A photo-list alternative
 is available when map graphics cannot run.
 
+Map uses the last locations saved in the catalog, including for offline photos.
+If a refresh fails, **Retry photos** requests current results. **Retry previews**
+reloads thumbnails. For photos with missing, unread or invalid coordinates,
+choose **No usable location** in Filters.
+
 ## Inspect and compare
 
 **Duplicates**, **Integrity**, **Storage** and **Sync** start with setup and retain
@@ -210,6 +236,11 @@ before new inspections.
 In **Duplicates**, choose a **Match mode** to set up your first scan. After
 a scan, use **Scan settings** in the header to change your choices.
 
+Integrity and Storage open directly to the first scan controls. In Sync,
+choose a destination for a new comparison. **Saved comparison** appears
+when a profile is available. In Backup, choose **New snapshot profile** to
+get started. Local catalog recovery remains available separately when eligible.
+
 Duplicates distinguishes exact bytes, property candidates and its declared
 normalized static-pixel policy. Normalized pixels require manual review and do
 not prove identical files. Keeper suggestions, cached hashes and offline images
@@ -218,7 +249,8 @@ cannot authorize removal. Cleanup and quarantine execution remain disabled.
 Integrity distinguishes quick checks, bounded deep decodes and recorded checksum
 baselines. A checksum mismatch proves a change, not damage. Failed runs offer
 explicit retry; establishing a baseline requires acknowledgement. There is no
-automatic repair.
+automatic repair. Keep a changed file and compare it with a separate backup.
+For offline files, reconnect the library and run the check again.
 
 **Storage** uses the full width beside the sidebar. Search filenames and folder
 paths in the title bar as you type. Select **Filter** to open the right sidebar.
@@ -254,6 +286,24 @@ Sync compares the bound base library and a separately chosen destination.
 Quick equality is unverified; full-byte comparison has stronger evidence.
 Destination-only files are retained. Saved profiles preserve their native
 bindings; historical paths grant no new access. Comparison creates no backup.
+
+## Review a backup or interrupted transfer
+
+**Backup** stores encrypted versions. Keep the repository password separately.
+An upload alone cannot tell you whether you can restore a file. Check a
+restored copy against the original. **Inspect existing snapshot** checks an
+interrupted backup without starting it again. Leave the ID blank to use the
+job’s recorded snapshot, or enter the full 64-character ID to identify one.
+
+In **Sync**, use **Inspect recovery** to review an interrupted copy before
+continuing. A backup of an existing destination file alone cannot authorize
+replacement. The exact version and its required metadata must be recoverable
+independently.
+
+Restoring a snapshot writes to a new location. Switching catalogs is separate.
+Keep Stillharbour open during preparation. After preparation succeeds or
+Stillharbour reports it could not confirm the result, close and reopen the
+app to check the switch.
 
 ## Follow and start jobs
 
@@ -359,6 +409,9 @@ reviews, saved drafts and JSON/CSV review exports also grant no execution author
 Actual copy, rename, move and restructure execution remain disabled.
 
 ## Export catalog metadata
+
+For selected media, choose **Add to album** in the batch actions to open
+Catalog, then **Export**. Opening the export section starts no file operation.
 
 Portable catalog export creates a consistent SQLite copy in a separately chosen
 folder. It contains catalog organization, not original media, credentials,

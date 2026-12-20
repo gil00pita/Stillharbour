@@ -48,6 +48,20 @@ beforeEach(() => {
       return album as never;
     });
 });
+it('offers creation and export without empty collection or category selectors', async () => {
+  vi.mocked(metadata).mockResolvedValue([] as never);
+  renderPanel();
+  await screen.findByText('No albums or saved searches yet.');
+  for (const name of ['Catalog collection', 'Category to arrange', 'Parent category'])
+    expect(screen.queryByLabelText(name)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create tag category' })).toBeEnabled();
+  const heading = screen.getByRole('heading', { name: 'Export catalog or XMP copies' });
+  heading.scrollIntoView = vi.fn();
+  vi.mocked(metadata).mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+  await waitFor(() => expect(heading).toHaveFocus());
+  expect(metadata).not.toHaveBeenCalled();
+});
 it('creates a saved search from the current filter data and never sends executable authority', async () => {
   renderPanel();
   await waitFor(() =>

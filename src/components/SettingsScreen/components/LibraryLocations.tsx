@@ -100,7 +100,7 @@ export function LibraryLocations({
               <List.Item unstyled key={root.id}>
                 <Box>
                   <Heading as="h3" unstyled>
-                    {root.label}
+                    <bdi>{root.label}</bdi>
                   </Heading>
                   <LibraryFolderLink root={root} busy={busy} onError={onError} />
                   <Text
@@ -118,7 +118,14 @@ export function LibraryLocations({
                 </Box>
                 <Box
                   className="settings-library-actions"
-                  css={{ display: 'flex', flexWrap: 'wrap', alignItems: 'start', gap: '8px' }}
+                  css={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'start',
+                    alignContent: 'start',
+                    gap: '8px',
+                    maxWidth: '21rem',
+                  }}
                 >
                   <Button
                     disabled={busy || root.availability === 'scanning'}
@@ -129,6 +136,7 @@ export function LibraryLocations({
                   </Button>
                   <Button
                     type="button"
+                    aria-describedby={`remove-warning-${root.id}`}
                     className="destructive"
                     css={{ 'button&:not(.primary)': { color: '{colors.fg.secondary}' } }}
                     disabled={busy}
@@ -139,6 +147,14 @@ export function LibraryLocations({
                   >
                     Remove library
                   </Button>
+                  <Text
+                    id={`remove-warning-${root.id}`}
+                    fontSize="sm"
+                    color="fg.secondary"
+                    maxW="72ch"
+                  >
+                    Opening the removal review stops this library’s jobs, even if you cancel.
+                  </Text>
                 </Box>
               </List.Item>
             ))}

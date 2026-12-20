@@ -249,7 +249,7 @@ export default function Basemap({
           margin: '0',
           padding: '4px 8px',
           borderRadius: '4px',
-          fontSize: '11px',
+          fontSize: 'xs',
           color: '{colors.fg}',
           background: '{colors.bg.elevated}',
           pointerEvents: 'none',
@@ -467,7 +467,7 @@ function PhotoMarker({
           borderRadius: '10px',
           background: '{colors.fg}',
           color: '{colors.bg.panel}',
-          fontSize: '11px',
+          fontSize: 'xs',
           fontWeight: '600',
         }}
       >

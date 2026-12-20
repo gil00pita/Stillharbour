@@ -106,7 +106,7 @@ export function OriginalPhoto({
               padding: '8px',
               background: '{colors.bg.panel}',
               color: '{colors.fg.muted}',
-              fontSize: '12px',
+              fontSize: 'sm',
             }}
             role="status"
           >
@@ -123,16 +123,21 @@ export function OriginalPhoto({
             left: '8px',
             right: '8px',
             margin: '0',
-            padding: '8px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '2',
+            paddingInline: '2',
+            paddingBlock: '1',
             background: '{colors.bg.panel}',
-            color: '{colors.fg.muted}',
-            fontSize: '12px',
+            color: 'fg.secondary',
+            fontSize: 'sm',
           }}
           role="status"
           title="Original viewing supports static JPEG, PNG and WebP, plus HEIC/HEIF on compatible macOS webviews, up to 32 MiB and 32 megapixels. Offline originals must be reconnected."
         >
-          Original unavailable · showing a preview.{' '}
-          <Button unstyled type="submit" onClick={retryOriginal}>
+          Original unavailable · preview only
+          <Button variant="outline" size="xs" fontSize="sm" type="button" onClick={retryOriginal}>
             Retry original
           </Button>
         </Text>

@@ -24,6 +24,48 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
+- Verify the selected count and the all-results distinction. Hide and reopen
+  a tag draft, then save and check that the draft clears. Check Catalog with
+  no existing collections or categories and with saved entries. Its Export
+  shortcut must focus the review area without choosing a folder or writing.
+  Inspect first-use Integrity, Storage, Sync and Backup setup at 660×560.
+  Keep baseline acknowledgement, excluded-file guidance, history, recovery
+  and independent review requirements reachable.
+
+- Resize through 761, 850 and 851 px with the sidebar expanded and collapsed.
+  In Albums / Tags, verify the search frame stays at least 140 px wide and
+  Catalog, Saved plans and New album remain individually reachable. Keep the
+  header at 64 px. Open a long album name and check both navigation and Add photos.
+  With Info open, resize across 740 px of available viewer width. Keep all
+  six photo buttons on one row inside the photo, each at least 44 px wide.
+  Open a long filmstrip and check both ends and the current item after resize.
+
+- At 660×560 and 1180×780, check compact counts, years and filmstrip states
+  at 12 px or larger. Compare photos with long names and confirm the full
+  names are available on hover and each library status stays visible.
+  Check that Map separates offline details from Satellite privacy. Read the
+  Backup and Sync guidance at both widths. Prose should wrap near 72ch or
+  sooner, with paths and evidence tables free to use the remaining width.
+
+- Check that changed checksums do not imply damage, offline findings suggest
+  reconnecting and an empty attention filter does not certify unchecked files.
+  Distinguish a failed profile load from first use, snapshot inspection from a
+  retry and a new restore location from an active catalog. Show restart advice
+  only after preparation returns or cannot be confirmed. Verify that Sync
+  explains destination-only retention and the independent recovery requirement.
+  Check Map guidance for stale results, missing coordinates and NASA disclosure.
+
+- Open custom and tag-derived albums after browsing Map. Apply and reset filters,
+  including optional fields. Keep membership and exact tag scope. Reverse date
+  and byte bounds and check for a visible explanation beside disabled Apply.
+  Change a draft before selecting all, then clear a pending selection or change
+  the revision. A stale response must never replace a newer selection.
+  At 500 individual photos, verify the warning and swap one photo.
+- On Windows, verify that application defaults cannot be submitted and theme
+  controls still work. Check the job warning before opening removal review,
+  the cache warning with paused work and the absence of a confirmation action
+  for mismatched or malformed maintenance previews.
+
 - Jobs status must reconcile ownerless scans and thumbnail jobs across every
   unfinished state, including records beyond the visible history limit. Retain
   counts, issues, inventory and previews; preserve live queue entries, paused

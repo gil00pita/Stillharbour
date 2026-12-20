@@ -210,6 +210,16 @@ it.each(['Duplicates', 'Integrity', 'Storage'] as const)(
       expect(screen.queryByText('Duplicate inspection settings')).not.toBeInTheDocument();
     } else {
       expect(await screen.findByRole('region', { name: 'Scan introduction' })).toBeVisible();
+      expect(
+        screen.queryByText(/^(Health check|Storage measurement) settings$/),
+      ).not.toBeInTheDocument();
+      if (section === 'Integrity') {
+        const mode = screen.getByRole('combobox', { name: 'Integrity mode' });
+        expect(screen.getByText(/A baseline saves/)).toBeVisible();
+        fireEvent.change(mode, { target: { value: 'quick' } });
+        expect(screen.queryByText(/A baseline saves/)).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Start quick header check' })).toBeEnabled();
+      }
     }
     expect(screen.queryByRole('region', { name: 'Duplicate groups' })).not.toBeInTheDocument();
     expect(

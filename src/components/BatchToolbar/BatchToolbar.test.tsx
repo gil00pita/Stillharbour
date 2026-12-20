@@ -20,19 +20,32 @@ it('shows a contextual explicit scope and adds pending tags without replacing ex
   const callbacks = props();
   render(<BatchToolbar {...callbacks} />);
   expect(screen.getByRole('toolbar', { name: 'Selected photo actions' })).toBeVisible();
-  expect(screen.getByText('Explicitly selected photos')).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent('2 selected');
   fireEvent.click(screen.getByRole('button', { name: 'Add tags' }));
+  expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Hide tags' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   fireEvent.change(screen.getByRole('textbox', { name: 'Tags for selected photos' }), {
     target: { value: 'Family, Trips' },
   });
+  fireEvent.click(screen.getByRole('button', { name: 'Hide tags' }));
+  expect(screen.getByRole('button', { name: 'Compare' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Add tags' }));
+  expect(screen.getByRole('textbox', { name: 'Tags for selected photos' })).toHaveValue(
+    'Family, Trips',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Save tags to selection' }));
   await waitFor(() => expect(callbacks.onTags).toHaveBeenCalledWith(['Family, Trips']));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add tags' }));
+  expect(screen.getByRole('textbox', { name: 'Tags for selected photos' })).toHaveValue('');
 });
 it('keeps all-query scope visible and prevents comparing implicit or hidden result members', () => {
   render(<BatchToolbar {...props()} count={2000} frozen canCompare={false} />);
-  expect(screen.getByText('All matching results')).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent(/All matching results/);
   expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add to album' })).toBeDisabled();
 });
 it('offers whole-query selection only as an explicit action when nothing is selected', () => {

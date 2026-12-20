@@ -376,6 +376,7 @@ export function InspectionScreen({
     <>
       <InspectionSetup
         section={section}
+        firstUse={!history.length}
         open={history.length === 0 || setupOpen}
         onToggle={() => setSetupOpen((value) => !value)}
       >
@@ -384,12 +385,18 @@ export function InspectionScreen({
           className={`inspection-controls ${section === 'Duplicates' ? 'duplicate-controls' : ''}`}
           css={{
             '& > .primary': { marginTop: '16px', gridColumn: '1 / -1', justifySelf: 'start' },
-            '& > p': { maxWidth: '80ch', fontSize: '13px', gridColumn: '1 / -1' },
-            border: '1px solid {colors.border}',
-            borderRadius: '10px',
-            padding: '16px',
-            margin: '16px 0',
-            background: '{colors.bg.panel}',
+            '& > p': {
+              maxWidth: '72ch',
+              fontSize: 'sm',
+              lineHeight: '1.55',
+              overflowWrap: 'anywhere',
+              gridColumn: '1 / -1',
+              marginBlock: '4px',
+            },
+            border: 0,
+            padding: 0,
+            minWidth: 0,
+            margin: '0 0 24px',
             '& legend': { padding: '0 6px' },
             '& fieldset': {
               border: '1px solid {colors.border}',
@@ -404,10 +411,6 @@ export function InspectionScreen({
             '& > fieldset': { gridColumn: '1 / -1' },
             '@media (max-width: 760px)': { display: 'block' },
             '&.duplicate-controls': {
-              padding: '0',
-              border: '0',
-              background: 'transparent',
-              margin: '0 0 24px',
               '& .inspection-roots': { margin: '20px 0' },
             },
             '& > .duplicate-match-options': { gridColumn: '1 / -1' },
@@ -415,7 +418,7 @@ export function InspectionScreen({
           }}
         >
           <chakra.legend
-            className={section === 'Duplicates' ? 'screen-reader-status' : undefined}
+            className="screen-reader-status"
             css={{
               '&.screen-reader-status': {
                 position: 'absolute',
@@ -446,6 +449,16 @@ export function InspectionScreen({
               flexWrap: 'wrap',
               gap: '8px 20px',
               alignItems: 'center',
+              '& > label': {
+                display: 'flex',
+                fontSize: '13px',
+                gap: '8px',
+                flexDirection: 'row',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                overflowWrap: 'anywhere',
+                marginBlock: '4px',
+              },
               '& small': { color: '{colors.fg.muted}' },
             }}
           >
@@ -506,11 +519,6 @@ export function InspectionScreen({
               </label>
             </Field.Root>
           )}
-          <Text>
-            Your hidden-file, hidden-folder, filename-pattern and size exclusions still apply.
-            Gallery file-type and date filters do not limit this inspection. Links, special files
-            and cloud placeholders are reported, never followed or downloaded.
-          </Text>
           {section === 'Duplicates' && (
             <>
               <Text>
@@ -557,11 +565,12 @@ export function InspectionScreen({
                   </NativeSelect>
                 </label>
               </Field.Root>
-              <Text>
-                Checksums read complete file bytes. A mismatch means changed since baseline, not
-                proven damage. Previous baselines remain in history; these checks do not establish
-                backup or original-file recovery.
-              </Text>
+              {(healthMode === 'compare_baseline' || healthMode === 'establish_baseline') && (
+                <Text>
+                  A baseline saves a whole-file checksum for later comparison. Edits or damage can
+                  change it. Earlier baselines stay in history. This check can’t verify a restore.
+                </Text>
+              )}
               {healthMode === 'establish_baseline' && (
                 <label>
                   <input
@@ -574,6 +583,11 @@ export function InspectionScreen({
               )}
             </>
           )}
+          <Text>
+            Hidden file, folder, name and size exclusions apply. Gallery date and file type filters
+            don’t. Stillharbour reports links, special files and cloud placeholders without
+            following or downloading them.
+          </Text>
           {
             <Button
               className="primary"
@@ -848,7 +862,7 @@ export function InspectionScreen({
           '& p:not(:where(.duplicate-studio *, .storage-explorer *))': {
             color: '{colors.fg.muted}',
           },
-          '&\n  label:not(:where(.duplicate-studio *, .storage-explorer *)):not(.inspection-choice-card):not(\n    .inspection-choice-label\n  )':
+          '& label:not(:where(.duplicate-studio *, .storage-explorer *, .inspection-roots *, .inspection-choice-card, .inspection-choice-label))':
             {
               display: 'flex',
               flexDirection: 'column',
@@ -887,14 +901,16 @@ export function InspectionScreen({
         }}
       >
         {section === 'Storage' && notice && <Text role="status">{notice}</Text>}
-        {section !== 'Duplicates' && !loading && !history.length && (
+        {section !== 'Duplicates' && !loading && !error && !history.length && (
           <UtilityWelcome
             title={
-              section === 'Integrity'
-                ? 'Get to know the health of your library.'
-                : 'See where your storage goes.'
+              section === 'Integrity' ? 'Check your files for changes' : 'Measure storage usage'
             }
-            description="Choose your libraries and scan settings below. Your first results will appear here, and each scan keeps its own history. Originals stay unchanged."
+            description={
+              section === 'Integrity'
+                ? 'Choose libraries and a check. Stillharbour saves the results without changing or repairing originals.'
+                : 'Choose which libraries and files to measure. Each scan saves a report and leaves originals unchanged.'
+            }
           />
         )}
         {loading && <Text role="status">Loading saved scans…</Text>}
@@ -902,8 +918,8 @@ export function InspectionScreen({
           <>
             {notice && <Text role="status">{notice}</Text>}
             {versionLabel}
-            {section === 'Integrity' && (
-              <Text>Check integrity without rewriting or repairing originals.</Text>
+            {section === 'Integrity' && history.length > 0 && (
+              <Text>Integrity checks leave originals unchanged and cannot repair files.</Text>
             )}
           </>
         )}
@@ -1027,11 +1043,13 @@ export function InspectionScreen({
 
 function InspectionSetup({
   section,
+  firstUse,
   open,
   onToggle,
   children,
 }: {
   section: InspectionSection;
+  firstUse: boolean;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -1043,6 +1061,7 @@ function InspectionSetup({
       </Box>
     );
   }
+  if (firstUse) return <>{children}</>;
   return (
     <chakra.details
       className="inspection-setup"

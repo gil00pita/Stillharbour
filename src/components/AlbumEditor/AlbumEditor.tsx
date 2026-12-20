@@ -31,6 +31,7 @@ export function AlbumEditor({
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [error, setError] = useState('');
+  const [limitReached, setLimitReached] = useState(false);
   const onError = useCallback((e: unknown) => setError(errorMessage(e)), []);
   const query = useMemo<AssetQuery>(
     () => ({ ...defaultQuery, name: search, includeMissing: true }),
@@ -40,7 +41,14 @@ export function AlbumEditor({
   const remember = useCallback(() => viewport.current?.remember(), []);
   const feed = useAssetFeed(query, null, status.revision, onError, remember);
   const styles = useRecipe({ recipe: albumEditorRecipe })();
+  const canSave = selected.size <= 500 && (album ? selected.size > 0 : Boolean(name.trim()));
   function toggle(id: string) {
+    if (saving.current) return;
+    if (selected.size >= 500 && !selected.has(id)) {
+      setLimitReached(true);
+      return;
+    }
+    setLimitReached(false);
     setSelected((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
@@ -49,7 +57,7 @@ export function AlbumEditor({
     });
   }
   async function save() {
-    if (saving.current) return;
+    if (saving.current || !canSave) return;
     saving.current = true;
     setBusy(true);
     setError('');
@@ -90,12 +98,7 @@ export function AlbumEditor({
           <Button type="button" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            className="primary"
-            type="submit"
-            form={formId}
-            disabled={busy || (!album && !name.trim()) || Boolean(album && !selected.size)}
-          >
+          <Button className="primary" type="submit" form={formId} disabled={busy || !canSave}>
             {busy ? 'Saving…' : album ? 'Add photos' : 'Create album'}
           </Button>
         </>
@@ -143,6 +146,11 @@ export function AlbumEditor({
               disabled={busy}
             />
           </Field.Root>
+          {(limitReached || selected.size > 500) && (
+            <Text role="alert" color="fg.error">
+              Choose up to 500 photos. Deselect a photo before adding another.
+            </Text>
+          )}
           <Box className="album-picker" aria-label="Choose album photos">
             {feed.page?.assets.length ? (
               <AssetBrowser
@@ -165,13 +173,19 @@ export function AlbumEditor({
                 pagingPaused={busy || feed.busy || Boolean(feed.error)}
                 grouping={null}
               />
+            ) : feed.error ? (
+              <Text role="status">Photos could not load. Your selection is unchanged.</Text>
             ) : (
               <Text role="status">
                 {feed.loading ? 'Loading photos…' : 'No matching photos in your library.'}
               </Text>
             )}
           </Box>
-          {error && <Text role="alert">{error}</Text>}
+          {error && (
+            <Text role="alert" overflowWrap="anywhere">
+              {error}
+            </Text>
+          )}
           {feed.error && (
             <Button type="button" onClick={feed.retry}>
               Retry photos

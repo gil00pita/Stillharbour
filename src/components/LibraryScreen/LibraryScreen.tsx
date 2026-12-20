@@ -64,6 +64,7 @@ export function LibraryScreen({
   );
   const c = useLibraryController({
     initialQuery,
+    albumScope: albumControls ? initialQuery : undefined,
     initialSelectedId: initialSelectedId ?? null,
     status,
     section,
@@ -137,7 +138,10 @@ export function LibraryScreen({
         Object.entries(query).filter(
           ([key, value]) =>
             !['sort', 'deferPendingPreviews', 'mapBounds', 'mapCell', 'location'].includes(key) &&
-            (Boolean(value) || (key === 'rejected' && value !== null && value !== undefined)),
+            !(c.albumScope && (key === 'albumId' || (key === 'tag' && c.albumScope.tag))) &&
+            (key === 'includeMissing' && c.albumScope
+              ? value !== c.albumScope.includeMissing
+              : Boolean(value) || (key === 'rejected' && value != null)),
         ).length + (mapScope ? 1 : 0)
       }
     />
@@ -325,7 +329,7 @@ export function LibraryScreen({
             query={query}
             selection={c.selection.scope}
             selectionCount={selectionCount}
-            onBrowse={filter}
+            onBrowse={c.replaceQuery}
             onChanged={onRefresh}
             onClose={() => setCatalogOpen(false)}
           />
@@ -340,7 +344,7 @@ export function LibraryScreen({
             onRelink={onRelink}
             onApply={(draft) => {
               viewportHandle.current?.remember();
-              if (JSON.stringify(draft) !== JSON.stringify(query)) filter(draft);
+              if (JSON.stringify(draft) !== JSON.stringify(query)) c.replaceQuery(draft);
             }}
           />
         )}

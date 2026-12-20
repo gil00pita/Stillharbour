@@ -9,10 +9,12 @@ import type { AssetQuery, FolderEntry, LibraryStatus } from '../../bindings';
 import type { Section } from '../../library/model';
 import { SortControl } from '@/components/SortControl';
 export function QueryFields({
+  fixedTag = false,
   query,
   filter,
   status,
 }: {
+  fixedTag?: boolean;
   query: AssetQuery;
   filter: (patch: Partial<AssetQuery>) => void;
   status: LibraryStatus;
@@ -115,7 +117,11 @@ export function QueryFields({
               <Field.Label asChild unstyled>
                 <span>Tag</span>
               </Field.Label>
-              <Input value={query.tag} onChange={(event) => filter({ tag: event.target.value })} />
+              <Input
+                readOnly={fixedTag}
+                value={query.tag}
+                onChange={(event) => filter({ tag: event.target.value })}
+              />
             </label>
           </Field.Root>
           <Field.Root asChild unstyled>
@@ -199,6 +205,7 @@ export function QueryFields({
           <input
             type="checkbox"
             checked={query.tagDescendants ?? false}
+            disabled={fixedTag}
             onChange={(event) => filter({ tagDescendants: event.target.checked })}
           />
           Include tag descendants
@@ -269,7 +276,12 @@ export function LibraryFacets({
             maxHeight: '160px',
             overflow: 'auto',
             '& p': { fontSize: '12px', color: '{colors.fg.muted}' },
-            '& button': { maxWidth: '100%', overflowWrap: 'anywhere' },
+            '& button': {
+              maxWidth: '100%',
+              overflowWrap: 'anywhere',
+              whiteSpace: 'normal',
+              height: 'auto',
+            },
           }}
         >
           <Heading as="h2" unstyled>
@@ -313,7 +325,12 @@ export function LibraryFacets({
             maxHeight: '160px',
             overflow: 'auto',
             '& p': { fontSize: '12px', color: '{colors.fg.muted}' },
-            '& button': { maxWidth: '100%', overflowWrap: 'anywhere' },
+            '& button': {
+              maxWidth: '100%',
+              overflowWrap: 'anywhere',
+              whiteSpace: 'normal',
+              height: 'auto',
+            },
           }}
         >
           <Heading as="h2" unstyled>
@@ -327,7 +344,7 @@ export function LibraryFacets({
                 aria-pressed={query.tag === tag}
                 onClick={() => onFilter({ tag: query.tag === tag ? '' : tag })}
               >
-                {tag}
+                <bdi>{tag}</bdi>
               </Button>
             ))
           ) : (
@@ -439,12 +456,14 @@ export function ActiveFilters({
         flexWrap: 'wrap',
         gap: '4px',
         '&:empty': { display: 'none' },
+        '& bdi': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
+        '& svg': { flexShrink: 0 },
         '& button': {
           maxWidth: '200px',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
-          fontSize: '11px',
+          fontSize: 'xs',
           padding: '3px 7px',
           minHeight: '28px',
         },
