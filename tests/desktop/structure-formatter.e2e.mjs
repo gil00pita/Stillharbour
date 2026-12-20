@@ -149,6 +149,19 @@ describe('Structure Formatter — entire generated library', () => {
       ),
     );
     await focusSegment('Filename stem case');
+    const visibleRuleGroups = await browser.execute(
+      () =>
+        [
+          ...document.querySelectorAll(
+            '.structure-rule-editor .segmented-control, .organization-presets',
+          ),
+        ].filter((group) => group.offsetWidth > 0 && group.offsetHeight > 0).length,
+    );
+    assert.equal(
+      visibleRuleGroups,
+      5,
+      'Editing the custom folder keeps all five rule groups visible',
+    );
     await radioKey('ArrowRight');
     await browser.waitUntil(async () => (await segmentValue('Filename stem case')) === 'lowercase');
     await radioKey('ArrowRight');

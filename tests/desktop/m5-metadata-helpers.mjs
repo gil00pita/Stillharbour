@@ -34,7 +34,21 @@ export async function reviewCatalogMetadata(directory) {
   await $('button=Add to album').waitForDisplayed();
   await $('button=Add to album').click();
   await $('.catalog-organizer').waitForDisplayed();
-  await browser.waitUntil(async () => $('button=Create collection').isEnabled());
+  // A native write can finish before the organizer refreshes its collections
+  // and enables the fieldset. :enabled includes the inherited disabled state.
+  const waitForAction = (label) =>
+    browser.waitUntil(
+      () =>
+        browser.execute(
+          (label) =>
+            [...document.querySelectorAll('.catalog-organizer-body button:enabled')].some(
+              (button) => button.textContent.trim() === label,
+            ),
+          label,
+        ),
+      { timeoutMsg: `The catalog action "${label}" did not become available.` },
+    );
+  await waitForAction('Create collection');
   const theme = await browser.execute(async () => {
     const button = document.querySelector('.catalog-organizer .chakra-button');
     const input = document.querySelector('.catalog-organizer .chakra-input');
@@ -93,7 +107,7 @@ export async function reviewCatalogMetadata(directory) {
   };
   await setField('New collection name', 'Generated album');
   await $('button=Create collection').click();
-  await browser.waitUntil(async () => $('button=Add selection to album').isEnabled());
+  await waitForAction('Add selection to album');
   await $('button=Add selection to album').click();
   let album;
   await browser.waitUntil(async () => {
@@ -101,7 +115,7 @@ export async function reviewCatalogMetadata(directory) {
     album = values.find((value) => value.name === 'Generated album');
     return album?.memberCount === 1;
   });
-  await browser.waitUntil(async () => $('button=Create collection').isEnabled());
+  await waitForAction('Create collection');
   await setField('New collection name', 'Generated saved search');
   await setField('Collection type', 'search');
   await $('button=Create collection').click();
@@ -114,9 +128,7 @@ export async function reviewCatalogMetadata(directory) {
   });
   assert.equal(search.kind, 'search');
   assert.ok(search.query.mapBounds);
-  await browser.waitUntil(async () =>
-    $('button=Replace saved filters with current filters').isEnabled(),
-  );
+  await waitForAction('Replace saved filters with current filters');
   await $('button=Replace saved filters with current filters').click();
   await $('section[aria-label="Review saved search filters"]').waitForDisplayed();
   await browser.saveScreenshot(`${directory}/saved-search-review.png`);
@@ -128,7 +140,7 @@ export async function reviewCatalogMetadata(directory) {
   );
   assert.equal(unchangedSearch.version, search.version, 'Canceling filter review does not write');
   await browser.setWindowSize(1180, 780);
-  await browser.waitUntil(async () => $('button=Create tag category').isEnabled());
+  await waitForAction('Create tag category');
   await setField('Tag label', 'Generated parent');
   await $('button=Create tag category').click();
   let parent;
@@ -138,7 +150,7 @@ export async function reviewCatalogMetadata(directory) {
     );
     return Boolean(parent);
   });
-  await browser.waitUntil(async () => $('button=Create tag category').isEnabled());
+  await waitForAction('Create tag category');
   await setField('Tag label', 'Fixture tag');
   await setField('Parent category', parent.id);
   await $('button=Create tag category').click();

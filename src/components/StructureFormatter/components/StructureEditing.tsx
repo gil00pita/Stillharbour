@@ -30,8 +30,11 @@ export function StructureEditing({
   return (
     <>
       <Box className="structure-editor">
+        {/* Keep the size container outside the fieldset. WebView2 can collapse
+            nested query containers when the custom folder input changes. */}
         <chakra.form
           id="structure-rules-form"
+          containerType="inline-size"
           onSubmit={(event) => void onSubmit(event)}
           aria-busy={workflow.busy}
         >

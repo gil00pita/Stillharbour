@@ -231,7 +231,10 @@ mod tests {
         catalog.snapshot(path.clone()).unwrap();
         assert!(catalog.snapshot(path.clone()).is_err());
         let snapshot = Catalog::open(path).unwrap();
-        assert_eq!(snapshot.summary().unwrap().id, catalog.summary().unwrap().id);
+        assert_eq!(
+            snapshot.summary().unwrap().id,
+            catalog.summary().unwrap().id
+        );
         cleanup.sync().unwrap();
     }
     #[cfg(windows)]

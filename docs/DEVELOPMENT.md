@@ -104,8 +104,8 @@ Rust toolchain. After building the instrumented desktop app, run the
 [media test](../tests/desktop/media-previews.e2e.mjs). The disposable MP4
 has a 3 MiB padding box before its movie index to exercise playback across
 range requests. It contains a generated AAC tone. Automation mutes playback.
-Verify audible output separately on each target. Restore the production frontend build and run release
-preflight after desktop testing.
+Verify audible output separately on each target. Restore the production
+frontend build and run release preflight after desktop testing.
 
 ```sh
 cargo test --locked -p stillharbour-core --features fixture-probes --lib -- media:: playback::
@@ -209,7 +209,14 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 - In Structure Formatter, wait for the selected radio to receive focus in a
   rendered group before sending an arrow key. The example text can change
   while focus is still on the custom folder input. Check the resulting
-  selection and saved rule after keyboard activation.
+  selection and saved rule after keyboard activation. Keep the responsive
+  sizing container on the form so WebView2 can lay out the entire fieldset.
+- After resizing the window, wait for the sidebar to reach the intended
+  width before measuring the welcome section for notification tests.
+- Wait for the actual Storage and catalog controls to match `:enabled`.
+  Their enclosing fieldsets can remain disabled while saved inspections
+  load or the organizer refreshes after a successful native write. Keep
+  the native result and source-preservation assertions after each action.
 - Embedded select-option clicks do not reliably change controlled selects. Use
   the established DOM value/change helper and assert the resulting selected value.
 - Generated managed destinations must finish discovery and the exact root's

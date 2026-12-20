@@ -21,11 +21,23 @@ describe('Bottom application error notification', () => {
       };
     });
     const toast = $('[data-scope="toast"][data-part="root"]');
-    for (const [width, height] of [
-      [1180, 780],
-      [660, 560],
+    for (const [width, height, sidebarWidth] of [
+      [1180, 780, 240],
+      [660, 560, 184],
     ]) {
       await browser.setWindowSize(width, height);
+      // The media-query listener updates the sidebar after the native resize.
+      // Measure the welcome heading only after it has its final wrapping width.
+      await browser.waitUntil(
+        () =>
+          browser.execute(
+            (expected) =>
+              document.fonts.status === 'loaded' &&
+              document.querySelector('.sidebar').getBoundingClientRect().width === expected,
+            sidebarWidth,
+          ),
+        { timeoutMsg: `The sidebar did not settle at ${sidebarWidth}px.` },
+      );
       const before = await browser.execute(
         () => document.querySelector('.welcome').getBoundingClientRect().top,
       );

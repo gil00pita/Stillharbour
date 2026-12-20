@@ -1205,6 +1205,27 @@ whitespace, the production frontend build and release preflight passed.
 Vite warned about large chunks. Full Windows and macOS CI remains the
 merge gate.
 
+## 2026-12-20 — Keep formatter controls visible and wait for desktop readiness
+
+In Foundation run `50567822064`, macOS passed all checks including Jobs.
+Windows again lost the formatter's radio groups after editing the custom
+folder. Waiting for focus alone failed.
+Moved the size container outside the fieldset in StructureEditing and
+adjusted OrganizationPresets and SegmentedControl to share the available
+width. The desktop spec checks all five groups. The notification case now
+waits for the responsive sidebar before measuring. Storage and metadata
+tests wait for enabled controls, including inherited fieldset state.
+Updated development and acceptance guidance.
+
+All 121 focused frontend tests passed. Windows desktop checks passed for
+notifications, Storage, metadata export, Jobs and Structure Formatter,
+including a second formatter run at 1028 × 741. The isolated processes
+exited as verified despite WDIO setup and disconnect diagnostics.
+TypeScript, test and production builds, release preflight, focused ESLint,
+Prettier and Git whitespace checks passed. Vite warned about large chunks.
+The hosted Windows WebView2 version differs from the local version.
+Both hosted platforms must pass before merge.
+
 ## 2026-12-20 — Play videos in the large viewer
 
 The requested player opens paused. PhotoViewer and VideoPlayer keep the
@@ -1239,5 +1260,20 @@ Updated the spec and acceptance tests. Added a regression that publishes a
 sibling snapshot while the cache stays pinned, rejects a name collision and
 reopens the saved catalog. All 22 selected Windows and core tests passed,
 including the original CI failure, short paths, redirected caches, locked
-entries, maintenance and video ranges. The Unix library flow target has
+entries, maintenance and video ranges. The macOS library flow target has
 no runnable tests on Windows. Native CI remains the merge gate.
+
+## 2026-12-20 — Reconcile the video PR with the merged Jobs branch
+
+After #35 merged into main as bd1bb0b, GitHub reported conflicts on #36.
+Used f00b689 as the shared pre-squash state to integrate the remaining
+11 files. Kept the formatter’s outer size container, the Settings label
+binding on SegmentedControl, the later desktop test readiness checks and
+both documentation histories. Applied Rustfmt to the cache regression.
+
+The combined tree passed 83 frontend tests and the Windows media, library
+maintenance and Structure Formatter desktop specs. The six snapshot and
+cache checks passed again. Rustfmt, generated bindings, ESLint, the frontend
+build and release preflight passed. Vite warned about large chunks. The
+earlier Clippy runs covered the Rust changes before formatting. Hosted
+Windows and macOS CI must pass before merge.
