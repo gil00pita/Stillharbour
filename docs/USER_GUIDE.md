@@ -264,6 +264,11 @@ including queued, paused and stopping jobs. The badge stays visible while
 you review **Past Jobs** and disappears when there are no active jobs.
 **Past Jobs** shows recent outcomes, retry controls and recovery reviews.
 
+If a scan or thumbnail worker is no longer available, the next status refresh
+moves its job to **Past Jobs** as interrupted. Saved counts, issues and previews
+remain available. Open **Details** there to retry. Canceling a job that has just
+finished keeps its recorded outcome and refreshes the list.
+
 Each scan and thumbnail card shows the action or result in its title and
 the library name below the progress bar. The first time you add a library,
 you may see **Indexing files** above **Thumbnail generation queued**.

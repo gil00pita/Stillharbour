@@ -1277,3 +1277,23 @@ cache checks passed again. Rustfmt, generated bindings, ESLint, the frontend
 build and release preflight passed. Vite warned about large chunks. The
 earlier Clippy runs covered the Rust changes before formatting. Hosted
 Windows and macOS CI must pass before merge.
+
+## 2026-12-20 — Recover stale entries in Current Jobs
+
+Fixed the reported stalled jobs and cancellation failures. The library service
+and store now reconcile unfinished scan/thumbnail records against live owners
+on status refresh, retaining interrupted history, counts and issues. Admission
+publishes the scan row and owner under one lock; queued thumbnail work and the
+discovery handoff remain live. Cancellation accepts a job that already finished
+and still rejects unknown IDs. The foundation hook ignores superseded status
+responses so an older poll cannot restore a finished job. Updated the service,
+Jobs and hook tests, specification, acceptance criteria and user guide.
+
+Passed 81 focused frontend tests, 14 Rust service tests with fixture probes and
+10 generated Windows library integration tests; the manual timing probe was
+ignored. One wider frontend run exposed an existing Jobs tab transition race;
+waiting for the details panel to disappear retained the assertion and the
+rerun passed. TypeScript, focused ESLint, core Clippy with fixture targets,
+Rustfmt, Prettier and whitespace checks passed. No real library was tested.
+Desktop WebView checks, native macOS and full Windows/macOS CI remain pending;
+merge and preservation gates stay closed.

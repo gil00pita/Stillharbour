@@ -390,7 +390,9 @@ it('opens only the requested issues, follows completion and releases the shortcu
   expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
   fireEvent.click(screen.getByRole('tab', { name: 'Current Jobs (1)' }));
   expect(await screen.findByRole('button', { name: 'Details' })).toBeVisible();
-  expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument(),
+  );
   expect(library).not.toHaveBeenCalled();
 });
 

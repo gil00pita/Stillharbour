@@ -24,6 +24,16 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
+- Jobs status must reconcile ownerless scans and thumbnail jobs across every
+  unfinished state, including records beyond the visible history limit. Retain
+  counts, issues, inventory and previews; preserve live queue entries, paused
+  workers and the discovery-to-thumbnail handoff. Cancellation after completion
+  must retain the outcome, while unknown IDs still fail. Exercise these cases in
+  [service tests](../crates/core/src/library/service.rs), including coalescing and
+  draining queued thumbnail work. The [status hook tests](../src/hooks/use-foundation.test.tsx)
+  must resolve polls and concurrent refreshes out of order and verify that old
+  results cannot resurrect finished jobs or surface superseded polling errors.
+
 - [Startup and navigation](../src/components/App/App.test.tsx) must preserve
   distinct failure messages, show a shared failure once and retry failed
   requests together. Check the Library button's accessible name in the icon

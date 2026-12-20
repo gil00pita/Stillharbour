@@ -65,6 +65,13 @@ group and keep expansion tied to the job ID. A queued scan or thumbnail job
 has a static empty track and a queue label without a percentage. Other queued
 cards also avoid animated progress. Keep queued work in the tab count.
 
+Reconcile unfinished scan and thumbnail records against native worker ownership
+on status refresh. Move ownerless work into interrupted history, retaining counts,
+issues, inventory and cached previews. Keep live queued/paused work and the initial
+thumbnail job awaiting discovery. Canceling an already finished job preserves its
+outcome and refreshes the list. Older status responses cannot replace a newer
+request's result and bring a finished job back into Current Jobs.
+
 While a job reports `running`, cycle up to three dots beside its card title
 even when the displayed percentage stays the same. Keep the title and controls
 in place and exclude the dots from the accessible name. Show static dots for
