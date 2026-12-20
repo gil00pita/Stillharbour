@@ -248,6 +248,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Ordinary paths, volume GUIDs and macOS locations must stay intact.
   Relinking and removal must keep using native IDs.
 
+- The [map desktop suite](../tests/desktop/map.e2e.mjs) dismisses Map filters
+  with the close button and Escape. After each action, check together that
+  the trigger has collapsed, the dialog has unmounted and keyboard focus
+  has returned to Filters before resizing or reopening it.
+
 - The [map scan regression](../tests/desktop/map-scan.e2e.mjs) expands a generated
   scan while Map is open. The first marker and strip image keep their DOM nodes
   and sources, the existing count increases and a new location gains a preview.

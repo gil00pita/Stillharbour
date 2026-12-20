@@ -1294,3 +1294,15 @@ reruns passed on the same instrumented build. All 727 frontend tests passed
 across 113 files. Focused ESLint, the production build and release preflight
 passed. Vite warned about large chunks. Hosted Windows and macOS checks
 remain required before merge.
+
+## 2026-12-20 — Wait for Map filter dismissal in Foundation checks
+
+Windows passed run 50611749017. On macOS the Map desktop test checked
+focus as soon as the trigger collapsed, before the popover's scheduled
+focus return. Updated tests/desktop/map.e2e.mjs and the acceptance criteria
+to require a collapsed trigger, an unmounted dialog and focus back on
+Filters after both Close and Escape. Application behavior is unchanged.
+
+All 18 Map component tests, focused ESLint and two consecutive Windows
+desktop Map runs with generated fixtures passed. Fresh hosted checks on
+both platforms remain required before merge.
