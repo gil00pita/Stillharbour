@@ -1306,3 +1306,21 @@ Filters after both Close and Escape. Application behavior is unchanged.
 All 18 Map component tests, focused ESLint and two consecutive Windows
 desktop Map runs with generated fixtures passed. Fresh hosted checks on
 both platforms remain required before merge.
+
+## 2026-12-20 — Fix the core rename test timeout
+
+Windows Foundation run 50616820134 timed out with nine completed moves
+and a running worker. Both original controller cases passed in isolation
+locally. Updated the test module in executor/rename_fixture/controller.rs
+and the acceptance criteria. The 30-second stall clock now restarts only
+when the durable move count advances. The isolated processes retain hard
+limits of 90 seconds for stop/continue and 120 for forward/reverse.
+The test polls the catalog less often and rereads final job state after
+observing idle. Approval, recovery and identity checks remain intact.
+Production code is unchanged.
+
+On Windows the new elapsed-time regression and both controller scenarios
+passed. The full core library run with all three CI features and four test
+threads passed 548 tests with 14 ignored. Workspace Rust formatting and
+core Clippy across all targets with those features and warnings denied
+passed. Both hosted platforms must still pass before merge.

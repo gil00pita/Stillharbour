@@ -282,6 +282,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   not a successful integrity check.
 - Component/browser cases do not establish native OS behavior. Instrumented native
   cases do not certify installed/signed packages or authorize real-library mutations.
+- In the [generated rename controller tests](../crates/core/src/executor/rename_fixture/controller.rs),
+  require completion and fresh approval after reopening, including reverse
+  execution and restored file identities. Allow a slow plan to keep making
+  progress. Fail after 30 seconds without a new durable move, and bound the
+  whole stop/continue and forward/reverse scenarios at 90 and 120 seconds
+  respectively.
 - Generated source manifests and native fixture audits must remain unchanged.
   Do not run discovery, mutation, backup or restore tests on a personal library.
 - Exact/normalized/property duplicate evidence, checksum changes, preview readiness,
