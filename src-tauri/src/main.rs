@@ -1567,11 +1567,11 @@ fn test_scroll_catalog(window: tauri::WebviewWindow, state: State<'_, Foundation
 #[tauri::command]
 fn test_library_fixture(
     window: tauri::WebviewWindow,
-    state: State<'_, Foundation>,
     verify: bool,
     native_formats: Option<bool>,
     geographic: Option<bool>,
     tagged: Option<bool>,
+    job_issues: Option<bool>,
     media: Option<bool>,
 ) -> Result<serde_json::Value> {
     if window.label() != "main" {
@@ -1580,6 +1580,12 @@ fn test_library_fixture(
             "Invalid test window.",
         ));
     }
+    let state = window.try_state::<Foundation>().ok_or_else(|| {
+        AppError::new(
+            ErrorCode::WorkerFailed,
+            "Test application state unavailable.",
+        )
+    })?;
     let mut fixture = state
         .fixture
         .lock()
@@ -1597,30 +1603,24 @@ fn test_library_fixture(
             "A generated fixture already exists.",
         ));
     }
-    let generated = if media.unwrap_or(false) {
-        if geographic.unwrap_or(false) || native_formats.unwrap_or(false) || tagged.unwrap_or(false)
-        {
-            return Err(AppError::new(
-                ErrorCode::InvalidInput,
-                "Choose one generated fixture kind.",
-            ));
-        }
+    if [tagged, geographic, native_formats, job_issues, media]
+        .into_iter()
+        .filter(|kind| *kind == Some(true))
+        .count()
+        > 1
+    {
+        return Err(AppError::new(
+            ErrorCode::InvalidInput,
+            "Choose one generated fixture kind.",
+        ));
+    }
+    let generated = if job_issues.unwrap_or(false) {
+        stillharbour_core::library_fixture::LibraryFixture::generate_for_jobs()?
+    } else if media.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_media()?
     } else if tagged.unwrap_or(false) {
-        if geographic.unwrap_or(false) || native_formats.unwrap_or(false) {
-            return Err(AppError::new(
-                ErrorCode::InvalidInput,
-                "Choose one generated fixture kind.",
-            ));
-        }
         stillharbour_core::library_fixture::LibraryFixture::generate_tagged()?
     } else if geographic.unwrap_or(false) {
-        if native_formats.unwrap_or(false) {
-            return Err(AppError::new(
-                ErrorCode::InvalidInput,
-                "Choose one generated fixture kind.",
-            ));
-        }
         stillharbour_core::library_fixture::LibraryFixture::generate_geographic()?
     } else if native_formats.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_native_formats()?

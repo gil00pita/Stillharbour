@@ -898,11 +898,30 @@ focused ESLint, desktop helper syntax, Prettier and Git whitespace checks
 passed. Vite warned about large chunks. No native suites were rerun locally.
 Windows and macOS CI remain required before merging the PR.
 
+## 2026-12-20 — Repair Foundation desktop checks for PR #35
+
+Run `50562426173` showed a macOS scan with zero issues and a Windows
+formatter arrow key sent while the folder field retained focus. Added a
+Jobs-only oversized file in `library_fixture.rs` and the test command in
+`src-tauri/src/main.rs`. The Jobs spec checks its filter membership, the
+32 MiB explanation and a real retry. Matched the test document title in
+`src/main.tsx` to the native title. The Structure Formatter spec waits for
+radio focus and rejects empty layouts. Updated development and acceptance
+guidance. Production scanning and limits are unchanged.
+
+Both generated Windows desktop specs passed, including source verification
+and process exit. Structure Formatter also passed at the CI viewport of
+1028 × 741. The initial Windows failure did not reproduce locally. WDIO still
+logged setup and shutdown errors, with no title mismatch in the reruns.
+All 69 focused frontend tests, desktop-test Clippy, Rustfmt, ESLint,
+Prettier, Git whitespace checks, both builds and release preflight passed.
+Vite warned about chunk sizes. Full Windows and macOS CI remains the merge
+gate.
+
 ## 2026-12-20 — Review all Stillharbour pages
 
-Recorded the [Impeccable critique](../.impeccable/critique/2026-12-20T00-43-13Z__src-components-app-app-tsx.md)
-for setup and all 12 destinations. The Windows test build and native review
-used generated media at 1180 × 780 and 660 × 560, with selected intermediate
+Recorded a local Impeccable critique for setup and all 12 destinations.
+The Windows test build and native review used generated media at 1180 × 780 and 660 × 560, with selected intermediate
 widths. The fixture verified 31 unchanged files. Two independent reviews found
 47 issues, led by album scope, filter reset and integrity coverage. No application
 code changed. The ordinary frontend rebuild and release preflight passed, with
@@ -1170,3 +1189,18 @@ gallery and verified unchanged fixture originals. Clippy, type checking,
 ESLint, formatting, documentation links, whitespace, production frontend
 build and release preflight passed. Vite warned about chunk size. Native
 macOS, complete CI and package qualification remain pending.
+
+## 2026-12-20 — Integrate the current PR base for review
+
+Merged the latest naughty-tiger changes from f00b689 into mundane-rat
+for a pull request based on #35. Kept both implementation histories and
+the mutually exclusive Jobs and media fixtures. The desktop-test command
+in src-tauri/src/main.rs obtains application state from its validated
+window after Clippy flagged the combined argument count. Documented the
+fixture selectors in the development guide. Production commands are unchanged.
+
+The Windows Jobs and media desktop specs passed on the combined build.
+Desktop-test Clippy, Rust formatting, ESLint, Prettier, documentation links,
+whitespace, the production frontend build and release preflight passed.
+Vite warned about large chunks. Full Windows and macOS CI remains the
+merge gate.
