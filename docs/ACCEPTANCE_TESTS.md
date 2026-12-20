@@ -227,6 +227,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   shows progress without action buttons. Expand it to pause and resume the
   same job, then collapse it without canceling. Verify independent expansion,
   lazy scan details, issue shortcuts and supported controls in component tests.
+  Follow an issue shortcut through scan completion into Past Jobs. When
+  switching to Current Jobs, wait for the previous details to unmount.
+  Returning to Past Jobs must leave the card collapsed without fetching
+  its details again.
   Check the removal dialog's target and nonzero preview count. Escape must
   retain the library and return focus. Confirm at 660 × 560, require completion
   inside the dialog, check the other library and its indexed preview count

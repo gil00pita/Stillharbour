@@ -1324,3 +1324,17 @@ passed. The full core library run with all three CI features and four test
 threads passed 548 tests with 14 ignored. Workspace Rust formatting and
 core Clippy across all targets with those features and warnings denied
 passed. Both hosted platforms must still pass before merge.
+
+## 2026-12-20 — Verify the Jobs issue shortcut after tab changes
+
+In Foundation run 50619851933 on macOS, Current Jobs showed its Details
+button while the outgoing Past Jobs details were still present. Updated
+JobsPage.test.tsx and the acceptance criteria to wait for tab selection
+and removal of the previous details together. Returning to Past Jobs must
+show the collapsed card without a third details request. No application
+logic changed.
+
+All 27 Jobs tests passed, along with ten extra runs of the failing case
+and all 727 frontend tests across 113 files on Windows. Focused ESLint,
+Prettier and diff checks passed. Fresh Windows and macOS CI is required
+before merge.
