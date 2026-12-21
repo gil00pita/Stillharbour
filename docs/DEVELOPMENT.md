@@ -222,6 +222,22 @@ Use the same host and build profile for comparisons. Development builds
 optimise the image codecs and resizer. A short generated run cannot predict
 total library time or packaged performance.
 
+## Windows gallery cache probe
+
+Run this check on the same Windows host and build profile before and after
+changes to thumbnail delivery.
+
+```sh
+cargo test --locked -p stillharbour-core --test windows_library generated_gallery_cache_reads -- --ignored --nocapture
+```
+
+The [probe](../crates/core/tests/windows_library.rs) generates 32 JPEGs in a
+temporary library, waits for thumbnail generation and reopens the catalog.
+It reports the median of 11 passes, each comprising a cache lookup and 32
+serial reads of the 256-pixel previews. It also checks the original bytes.
+The timings exclude indexing, generation, the Photos query, WebView transport,
+image decoding and painting.
+
 ## Native map handoff readiness
 
 Use the map handoff helper to check the current Map button and click it in the

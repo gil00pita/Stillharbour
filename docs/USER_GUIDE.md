@@ -87,27 +87,70 @@ children. **Display options** contains Timeline, Uniform grid, Text list,
 thumbnail size and grid fit. **Apply display** commits a draft; Cancel, Close and
 Escape discard it. Text list mounts no photo previews.
 
-As each thumbnail is prepared, Photos shows it without adding blur. For
-larger tiles, the current thumbnail stays visible while a sharper version
-loads. Scrolling uses cached images. Missing previews load when you stop.
+Photos shows cached thumbnails as they become available, even while the
+rest of the page is loading. For larger tiles, the current thumbnail stays
+visible while a sharper version loads. Scrolling uses cached images.
+Missing previews load when you stop.
 Older, smaller thumbnails can still appear when the original is offline.
 To prepare larger thumbnails for an existing library in advance, connect
 the drive and choose **Jobs → Generate Thumbnails**. You can keep your
 current cache.
 
-The **Filter** icon opens query choices and shows their active count. Applying
-filters is independent of display choices. Search accepts filenames and full
+The number beside **Photos** counts photos and videos matching the current
+search and filters. The gallery and count update while **Filters** is open.
+Typing and dragging the size slider update results after a short pause.
+Close with the X or Escape to keep your changes.
+
+The **Filter** icon shows how many filters are active. Filters work
+independently of display choices. Search accepts filenames and full
 dates as `DD-MM-YYYY` or `YYYY-MM-DD`, using the catalog's capture-date policy and
 existing fallback. Other active constraints still apply.
 
+Active filters appear beside **Reset filters** at the bottom of the panel.
+Choose the X on a chip to remove that filter. **Reset filters** clears
+the search and filters and restores the default sort order. For library
+availability and folder locations, open **Settings → Library locations**.
+
+On the **File size** slider, drag the left handle
+for the minimum and the right handle for the maximum. Move either handle to
+its outer edge to remove that limit. The slider uses finer steps for small
+files. Choose **KB**, **MB** or **GB** to change the scale while keeping
+the same limits. Each unit is 1,000 times the preceding unit.
+
+Click **From date** or **Through date** to open a calendar.
+Select the month heading to choose a month or year. You can also type
+`YYYY-MM-DD` or press Down Arrow in the field to open the calendar.
+Leave either field blank for an open-ended range. While a date is incomplete
+or the range is reversed, the previous valid dates stay in effect.
+Escape closes the calendar first.
+
+Click **Tag** to see the five most-used tags in the catalog. Start typing
+to narrow the suggestions. Each number counts photos and videos with that
+tag, including missing files. Choose a suggestion with a click or the arrow
+keys and Enter. Escape closes the suggestions.
+
+You can also type one exact tag name and press Enter or leave the field
+to turn it into a chip. Choose the X on the chip to remove it or enter a
+different tag. Manual entry works even if suggestions are unavailable.
+
+Under **Minimum rating**, select a star to include photos with that rating
+or higher. For example, four stars includes four- and five-star photos.
+Choose **Clear** to include all ratings again.
+
+Under **Review flag**, choose **All photos**, **Rejected only** or **Not
+rejected**. Use the switches below to show only favorites, include tag
+descendants or include missing files.
+
+Under **Library & sorting**, select one **Library** card and one **Sort**
+card. Each library shows its file count. Changing libraries clears the
+folder field. Choose **All libraries** to search across the catalog.
+
 Inside an album, **Reset filters** keeps you in that album. In a collection
-from tags, the source tag stays fixed. Apply any changes before choosing
-**Select all results**. The count shown while editing reflects the last
-applied filters. You can select up to 500 photos individually.
+from tags, the source tag stays fixed.
 
 In Photos, when a search finds no matches, **Clear search** removes the text and returns
 focus to the search box. Your other filters stay in place. **Review filters**
-opens the same draft as the Filter button. Escape closes place suggestions
+opens the same panel as the Filter button. Escape closes place suggestions
 without erasing the search text. For an empty library after a completed scan,
 **Review scan settings** opens Settings without starting another scan.
 
@@ -117,12 +160,14 @@ location. Back retraces your steps. Up and the folder path appear inside a
 library. Paging controls appear only when another page is available.
 
 Hover or focus a thumbnail to reveal its checkbox and favourite heart. The heart
-fills only after the catalog confirms the save. The **Select** checkbox icon
-reveals selection controls; **Done selecting** clears selection and returns to
-browsing. Right-click or press Shift+F10 on a focused photo for **Select** and
-**Add to album**. Group selection covers displayed members; explicit all-results
-selection can include unloaded matches. Batch actions float near the bottom
-of the gallery. **All matching results** identifies a whole-results selection.
+fills only after the catalog confirms the save. Choose **Select** to reveal the
+bottom toolbar. Choose up to 500 photos individually or use **Select all**
+to select every matching photo and video, including those outside the current
+page. You can also expand an existing selection with **Select all**.
+The toolbar shows the count and **All matching results**. Changing filters
+clears the selection. **Done selecting** clears it and returns to browsing.
+Right-click or press Shift+F10 on a focused photo for **Select** and
+**Add to album**. Group selection covers displayed members.
 Choose **Add tags** to edit tags for the selection. **Hide tags** keeps your
 draft while you use the other actions. Saving adds tags to existing catalog
 tags and leaves originals and sidecars unchanged.

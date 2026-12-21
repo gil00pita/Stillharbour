@@ -1047,7 +1047,6 @@ function WorkspaceContent({
           onError={showError}
           onRefresh={refresh}
           onSettings={onSettings}
-          onRelink={chooseFolder}
         />
         {addingAlbum && album && (
           <AlbumEditor

@@ -38,7 +38,6 @@ export function LibraryScreen({
   onRefresh,
   onShowIssues,
   onSettings,
-  onRelink,
 }: {
   albumControls?: ReactNode;
   initialQuery?: AssetQuery | undefined;
@@ -54,7 +53,6 @@ export function LibraryScreen({
   onRefresh: () => Promise<void>;
   onShowIssues: (jobId: string) => void;
   onSettings: (id: string) => void;
-  onRelink: (id: string) => Promise<void>;
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const viewportHandle = useRef<PhotoViewportHandle>(null);
@@ -113,6 +111,7 @@ export function LibraryScreen({
       jobsControl={jobsControl}
       navigationControl={navigationControl}
       section={section}
+      total={page?.total}
       displayOpen={displayOpen}
       onDisplay={() => {
         setFilterOpen(false);
@@ -244,8 +243,9 @@ export function LibraryScreen({
                 '@media (max-width: 760px)': { padding: '14px 16px 0' },
               }}
             >
-              {selectionCount > 0 && (
+              {selecting && (
                 <BatchToolbar
+                  key={selectionCount ? 'selected' : 'empty'}
                   loading={loading}
                   total={page?.total ?? 0}
                   count={selectionCount}
@@ -256,7 +256,7 @@ export function LibraryScreen({
                   onOrganization={() => setOrganizationIds([...selected])}
                   onAlbum={() => setCatalogOpen(true)}
                   onTags={c.addTags}
-                  onFreeze={() => void c.freeze()}
+                  onFreeze={c.freeze}
                   onFavorite={() =>
                     void c.annotate({ favorite: true, rating: null, tags: null }).catch(onError)
                   }
@@ -289,12 +289,7 @@ export function LibraryScreen({
                   status={status}
                   mode={mode}
                   viewerOpen={Boolean(
-                    viewerInitial ||
-                    comparison ||
-                    filterOpen ||
-                    displayOpen ||
-                    organizationIds ||
-                    catalogOpen,
+                    viewerInitial || comparison || displayOpen || organizationIds || catalogOpen,
                   )}
                   onOpen={(id, opener) => {
                     const asset = page?.assets.find((asset) => asset.id === id);
@@ -340,11 +335,9 @@ export function LibraryScreen({
             status={status}
             section={section}
             onClose={() => setFilterOpen(false)}
-            onSettings={onSettings}
-            onRelink={onRelink}
-            onApply={(draft) => {
+            onChange={(next) => {
               viewportHandle.current?.remember();
-              if (JSON.stringify(draft) !== JSON.stringify(query)) c.replaceQuery(draft);
+              c.replaceQuery(next);
             }}
           />
         )}

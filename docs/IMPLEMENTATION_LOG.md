@@ -1877,3 +1877,162 @@ included them in the preservation workflow and updated the development
 guide. All six tests and 17 release checks passed locally on Windows.
 Prettier and Git whitespace checks passed. Actual APFS cleanup and full
 two-platform verification require the new GitHub run.
+
+## 2026-12-20 — Use a funnel for Filter on Photos
+
+Updated LibraryHeader to pass a funnel to FilterButton on Photos only.
+Other pages keep the sliders icon. Updated the header test, specification
+and acceptance checks. All 21 LibraryHeader, FilterPanel and StorageExplorer
+tests passed, along with typecheck, lint, Prettier and `git diff --check`.
+Native UI checks were not run. Both platform CI runs remain required before merge.
+
+## 2026-12-20 — Close Filters with an X
+
+Replaced the shared FilterSidebar Close text with one X and retained the
+“Close filters” accessible name. Updated the sidebar test, specification and
+acceptance checks. All 20 FilterSidebar, FilterPanel and StorageExplorer tests
+passed, as did typecheck, lint, Prettier and `git diff --check`. Native UI
+checks were not run. Both platform CI runs remain required before merge.
+
+## 2026-12-20 — Open photo filter calendars on click
+
+Replaced the two native date inputs in FilterFields with a private FilterDate
+component using Chakra DatePicker and `openOnClick`. Kept the calendar inside
+the modal, preserved partial edits and added date validation in FilterPanel
+using `parse-filter-date.ts`. Map filters are unchanged. Updated FilterPanel
+tests, the specification, user guide and acceptance checks.
+
+All 38 focused tests, typecheck, lint, Prettier and `git diff --check` passed.
+An isolated Chrome fixture covered typing, keyboard dismissal, calendar
+navigation and Apply at 1050×760 and 480×560 across light and dark themes.
+Native desktop verification and both platform CI runs remain pending.
+
+## 2026-12-20 — Filter Photos by file size and star rating
+
+In FilterFields, replaced the byte inputs with FileSizeRange and the rating
+menu with MinimumRating. The slider starts in MB, uses decimal units and
+retains exact limits through unit changes. The five stars set an inclusive
+minimum. Updated FilterPanel, its tests, the specification, user guide and
+acceptance checks. Scan settings are unchanged.
+
+All 47 focused tests, typecheck, lint, Prettier and `git diff --check` passed.
+An isolated Chrome fixture exercised keyboard adjustment, dragging both
+handles, switching to GB and applying four stars. Checked light and dark
+layouts at 1050×760 and 380×560 respectively. Native desktop checks and
+both platform CI runs remain pending.
+
+## 2026-12-20 — Match thumbnail job controls
+
+In JobsPage, replaced the square on Cancel thumbnails with a slashed circle
+and matched Pause using a circled pause icon and the same button styling.
+Resume and scan controls are unchanged. Updated the JobsPage test,
+specification and acceptance checks. All 38 focused tests, typecheck, lint,
+Prettier and `git diff --check` passed. An isolated Chrome fixture confirmed
+matching colours, borders, height and icon size in both themes. Native
+desktop verification and both platform CI runs remain pending.
+
+## 2026-12-20 — List Library and Sort choices as radio cards
+
+FilterFields now uses FilterCardList for both groups in Photos filters.
+Shared the five choices through SortControl and kept the Text list dropdown.
+Updated FilterPanel tests, Foundation desktop selectors and visibility checks,
+the specification, acceptance checks and user guide. Disabled container
+containment on these lists after Chrome collapsed the Library group on selection.
+
+All 44 focused tests, typecheck, lint, Foundation script syntax, Prettier
+and `git diff --check` passed. Isolated Chrome checks covered clicks, arrow
+keys, reset, Apply and long labels at 1050×760 and 380×560 across both themes.
+Native Foundation execution and both platform CI runs remain pending.
+
+## 2026-12-20 — Show the Photos total and make size and tag filters easier to use
+
+LibraryScreen now passes the applied query total to LibraryHeader. Photos
+shows the formatted count when available, including zero. FilterPanel drops
+the repeated summary. Moved FileSizeRange above the active chips and card
+lists and thickened its track so both handles are visible on opening and
+stay in place during a drag. FilterFields uses Chakra Tags Input in FilterTag.
+It accepts one exact tag per catalog query and keeps album source tags fixed.
+Updated the specification, guide, acceptance criteria, component and failure
+tests, and the Foundation, page chrome and control consistency desktop checks.
+
+All 87 focused tests, typecheck, lint, syntax checks for the three desktop
+scripts, Prettier and `git diff --check` passed. Isolated Chrome checks covered
+the heading at widths of 660, 761 and 1180 pixels, slider visibility and
+dragging, unit changes, tag entry, removal, Escape, Apply, dates and radio
+cards across light and dark layouts. Native desktop execution and both
+platform CI runs remain pending.
+
+## 2026-12-20 — Review flag segments, filter switches and ranked tag suggestions
+
+FilterFields uses SegmentedControl for Review flag and FilterSwitch for
+the four binary options. Similar groups stays disabled. FilterSidebar keeps
+a stable scroll container so draft chips do not move focus off screen.
+FilterTag combines Chakra Tags Input and Combobox to show the five most-used
+matching tags with counts. The new read-only catalog metadata query ranks up
+to 10,000 labels by distinct photo and video count, including missing media.
+The field filters that list locally and still accepts one typed tag if lookup
+fails. Updated the Rust model, handler, tag query and tests, binding exporter,
+generated types, FilterPanel and empty library tests, Foundation desktop
+checks, specification, acceptance criteria and user guide.
+
+All 92 focused frontend tests and 24 Rust catalog metadata tests passed.
+TypeScript, lint, the frontend build, bindings drift check, core library
+Clippy, Rust formatting, Foundation script syntax, Prettier and
+`git diff --check` passed. Vite warned about large chunks. Isolated Chrome
+fixtures covered pointer and keyboard use, compact scrolling, popup dismissal,
+saved tag removal and Apply across both themes. Native desktop execution
+and both platform CI runs remain pending.
+
+## 2026-12-20 — Put active filters above File size
+
+Moved ActiveFilters to the top of FilterPanel. FileSizeRange keeps live
+labels while dragging and refreshes the chips on release to avoid moving
+the slider under the pointer. Updated FilterFields spacing, FilterPanel
+tests, the specification, acceptance criteria and guide.
+
+All 52 focused tests, typecheck, lint, Prettier and `git diff --check`
+passed. Isolated Chrome checks verified chip order and wrapping at
+1050×760 and 380×560, removal, reset, keyboard adjustment, drag stability
+and scroll position. Native desktop execution and both platform CI runs
+remain pending.
+
+## 2026-12-20 — Load prepared Photos thumbnails faster
+
+Updated the library service, store and rendition jobs to reuse computed
+cache keys and record gallery use once per batch. PNG reads still check
+ownership and size. The previews hook now displays each completed batch
+and ignores superseded responses. Added service and hook regressions,
+a Windows library timing probe and updates to the spec, acceptance criteria,
+architecture, guide and development instructions.
+
+On Windows the median native lookup and 32 serial cached reads took
+127.811 ms before and 19.101 ms after, with an 18.797 ms repeat. Each
+run used 11 passes over generated JPEGs in a reopened temporary catalog
+and verified unchanged originals. This excludes the page query and WebView
+rendering. In isolated Chrome with simulated responses, 64 of 96 tiles
+appeared while the second batch was held, then all 96 appeared.
+
+Passed 103 frontend tests, 33 Rust unit tests, five Windows integration
+tests, typecheck, lint, core and Windows test Clippy, the default worker
+rebuild, Rust formatting, Prettier, local documentation path checks and
+`git diff --check`. The 256 MiB limit still allows eviction. Native WebView
+timing and Windows and macOS CI remain pending.
+
+## 2026-12-20 — Live photo filters and Select all on the bottom toolbar
+
+Updated FilterPanel, FilterSidebar, FilterFields and FilterTag to show
+current filters beside Reset, coalesce typing and dragging for 180 ms
+and keep invalid dates out of gallery requests. Removed Library availability
+and selection from photo filters. Storage Explorer keeps its draft. App
+and LibraryScreen retain Settings access and allow thumbnails to load
+while filtering. BatchToolbar adds labelled icons and Select all in selection
+mode. The library controller and PhotoCollection mark loaded matches only
+at the confirmed catalog revision. Updated component and controller tests,
+Foundation desktop scenarios, the spec, acceptance criteria and guide.
+
+Passed 133 focused tests, typecheck, lint, frontend build, Foundation script
+syntax, Prettier, local documentation paths and `git diff --check`. Vite
+warned about large chunks. Isolated Chrome checks with a simulated catalog
+covered live results, empty results, chip removal, reset and selecting all
+23 filtered matches at 1180×780 and 660×560 across light and dark themes.
+Native desktop execution and both platform CI runs remain pending.

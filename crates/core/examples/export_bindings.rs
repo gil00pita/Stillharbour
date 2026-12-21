@@ -46,6 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         CatalogCollection::decl(&config),
         CollectionMembership::decl(&config),
         TagCategory::decl(&config),
+        TagUsage::decl(&config),
         CatalogMetadataRequest::decl(&config),
         CatalogMetadataReply::decl(&config),
         MapBounds::decl(&config),

@@ -162,7 +162,9 @@ export function useLibraryController({
   function commitSelection(next: ReadonlySet<string>) {
     if (next.size > 500) {
       onError(
-        new Error('Choose up to 500 individual photos, or use Select all results in Filter.'),
+        new Error(
+          'Choose up to 500 individual photos, or use Select all on the selection toolbar.',
+        ),
       );
       return false;
     }
@@ -181,7 +183,7 @@ export function useLibraryController({
     if (commitSelection(next)) anchor.current = null;
   }
   async function freeze() {
-    if (busy || loading || !page?.total) return false;
+    if (busy || token || loading || !page?.total) return false;
     const generation = ++epoch.current;
     try {
       const value = await libraryData({ kind: 'freeze_selection', query }, 'selection');
@@ -269,6 +271,12 @@ export function useLibraryController({
     notice,
     selection: {
       ids,
+      // A frozen query can include unloaded photos. Mark only rows from the
+      // same catalog revision, keeping explicit IDs separate for batch actions.
+      checkedIds:
+        token && page?.revision === token.revision
+          ? new Set(page.assets.map((asset) => asset.id))
+          : ids,
       count: token?.count ?? ids.size,
       frozen: Boolean(token),
       busy,

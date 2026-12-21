@@ -63,18 +63,33 @@ export function usePreviews(
           })),
         );
         if (!chunks.length) chunks.push({ keys: [], cached: false });
-        const batches = await Promise.all(
-          chunks.map(({ keys, cached }) =>
-            libraryData(
+        let remaining = chunks.length;
+        await Promise.all(
+          chunks.map(async ({ keys, cached }) => {
+            const response = await libraryData(
               { kind: 'thumbnails', keys, generation, ...(cached ? { cache_only: true } : {}) },
               'thumbnails',
-            ),
-          ),
+            );
+            if (!active) return;
+            for (const item of response) observed[previewKey(item)] = item;
+            const ready = { ...observed };
+            if (--remaining === 0) {
+              setResults(ready);
+              return;
+            }
+            // Show each batch immediately. Keep overlapping tiles visible while
+            // the rest of this viewport is still being checked.
+            setResults((previous) => {
+              const next = { ...ready };
+              for (const key of visible) {
+                const id = previewKey(key);
+                if (previous[id]) next[id] ??= previous[id];
+              }
+              return next;
+            });
+          }),
         );
-        const response = batches.flat();
         if (!active) return;
-        for (const item of response) observed[previewKey(item)] = item;
-        setResults({ ...observed });
         setFailure(null);
         // Reuse completed results for this viewport. Polling those keys again
         // would refresh the cache index on every tick for every visible photo.

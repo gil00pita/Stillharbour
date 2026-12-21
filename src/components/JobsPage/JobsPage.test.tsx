@@ -663,7 +663,11 @@ it('starts a separate thumbnail job for a selected saved library and exposes thu
   );
   expect(screen.queryByRole('button', { name: 'Cancel thumbnails' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel thumbnails' }));
+  const pause = screen.getByRole('button', { name: 'Pause' });
+  const cancel = screen.getByRole('button', { name: 'Cancel thumbnails' });
+  expect(pause.querySelector('svg.lucide-circle-pause')).toBeVisible();
+  expect(cancel.querySelector('svg.lucide-ban')).toBeVisible();
+  fireEvent.click(cancel);
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'cancel', job_id: job.id }));
 });
 

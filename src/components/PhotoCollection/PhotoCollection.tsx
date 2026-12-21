@@ -37,7 +37,7 @@ export function PhotoCollection({
 }) {
   const { query, page, loading, feed } = c;
   const scanRoot = query.rootId ?? status.roots[0]?.id;
-  const { ids: selected, frozen, busy: batchBusy } = c.selection;
+  const { checkedIds: selected, frozen, busy: batchBusy } = c.selection;
   const [visibleDate, setVisibleDate] = useState({
     date: '',
     scrolling: false,

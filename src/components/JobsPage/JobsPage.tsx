@@ -1,6 +1,8 @@
 import {
+  Ban,
   ChevronDown,
   CircleAlert,
+  CirclePause,
   Clock3,
   Pause,
   Play,
@@ -459,6 +461,7 @@ function JobEntry({
     </Button>
   );
   const paused = job.state === 'paused';
+  const thumbnailPause = thumbnails && !paused;
   const stopping = pendingAction === 'cancel' || job.state === 'cancel_requested';
   const pausing = pendingAction === 'pause' || job.state === 'pause_requested';
   return (
@@ -515,11 +518,12 @@ function JobEntry({
               <Button
                 type="button"
                 variant={paused ? 'solid' : 'outline'}
-                borderColor="border.control"
+                borderColor={thumbnailPause ? 'transparent' : 'border.control'}
+                color={thumbnailPause ? 'fg.secondary' : undefined}
                 disabled={pending || pausing}
                 onClick={() => void action(paused ? 'resume' : 'pause')}
               >
-                <AppIcon icon={paused ? Play : Pause} size={16} />
+                <AppIcon icon={paused ? Play : thumbnails ? CirclePause : Pause} size={16} />
                 {pendingAction === 'resume'
                   ? 'Resuming…'
                   : pausing
@@ -536,7 +540,7 @@ function JobEntry({
                 disabled={pending || stopping}
                 onClick={() => void action('cancel')}
               >
-                <AppIcon icon={Square} size={15} />
+                <AppIcon icon={thumbnails ? Ban : Square} size={thumbnails ? 16 : 15} />
                 {stopping ? 'Stopping…' : thumbnails ? 'Cancel thumbnails' : 'Cancel scan'}
               </Button>
             ) : (

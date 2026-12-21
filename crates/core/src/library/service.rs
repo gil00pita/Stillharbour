@@ -60,6 +60,29 @@ const CACHE_POLICIES: &[&str] = &[
 pub(super) const MAX_CACHE_CANDIDATES: usize =
     64 * crate::rendition::EDGES.len() * CACHE_POLICIES.len();
 
+struct PreviewTier {
+    edge: u32,
+    hashes: Vec<String>,
+}
+
+impl PreviewTier {
+    fn new(key: &ThumbnailKey, edge: u32) -> Self {
+        Self {
+            edge,
+            hashes: CACHE_POLICIES
+                .iter()
+                .map(|policy| cache_hash(key, edge, policy))
+                .collect(),
+        }
+    }
+}
+
+fn cache_hash(key: &ThumbnailKey, edge: u32, policy: &str) -> String {
+    blake3::hash(format!("{policy}:{}:{}:{edge}", key.asset_id, key.revision).as_bytes())
+        .to_hex()
+        .to_string()
+}
+
 #[derive(Clone)]
 pub struct LibraryOptions {
     pub data_directory: PathBuf,
@@ -1357,10 +1380,7 @@ impl Library {
             .collect()
     }
 
-    fn cache_key(key: &ThumbnailKey) -> Result<String> {
-        Self::cache_key_for_policy(key, THUMBNAIL_POLICY)
-    }
-    fn cache_key_for_policy(key: &ThumbnailKey, policy: &str) -> Result<String> {
+    fn validate_thumbnail_key(key: &ThumbnailKey) -> Result<()> {
         if uuid::Uuid::parse_str(&key.asset_id).is_err()
             || key.revision.len() != 64
             || !key.revision.bytes().all(|b| b.is_ascii_hexdigit())
@@ -1368,11 +1388,7 @@ impl Library {
         {
             return Err(invalid("Invalid thumbnail identity, revision or size."));
         }
-        Ok(blake3::hash(
-            format!("{policy}:{}:{}:{}", key.asset_id, key.revision, key.edge).as_bytes(),
-        )
-        .to_hex()
-        .to_string())
+        Ok(())
     }
     fn cache_path(&self, key: &str) -> Result<PathBuf> {
         if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -1384,26 +1400,28 @@ impl Library {
             .join("thumbnails")
             .join(format!("{key}.png")))
     }
-    fn indexed_preview(
+    fn indexed_preview<'a>(
         &self,
-        key: &ThumbnailKey,
+        tier: &'a PreviewTier,
         found: &std::collections::HashSet<String>,
-    ) -> Result<Option<String>> {
-        for policy in CACHE_POLICIES {
-            let hash = Self::cache_key_for_policy(key, policy)?;
-            if found.contains(&hash) && self.cache_path(&hash)?.is_file() {
+    ) -> Result<Option<&'a str>> {
+        for hash in &tier.hashes {
+            if found.contains(hash) && self.cache_path(hash)?.is_file() {
                 return Ok(Some(hash));
             }
         }
         Ok(None)
     }
-    fn existing_preview(&self, key: &ThumbnailKey) -> Result<Option<String>> {
-        let candidates = CACHE_POLICIES
-            .iter()
-            .map(|policy| Self::cache_key_for_policy(key, policy))
-            .collect::<Result<Vec<_>>>()?;
-        let found = store::cache_lookup(&self.catalog, candidates)?;
-        self.indexed_preview(key, &found)
+    fn existing_preview(
+        &self,
+        key: &ThumbnailKey,
+        access: store::CacheAccess,
+    ) -> Result<Option<String>> {
+        Self::validate_thumbnail_key(key)?;
+        let tier = PreviewTier::new(key, key.edge);
+        let candidates: Vec<_> = tier.hashes.iter().map(String::as_str).collect();
+        let found = store::cache_lookup(&self.catalog, &candidates, access)?;
+        Ok(self.indexed_preview(&tier, &found)?.map(str::to_owned))
     }
     pub fn thumbnails(
         &self,
@@ -1457,37 +1475,48 @@ impl Library {
         }
         // One bounded cache-index snapshot and one lean asset/root projection,
         // rather than a catalog round trip for every policy/tier/asset.
-        let mut candidates = Vec::new();
+        let mut requests = Vec::with_capacity(keys.len());
         for key in &keys {
-            Self::cache_key(key)?;
-            for edge in crate::rendition::EDGES
+            Self::validate_thumbnail_key(key)?;
+            let tiers = crate::rendition::EDGES
                 .iter()
+                .rev()
                 .copied()
                 .filter(|edge| *edge <= key.edge)
-            {
-                for policy in CACHE_POLICIES {
-                    candidates.push(Self::cache_key_for_policy(
-                        &ThumbnailKey {
-                            edge,
-                            ..key.clone()
-                        },
-                        policy,
-                    )?);
-                }
-            }
+                .map(|edge| PreviewTier::new(key, edge))
+                .collect::<Vec<_>>();
+            requests.push(tiers);
         }
-        let found = store::cache_lookup(&self.catalog, candidates)?;
+        let candidates: Vec<_> = requests
+            .iter()
+            .flatten()
+            .flat_map(|tier| tier.hashes.iter().map(String::as_str))
+            .collect();
+        let found = store::cache_lookup(&self.catalog, &candidates, store::CacheAccess::RecordUse)?;
         let statuses = store::preview_statuses(
             &self.catalog,
             keys.iter().map(|key| key.asset_id.clone()).collect(),
         )?;
         let mut output = Vec::with_capacity(keys.len());
         let mut pending = Vec::new();
-        for key in keys {
-            let cached = self.indexed_preview(&key, &found)?.is_some();
+        for (key, tiers) in keys.into_iter().zip(requests) {
             let asset = statuses
                 .get(&key.asset_id)
                 .ok_or_else(|| invalid("The requested preview asset is unavailable."))?;
+            let mut cached = false;
+            let mut fallback_edge = None;
+            if asset.revision == key.revision {
+                for tier in &tiers {
+                    if self.indexed_preview(tier, &found)?.is_some() {
+                        if tier.edge == key.edge {
+                            cached = true;
+                        } else {
+                            fallback_edge = Some(tier.edge);
+                            break;
+                        }
+                    }
+                }
+            }
             let error = if asset.revision != key.revision {
                 Some("The source revision changed; refresh this view.".into())
             } else if cached {
@@ -1510,25 +1539,6 @@ impl Library {
             } else {
                 "pending"
             };
-            let mut fallback_edge = None;
-            if asset.revision == key.revision {
-                for edge in [1024, 512, 256, 32] {
-                    if edge < key.edge
-                        && self
-                            .indexed_preview(
-                                &ThumbnailKey {
-                                    edge,
-                                    ..key.clone()
-                                },
-                                &found,
-                            )?
-                            .is_some()
-                    {
-                        fallback_edge = Some(edge);
-                        break;
-                    }
-                }
-            }
             output.push(ThumbnailResult {
                 fallback_edge,
                 asset_id: key.asset_id.clone(),
@@ -1610,7 +1620,11 @@ impl Library {
         )?;
         // The gallery and the background job can ask for the same size.
         // Check under the volume lease, after any earlier publisher finishes.
-        if cancel.load(Ordering::Relaxed) || self.existing_preview(key)?.is_some() {
+        if cancel.load(Ordering::Relaxed)
+            || self
+                .existing_preview(key, store::CacheAccess::RecordUse)?
+                .is_some()
+        {
             return Ok(());
         }
         if native::revision(&file)? != revision {
@@ -1635,7 +1649,8 @@ impl Library {
             return Ok(());
         }
         crate::rendition::validate(&report, key.edge)?;
-        let hash = Self::cache_key(key)?;
+        Self::validate_thumbnail_key(key)?;
+        let hash = cache_hash(key, key.edge, THUMBNAIL_POLICY);
         let path = self.cache_path(&hash)?;
         if !path.try_exists()? {
             let mut staged = tempfile::NamedTempFile::new_in(
@@ -1703,20 +1718,21 @@ impl Library {
         if policy != THUMBNAIL_POLICY {
             return Err(invalid("Unknown preview processing policy."));
         }
+        // The viewport batch already recorded recency. Recheck ownership for
+        // every image without committing another catalog write per tile.
         let hash = self
-            .existing_preview(&key)?
+            .existing_preview(&key, store::CacheAccess::ReadOnly)?
             .ok_or_else(|| AppError::new(ErrorCode::Io, "Preview is not cached."))?;
         let file = filesystem::open_readonly(&self.cache_path(&hash)?)?;
-        if !file.metadata()?.is_file()
-            || file.metadata()?.len() > crate::rendition::png_budget(key.edge)? as u64
-        {
+        let metadata = file.metadata()?;
+        let budget = crate::rendition::png_budget(key.edge)?;
+        if !metadata.is_file() || metadata.len() > budget as u64 {
             return Err(invalid("Invalid cached preview."));
         }
         let volume = performance::file_volume(&file);
-        let mut bytes = Vec::new();
-        file.take(crate::rendition::png_budget(key.edge)? as u64 + 1)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() > crate::rendition::png_budget(key.edge)? {
+        let mut bytes = Vec::with_capacity(metadata.len() as usize);
+        file.take(budget as u64 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() > budget {
             return Err(invalid("Invalid cached preview size."));
         }
         if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -2302,6 +2318,78 @@ mod maintenance_tests {
         *library.active.lock().unwrap() = None;
         drop(permit);
         assert!(library.scan_gate.try_start().is_ok());
+    }
+
+    #[test]
+    fn gallery_records_recency_in_batch_and_rechecks_ownership_without_writes() {
+        let (_data, library, root) = removal_fixture();
+        let (asset_id, revision) = store::discover_batch(
+            &library.catalog,
+            root,
+            "fixture".into(),
+            vec![store::Discovery {
+                relative: "generated.jpg".into(),
+                revision: "a".repeat(64),
+                native_file: "generated".into(),
+                links: 1,
+                bytes: 1,
+                modified: None,
+                born: None,
+                detected: None,
+                media: true,
+                placeholder: false,
+            }],
+        )
+        .unwrap()
+        .remove(0);
+        let key = ThumbnailKey {
+            asset_id,
+            revision,
+            edge: 256,
+        };
+        for (edge, policy) in [(32, THUMBNAIL_POLICY), (256, CACHE_POLICIES[1])] {
+            let hash = cache_hash(&key, edge, policy);
+            let path = library.cache_path(&hash).unwrap();
+            image::RgbImage::new(edge, edge).save(&path).unwrap();
+            store::cache_add(
+                &library.catalog,
+                hash,
+                key.asset_id.clone(),
+                key.revision.clone(),
+                edge,
+                fs::metadata(path).unwrap().len() as i64,
+            )
+            .unwrap();
+        }
+        let changes = || library.catalog.call(|db| Ok(db.total_changes())).unwrap();
+        let before = changes();
+        let batch = library
+            .cached_thumbnails(vec![key.clone()], "1".into())
+            .unwrap();
+        assert_eq!(batch[0].state, "ready");
+        assert_eq!(batch[0].fallback_edge, Some(32));
+        assert_eq!(changes(), before + 2);
+        let bytes = library
+            .cached_thumbnail(key.clone(), THUMBNAIL_POLICY)
+            .unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 256);
+        assert_eq!(changes(), before + 2);
+
+        // The PNG is still on disk, but its index entry has been evicted.
+        library
+            .catalog
+            .call(|db| {
+                db.execute("DELETE FROM thumbnail_cache WHERE edge=256", [])?;
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(
+            library
+                .cached_thumbnail(key, THUMBNAIL_POLICY)
+                .unwrap_err()
+                .code,
+            ErrorCode::Io
+        );
     }
 
     #[test]

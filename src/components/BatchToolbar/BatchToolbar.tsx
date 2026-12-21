@@ -1,4 +1,6 @@
 import { Box, Text, chakra } from '@chakra-ui/react';
+import { Album, CheckCheck, Columns2, FolderTree, Heart, Save, Tags, X } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { useState, type FormEvent } from 'react';
 import { TagInput } from '@/components/TagInput';
@@ -7,7 +9,7 @@ export function BatchToolbar({
   loading,
   total,
   count,
-  busy,
+  busy: working,
   frozen,
   canCompare,
   onFreeze,
@@ -24,7 +26,7 @@ export function BatchToolbar({
   busy: boolean;
   frozen: boolean;
   canCompare: boolean;
-  onFreeze: () => void;
+  onFreeze: () => Promise<boolean>;
   onFavorite: () => void;
   onClear: () => void;
   onTags: (tags: string[]) => Promise<boolean>;
@@ -32,6 +34,18 @@ export function BatchToolbar({
   onOrganization?: () => void;
   onAlbum?: () => void;
 }) {
+  const [freezing, setFreezing] = useState(false);
+  const [selectionFailed, setSelectionFailed] = useState(false);
+  const busy = working || freezing;
+  async function selectAll() {
+    setSelectionFailed(false);
+    setFreezing(true);
+    try {
+      setSelectionFailed(!(await onFreeze()));
+    } finally {
+      setFreezing(false);
+    }
+  }
   const [tagEditor, setTagEditor] = useState<'closed' | 'open' | 'hidden'>('closed');
   const editingTags = tagEditor === 'open';
   const [tags, setTags] = useState<string[]>([]);
@@ -52,22 +66,17 @@ export function BatchToolbar({
   }
   return (
     <Box
-      className={`selection-area ${count ? 'has-selection' : ''}`}
-      css={{
-        '&.has-selection': {
-          position: 'absolute',
-          insetInline: '6',
-          bottom: '6',
-          zIndex: 10,
-          maxHeight: '50%',
-          overflowY: 'auto',
-          padding: '3',
-          background: 'bg.elevated',
-          borderRadius: 'panel',
-          boxShadow: '0 8px 24px rgb(0 0 0 / 16%)',
-          '& .results-heading': { margin: 0 },
-        },
-      }}
+      className="selection-area has-selection"
+      position="absolute"
+      insetInline="6"
+      bottom="6"
+      zIndex="10"
+      maxH="50%"
+      overflowY="auto"
+      p="3"
+      bg="bg.toolbar"
+      borderRadius="panel"
+      boxShadow="0 8px 24px rgb(0 0 0 / 16%)"
     >
       <Box
         className="results-heading"
@@ -77,14 +86,13 @@ export function BatchToolbar({
           justifyContent: 'space-between',
           gap: '8px 16px',
           fontSize: '12px',
-          margin: '14px 0 10px',
           minHeight: '34px',
           flexWrap: 'wrap',
           '& p': { margin: '0' },
           '& > div': { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' },
         }}
-        role={count ? 'toolbar' : undefined}
-        aria-label={count ? 'Selected photo actions' : undefined}
+        role="toolbar"
+        aria-label="Selected photo actions"
         onKeyDown={(event) => {
           if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
           const buttons = Array.from(
@@ -99,36 +107,40 @@ export function BatchToolbar({
         }}
       >
         <Text role="status" fontWeight="medium" fontSize="sm">
-          {count > 0
-            ? `${count.toLocaleString()} selected`
-            : loading
-              ? 'Updating library…'
-              : `${total.toLocaleString()} photos & videos`}
+          {count.toLocaleString()} selected
           {count > 0 && frozen && (
             <Text as="span" color="fg.muted">
               {' '}
               · All matching results
             </Text>
           )}
-          {count > 0 && loading && ' · Updating library…'}
+          {loading && ' · Updating library…'}
         </Text>
         <Box>
-          {count === 0 ? (
-            <Button disabled={!total || busy || loading} onClick={onFreeze}>
-              Select all results
+          {!editingTags && !frozen && (
+            <Button
+              disabled={!total || busy || loading}
+              onClick={() => void selectAll()}
+              title={`Select all ${total.toLocaleString()} photos and videos matching the current filters`}
+            >
+              <AppIcon icon={CheckCheck} size={16} />
+              {freezing ? 'Selecting…' : 'Select all'}
             </Button>
-          ) : (
+          )}
+          {count > 0 && (
             <>
               <Button
                 disabled={busy}
                 aria-expanded={editingTags}
                 onClick={() => setTagEditor(editingTags ? 'hidden' : 'open')}
               >
+                <AppIcon icon={Tags} size={16} />
                 {editingTags ? 'Hide tags' : 'Add tags'}
               </Button>
               {!editingTags && (
                 <>
                   <Button disabled={busy} onClick={onFavorite}>
+                    <AppIcon icon={Heart} size={16} />
                     Favorite
                   </Button>
                   <Button
@@ -140,6 +152,7 @@ export function BatchToolbar({
                     }
                     onClick={onCompare}
                   >
+                    <AppIcon icon={Columns2} size={16} />
                     Compare
                   </Button>
                   <Button
@@ -147,6 +160,7 @@ export function BatchToolbar({
                     title="Choose a virtual album for this selection"
                     onClick={onAlbum}
                   >
+                    <AppIcon icon={Album} size={16} />
                     Add to album
                   </Button>
                   <OrganizationAction
@@ -165,12 +179,18 @@ export function BatchToolbar({
                   onClear();
                 }}
               >
+                <AppIcon icon={X} size={16} />
                 Clear selection
               </Button>
             </>
           )}
         </Box>
       </Box>
+      {selectionFailed && !frozen && (
+        <Text role="alert" color="fg.error" fontSize="sm" mt="2">
+          Couldn’t select all results. Review the current photos and try again.
+        </Text>
+      )}
       {count > 0 && tagEditor !== 'closed' && (
         <chakra.form
           hidden={!editingTags}
@@ -195,6 +215,7 @@ export function BatchToolbar({
             onChange={setTags}
           />
           <Button disabled={busy} type="submit">
+            <AppIcon icon={Save} size={16} />
             Save tags to selection
           </Button>
           <Text
@@ -236,6 +257,7 @@ function OrganizationAction({
       }
       onClick={onPreview}
     >
+      <AppIcon icon={FolderTree} size={16} />
       Preview organization
     </Button>
   );

@@ -11,7 +11,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Library registration                | Native identities, nonoverlap, filter validation, source preservation, preparation and explicit job controls                                          | [Foundation native suite](../tests/desktop/foundation.e2e.mjs), [core library](../crates/core/src/library)                                                                                              |
 | Browsing and dates                  | Bounded feeds, 6 px virtual/rendered gutters, anchor restoration, chronology, offline states and image-free Text list                                 | [AssetBrowser](../src/components/AssetBrowser/AssetBrowser.test.tsx), [timeline native suite](../tests/desktop/timeline-navigation.e2e.mjs), Foundation                                                 |
 | Appearance and controls             | System default/saved appearance, portal surfaces, shared sizing, embedded amount/unit selectors, visible icons and both window widths                 | [Appearance](../tests/desktop/appearance.e2e.mjs), [controls](../tests/desktop/control-consistency.e2e.mjs), [file sizes](../tests/desktop/file-size-fields.e2e.mjs)                                    |
-| Display and filters                 | Independent drafts, Apply/Cancel/Escape, focus return, query/selection retention and compact slider access                                            | [Display panel](../src/components/DisplayPanel/DisplayPanel.test.tsx), [display native suite](../tests/desktop/display-menu.e2e.mjs), [FilterPanel](../src/components/FilterPanel/FilterPanel.test.tsx) |
+| Display and filters                 | Live photo filters, display drafts, focus return, whole-query selection and compact slider access                                                     | [Display panel](../src/components/DisplayPanel/DisplayPanel.test.tsx), [display native suite](../tests/desktop/display-menu.e2e.mjs), [FilterPanel](../src/components/FilterPanel/FilterPanel.test.tsx) |
 | Selection and favourites            | Exact rest/reveal states, keyboard reachability, confirmed catalog saves, errors, busy guards, aligned nonoverlapping controls and no original writes | [AssetTile](../src/components/AssetTile/AssetTile.test.tsx), [page chrome](../tests/desktop/page-chrome.e2e.mjs), [appearance](../tests/desktop/appearance.e2e.mjs)                                     |
 | Albums and tags                     | Empty/explicit picker mode, atomic creation, persistent catalog membership, duplicate-name errors and retained pending saves                          | [AlbumEditor](../src/components/AlbumEditor/AlbumEditor.test.tsx), [Albums native suite](../tests/desktop/albums.e2e.mjs)                                                                               |
 | Viewer                              | Guarded original/preview routes, image limits, bounded retry, neutral light/dark controls, minimap pan, filtered navigation and return focus/scroll   | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
@@ -24,7 +24,61 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
-- Verify the selected count and the all-results distinction. Hide and reopen
+- In the [Photos toolbar](../src/components/LibraryHeader/LibraryHeader.test.tsx),
+  verify the funnel opens Filter and the button announces the active count.
+  Check the formatted total beside Photos against the applied search and
+  filters, including zero. Omit the count on an initial query failure and
+  keep it out of the filter panel. With Filters open, verify the total and
+  visible thumbnails update together. Coalesce rapid typing and slider edits.
+  In the [Filters sidebar](../src/components/FilterSidebar/FilterSidebar.test.tsx),
+  verify the X and Escape keep valid changes. Check that photo filters omit
+  Apply, Library availability and Select all results. Keep the separate
+  Storage Explorer draft and its Apply button.
+
+- In [photo filters](../src/components/FilterPanel/FilterPanel.test.tsx),
+  check the Library and Sort radio card lists with clicks and arrow keys.
+  Verify library counts, saved selections, folder clearing on library change,
+  all five sort options and reset. Both lists must remain visible after a
+  selection. Keep the separate Text list sort dropdown.
+
+- Open both dates by clicking their inputs. Check month and year navigation at
+  compact widths. Down Arrow opens the calendar and Escape returns to the
+  field without closing Filters. Check typed edits, invalid dates, reversed
+  ranges, individual removal and reset. An incomplete or invalid date must
+  preserve the last valid range while other filters continue to update.
+
+- At desktop and minimum window sizes, open Filters with several active
+  filters. Check that chips wrap and scroll beside Reset filters in the
+  footer and disappear when cleared. The track and handles should be visible
+  without scrolling. Adding a chip must not move a handle during a drag.
+  Drag both handles and adjust each with the keyboard. Check the
+  open ends and switch between KB, MB and GB. Verify live changes preserve saved
+  byte limits above JavaScript's safe integer range. Select four stars and
+  check that the gallery requires four or more. Verify keyboard selection,
+  Clear, Reset filters and dismissal after a change.
+
+- In the filter Tag field, type a name with a comma and non-Latin characters.
+  Enter or leaving the field should create one chip without submitting.
+  Check removal, live typing, dismissal and reset. Confirm a tag-based
+  album's chip cannot be removed or replaced.
+
+- Focus Tag and verify up to five suggestions ordered by catalog usage.
+  Check [distinct media counts and ties](../crates/core/src/library/catalog_metadata/tests.rs),
+  including missing files and ignoring excluded and non-media entries.
+  Typing must narrow the suggestions without another tag usage request.
+  Check pointer and keyboard selection, Escape and manual entry after a
+  lookup error.
+
+- Check the three Review flag segments and each filter switch with pointer
+  and keyboard. Verify live updates and reset, including a saved rejection filter.
+  At minimum window size, changing a segment or switch must keep it in view.
+  Keep Similar groups disabled and prevent changes to tag descendants
+  in tag-based albums.
+
+- In the [bottom toolbar](../src/components/BatchToolbar/BatchToolbar.test.tsx),
+  verify labelled icons and Select all with zero or several photos selected.
+  Check the matching count, checked rows, unloaded matches and disabled
+  individual actions after confirmation. Check failures and retry. Hide and reopen
   a tag draft, then save and check that the draft clears. Check Catalog with
   no existing collections or categories and with saved entries. Its Export
   shortcut must focus the review area without choosing a folder or writing.
@@ -59,10 +113,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   explains destination-only retention and the independent recovery requirement.
   Check Map guidance for stale results, missing coordinates and NASA disclosure.
 
-- Open custom and tag-derived albums after browsing Map. Apply and reset filters,
+- Open custom and tag-derived albums after browsing Map. Change and reset filters,
   including optional fields. Keep membership and exact tag scope. Reverse date
-  and byte bounds and check for a visible explanation beside disabled Apply.
-  Change a draft before selecting all, then clear a pending selection or change
+  and byte bounds and check for a visible explanation and no invalid request.
+  Change a filter before selecting all, then clear a pending selection or change
   the revision. A stale response must never replace a newer selection.
   At 500 individual photos, verify the warning and swap one photo.
 - On Windows, verify that application defaults cannot be submitted and theme
@@ -95,7 +149,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   welcome section in the same position.
 - [Empty Photos results](../src/library/emptyLibrary.test.tsx) must preserve
   library and tag filters when clearing search and return focus to the search
-  field. Cancel a filter draft and verify focus returns to Review filters.
+  field. Close Filters and verify focus returns to Review filters or, when
+  the live results replaced that button, to Filter in the header.
   Offline and pending results must never imply a completed empty library.
   Review scan settings opens the selected library without initiating a scan.
   In [place search](../src/components/PlaceSearch/PlaceSearch.test.tsx), the
@@ -159,8 +214,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   unchanged originals. Check [tile rendering](../src/components/AssetTile/AssetTile.test.tsx)
   for immediate unfiltered display, retention during a larger fetch, fallback
   failures and retry. During scrolling allow only cache lookups. After settling,
-  request one tier per photo and poll only outstanding keys. Confirm that
-  cache pressure evicts the oldest entries needed to stay within budget.
+  request one tier per photo and poll only outstanding keys. Delay the
+  second [preview batch](../src/library/previews.test.tsx) and check that
+  the first 64 images can appear. Scroll away and verify that late results
+  cannot replace the current viewport. Confirm that the batch records cache
+  use, individual image reads make no catalog writes and an evicted entry
+  cannot be served even if its file remains. Cache pressure must evict only
+  the oldest entries needed to stay within budget.
 
 - In the [photo viewer](../src/components/PhotoViewer/PhotoViewer.test.tsx)
   check slideshow timing and pause, full screen restoration, menu focus,
@@ -325,6 +385,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   title cycle without shifting the heading or changing its accessible name.
   Check for static dots with reduced motion. Only running jobs show the dots.
   Pause and resume the job and confirm the dots disappear and return.
+  In thumbnail job details, check that Pause and Cancel thumbnails match
+  in colour, border and icon size. Verify a circled pause symbol and a
+  slashed circle respectively, with both text labels visible.
   Check that **Thumbnail generation queued** is the heading and the library
   is the caption. Running, paused, stopping and past cards must also lead
   with the action or result. Check the status in accessible progress text.

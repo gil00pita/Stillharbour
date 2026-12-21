@@ -33,14 +33,14 @@ describe('native read failure states', () => {
         onError={onError}
         onRefresh={vi.fn()}
         onSettings={vi.fn()}
-        onRelink={vi.fn()}
       />,
     );
     expect(
       await screen.findByRole('heading', { name: 'Library couldn’t be loaded' }),
     ).toBeVisible();
     expect(screen.queryByText('No matching photos yet')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Select all results' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Photos' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
     vi.mocked(libraryData).mockResolvedValueOnce({
       assets: [],
       total: 0,
@@ -49,6 +49,7 @@ describe('native read failure states', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Retry library' }));
     expect(await screen.findByText('No matching photos yet')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Photos (0)' })).toBeVisible();
     expect(onError).toHaveBeenCalled();
   });
   it('gives Inspector a failed state, retry and initial keyboard focus', async () => {

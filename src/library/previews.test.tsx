@@ -13,6 +13,13 @@ const keys = [32, 512].map((edge) => ({ assetId: 'photo', revision: 'same-revisi
 function result(key: ThumbnailKey, state = 'ready'): ThumbnailResult {
   return { ...key, state, error: null };
 }
+function delayedBatch() {
+  let finish!: (items: ThumbnailResult[]) => void;
+  const delayed = new Promise<ThumbnailResult[]>((resolve) => {
+    finish = resolve;
+  });
+  return { delayed, finish };
+}
 afterEach(() => {
   vi.useRealTimers();
   vi.resetAllMocks();
@@ -73,6 +80,59 @@ it('polls only unresolved previews and retains ready results from the same viewp
   });
   expect(vi.mocked(libraryData).mock.calls[1]?.[0]).toMatchObject({ keys: [keys[1]] });
   for (const key of keys) expect(hook.current.results[previewKey(key)]?.state).toBe('ready');
+});
+
+it('shows the first 64 previews while a later batch is still loading', async () => {
+  const many = Array.from({ length: 65 }, (_, i) => ({ ...keys[1]!, assetId: String(i) }));
+  const { delayed, finish } = delayedBatch();
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce(many.slice(0, 64).map((key) => result(key)))
+    .mockReturnValueOnce(delayed);
+  const { result: hook } = renderHook(() => usePreviews(many, onError));
+  await waitFor(() => expect(Object.keys(hook.current.results)).toHaveLength(64));
+  expect(hook.current.results[previewKey(many[0]!)]?.state).toBe('ready');
+  await act(async () => finish([result(many[64]!)]));
+  expect(Object.keys(hook.current.results)).toHaveLength(65);
+  expect(onError).not.toHaveBeenCalled();
+});
+
+it('keeps overlapping previews during a partial update and ignores a superseded batch', async () => {
+  const { delayed, finish } = delayedBatch();
+  const replacement = { ...keys[1]!, assetId: 'new' };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce([result(keys[1]!)])
+    .mockResolvedValueOnce([result(keys[0]!)])
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce([result(replacement)]);
+  const { result: hook, rerender } = renderHook(
+    (visible: ThumbnailKey[]) => usePreviews(visible, onError, true, 32),
+    { initialProps: [keys[1]!] },
+  );
+  await waitFor(() => expect(hook.current.results[previewKey(keys[1]!)]?.state).toBe('ready'));
+  rerender(keys);
+  await waitFor(() => expect(Object.keys(hook.current.results)).toHaveLength(2));
+  rerender([replacement]);
+  await waitFor(() => expect(hook.current.results[previewKey(replacement)]?.state).toBe('ready'));
+  await act(async () => finish([result(keys[1]!, 'unavailable')]));
+  expect(hook.current.results).toEqual({ [previewKey(replacement)]: result(replacement) });
+});
+
+it('shows a successful batch without hiding a sibling failure or its retry', async () => {
+  const { delayed, finish } = delayedBatch();
+  vi.mocked(libraryData)
+    .mockRejectedValueOnce(new Error('Cache busy'))
+    .mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce([result(keys[0]!)])
+    .mockResolvedValueOnce([result(keys[1]!)]);
+  const { result: hook } = renderHook(() => usePreviews(keys, onError, true, 32));
+  await waitFor(() => expect(hook.current.error).toBe('Cache busy'));
+  await act(async () => finish([result(keys[1]!)]));
+  expect(hook.current.results[previewKey(keys[1]!)]?.state).toBe('ready');
+  expect(hook.current.error).toBe('Cache busy');
+  act(() => hook.current.retry());
+  await waitFor(() => expect(Object.keys(hook.current.results)).toHaveLength(2));
+  expect(hook.current.error).toBeNull();
+  expect(onError).toHaveBeenCalledTimes(1);
 });
 
 it('keeps both cache lookup and work batches within64 keys and480 total', async () => {

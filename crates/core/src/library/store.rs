@@ -1636,9 +1636,16 @@ pub fn preview_state_for_edge(
         Ok(())
     })
 }
-pub fn cache_lookup(
+#[derive(Clone, Copy)]
+pub(super) enum CacheAccess {
+    RecordUse,
+    ReadOnly,
+}
+
+pub(super) fn cache_lookup(
     catalog: &Catalog,
-    keys: Vec<String>,
+    keys: &[&str],
+    access: CacheAccess,
 ) -> Result<std::collections::HashSet<String>> {
     if keys.len() > super::service::MAX_CACHE_CANDIDATES
         || keys
@@ -1650,12 +1657,19 @@ pub fn cache_lookup(
     if keys.is_empty() {
         return Ok(Default::default());
     }
-    let encoded = serde_json::to_string(&keys).map_err(|_| invalid("Invalid cache candidates."))?;
-    catalog.call(move|db| {
-        let tx=db.transaction()?;
-        let found=tx.prepare("SELECT key FROM thumbnail_cache WHERE key IN (SELECT value FROM json_each(?))")?
-            .query_map([&encoded],|row|row.get::<_,String>(0))?.collect::<rusqlite::Result<std::collections::HashSet<_>>>()?;
-        if !found.is_empty() { tx.execute("UPDATE thumbnail_cache SET last_used=? WHERE key IN (SELECT value FROM json_each(?))",params![now(),encoded])?; }
+    let encoded = serde_json::to_string(keys).map_err(|_| invalid("Invalid cache candidates."))?;
+    catalog.call(move |db| {
+        let tx = db.transaction()?;
+        let found = tx
+            .prepare_cached("SELECT key FROM thumbnail_cache WHERE key IN (SELECT value FROM json_each(?))")?
+            .query_map([&encoded], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<std::collections::HashSet<_>>>()?;
+        if matches!(access, CacheAccess::RecordUse) && !found.is_empty() {
+            tx.execute(
+                "UPDATE thumbnail_cache SET last_used=? WHERE key IN (SELECT value FROM json_each(?))",
+                params![now(), encoded],
+            )?;
+        }
         tx.commit()?;
         Ok(found)
     })

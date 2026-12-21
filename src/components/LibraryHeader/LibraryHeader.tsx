@@ -1,4 +1,4 @@
-import { LayoutGrid, SquareCheck } from 'lucide-react';
+import { Funnel, LayoutGrid, SquareCheck } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
 import { FilterButton } from '@/components/FilterButton';
@@ -11,6 +11,7 @@ export function LibraryHeader({
   jobsControl,
   navigationControl,
   section,
+  total,
   value,
   searchRef,
   onSearch,
@@ -29,6 +30,7 @@ export function LibraryHeader({
   jobsControl?: ReactNode;
   navigationControl?: ReactNode;
   section: Section;
+  total?: number | undefined;
   value: string;
   searchRef?: RefObject<HTMLInputElement | null>;
   onSearch: (value: string) => void;
@@ -88,6 +90,19 @@ export function LibraryHeader({
         {navigationControl}
         <Heading as="h1" unstyled>
           {section === 'Tags' ? 'Albums / Tags' : section}
+          {section === 'Photos' && total !== undefined && (
+            <>
+              {' '}
+              <chakra.span
+                color="fg.secondary"
+                fontSize="sm"
+                fontWeight="normal"
+                letterSpacing="normal"
+              >
+                ({total.toLocaleString()})
+              </chakra.span>
+            </>
+          )}
         </Heading>
         <PlaceSearch
           inputRef={searchRef}
@@ -115,6 +130,7 @@ export function LibraryHeader({
             </IconButton>
           )}
           <FilterButton
+            icon={section === 'Photos' ? Funnel : undefined}
             panelId="library-filter-panel"
             disabled={busy}
             open={filterOpen}

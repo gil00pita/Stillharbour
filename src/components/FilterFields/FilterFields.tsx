@@ -4,102 +4,43 @@ import { mapFilterLabel } from '@/utils/map-filter-label';
 import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { NativeSelect } from '@/components/NativeSelect';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import type { AssetQuery, FolderEntry, LibraryStatus } from '../../bindings';
 import type { Section } from '../../library/model';
-import { SortControl } from '@/components/SortControl';
+import { LIBRARY_SORTS } from '@/components/SortControl';
+import { FilterCardList } from './components/FilterCardList';
+import { FilterDate } from './components/FilterDate';
+import { FilterSwitch } from './components/FilterSwitch';
+import { FilterTag } from './components/FilterTag';
+import { MinimumRating } from './components/MinimumRating';
+import { displayBytes } from '../../inspection/format';
 export function QueryFields({
+  disabled = false,
   fixedTag = false,
   query,
   filter,
   status,
 }: {
+  disabled?: boolean;
   fixedTag?: boolean;
   query: AssetQuery;
   filter: (patch: Partial<AssetQuery>) => void;
   status: LibraryStatus;
 }) {
   return (
-    <Box className="panel-query-fields">
-      <Field.Root asChild unstyled>
-        <label>
-          <Field.Label asChild unstyled>
-            <span>Library</span>
-          </Field.Label>
-          <NativeSelect
-            value={query.rootId ?? ''}
-            onChange={(event) => filter({ rootId: event.target.value || null, folder: '' })}
-          >
-            <option value="">All libraries</option>
-            {status.roots.map((root) => (
-              <option value={root.id} key={root.id}>
-                {root.label} · {root.fileCount.toLocaleString()}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-      </Field.Root>
-      <SortControl value={query.sort} onChange={(sort) => filter({ sort })} />
-
+    <>
       <chakra.section className="panel-criteria" css={{ display: 'grid', gap: '16px' }}>
-        <Box
-          className="form-grid"
-          css={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: '16px',
-            width: '100%',
-            '@media (max-width: 600px)': { gridTemplateColumns: '1fr' },
-          }}
-        >
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>From date</span>
-              </Field.Label>
-              <Input
-                type="date"
-                value={query.fromDate}
-                onChange={(event) => filter({ fromDate: event.target.value })}
-              />
-            </label>
-          </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Through date</span>
-              </Field.Label>
-              <Input
-                type="date"
-                value={query.throughDate}
-                onChange={(event) => filter({ throughDate: event.target.value })}
-              />
-            </label>
-          </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Minimum bytes</span>
-              </Field.Label>
-              <Input
-                inputMode="numeric"
-                value={query.minBytes}
-                onChange={(event) => filter({ minBytes: event.target.value })}
-              />
-            </label>
-          </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Maximum bytes</span>
-              </Field.Label>
-              <Input
-                inputMode="numeric"
-                value={query.maxBytes}
-                onChange={(event) => filter({ maxBytes: event.target.value })}
-              />
-            </label>
-          </Field.Root>
+        <Box className="form-grid">
+          <FilterDate
+            label="From date"
+            value={query.fromDate}
+            onChange={(fromDate) => filter({ fromDate })}
+          />
+          <FilterDate
+            label="Through date"
+            value={query.throughDate}
+            onChange={(throughDate) => filter({ throughDate })}
+          />
           <Field.Root asChild unstyled>
             <label>
               <Field.Label asChild unstyled>
@@ -112,139 +53,87 @@ export function QueryFields({
               />
             </label>
           </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Tag</span>
-              </Field.Label>
-              <Input
-                readOnly={fixedTag}
-                value={query.tag}
-                onChange={(event) => filter({ tag: event.target.value })}
-              />
-            </label>
-          </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Minimum rating</span>
-              </Field.Label>
-              <NativeSelect
-                value={query.minRating ?? ''}
-                onChange={(event) =>
-                  filter({
-                    minRating: event.target.value === '' ? null : Number(event.target.value),
-                  })
-                }
-              >
-                <option value="">Any rating</option>
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <option key={value} value={value}>
-                    {value} / 5 or higher
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-          </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Review flag</span>
-              </Field.Label>
-              <NativeSelect
-                value={
-                  query.rejected === null || query.rejected === undefined
-                    ? 'any'
-                    : query.rejected
-                      ? 'rejected'
-                      : 'not_rejected'
-                }
-                onChange={(event) =>
-                  filter({
-                    rejected:
-                      event.target.value === 'any' ? null : event.target.value === 'rejected',
-                  })
-                }
-              >
-                <option value="any">All photos</option>
-                <option value="rejected">Rejected only</option>
-                <option value="not_rejected">Not rejected</option>
-              </NativeSelect>
-            </label>
-          </Field.Root>
-        </Box>
-        <chakra.label
-          className="check-row"
-          css={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: '10px',
-            margin: '12px 0',
-            '& label': { flexDirection: 'row', alignItems: 'center' },
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={query.favoritesOnly}
-            onChange={(event) => filter({ favoritesOnly: event.target.checked })}
-          />{' '}
-          Favorites only
-        </chakra.label>
-        <chakra.label
-          className="check-row"
-          css={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: '10px',
-            margin: '12px 0',
-            '& label': { flexDirection: 'row', alignItems: 'center' },
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={query.tagDescendants ?? false}
-            disabled={fixedTag}
-            onChange={(event) => filter({ tagDescendants: event.target.checked })}
+          <FilterTag
+            value={query.tag}
+            readOnly={fixedTag}
+            disabled={disabled}
+            onChange={(tag) => filter({ tag })}
           />
-          Include tag descendants
-        </chakra.label>
-        <chakra.label
-          className="check-row"
-          css={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: '10px',
-            margin: '12px 0',
-            '& label': { flexDirection: 'row', alignItems: 'center' },
-          }}
-        >
-          <input
-            type="checkbox"
+          <MinimumRating
+            value={query.minRating ?? 0}
+            disabled={disabled}
+            onChange={(minRating) => filter({ minRating })}
+          />
+          <SegmentedControl
+            label="Review flag"
+            value={query.rejected == null ? 'any' : query.rejected ? 'rejected' : 'not_rejected'}
+            disabled={disabled}
+            choices={[
+              { value: 'any', label: 'All photos' },
+              { value: 'rejected', label: 'Rejected only' },
+              { value: 'not_rejected', label: 'Not rejected' },
+            ]}
+            onChange={(value) =>
+              filter({ rejected: value === 'any' ? null : value === 'rejected' })
+            }
+          />
+        </Box>
+        <Box display="grid" gap="1">
+          <FilterSwitch
+            label="Favorites only"
+            checked={query.favoritesOnly}
+            disabled={disabled}
+            onChange={(favoritesOnly) => filter({ favoritesOnly })}
+          />
+          <FilterSwitch
+            label="Include tag descendants"
+            checked={query.tagDescendants ?? false}
+            disabled={disabled || fixedTag}
+            onChange={(tagDescendants) => filter({ tagDescendants })}
+          />
+          <FilterSwitch
+            label="Include missing files"
             checked={query.includeMissing}
-            onChange={(event) => filter({ includeMissing: event.target.checked })}
-          />{' '}
-          Include missing files
-        </chakra.label>
-        <chakra.label
-          className="check-row"
-          css={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: '10px',
-            margin: '12px 0',
-            '& label': { flexDirection: 'row', alignItems: 'center' },
-          }}
-          title="Visual-similarity analysis is not available yet. No groups are inferred from filenames or cached previews."
-        >
-          <input type="checkbox" disabled />
-          Similar groups · unavailable
-        </chakra.label>
+            disabled={disabled}
+            onChange={(includeMissing) => filter({ includeMissing })}
+          />
+          <FilterSwitch
+            label="Similar groups · unavailable"
+            title="Visual-similarity analysis is not available yet. No groups are inferred from filenames or cached previews."
+            checked={false}
+            disabled
+          />
+        </Box>
       </chakra.section>
-    </Box>
+      <chakra.section>
+        <Heading as="h3" unstyled>
+          Library &amp; sorting
+        </Heading>
+        <Box className="panel-query-fields">
+          <FilterCardList
+            label="Library"
+            choices={[
+              { value: '', label: 'All libraries' },
+              ...status.roots.map((root) => ({
+                value: root.id,
+                label: root.label,
+                count: root.fileCount,
+              })),
+            ]}
+            value={query.rootId ?? ''}
+            disabled={disabled}
+            onChange={(rootId) => filter({ rootId: rootId || null, folder: '' })}
+          />
+          <FilterCardList
+            label="Sort"
+            choices={LIBRARY_SORTS}
+            value={query.sort}
+            disabled={disabled}
+            onChange={(sort) => filter({ sort })}
+          />
+        </Box>
+      </chakra.section>
+    </>
   );
 }
 
@@ -356,82 +245,21 @@ export function LibraryFacets({
   );
 }
 
-export function RootAvailability({
-  status,
-  rootId,
-  onSettings,
-  onRelink,
-}: {
-  status: LibraryStatus;
-  rootId: string | null;
-  onSettings: (id: string) => void;
-  onRelink: (id: string) => Promise<void>;
-}) {
-  const root = status.roots.find((item) => item.id === rootId);
-  return (
-    <>
-      {root && (
-        <Box
-          className="root-status"
-          css={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-start',
-            gap: '12px',
-            fontSize: '12px',
-            color: '{colors.fg.muted}',
-            marginTop: '14px',
-            flexWrap: 'wrap',
-            '& span': { marginRight: 'auto' },
-          }}
-        >
-          <Text as="span">
-            <bdi>{root.label}</bdi> · {root.availability.replaceAll('_', ' ')} ·{' '}
-            {root.mode === 'referenced' ? 'read only' : 'managed'}
-          </Text>
-          <Button type="button" onClick={() => onSettings(root.id)}>
-            Scan settings
-          </Button>
-          {root.availability !== 'online' && root.availability !== 'scanning' && (
-            <Button type="button" onClick={() => void onRelink(root.id)}>
-              Relink folder
-            </Button>
-          )}
-        </Box>
-      )}
-      {status.roots.some((root) =>
-        ['offline', 'inaccessible', 'needs_relink'].includes(root.availability),
-      ) && (
-        <Text
-          className="availability-note"
-          css={{
-            background: '{colors.bg.subtle}',
-            color: '{colors.fg.secondary}',
-            padding: '12px',
-            fontSize: '12px',
-            lineHeight: '1.5',
-          }}
-        >
-          Some originals are unavailable. Catalog details and cached previews remain available.
-          Select a library to reconnect it.
-        </Text>
-      )}
-    </>
-  );
-}
-
 export function ActiveFilters({
   query,
+  scope,
+  roots = [],
   filter,
 }: {
   query: AssetQuery;
+  scope?: AssetQuery | undefined;
+  roots?: LibraryStatus['roots'];
   filter: (patch: Partial<AssetQuery>) => void;
 }) {
   const mapScope = mapFilterLabel(query);
   const fields = [
     'name',
     'folder',
-    'tag',
     'extension',
     'fromDate',
     'throughDate',
@@ -441,16 +269,20 @@ export function ActiveFilters({
   const names = {
     name: 'Filename or date',
     folder: 'Folder',
-    tag: 'Tag',
     extension: 'Extension',
     fromDate: 'From',
     throughDate: 'Through',
-    minBytes: 'Minimum bytes',
-    maxBytes: 'Maximum bytes',
+    minBytes: 'Min size',
+    maxBytes: 'Max size',
   };
   return (
     <Box
       className="active-filters"
+      minW="0"
+      maxH="22vh"
+      overflowY="auto"
+      overscrollBehavior="contain"
+      p="1"
       css={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -459,7 +291,7 @@ export function ActiveFilters({
         '& bdi': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
         '& svg': { flexShrink: 0 },
         '& button': {
-          maxWidth: '200px',
+          maxWidth: '100%',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -479,7 +311,11 @@ export function ActiveFilters({
             aria-label={`Remove ${names[key]} filter`}
             onClick={() => filter({ [key]: '' })}
           >
-            {names[key]}: <bdi>{query[key]}</bdi> <AppIcon icon={X} size={14} />
+            {names[key]}:{' '}
+            <bdi>
+              {key === 'minBytes' || key === 'maxBytes' ? displayBytes(query[key]) : query[key]}
+            </bdi>{' '}
+            <AppIcon icon={X} size={14} />
           </Button>
         ))}
       {mapScope && (
@@ -489,6 +325,39 @@ export function ActiveFilters({
           onClick={() => filter({ mapBounds: null, mapCell: null, location: null })}
         >
           {mapScope} <AppIcon icon={X} size={14} />
+        </Button>
+      )}
+      {query.rootId && (
+        <Button
+          type="button"
+          aria-label="Remove Library filter"
+          onClick={() => filter({ rootId: null, folder: '' })}
+        >
+          <bdi>{roots.find((root) => root.id === query.rootId)?.label ?? 'Library'}</bdi>
+          <AppIcon icon={X} size={14} />
+        </Button>
+      )}
+      {query.tag && !scope?.tag && (
+        <Button
+          type="button"
+          aria-label="Remove active tag filter"
+          onClick={() => filter({ tag: '' })}
+        >
+          Tag <bdi>{query.tag}</bdi> <AppIcon icon={X} size={14} />
+        </Button>
+      )}
+      {query.tagDescendants && !scope?.tag && (
+        <Button type="button" onClick={() => filter({ tagDescendants: false })}>
+          Tag descendants <AppIcon icon={X} size={14} />
+        </Button>
+      )}
+      {query.includeMissing !== (scope?.includeMissing ?? false) && (
+        <Button
+          type="button"
+          onClick={() => filter({ includeMissing: scope?.includeMissing ?? false })}
+        >
+          {query.includeMissing ? 'Include missing' : 'Exclude missing'}{' '}
+          <AppIcon icon={X} size={14} />
         </Button>
       )}
       {query.favoritesOnly && (
@@ -501,7 +370,7 @@ export function ActiveFilters({
           Place <AppIcon icon={X} size={14} />
         </Button>
       )}
-      {query.albumId && (
+      {query.albumId && !scope && (
         <Button type="button" onClick={() => filter({ albumId: null })}>
           Album <AppIcon icon={X} size={14} />
         </Button>

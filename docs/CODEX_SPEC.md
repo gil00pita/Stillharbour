@@ -58,6 +58,8 @@ reveals the job's controls and saved information. Scans and thumbnail jobs
 allow Pause or Resume and cancellation while active. Other jobs expose
 only supported actions. Preserve aggregate copy I/O controls outside the
 individual cards. Expanding a card does not change job state.
+In thumbnail job details, give Pause and Cancel thumbnails the same button
+style. Use a circled pause symbol and a slashed circle for cancellation.
 
 In Current Jobs put running work first, followed by jobs reaching a pause
 or stop boundary, paused jobs, then queued jobs. Preserve order within each
@@ -191,6 +193,9 @@ originals or change the recorded job.
 
 Thumbnail jobs prepare a gallery preview up to 256 pixels on its long edge.
 Photos and Folders use the available rendition without a blur or timed reveal.
+Show ready thumbnails as each batch returns. Keep overlapping previews
+visible while checking the rest of the viewport. Ignore late results from
+superseded requests.
 During gallery scrolling, look up cached previews for visible photos only.
 Once settled, request one display tier per photo, including bounded overscan.
 Keep a smaller cached image visible until the larger one loads. Reuse older
@@ -229,12 +234,47 @@ occupies a separately scrolling right panel beside the image. Both ends of the
 filmstrip must be reachable, with the current thumbnail visible on resize.
 
 Album filters preserve custom membership or the exact source tag through
-search, apply and reset. Select all results uses the applied query and requires
-a matching catalog revision. Later selection changes supersede pending requests.
+search, live edits and reset. In selection mode, show a bottom toolbar with
+labelled icons. Offer Select all before and after choosing individual photos.
+Select all includes unloaded results in the current query and requires a
+matching catalog revision. Mark loaded rows from that revision and show the
+full selected count. Later selection changes supersede pending requests.
 Windows shows application defaults as read-only. Settings warns before a
 removal review stops jobs and explains when jobs block preview cleanup.
 Maintenance confirmation requires a valid review for the requested target.
 
+The Photos toolbar uses a funnel icon for Filter. Show the formatted total
+of photos and videos matching the applied query beside the Photos title.
+Include zero when known. Omit the count while unavailable and from Filters.
+Update the gallery, thumbnails and count as valid filters change, keeping
+the panel open. Coalesce rapid typing and slider movements. The X labelled
+“Close filters” and Escape retain valid changes, including the last typed
+value. Keep the previous valid dates during incomplete or reversed edits.
+Keep library availability controls in Settings and selection on the toolbar.
+Storage Explorer retains its own draft and Apply action.
+In photo filters, show Library and Sort as separate vertical lists
+of radio cards. Keep All libraries, individual library file counts and all
+five sort orders. Changing libraries clears the folder.
+From date and Through date open Chakra calendars
+on click or Down Arrow. Accept typed YYYY-MM-DD dates and block invalid
+dates or reversed ranges. Escape dismisses the calendar first.
+Show removable active filters beside Reset filters in the fixed footer.
+Keep Reset accessible when chips wrap. Hide the chip list when empty.
+Update the size labels during a drag and keep the handles under the pointer.
+Give the slider independent open ends. Start in MB.
+Switching between decimal KB, MB and GB preserves exact byte limits. Use
+five whole stars for Minimum rating. Clear restores Any rating.
+Use Chakra Tags Input for the single exact tag in the catalog query.
+Enter or leaving the field turns the text into a removable chip. Typed
+text also filters directly. Keep tag-based album membership fixed.
+When an editable Tag field receives focus, offer up to five matching tags
+with counts, most used first. Count each catalog photo or video once per
+exact tag. Include missing media and skip files excluded from the library.
+Break ties by label. Load up to 10,000 ranked labels on demand and reuse
+them as the user types. Manual entry works if lookup fails.
+Review flag uses three segments for all photos, rejected only and not rejected.
+Use switches for favorites, tag descendants, missing files and the disabled
+Similar groups option. Keep the tag descendants switch fixed for tag albums.
 Photos distinguishes a completed empty library from unavailable folders and
 unmatched searches. The empty library links to scan settings. Unmatched results
 offer filter review and, when text is present, clearing just the search text.
