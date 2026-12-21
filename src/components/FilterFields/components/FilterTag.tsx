@@ -161,9 +161,14 @@ export function FilterTag({
                 }}
                 onBlur={() => setOpen(false)}
                 onKeyDownCapture={(event) => {
-                  // The first Escape dismisses suggestions. The next closes the native dialog.
-                  if (event.key === 'Escape' && !expanded && !event.nativeEvent.isComposing)
-                    event.stopPropagation();
+                  if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+                  // Handle Escape even before the popup's document listener is ready.
+                  // Once closed, leave the native dialog's cancel action intact.
+                  event.stopPropagation();
+                  if (expanded) {
+                    event.preventDefault();
+                    setOpen(false);
+                  }
                 }}
                 onChange={(event) => {
                   setTyped(event.currentTarget.value);

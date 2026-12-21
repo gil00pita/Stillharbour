@@ -387,6 +387,26 @@ it('shows up to five matching tags in usage order and filters by the selected la
     expect(c.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tag: 'Family, 旅行' })),
   );
 });
+it('dismisses tag suggestions before the first animation frame without closing Filters', async () => {
+  setupPopupLayout();
+  const c = await setup();
+  vi.mocked(libraryData).mockResolvedValueOnce({
+    kind: 'tag_usage',
+    data: [{ label: 'Family', count: 14 }],
+  });
+  const input = screen.getByRole('combobox', { name: 'Tag' });
+  // The list can be visible before the popup installs its document listener.
+  vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+  await act(async () => input.focus());
+  await screen.findByRole('option', { name: /Family/ });
+  expect(input).toHaveAttribute('aria-expanded', 'true');
+  expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+  await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+  expect(input).toHaveFocus();
+  expect(c.onClose).not.toHaveBeenCalled();
+  expect(c.onChange).not.toHaveBeenCalled();
+  expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+});
 it('dismisses suggestions before the panel and selects a tag with the keyboard', async () => {
   setupPopupLayout();
   const c = await setup();

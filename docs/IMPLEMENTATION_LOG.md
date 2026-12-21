@@ -2036,3 +2036,18 @@ warned about large chunks. Isolated Chrome checks with a simulated catalog
 covered live results, empty results, chip removal, reset and selecting all
 23 filtered matches at 1180×780 and 660×560 across light and dark themes.
 Native desktop execution and both platform CI runs remain pending.
+
+## 2026-12-21 — Fix Escape during tag suggestion startup on PR #41
+
+The [macOS quality job](https://github.com/gil00pita/Stillharbour/actions/runs/50766786762/job/156659377160)
+failed when the Tag list appeared before its Escape listener was ready.
+FilterTag now closes an open list on input capture and preserves the next
+Escape for the dialog. Holding animation frames in FilterPanel tests
+reproduced the failure before the fix. Updated the acceptance criteria
+and development notes. The workflow and its required checks are unchanged.
+
+On Windows, both keyboard cases and `npm run check:frontend` passed with
+809 Vitest cases and 17 policy tests. Isolated Chrome checks confirmed
+focus, typed text, dialog dismissal and keyboard selection with normal
+and delayed frames. Prettier and `git diff --check` passed. The next gate
+is the new GitHub run on Windows and macOS.

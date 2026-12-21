@@ -66,8 +66,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Check [distinct media counts and ties](../crates/core/src/library/catalog_metadata/tests.rs),
   including missing files and ignoring excluded and non-media entries.
   Typing must narrow the suggestions without another tag usage request.
-  Check pointer and keyboard selection, Escape and manual entry after a
-  lookup error.
+  Check pointer and keyboard selection and manual entry after a lookup
+  error. Press Escape as soon as suggestions appear, including before the
+  first animation frame. Only the suggestions should close. Keep focus and
+  text in Tag. A second Escape should close Filters. Verify that typing
+  again after the first Escape still allows keyboard selection.
 
 - Check the three Review flag segments and each filter switch with pointer
   and keyboard. Verify live updates and reset, including a saved rejection filter.

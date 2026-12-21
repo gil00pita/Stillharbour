@@ -256,6 +256,12 @@ The shared filter sidebar handles Escape from focused children as well as native
 dialog cancellation, preserving busy-state and focus-return rules. Native metadata
 tests check that the bundled Lucide select indicator loads, not a data URI.
 
+The [Tag keyboard tests](../src/components/FilterPanel/FilterPanel.test.tsx)
+exercise Escape both during popup mounting and after the options appear.
+One case holds animation frames so the input must handle Escape before
+the popup registers its document listener. Run both cases with
+`npm test -- src/components/FilterPanel/FilterPanel.test.tsx -t "dismisses .*suggestions before"`.
+
 Jobs uses manual-activation tabs: arrow keys move focus and Enter/Space selects a
 tab. The thumbnail menu uses its normal keyboard selection path; focus the trigger
 before ArrowDown and wait for the highlighted library before Enter. Opening the
