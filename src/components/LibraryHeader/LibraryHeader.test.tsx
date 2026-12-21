@@ -2,6 +2,26 @@ import { expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '../../test/render';
 import { LibraryHeader } from '@/components/LibraryHeader';
 
+it('shows the formatted result total only on Photos once it is available', () => {
+  const props = {
+    value: '',
+    onSearch: vi.fn(),
+    onPlace: vi.fn(),
+    busy: false,
+    onFilter: vi.fn(),
+    filterOpen: false,
+    activeCount: 0,
+  };
+  const view = render(<LibraryHeader {...props} section="Photos" />);
+  expect(screen.getByRole('heading', { name: 'Photos' })).toBeVisible();
+  view.rerender(<LibraryHeader {...props} section="Photos" total={10316} />);
+  expect(
+    screen.getByRole('heading', { name: `Photos (${(10316).toLocaleString()})` }),
+  ).toBeVisible();
+  view.rerender(<LibraryHeader {...props} section="Tags" total={10316} />);
+  expect(screen.getByRole('heading', { name: 'Albums / Tags' })).toBeVisible();
+});
+
 it('opens display options without changing search or selection', () => {
   const onDisplay = vi.fn();
   const onSearch = vi.fn();
@@ -52,7 +72,9 @@ it('keeps Photos focused on filtering and explicit selection, without Catalog or
   const select = screen.getByRole('button', { name: 'Select', pressed: false });
   expect(select).toHaveAttribute('title', 'Select');
   fireEvent.click(select);
-  fireEvent.click(screen.getByRole('button', { name: 'Filter (2 active)' }));
+  const filter = screen.getByRole('button', { name: 'Filter (2 active)' });
+  expect(filter.querySelector('svg.lucide-funnel')).toBeVisible();
+  fireEvent.click(filter);
   expect(onSelect).toHaveBeenCalledOnce();
   expect(onFilter).toHaveBeenCalledOnce();
   expect(screen.queryByText('Filter')).not.toBeInTheDocument();

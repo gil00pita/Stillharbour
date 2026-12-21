@@ -1,15 +1,15 @@
 import { Field, Heading, Text, chakra } from '@chakra-ui/react';
-import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FilterSidebar } from '@/components/FilterSidebar';
+import { parseFilterDate } from '@/utils/parse-filter-date';
 import type { AssetQuery, AppPreferences, LibraryStatus } from '../../bindings';
 import type { Section } from '../../library/model';
 import { defaultQuery } from '../../library/model';
 import {
+  FileSizeRange,
   QueryFields,
   LibraryFacets,
-  RootAvailability,
   ActiveFilters,
 } from '@/components/FilterFields';
 import type { LibraryController } from '@/hooks/use-library-controller';
@@ -18,6 +18,8 @@ export type GalleryDisplay = {
   fit: AppPreferences['gridFit'];
 };
 function rangeError(query: AssetQuery) {
+  if ([query.fromDate, query.throughDate].some((date) => date && !parseFilterDate(date)))
+    return 'Enter a valid date in YYYY-MM-DD format.';
   if (query.fromDate && query.throughDate && query.fromDate > query.throughDate)
     return 'Choose an end date on or after the start date.';
   const { minBytes, maxBytes } = query;
@@ -33,83 +35,82 @@ export function FilterPanel({
   controller: c,
   status,
   section,
-  onApply,
+  onChange,
   onClose,
-  onSettings,
-  onRelink,
 }: {
   controller: LibraryController;
   status: LibraryStatus;
   section: Section;
-  onApply: (query: AssetQuery) => void;
+  onChange: (query: AssetQuery) => void;
   onClose: () => void;
-  onSettings: (id: string) => void;
-  onRelink: (id: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(c.query);
-  const invalidRange = rangeError(draft);
   const scope = c.albumScope;
   const [version, resetFields] = useState(0);
-  const [selecting, setSelecting] = useState(false);
-  const [selectionError, setSelectionError] = useState<string | null>(null);
-  async function selectAll() {
-    setSelecting(true);
-    setSelectionError(null);
-    const success = await c.freeze();
-    setSelecting(false);
-    if (success) onClose();
-    else
-      setSelectionError(
-        'Selection could not be created. Review the current results and try again.',
-      );
+  const pending = useRef<AssetQuery | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function flush() {
+    clearTimeout(timer.current);
+    const next = pending.current;
+    pending.current = null;
+    if (next && JSON.stringify(next) !== JSON.stringify(c.query)) onChange(next);
   }
-  const dirty = JSON.stringify(draft) !== JSON.stringify(c.query);
+  function update(next: AssetQuery, delay = false) {
+    setDraft(next);
+    // Keep partial or reversed dates editable without blocking unrelated filters.
+    if (rangeError(next)) {
+      const { fromDate, throughDate } = pending.current ?? c.query;
+      next = { ...next, fromDate, throughDate };
+      if (rangeError(next)) return;
+    }
+    pending.current = next;
+    clearTimeout(timer.current);
+    if (delay) timer.current = setTimeout(flush, 180);
+    else flush();
+  }
+  function filter(patch: Partial<AssetQuery>) {
+    update({ ...draft, ...patch });
+  }
+  function reset() {
+    update({
+      ...defaultQuery,
+      ...scope,
+      deferPendingPreviews: c.query.deferPendingPreviews ?? false,
+    });
+    resetFields((value) => value + 1);
+  }
   return (
     <FilterSidebar
       id="library-filter-panel"
-      onClose={onClose}
-      onApply={() => onApply(draft)}
-      busy={selecting}
-      applyDisabled={c.selection.busy || Boolean(invalidRange)}
-      validationMessage={invalidRange}
-      onReset={() => {
-        setDraft({
-          ...defaultQuery,
-          ...scope,
-          deferPendingPreviews: c.query.deferPendingPreviews ?? false,
-        });
-        resetFields((value) => value + 1);
+      onClose={() => {
+        flush();
+        onClose();
       }}
+      validationMessage={rangeError(draft)}
+      onReset={reset}
+      activeFilters={
+        <ActiveFilters query={c.query} scope={scope} roots={status.roots} filter={filter} />
+      }
     >
-      <Text
-        className="help"
-        css={{
-          fontSize: '13px',
-          color: '{colors.fg.muted}',
-          lineHeight: '20px',
-          margin: '8px 0',
-        }}
-      >
-        {dirty ? 'Before changes · ' : ''}
-        {c.page?.total.toLocaleString() ?? '…'} matching photos &amp; videos
-      </Text>
       {scope && <Text fontSize="sm">Filters apply only within this album.</Text>}
-      <ActiveFilters
-        query={scope ? { ...draft, albumId: null, tag: scope.tag ? '' : draft.tag } : draft}
-        filter={(patch) => setDraft((value) => ({ ...value, ...patch }))}
+      <FileSizeRange
+        key={`size-${version}`}
+        minBytes={draft.minBytes}
+        maxBytes={draft.maxBytes}
+        disabled={c.selection.busy}
+        onChange={(bounds) => update({ ...draft, ...bounds }, true)}
+        onChangeEnd={flush}
       />
-      <chakra.section>
-        <Heading as="h3" unstyled>
-          Library &amp; sorting
-        </Heading>
-        <QueryFields
-          fixedTag={Boolean(scope?.tag)}
-          key={version}
-          query={draft}
-          status={status}
-          filter={(patch) => setDraft((value) => ({ ...value, ...patch }))}
-        />
-      </chakra.section>
+      <QueryFields
+        disabled={c.selection.busy}
+        fixedTag={Boolean(scope?.tag)}
+        key={version}
+        query={draft}
+        status={status}
+        filter={(patch) => update({ ...draft, ...patch }, 'extension' in patch || 'tag' in patch)}
+      />
       <chakra.section>
         <Heading as="h3" unstyled>
           Folders &amp; tags
@@ -122,7 +123,7 @@ export function FilterPanel({
             <Input
               maxLength={2048}
               value={draft.folder}
-              onChange={(event) => setDraft((value) => ({ ...value, folder: event.target.value }))}
+              onChange={(event) => update({ ...draft, folder: event.target.value }, true)}
             />
           </label>
         </Field.Root>
@@ -132,53 +133,10 @@ export function FilterPanel({
             query={draft}
             folders={c.folders}
             tags={c.tags}
-            onFilter={(patch) => setDraft((value) => ({ ...value, ...patch }))}
+            onFilter={filter}
           />
         )}
       </chakra.section>
-      <chakra.section>
-        <Heading as="h3" unstyled>
-          Library availability
-        </Heading>
-        <RootAvailability
-          status={status}
-          rootId={draft.rootId}
-          onSettings={onSettings}
-          onRelink={onRelink}
-        />
-      </chakra.section>
-      <Button
-        type="button"
-        disabled={
-          selecting ||
-          dirty ||
-          c.loading ||
-          c.selection.busy ||
-          c.selection.frozen ||
-          !c.page?.total
-        }
-        onClick={() => void selectAll()}
-      >
-        {selecting
-          ? 'Selecting results…'
-          : c.selection.frozen
-            ? 'All results selected'
-            : 'Select all results'}
-      </Button>
-      {selectionError && <Text role="alert">{selectionError}</Text>}
-      {dirty && (
-        <Text
-          className="help"
-          css={{
-            fontSize: '13px',
-            color: '{colors.fg.muted}',
-            lineHeight: '20px',
-            margin: '8px 0',
-          }}
-        >
-          Apply changes before selecting all matching results.
-        </Text>
-      )}
     </FilterSidebar>
   );
 }

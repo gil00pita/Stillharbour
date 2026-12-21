@@ -176,7 +176,10 @@ impl Library {
                 }
                 let work_started = Instant::now();
                 after = row;
-                if self.existing_preview(&key)?.is_some() {
+                if self
+                    .existing_preview(&key, store::CacheAccess::RecordUse)?
+                    .is_some()
+                {
                     store::preview_state_for_edge(&self.catalog, key, None)?;
                     cached += 1;
                 } else {

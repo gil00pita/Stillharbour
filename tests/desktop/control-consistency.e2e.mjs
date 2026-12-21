@@ -125,10 +125,10 @@ describe('Screenshot feedback control consistency — generated native fixture',
       ]) {
         await $(`.sidebar button[aria-label="${section}"]`).click();
         await browser.waitUntil(() =>
-          browser.execute(
-            (section) => document.querySelector('.app-page-header h1')?.textContent === section,
-            section,
-          ),
+          browser.execute((section) => {
+            const title = document.querySelector('.app-page-header h1')?.textContent;
+            return section === 'Photos' ? /^Photos \(.+\)$/.test(title) : title === section;
+          }, section),
         );
         const header = await browser.execute(() => {
           const h = document.querySelector('.app-page-header');

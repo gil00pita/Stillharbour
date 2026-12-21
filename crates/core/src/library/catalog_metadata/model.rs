@@ -56,6 +56,13 @@ pub struct TagCategory {
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct TagUsage {
+    pub label: String,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct TagEditReview {
     pub id: String,
     pub digest: String,
@@ -149,6 +156,7 @@ pub enum CatalogMetadataRequest {
         selection: AssetSelection,
         remove: bool,
     },
+    TagUsage {},
     TagCategories {},
     SaveTagCategory {
         id: Option<String>,
@@ -171,6 +179,7 @@ pub enum CatalogMetadataReply {
     Collections(Vec<CatalogCollection>),
     Collection(CatalogCollection),
     Membership(CollectionMembership),
+    TagUsage(Vec<TagUsage>),
     TagCategories(Vec<TagCategory>),
     TagCategory(TagCategory),
 }

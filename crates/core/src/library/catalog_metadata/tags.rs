@@ -1,6 +1,27 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+// Match tag albums, including unavailable media. Return the most used labels
+// up to the album limit so typing never triggers another catalog scan.
+pub(super) fn usage(db: &Connection) -> Result<Vec<TagUsage>> {
+    let mut statement = db.prepare(
+        "SELECT tag.value, count(DISTINCT a.sequence) AS uses
+         FROM assets a, json_each(a.tags) tag
+         WHERE a.is_media=1 AND a.presence<>'excluded' AND a.tags<>'[]'
+           AND tag.type='text' AND length(CAST(tag.value AS BLOB)) BETWEEN 1 AND 128
+         GROUP BY tag.value
+         ORDER BY uses DESC, tag.value COLLATE NOCASE, tag.value
+         LIMIT 10000",
+    )?;
+    let rows = statement.query_map([], |row| {
+        Ok(TagUsage {
+            label: row.get(0)?,
+            count: row.get(1)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn migrate(db: &Connection) -> Result<()> {
     db.execute_batch(r#"
     CREATE TABLE catalog_tag_overrides(asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,label TEXT NOT NULL,removed INTEGER NOT NULL CHECK(removed IN(0,1)),PRIMARY KEY(asset_id,label));

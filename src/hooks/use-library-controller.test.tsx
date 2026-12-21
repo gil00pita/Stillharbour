@@ -76,6 +76,26 @@ it('replaces optional filters without escaping a tag album when selecting all', 
     'selection',
   );
 });
+it('expands an individual choice to the full filtered query and marks loaded rows', async () => {
+  const { result } = setup();
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.filter({ favoritesOnly: true }));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  act(() => result.current.select('b', false));
+  await act(async () => {
+    await result.current.freeze();
+  });
+  expect(libraryData).toHaveBeenCalledWith(
+    { kind: 'freeze_selection', query: expect.objectContaining({ favoritesOnly: true }) },
+    'selection',
+  );
+  expect(result.current.selection.scope).toEqual({ kind: 'token', id: 'frozen' });
+  expect(result.current.selection.count).toBe(500);
+  expect([...result.current.selection.checkedIds]).toEqual(['a', 'b', 'c', 'd']);
+  expect(result.current.selection.ids.size).toBe(0);
+  act(() => result.current.clear());
+  expect(result.current.selection.checkedIds.size).toBe(0);
+});
 it('does not replace a newer manual choice with a late selection or a different catalog revision', async () => {
   const { result } = setup();
   await waitFor(() => expect(result.current.loading).toBe(false));

@@ -222,6 +222,22 @@ Use the same host and build profile for comparisons. Development builds
 optimise the image codecs and resizer. A short generated run cannot predict
 total library time or packaged performance.
 
+## Windows gallery cache probe
+
+Run this check on the same Windows host and build profile before and after
+changes to thumbnail delivery.
+
+```sh
+cargo test --locked -p stillharbour-core --test windows_library generated_gallery_cache_reads -- --ignored --nocapture
+```
+
+The [probe](../crates/core/tests/windows_library.rs) generates 32 JPEGs in a
+temporary library, waits for thumbnail generation and reopens the catalog.
+It reports the median of 11 passes, each comprising a cache lookup and 32
+serial reads of the 256-pixel previews. It also checks the original bytes.
+The timings exclude indexing, generation, the Photos query, WebView transport,
+image decoding and painting.
+
 ## Native map handoff readiness
 
 Use the map handoff helper to check the current Map button and click it in the
@@ -239,6 +255,12 @@ CI uploads `.context/map-photos/` screenshots and the final preservation receipt
 The shared filter sidebar handles Escape from focused children as well as native
 dialog cancellation, preserving busy-state and focus-return rules. Native metadata
 tests check that the bundled Lucide select indicator loads, not a data URI.
+
+The [Tag keyboard tests](../src/components/FilterPanel/FilterPanel.test.tsx)
+exercise Escape both during popup mounting and after the options appear.
+One case holds animation frames so the input must handle Escape before
+the popup registers its document listener. Run both cases with
+`npm test -- src/components/FilterPanel/FilterPanel.test.tsx -t "dismisses .*suggestions before"`.
 
 Jobs uses manual-activation tabs: arrow keys move focus and Enter/Space selects a
 tab. The thumbnail menu uses its normal keyboard selection path; focus the trigger

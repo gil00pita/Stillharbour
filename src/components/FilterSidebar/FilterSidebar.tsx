@@ -1,11 +1,14 @@
-import { Heading, Text, chakra } from '@chakra-ui/react';
+import { Heading, IconButton, Text, chakra } from '@chakra-ui/react';
+import { X } from 'lucide-react';
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 
 export function FilterSidebar({
   id,
   children,
   onApply,
+  activeFilters,
   onReset,
   onClose,
   busy = false,
@@ -14,7 +17,8 @@ export function FilterSidebar({
 }: {
   id: string;
   children: ReactNode;
-  onApply: () => void;
+  onApply?: () => void;
+  activeFilters?: ReactNode;
   onReset: () => void;
   onClose: () => void;
   busy?: boolean;
@@ -28,13 +32,16 @@ export function FilterSidebar({
     if (element && !element.open) element.showModal();
     return () => {
       element?.close();
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
+      const target =
+        opener instanceof HTMLElement && opener.isConnected
+          ? opener
+          : document.querySelector<HTMLElement>(`button[aria-controls="${id}"]`);
+      target?.focus({ preventScroll: true });
     };
-  }, []);
+  }, [id]);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!busy && !applyDisabled && event.currentTarget.reportValidity()) {
+    if (onApply && !busy && !applyDisabled && event.currentTarget.reportValidity()) {
       onApply();
       onClose();
     }
@@ -57,7 +64,7 @@ export function FilterSidebar({
         borderLeft: '1px solid {colors.border}',
         background: '{colors.bg.panel}',
         color: 'inherit',
-        '&::backdrop': { background: '#0005' },
+        '&::backdrop': { background: onApply ? 'blackAlpha.400' : 'blackAlpha.200' },
         '& > form': { display: 'flex', flexDirection: 'column', height: '100%', minHeight: '0' },
         '& .panel-query-fields': {
           display: 'grid',
@@ -68,9 +75,7 @@ export function FilterSidebar({
         '& label': { minWidth: '0', maxWidth: '100%' },
         '& select': { minWidth: '0', maxWidth: '100%' },
         '& input': { minWidth: '0', maxWidth: '100%' },
-        '& .root-status': { flexWrap: 'wrap' },
         '& .folder-strip': { flexWrap: 'wrap' },
-        '& .availability-note': { marginTop: '10px' },
       }}
       aria-labelledby={`${id}-title`}
       onKeyDown={(event) => {
@@ -101,9 +106,17 @@ export function FilterSidebar({
           <Heading as="h2" unstyled id={`${id}-title`}>
             Filters
           </Heading>
-          <Button type="button" disabled={busy} onClick={onClose} aria-label="Close filters">
-            Close
-          </Button>
+          <IconButton
+            type="button"
+            aria-label="Close filters"
+            title="Close filters"
+            disabled={busy}
+            onClick={onClose}
+            width="control"
+            height="control"
+          >
+            <AppIcon icon={X} />
+          </IconButton>
         </chakra.header>
         <chakra.fieldset
           className="filter-panel-body"
@@ -120,7 +133,7 @@ export function FilterSidebar({
           }}
           disabled={busy}
         >
-          {children}
+          <chakra.div position="relative">{children}</chakra.div>
         </chakra.fieldset>
         {validationMessage && (
           <Text role="alert" color="fg.error" fontSize="sm" px="5" py="2" m="0" flexShrink="0">
@@ -129,6 +142,7 @@ export function FilterSidebar({
         )}
         <chakra.footer
           className="filter-panel-actions"
+          flexShrink="0"
           css={{
             background: '{colors.bg.toolbar}',
             display: 'flex',
@@ -140,12 +154,21 @@ export function FilterSidebar({
             '& .primary': { marginTop: '0' },
           }}
         >
-          <Button type="button" disabled={busy} onClick={onReset}>
+          {activeFilters}
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={onReset}
+            flexShrink="0"
+            ms={onApply ? undefined : 'auto'}
+          >
             Reset filters
           </Button>
-          <Button type="submit" className="primary" disabled={applyDisabled || busy}>
-            Apply filters
-          </Button>
+          {onApply && (
+            <Button type="submit" className="primary" disabled={applyDisabled || busy}>
+              Apply filters
+            </Button>
+          )}
         </chakra.footer>
       </chakra.form>
     </chakra.dialog>

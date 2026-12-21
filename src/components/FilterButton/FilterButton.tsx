@@ -1,14 +1,16 @@
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { IconButton, Text } from '@chakra-ui/react';
 
 export function FilterButton({
+  icon = SlidersHorizontal,
   panelId,
   activeCount,
   open,
   disabled = false,
   onClick,
 }: {
+  icon?: LucideIcon | undefined;
   panelId: string;
   activeCount: number;
   open: boolean;
@@ -33,7 +35,7 @@ export function FilterButton({
       width="control"
       height="control"
     >
-      <AppIcon icon={SlidersHorizontal} />
+      <AppIcon icon={icon} />
       {activeCount > 0 && (
         <Text
           as="span"

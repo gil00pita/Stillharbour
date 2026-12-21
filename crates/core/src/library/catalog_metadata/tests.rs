@@ -17,6 +17,42 @@ pub(super) fn fixture() -> (tempfile::TempDir, Catalog, Vec<String>) {
     }).unwrap();
     (temp, catalog, ids)
 }
+
+#[test]
+fn tag_usage_ranks_distinct_catalog_media_and_breaks_ties_by_label() {
+    let (_temp, catalog, ids) = fixture();
+    let usage = || {
+        let CatalogMetadataReply::TagUsage(rows) =
+            request(&catalog, CatalogMetadataRequest::TagUsage {}).unwrap()
+        else {
+            panic!("expected tag usage")
+        };
+        rows.into_iter()
+            .map(|row| (row.label, row.count))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(usage(), [("Travel".into(), 2), ("Family".into(), 1)]);
+    catalog
+        .call(move |db| {
+            db.execute("UPDATE assets SET presence='excluded' WHERE id=?", [&ids[0]])?;
+            db.execute("UPDATE assets SET is_media=0 WHERE id=?", [&ids[1]])?;
+            db.execute(
+                r#"UPDATE assets SET presence='missing',tags='["Travel","Travel","beach","旅行"]' WHERE id=?"#,
+                [&ids[2]],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        usage(),
+        [
+            ("beach".into(), 1),
+            ("Travel".into(), 1),
+            ("旅行".into(), 1)
+        ]
+    );
+}
+
 fn album(catalog: &Catalog, name: &str) -> CatalogCollection {
     match request(
         catalog,

@@ -200,6 +200,7 @@ pub fn request(catalog: &Catalog, request: CatalogMetadataRequest) -> Result<Cat
             selection,
             remove,
         )?)),
+        TagUsage {} => Ok(CatalogMetadataReply::TagUsage(tags::usage(db)?)),
         TagCategories {} => Ok(CatalogMetadataReply::TagCategories(categories(db)?)),
         SaveTagCategory {
             id,

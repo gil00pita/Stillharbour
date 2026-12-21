@@ -9,7 +9,7 @@ function props() {
     busy: false,
     frozen: false,
     canCompare: true,
-    onFreeze: vi.fn(),
+    onFreeze: vi.fn(async () => true),
     onFavorite: vi.fn(),
     onClear: vi.fn(),
     onTags: vi.fn().mockResolvedValue(true),
@@ -48,14 +48,42 @@ it('keeps all-query scope visible and prevents comparing implicit or hidden resu
   expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add to album' })).toBeDisabled();
 });
-it('offers whole-query selection only as an explicit action when nothing is selected', () => {
+it.each([0, 2])('offers Select all in selection mode with %i selected', async (count) => {
   const callbacks = props();
-  render(<BatchToolbar {...callbacks} count={0} />);
-  expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+  render(<BatchToolbar {...callbacks} count={count} />);
+  const toolbar = screen.getByRole('toolbar', { name: 'Selected photo actions' });
+  for (const button of toolbar.querySelectorAll('button')) {
+    expect(button.querySelector('svg[aria-hidden="true"]')).toBeInTheDocument();
+  }
+  const select = screen.getByRole('button', { name: 'Select all' });
   expect(callbacks.onFreeze).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Select all results' }));
+  fireEvent.click(select);
   expect(callbacks.onFreeze).toHaveBeenCalledOnce();
+  await waitFor(() => expect(select).toBeEnabled());
   expect(callbacks.onFavorite).not.toHaveBeenCalled();
+});
+it('guards Select all during loading, empty results and a pending native selection', () => {
+  const callbacks = props();
+  const { rerender } = render(<BatchToolbar {...callbacks} loading />);
+  const select = screen.getByRole('button', { name: 'Select all' });
+  expect(select).toBeDisabled();
+  rerender(<BatchToolbar {...callbacks} total={0} />);
+  expect(select).toBeDisabled();
+  rerender(<BatchToolbar {...callbacks} onFreeze={() => new Promise(() => {})} />);
+  fireEvent.click(select);
+  expect(select).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Favorite' })).toBeDisabled();
+  rerender(<BatchToolbar {...callbacks} frozen />);
+  expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
+});
+it('allows a retry after a failed all-results selection and keeps the original count', async () => {
+  const callbacks = props();
+  callbacks.onFreeze.mockResolvedValueOnce(false);
+  render(<BatchToolbar {...callbacks} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+  expect(await screen.findByText(/Couldn’t select all results/)).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent('2 selected');
+  expect(screen.getByRole('button', { name: 'Select all' })).toBeEnabled();
 });
 it('opens catalog album review for an explicit or frozen selection', () => {
   const onAlbum = vi.fn();

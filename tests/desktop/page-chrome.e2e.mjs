@@ -364,11 +364,11 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         await browser.waitUntil(async () =>
           browser.execute(
             (label) =>
-              [...document.querySelectorAll('.app-page-header')].some(
-                (e) =>
-                  e.getBoundingClientRect().height > 0 &&
-                  e.querySelector('h1')?.textContent.trim() === label,
-              ),
+              [...document.querySelectorAll('.app-page-header')].some((e) => {
+                if (!e.getBoundingClientRect().height) return false;
+                const title = e.querySelector('h1')?.textContent.trim();
+                return label === 'Photos' ? /^Photos \(.+\)$/.test(title) : title === label;
+              }),
             label,
           ),
         );

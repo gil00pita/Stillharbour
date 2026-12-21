@@ -161,6 +161,76 @@ fn generated_indexing_without_previews() {
 }
 
 #[test]
+#[ignore = "manual timing of a reopened gallery with generated thumbnails"]
+fn generated_gallery_cache_reads() {
+    const COUNT: usize = 32;
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let mut jpeg = Vec::new();
+    let photo = image::RgbImage::from_fn(400, 300, |x, y| {
+        image::Rgb([x as u8, y as u8, (x ^ y) as u8])
+    });
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 90)
+        .encode_image(&photo)
+        .unwrap();
+    let path = |i| source.path().join(format!("generated-{i}.jpg"));
+    for i in 0..COUNT {
+        fs::write(path(i), &jpeg).unwrap();
+    }
+    {
+        let (_catalog, library) = open(data.path());
+        let job = library
+            .register(
+                source.path().to_owned(),
+                None,
+                "Generated gallery".into(),
+                RootMode::Referenced,
+                ScanFilter::default(),
+            )
+            .unwrap();
+        wait(&library, &job.id);
+        settle(&library);
+    }
+    let (_catalog, library) = open(data.path());
+    let page = library.query(AssetQuery::default(), None, 64).unwrap();
+    let keys: Vec<_> = page
+        .assets
+        .into_iter()
+        .map(|asset| ThumbnailKey {
+            asset_id: asset.id,
+            revision: asset.revision,
+            edge: 256,
+        })
+        .collect();
+    assert_eq!(keys.len(), COUNT);
+    let mut times = Vec::new();
+    for generation in 1..=11 {
+        let start = Instant::now();
+        let results = library
+            .cached_thumbnails(keys.clone(), generation.to_string())
+            .unwrap();
+        let batch = start.elapsed();
+        assert_eq!(results.len(), COUNT);
+        assert!(results.iter().all(|result| result.state == "ready"));
+        for key in &keys {
+            library
+                .cached_thumbnail(key.clone(), THUMBNAIL_POLICY)
+                .unwrap();
+        }
+        let elapsed = start.elapsed();
+        times.push((elapsed, batch, elapsed - batch));
+    }
+    times.sort_unstable();
+    let (total, batch, reads) = times[times.len() / 2];
+    eprintln!(
+        "Median of 11 passes, {COUNT} cached tiles: {total:.3?} ({batch:.3?} lookup, {reads:.3?} serial reads)"
+    );
+    for i in 0..COUNT {
+        assert_eq!(fs::read(path(i)).unwrap(), jpeg);
+    }
+}
+
+#[test]
 fn first_pass_publishes_gallery_thumbnails_and_larger_requests_reuse_them() {
     let source = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();

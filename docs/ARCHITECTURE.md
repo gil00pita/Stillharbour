@@ -53,8 +53,12 @@ The desktop webview decodes the stream. See [ADR 0100](decisions/ADR-0100-video-
 The [background preview job](../crates/core/src/library/rendition_jobs.rs)
 prepares the 256-pixel tier. The [gallery plan](../src/library/renditionPlan.ts)
 requests a single tier per visible or admitted overscan item. The native cache
-lookup includes smaller tiers and compatible processing policies. After
-acquiring the source-volume lease the worker checks for publication by
+lookup computes the candidate keys once per batch, including smaller tiers
+and compatible processing policies. Each batch records cache use in one
+transaction. Individual PNG reads recheck catalog ownership and file bounds
+without writing to the catalog. The [preview hook](../src/library/previews.ts)
+publishes each completed batch while the remaining requests are in flight.
+After acquiring the source-volume lease the worker checks for publication by
 another request before decoding. The 256 MiB cache only orders entries for
 eviction when over budget. Existing 32-pixel previews remain readable.
 

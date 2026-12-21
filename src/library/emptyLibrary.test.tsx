@@ -56,7 +56,6 @@ function libraryView(
       onError={vi.fn()}
       onRefresh={vi.fn()}
       onSettings={onSettings}
-      onRelink={vi.fn()}
     />
   );
 }
@@ -119,7 +118,7 @@ it('clears only the search text and keeps the selected library and tag', async (
   expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
 });
 
-it('opens the filter draft from unavailable results and returns focus on cancel', async () => {
+it('keeps live filters when closing and returns focus to Filter if the opener was replaced', async () => {
   // jsdom does not implement the native dialog methods.
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -133,10 +132,19 @@ it('opens the filter draft from unavailable results and returns focus on cancel'
   review.focus();
   fireEvent.click(review);
   const dialog = await screen.findByRole('dialog', { name: 'Filters' });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Tag' }), { target: { value: 'Draft' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Tag' }), { target: { value: 'Draft' } });
   fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
-  expect(review).toHaveFocus();
-  expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible();
+  await waitFor(() =>
+    expect(libraryData).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'query', query: expect.objectContaining({ tag: 'Draft' }) }),
+      'page',
+    ),
+  );
+  expect(screen.getByRole('button', { name: /Filter \(1 active\)/ })).toBeVisible();
+  expect(
+    document.activeElement === review ||
+      document.activeElement?.getAttribute('aria-controls') === 'library-filter-panel',
+  ).toBe(true);
 });
 
 it('does not show the illustration while previews are preparing', async () => {

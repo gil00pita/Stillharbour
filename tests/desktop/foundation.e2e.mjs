@@ -1870,6 +1870,29 @@ async function assertPhotoScanningArt() {
     dark: { accent: 'rgb(216, 219, 226)', frame: 'rgb(25, 28, 35)' },
   });
 }
+async function assertFileSizeVisible() {
+  const visible = await browser.execute(() => {
+    const body = document.querySelector('#library-filter-panel .filter-panel-body');
+    const panel = body.getBoundingClientRect();
+    const parts = body.querySelectorAll(
+      '[data-scope="slider"][data-part="track"], [role="slider"]',
+    );
+    return (
+      parts.length === 3 &&
+      [...parts].every((part) => {
+        const rect = part.getBoundingClientRect();
+        return (
+          getComputedStyle(part).visibility === 'visible' &&
+          rect.width > 0 &&
+          rect.height >= 4 &&
+          rect.top >= panel.top &&
+          rect.bottom <= panel.bottom
+        );
+      })
+    );
+  });
+  assert.ok(visible, 'File size track and both handles should be visible when Filters opens');
+}
 async function assertFormControlsAligned(selector) {
   const controls = await browser.execute((selector) => {
     const root = document.querySelector(selector);
@@ -1947,6 +1970,14 @@ async function changeSizeUnit(label, unit, selector = `select[aria-label="${labe
 async function openFilters() {
   await $('button[aria-controls="library-filter-panel"]').click();
   await $('#library-filter-panel[open]').waitForDisplayed();
+}
+async function chooseFilterSort(value) {
+  const option = `input[name="filter-sort"][value="${value}"]`;
+  await $(`#library-filter-panel label:has(${option})`).click();
+  await $(`#library-filter-panel label:has(${option}:checked)`).waitForDisplayed();
+  await $(
+    '#library-filter-panel label:has(input[name="filter-library"]:checked)',
+  ).waitForDisplayed();
 }
 async function galleryView(label) {
   await $('button[aria-controls="library-display-panel"]').click();
@@ -4510,16 +4541,33 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     });
     await browser.saveScreenshot('.context/screenshots/filter-canvas-desktop.png');
     await openFilters();
-    await $('#library-filter-panel input', { strict: false }).waitForDisplayed();
+    await $(
+      '#library-filter-panel label:has(input[name="filter-library"]:checked)',
+    ).waitForDisplayed();
+    await assertFileSizeVisible();
     await assertFormControlsAligned('#library-filter-panel');
     await browser.saveScreenshot('.context/screenshots/filter-panel-desktop.png');
-    await browser.execute(() => {
-      const tag = [...document.querySelectorAll('#library-filter-panel label')]
-        .find((label) => label.textContent.trim() === 'Tag')
-        .querySelector('input');
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(tag, 'Unsaved');
-      tag.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    const tagSelector = '#library-filter-panel .tag-editor input[role="combobox"]';
+    assert.equal(await $('#library-filter-panel button[type="submit"]').isExisting(), false);
+    assert.equal(
+      await $('#library-filter-panel').$('button=Select all results').isExisting(),
+      false,
+    );
+    await $(tagSelector).setValue('Generated absent tag');
+    await $(
+      '#library-filter-panel footer button[aria-label="Remove active tag filter"]',
+    ).waitForDisplayed();
+    await browser.waitUntil(() =>
+      browser.execute(() =>
+        document.querySelector('.photo-toolbar h1')?.textContent.includes('(0)'),
+      ),
+    );
+    if ((await $(tagSelector).getAttribute('aria-expanded')) === 'true') {
+      await browser.keys('Escape');
+      await browser.waitUntil(
+        async () => (await $(tagSelector).getAttribute('aria-expanded')) === 'false',
+      );
+    }
     await browser.keys('Escape');
     await browser.waitUntil(async () =>
       browser.execute(() => !document.querySelector('#library-filter-panel[open]')),
@@ -4528,6 +4576,9 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       await browser.execute(() => document.activeElement?.getAttribute('aria-controls')),
       'library-filter-panel',
     );
+    await openFilters();
+    await $('#library-filter-panel footer button[aria-label="Remove active tag filter"]').click();
+    await $('button[aria-label="Close filters"]').click();
     await browser.setWindowSize(660, 560);
     await browser.waitUntil(async () =>
       browser.execute(() => {
@@ -4542,14 +4593,11 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     );
     await browser.saveScreenshot('.context/screenshots/filter-canvas-minimum.png');
     await openFilters();
+    await assertFileSizeVisible();
+    assert.equal(await $(tagSelector).getValue(), '');
     assert.equal(
-      await browser.execute(
-        () =>
-          [...document.querySelectorAll('#library-filter-panel label')]
-            .find((label) => label.textContent.trim() === 'Tag')
-            .querySelector('input').value,
-      ),
-      '',
+      (await $$('#library-filter-panel [data-scope="tags-input"][data-part="item"]')).length,
+      0,
     );
     assert.equal(
       await browser.execute(
@@ -4567,11 +4615,25 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     );
     await browser.saveScreenshot('.context/screenshots/filter-panel-minimum.png');
     await assertFormControlsAligned('#library-filter-panel');
+    const rejected = '#library-filter-panel .segmented-control input[value="rejected"]';
+    await browser.execute((selector) => {
+      const input = document.querySelector(selector);
+      input.closest('label').scrollIntoView({ block: 'center' });
+      input.click();
+    }, rejected);
+    await browser.waitUntil(async () => $(rejected).isSelected());
+    const stillVisible = await browser.execute((selector) => {
+      const label = document.querySelector(selector).closest('label').getBoundingClientRect();
+      const body = document.querySelector('.filter-panel-body').getBoundingClientRect();
+      return label.top >= body.top && label.bottom <= body.bottom;
+    }, rejected);
+    assert.ok(stillVisible, 'Changing Review flag must keep the segment in view');
     await browser.execute(() => {
       document.querySelector('.filter-panel-body').scrollTop =
         document.querySelector('.filter-panel-body').scrollHeight;
     });
     await browser.saveScreenshot('.context/screenshots/filter-panel-minimum-bottom.png');
+    await $('#library-filter-panel').$('button=Reset filters').click();
     await $('button[aria-label="Close filters"]').click();
     await browser.setWindowSize(1180, 780);
   });
@@ -5063,6 +5125,21 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await browser.waitUntil(async () => (await native({ kind: 'tags' })).data.includes('Reviewed'));
     await browser.saveScreenshot('.context/screenshots/photo-canvas-selection.png');
     await $('button=Clear selection').click();
+    await $('button=Select all').waitForEnabled();
+    await $('button=Select all').click();
+    await browser.waitUntil(() =>
+      browser.execute(() => {
+        const toolbar = document.querySelector('.selection-area');
+        const loaded = [...document.querySelectorAll('.asset-check')];
+        return (
+          toolbar?.textContent.includes('All matching results') &&
+          loaded.length > 0 &&
+          loaded.every((box) => box.checked && box.disabled) &&
+          [...toolbar.querySelectorAll('button')].every((button) => button.querySelector('svg'))
+        );
+      }),
+    );
+    await $('button=Clear selection').click();
     // Clearing the batch leaves explicit selection mode active. Finish it
     // before clicking a photo to open the viewer.
     await $('button[aria-label="Done selecting"]').click();
@@ -5553,8 +5630,14 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     assert.equal(await $('.asset-viewport').getAttribute('data-view-mode'), 'grid');
     assert.equal(await $('.asset-viewport').getAttribute('data-thumbnail-size'), 'large');
     await openFilters();
-    assert.equal(await $('select[aria-label="Sort"]').getValue(), 'added');
-    assert.equal(await $('.panel-query-fields > label:first-child select').getValue(), before.id);
+    assert.equal(
+      await $('#library-filter-panel input[name="filter-sort"]:checked').getValue(),
+      'added',
+    );
+    assert.equal(
+      await $('#library-filter-panel input[name="filter-library"]:checked').getValue(),
+      before.id,
+    );
     await $('button[aria-label="Close filters"]').click();
     await $('button[aria-label="Settings"]').click();
     const addPicker = await browser.tauri.mock('foundation_request');
@@ -5587,14 +5670,13 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     if (await $('button[aria-label="Expand navigation"]').isExisting())
       await $('button[aria-label="Expand navigation"]').click();
     await $('button[aria-label="Photos"]').click();
-    await openFilters();
-    await (await $('#library-filter-panel')).$('button=Scan settings').click();
+    await $('button[aria-label="Settings"]').click();
     await $('.settings-scan-group').waitForDisplayed();
     assert.equal((await $$('.settings-page')).length, 1);
     assert.equal((await $$('dialog[open]')).length, 0);
     assert.equal(await $('button[aria-label="Settings"]').getAttribute('aria-current'), 'page');
     await browser.waitUntil(async () =>
-      browser.execute(() => document.activeElement?.id === 'scan-settings-title'),
+      browser.execute(() => document.activeElement?.matches('.settings-heading h1')),
     );
     const before = (await native({ kind: 'status' })).data.roots[0];
     const defaults = await browser.tauri.execute(async ({ core }) =>
@@ -5685,8 +5767,8 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     assert.equal(seeded, 960);
     await $('input[aria-label="Search filenames, dates or places"]').setValue('Synthetic');
     await openFilters();
-    await changeSizeUnit('Sort', 'name');
-    await $('button=Apply filters').click();
+    await chooseFilterSort('name');
+    await $('button[aria-label="Close filters"]').click();
     await browser.waitUntil(async () =>
       browser.execute(
         () => document.querySelector('.collection-main')?.dataset.feedCount === '240',
@@ -5764,8 +5846,8 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       });
     });
     await openFilters();
-    await changeSizeUnit('Sort', 'capture');
-    await $('button=Apply filters').click();
+    await chooseFilterSort('capture');
+    await $('button[aria-label="Close filters"]').click();
     await browser.waitUntil(async () =>
       browser.execute(() => {
         const slider = document.querySelector('.date-scrubber');
