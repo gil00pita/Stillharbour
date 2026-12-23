@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
+import { assertPhotoToolbarActions } from './photo-toolbar.mjs';
 
 // A separate native process and generated catalog; never scan personal libraries.
 describe('Utility scan lifecycle', () => {
@@ -32,6 +33,7 @@ describe('Utility scan lifecycle', () => {
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
     assert.equal((await native({ kind: 'status' })).roots[0].mode, 'referenced');
     await $('button[aria-label="Import"]').waitForEnabled();
+    await assertPhotoToolbarActions();
     await $('button[aria-label="Import"]').click();
     await $('button[aria-label="Camera or device"]').waitForDisplayed();
     await $('button[aria-label="Server or NAS"]').waitForDisplayed();

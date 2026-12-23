@@ -11,6 +11,7 @@ import {
 } from './viewer-controls.mjs';
 import { createEvidenceDirectory } from './evidence.mjs';
 import { managedDestinationReady } from './managed-destination.mjs';
+import { assertPhotoToolbarActions } from './photo-toolbar.mjs';
 
 // Prepare viewport/focus through the same native DOM operations used by the
 // instrumented Jobs tests. WebDriver's wheel/animation-frame scrolling stalls
@@ -4525,16 +4526,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
   });
   it('keeps query and display controls in separate keyboard-accessible side panels', async () => {
     assert.equal((await $$('.filter-bar')).length, 0);
-    assert.deepEqual(
-      await browser.execute(() =>
-        [...document.querySelectorAll('.photo-toolbar button')].map((button) =>
-          button.getAttribute('aria-controls') === 'library-filter-panel'
-            ? 'Filter'
-            : (button.getAttribute('aria-label') ?? button.textContent.trim()),
-        ),
-      ),
-      ['Display options', 'Filter', 'Select'],
-    );
+    await assertPhotoToolbarActions();
     assert.equal((await $$('.pagination')).length, 0);
     assert.equal((await $$('.view-switch')).length, 0);
     await browser.setWindowSize(1180, 780);

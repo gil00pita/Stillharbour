@@ -2256,3 +2256,17 @@ On Windows, 15 focused tests passed, followed by both native snapshot
 application recovery cases run explicitly. Rust formatting, default and
 feature-enabled Clippy, Prettier and whitespace checks passed. Catalog and
 process-exit recovery checks and both-platform CI remain separate gates.
+
+## 2026-12-23 — Fix the Photos toolbar check on PR 45
+
+After GitHub canceled macOS jobs for lack of runners, a retry exposed an
+outdated three-button expectation in the native Foundation suite. Shared the
+exact toolbar order check in `tests/desktop/photo-toolbar.mjs` between
+`foundation.e2e.mjs` and `utilities-scans.e2e.mjs`. Both now require Import
+before Display options, Filter and Select. Updated the acceptance criteria.
+Application behavior and workflow requirements are unchanged.
+
+A fresh Windows desktop test build and the generated utility scan passed,
+as did 29 focused frontend tests, syntax checks, ESLint, Prettier and
+`git diff --check`. The macOS side-panel test and full CI on both platforms
+remain to be verified on the updated commit.

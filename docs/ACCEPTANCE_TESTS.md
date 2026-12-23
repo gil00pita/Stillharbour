@@ -49,9 +49,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   credentials, unsafe schemes and ambiguous targets in the
   [native handler](../src-tauri/src/import_link.rs). A browser launch alone
   cannot add a library. Verify the read-only review overrides Managed defaults,
-  the import action appears only in Photos and initial setup, and the native
-  [utility lifecycle](../tests/desktop/utilities-scans.e2e.mjs) saves a
-  referenced root while retaining read-only inspections.
+  and the import action appears only in Photos and initial setup. On Windows
+  and macOS, the native [utility lifecycle](../tests/desktop/utilities-scans.e2e.mjs)
+  saves a referenced root while retaining read-only inspections. Check the
+  [Photos toolbar](../tests/desktop/photo-toolbar.mjs) after the scan for
+  Import, Display options, Filter and Select in that order.
 - Use generated directories to check [read-only protection](../crates/core/src/library/metadata_export/tests.rs).
   Refuse output at, below or above a protected root, including one target among
   multiple destinations. Refuse app-data ancestors on registration and relink.
