@@ -1362,7 +1362,10 @@ impl Library {
         store::annotate(&self.catalog, selection, patch)
     }
     pub fn add_tags(&self, selection: AssetSelection, tags: Vec<String>) -> Result<u32> {
-        store::add_tags(&self.catalog, selection, tags)
+        store::add_tags(&self.catalog, store::TagTarget::Selection(selection), tags)
+    }
+    pub fn tag_person(&self, photos: Vec<(String, String)>, name: String) -> Result<u32> {
+        store::add_tags(&self.catalog, store::TagTarget::Photos(photos), vec![name])
     }
     pub fn update_mode(&self, id: String, mode: RootMode) -> Result<()> {
         let root = store::root(&self.catalog, id)?;

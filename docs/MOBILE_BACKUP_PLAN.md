@@ -8,14 +8,14 @@ Started 2026-12-23 at `1f13127`. This is a development handoff. Use the
 
 **Current checkpoint, 2026-12-23.** B1 and B2a are implemented locally.
 For reruns use the checks below and read the dated log for platform coverage.
-Next is **B2b**. Start with a protocol and security review of ADR 0104,
+Next is **B2b**. Start with a protocol and security review of ADR 0105,
 including how a user revokes a lost phone. Pairing and a LAN listener are
 still proposals. Keep all existing execution gates closed.
 [Photos import](IMPORT_SOURCES.md) can index a manually transferred folder.
 It provides no pairing, upload receipt or evidence for B2b.
 
 1. Read AGENTS.md and its current documents, [preservation](PRESERVATION_CONTRACT.md),
-   [release gates](RELEASE_STATUS.md) and [ADR 0104](decisions/ADR-0104-mobile-backup.md).
+   [release gates](RELEASE_STATUS.md) and [ADR 0105](decisions/ADR-0105-mobile-backup.md).
 2. Run `git status --short --branch`, `git log -1 --oneline` and `git diff`.
    Inspect untracked and staged work too. Preserve unrelated edits. Reconcile
    this checklist against the actual files before continuing.

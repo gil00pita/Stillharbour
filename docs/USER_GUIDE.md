@@ -296,6 +296,35 @@ members per save and retains existing members. Picker checkboxes stay visible
 even when no photo is selected. Tag-derived albums follow their tags rather than
 manual membership.
 
+## Find people in photos
+
+Open **Utilities → People**. Choose all library folders or one folder and
+select **Scan photos**. Stillharbour looks for similar faces on this device.
+It uses photo previews, including available cached previews of offline photos.
+Videos are skipped. Leave People or choose **Cancel scan** to stop.
+
+1. Open a group. Larger groups come first. A face seen once gets its own group.
+2. Check each match. Switch between **Show photos** and **Show faces** to see
+   the setting or the face crop. Click a wrong match to deselect it.
+3. Type a name or choose an existing tag. Check the selected count, including
+   other pages, then choose **Tag**. Unselected faces form a separate group.
+4. Repeat for other people. A group photo can have several names. Reuse
+   the same spelling and case to bring separate groups together in one album.
+   Use distinct labels for people with the same name.
+
+Find saved names under **Albums / Tags** or filter Photos by tag. These are
+ordinary catalog tags. An existing tag can already include other media.
+Remove an incorrect tag in the photo details. Original files and sidecars
+stay unchanged. Names can appear in catalog copies and metadata exports.
+
+Small or obscured faces can be missed and similar people can be grouped
+together. The matcher considers up to 16 faces per photo. Check skipped
+photos and omitted faces in the results. If a photo changed, rescan before
+tagging. For large scans, review each batch before choosing **Scan next batch**.
+That replaces the current groups. **Clear results** or leaving People also
+discards temporary groups. Saved tags remain. A later scan starts fresh
+and never assigns a remembered name automatically.
+
 ## Explore locations
 
 **Map** opens a bundled offline world overview. Local city/country search works

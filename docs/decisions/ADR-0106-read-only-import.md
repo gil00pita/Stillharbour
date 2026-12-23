@@ -1,4 +1,4 @@
-# ADR 0105 — Read-only libraries and manual import
+# ADR 0106 — Read-only libraries and manual import
 
 Accepted for the desktop implementation on 2026-12-23.
 

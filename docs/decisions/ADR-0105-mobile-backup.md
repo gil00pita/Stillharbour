@@ -1,4 +1,4 @@
-# ADR 0104 — Mobile backup boundaries
+# ADR 0105 — Mobile backup boundaries
 
 2026-12-23. Desktop navigation and an isolated restart experiment are in scope.
 The network design and mobile runtime remain proposed pending security review

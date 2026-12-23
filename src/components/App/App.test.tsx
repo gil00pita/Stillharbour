@@ -397,6 +397,14 @@ it('suppresses native context menus throughout the sidebar', async () => {
   expect(fireEvent.contextMenu(screen.getByLabelText('Application version'))).toBe(false);
 });
 
+it('opens People without starting a scan', async () => {
+  registerLibraryForNavigation();
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'People' }));
+  expect(screen.getByRole('heading', { name: 'People' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();
+});
+
 it('applies the map query only through Show in photos and drops it on ordinary Photos navigation', async () => {
   registerLibraryForNavigation();
   render(<App />);

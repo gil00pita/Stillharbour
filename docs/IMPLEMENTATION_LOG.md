@@ -2052,9 +2052,68 @@ focus, typed text, dialog dismissal and keyboard selection with normal
 and delayed frames. Prettier and `git diff --check` passed. The next gate
 is the new GitHub run on Windows and macOS.
 
+## 2026-12-23 — Find and name people in photos
+
+Added **People** under Utilities for the requested photo-only face gallery.
+App, People, the shared tag suggestions hook and preview helpers support
+opt-in local scans, paged review, deselection and reusing exact tags. The
+worker uses three models from the pinned face-api package. It discards
+descriptors after each scan. Updated npm pins, notices and the viewer test
+canvas overload. The Rust library, generated bindings and Tauri command
+validate all selected photo revisions before one additive tag transaction.
+Added component, catalog and Windows desktop coverage with a generated
+portrait fixture. Updated the guide, specification, acceptance, development
+and dependency notes and recorded ADR 0104. No original-file gate changed.
+
+On Windows, 25 catalog tests and 85 focused Vitest cases passed. Two earlier
+FilterPanel runs failed at different assertions for review switches and tag
+chip input. The final serial run passed without changing those tests.
+The catalog test now checks the gallery query because the synthetic root
+has no valid native path for detail reads. After installing the verified
+helper pair, Clippy passed for core and shell, including the desktop-test
+build. The native People spec passed twice, including the final gallery
+changes. Two generated photos produced one two-photo tag album. The video
+was skipped and all three sources verified unchanged.
+
+Rustfmt, binding drift, lint, strict TypeScript, 17 release policy tests,
+Prettier, local document paths, whitespace, the production build and
+release preflight passed. Vite warned about large chunks. React Doctor
+reported one warning for intentionally sequential face inference. Model
+distribution review, recognition quality, large-library performance, native
+macOS and current-head CI on both platforms remain open.
+
+## 2026-12-23 — Verify People across different photos
+
+For the completion and PR request, strengthened the People desktop fixture
+with a second drawing. It shows the first face at a different angle and
+scale alongside another face. Updated the fixture generator, desktop spec,
+preview descriptions, component assertion, acceptance, development and
+ADR 0104. The Windows WebView test matched the recurring face, loaded both
+full-photo previews, toggled selection, saved two names, found albums with
+two photos and one photo, and verified all three originals unchanged.
+All 85 affected Vitest cases, lint, the instrumented build, Rust formatting
+and whitespace checks passed. Synthetic drawings cannot establish accuracy
+on personal photos. The required npm audit flagged the existing WebdriverIO
+parser dependencies. Address those separately before cross-platform CI.
+
+## 2026-12-23 — Restore the required npm audit for the People PR
+
+Pinned parse5 8.1.1 and domutils 4.1.2 in the npm graph. The direct
+domutils upgrade broke selector traversal. Added a private test-tooling
+adapter under scripts/domutils-compat to supply the removed isTag export,
+expanded dependency-policy tests and documented the pins. No audit rule
+or workflow changed.
+
+An isolated npm 11.16.0 clean install, dependency resolution and audit
+passed with zero reported vulnerabilities. All 18 policy tests, focused
+ESLint, Prettier, whitespace and the Windows People desktop scenario
+passed. The ordinary production build and preflight passed after the
+desktop test. Vite warned about chunk size. Both platform workflows
+remain required on the PR.
+
 ## 2026-12-23 — Start the restart-safe Backup & Sync plan
 
-Saved the [implementation handoff](MOBILE_BACKUP_PLAN.md) and [ADR 0104](decisions/ADR-0104-mobile-backup.md).
+Saved the [implementation handoff](MOBILE_BACKUP_PLAN.md) and [ADR 0105](decisions/ADR-0105-mobile-backup.md).
 App, BackupScreen, SyncScreen, SnapshotWorkflow and Structure guidance now use
 one workspace. Overview reports catalog locations. Devices explains the closed
 gate. Folder Sync loads comparisons on activation. Restore reuses existing
@@ -2086,7 +2145,7 @@ Native macOS, mobile devices, the full suites and both-platform CI remain pendin
 
 Requested read-only enforcement across utilities and an easy import path for
 folders, URLs, servers and devices. [Import research](IMPORT_SOURCES.md)
-compares documented workflows. [ADR 0105](decisions/ADR-0105-read-only-import.md)
+compares documented workflows. [ADR 0106](decisions/ADR-0106-read-only-import.md)
 records the access decisions. Updated the spec, guide, acceptance criteria,
 release status, indexes and mobile handoff.
 
@@ -2128,3 +2187,17 @@ phone, network share or provider was used. The browser success path used a
 mock. macOS, physical devices, complete native suites and both-platform CI
 remain pending. Keep the preservation gates closed. The next mobile step
 remains B2b protocol and security review.
+
+## 2026-12-23 — Merge the latest main into PR 45
+
+Merged the People changes from 622a910. Resolved App navigation and kept both
+sets of documentation and implementation history. People retains ADR 0104.
+Renumbered the proposed mobile workflow and read-only import decisions to
+0105 and 0106 and updated the handoff and indexes.
+
+The initial direct parser upgrade cleared the audit but broke WebdriverIO
+selector traversal. Kept main's tested domutils compatibility adapter and
+parser pins unchanged. A clean npm install, low-threshold audit with zero
+reported vulnerabilities, all ten dependency-policy tests and staged
+whitespace checks passed. Git reports no unresolved files. The snapshot
+recovery failure on Windows and macOS needs a separate fix.

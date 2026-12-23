@@ -1560,6 +1560,9 @@ async fn library_request(
             LibraryRequest::AddTags { selection, tags } => {
                 LibraryResponse::Updated(library.add_tags(selection, tags)?)
             }
+            LibraryRequest::TagPerson { photos, name } => {
+                LibraryResponse::Updated(library.tag_person(photos, name)?)
+            }
             LibraryRequest::FreezeSelection { query } => {
                 LibraryResponse::Selection(library.freeze(query)?)
             }
@@ -1614,6 +1617,10 @@ fn test_scroll_catalog(window: tauri::WebviewWindow, state: State<'_, Foundation
 
 #[cfg(feature = "desktop-test")]
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Keep existing named WebDriver fixture selectors compatible"
+)]
 fn test_library_fixture(
     window: tauri::WebviewWindow,
     verify: bool,
@@ -1622,6 +1629,7 @@ fn test_library_fixture(
     tagged: Option<bool>,
     job_issues: Option<bool>,
     media: Option<bool>,
+    people: Option<bool>,
 ) -> Result<serde_json::Value> {
     if window.label() != "main" {
         return Err(AppError::new(
@@ -1652,10 +1660,17 @@ fn test_library_fixture(
             "A generated fixture already exists.",
         ));
     }
-    if [tagged, geographic, native_formats, job_issues, media]
-        .into_iter()
-        .filter(|kind| *kind == Some(true))
-        .count()
+    if [
+        tagged,
+        geographic,
+        native_formats,
+        job_issues,
+        media,
+        people,
+    ]
+    .into_iter()
+    .filter(|kind| *kind == Some(true))
+    .count()
         > 1
     {
         return Err(AppError::new(
@@ -1663,7 +1678,9 @@ fn test_library_fixture(
             "Choose one generated fixture kind.",
         ));
     }
-    let generated = if job_issues.unwrap_or(false) {
+    let generated = if people.unwrap_or(false) {
+        stillharbour_core::library_fixture::LibraryFixture::generate_people()?
+    } else if job_issues.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_for_jobs()?
     } else if media.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_media()?
@@ -1694,7 +1711,9 @@ fn test_library_fixture(
     *fixture = Some(generated);
     serde_json::to_value(DirectorySelection {
         id,
-        display_path: if geographic.unwrap_or(false) {
+        display_path: if people.unwrap_or(false) {
+            "Generated People library · 2 photos and 1 video"
+        } else if geographic.unwrap_or(false) {
             "Generated map library · 8 images and a companion"
         } else {
             "Generated test library · 18 images and safety fixtures"
