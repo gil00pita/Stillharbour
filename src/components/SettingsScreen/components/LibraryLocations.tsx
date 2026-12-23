@@ -1,3 +1,4 @@
+import { LibraryFolder } from '@/components/LibraryLocation';
 import { Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import type { LibraryStatus } from '../../../bindings';
 import { Button } from '@/components/Button';
@@ -84,12 +85,15 @@ export function LibraryLocations({
               padding: '0',
               margin: '24px 0 16px',
               listStyle: 'none',
+              display: 'grid',
+              gap: '3',
               '& li': {
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 1fr) auto',
                 gap: '16px',
-                padding: '16px 0',
-                borderTop: '1px solid {colors.border}',
+                p: '5',
+                borderRadius: 'panel',
+                alignItems: 'start',
               },
               '@media (max-width: 760px)': {
                 '& li': { gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' },
@@ -97,24 +101,37 @@ export function LibraryLocations({
             }}
           >
             {status.roots.map((root) => (
-              <List.Item unstyled key={root.id}>
-                <Box>
-                  <Heading as="h3" unstyled>
-                    <bdi>{root.label}</bdi>
-                  </Heading>
-                  <LibraryFolderLink root={root} busy={busy} onError={onError} />
-                  <Text
-                    className="help"
-                    css={{
-                      fontSize: '13px',
-                      color: '{colors.fg.muted}',
-                      lineHeight: '20px',
-                      margin: '8px 0',
-                    }}
-                  >
-                    {root.availability.replaceAll('_', ' ')} · {root.fileCount.toLocaleString()}{' '}
-                    indexed · {root.mode === 'managed' ? 'Managed' : 'Read only'}
-                  </Text>
+              <List.Item
+                unstyled
+                key={root.id}
+                bg={root.isBase ? 'accent.subtle' : 'lavender.subtle'}
+              >
+                <Box
+                  minW={0}
+                  display="grid"
+                  gridTemplateColumns="auto minmax(0,1fr)"
+                  gap="3"
+                  css={{ '& > svg': { w: '3rem' } }}
+                >
+                  <LibraryFolder archive={!root.isBase} empty={root.availability !== 'online'} />
+                  <Box minW={0} overflowWrap="anywhere">
+                    <Heading as="h3" unstyled>
+                      <bdi>{root.label}</bdi>
+                    </Heading>
+                    <LibraryFolderLink root={root} busy={busy} onError={onError} />
+                    <Text
+                      className="help"
+                      css={{
+                        fontSize: '13px',
+                        color: '{colors.fg.muted}',
+                        lineHeight: '20px',
+                        margin: '8px 0',
+                      }}
+                    >
+                      {root.availability.replaceAll('_', ' ')} · {root.fileCount.toLocaleString()}{' '}
+                      indexed · {root.mode === 'managed' ? 'Managed' : 'Read only'}
+                    </Text>
+                  </Box>
                 </Box>
                 <Box
                   className="settings-library-actions"
@@ -128,6 +145,8 @@ export function LibraryLocations({
                   }}
                 >
                   <Button
+                    bg="bg.canvas"
+                    color="brand.solid"
                     disabled={busy || root.availability === 'scanning'}
                     onClick={() => void onRelink(root.id)}
                     aria-label={`Change location for ${root.label}`}

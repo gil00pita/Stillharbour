@@ -1,3 +1,11 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
+import { UtilityNavigation } from '@/components/UtilityNavigation';
+import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
+import { focusUtilitySection } from '@/utils/focus-utility-section';
+import { UtilityGroup } from '@/components/UtilityGroup';
+import { LibraryFolder } from '@/components/LibraryLocation';
+import { ArrowRight, ArrowDown } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { PageHeader } from '@/components/PageHeader';
 import { Field, Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
@@ -19,7 +27,7 @@ import { ComparisonPreviews } from '@/components/ComparisonPreviews';
 import { SyncWorkflow } from '@/components/SyncWorkflow';
 import { useCatalogSwitchState } from '../../backup/catalogSwitchState';
 import { CatalogSwitchStopped } from '@/components/CatalogSwitchStopped';
-import { UtilityWelcome } from '@/components/UtilityWelcome';
+import { UtilityDetails } from '@/components/UtilityDetails';
 import { UtilityHistory } from '@/components/UtilityHistory';
 import { formatScanDate } from '../../utils/format-scan-date';
 
@@ -241,7 +249,8 @@ function BackupWorkspace({
   const [backgroundRun, setBackgroundRun] = useState<ComparisonRun | null>(null);
   const [history, setHistory] = useState(savedRuns);
   const [historical, setHistorical] = useState(false);
-  const [setupOpen, setSetupOpen] = useState(false);
+  const settings = useRef<HTMLElement>(null);
+  const results = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const pinnedHistory = useRef(false);
   const [page, setPage] = useState<ComparisonPage | null>(null);
@@ -451,6 +460,7 @@ function BackupWorkspace({
     setSelected(null);
   }
 
+  const totals = run?.summary;
   return (
     <>
       <PageHeader>
@@ -477,34 +487,35 @@ function BackupWorkspace({
             className="header-actions"
             css={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            {run && (
-              <Button disabled={busy || running} onClick={() => setSetupOpen((value) => !value)}>
-                Scan settings
-              </Button>
+            {run && <UtilityNavigation settings={settings} results={results} />}
+            {history.some(
+              (item) => item.sourceRootId === base?.id && item.profileId === profileId,
+            ) && (
+              <UtilityHistory
+                versions={history
+                  .filter((item) => item.sourceRootId === base?.id && item.profileId === profileId)
+                  .map((item) => ({
+                    id: item.id,
+                    date: item.startedAt,
+                    state: item.state,
+                    label: `${item.mode === 'verified' ? 'Verified' : 'Quick'} comparison · ${item.entries} entries`,
+                  }))}
+                selectedId={run?.id}
+                disabled={transferBusy}
+                onSelect={(id) => {
+                  const version = history.find((item) => item.id === id);
+                  if (version) {
+                    pinnedHistory.current = true;
+                    setRun(version);
+                    requestAnimationFrame(() => focusUtilitySection(results.current));
+                    setHistorical(true);
+                    setPage(null);
+                    setSelected(null);
+                    setOffset(0);
+                  }
+                }}
+              />
             )}
-            <UtilityHistory
-              versions={history
-                .filter((item) => item.sourceRootId === base?.id && item.profileId === profileId)
-                .map((item) => ({
-                  id: item.id,
-                  date: item.startedAt,
-                  state: item.state,
-                  label: `${item.mode === 'verified' ? 'Verified' : 'Quick'} comparison · ${item.entries} entries`,
-                }))}
-              selectedId={run?.id}
-              disabled={transferBusy}
-              onSelect={(id) => {
-                const version = history.find((item) => item.id === id);
-                if (version) {
-                  pinnedHistory.current = true;
-                  setRun(version);
-                  setHistorical(true);
-                  setPage(null);
-                  setSelected(null);
-                  setOffset(0);
-                }
-              }}
-            />
             {jobsControl}
           </Box>
         </chakra.header>
@@ -517,17 +528,55 @@ function BackupWorkspace({
           '& > p': { color: '{colors.fg.muted}' },
           '& select': { maxWidth: '100%' },
           '& input': { maxWidth: '100%' },
-          '& h2': { fontSize: '20px', fontWeight: '500', margin: '24px 0 12px' },
+          containerType: 'inline-size',
+          '& .backup-operation > h2': { fontSize: 'lg', fontWeight: 600, margin: 0 },
+          '& .backup-operation > p': { maxWidth: '66ch', lineHeight: 1.55, color: 'fg.secondary' },
+          '& .comparison-rows .backup-controls': {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4',
+            px: '5',
+            py: '4',
+            flexWrap: 'wrap',
+            '& > label': {
+              display: 'grid',
+              gridTemplateColumns: 'minmax(10rem,1fr) minmax(0,19rem)',
+              gap: '4',
+              flex: '1 1 18rem',
+              minWidth: 0,
+              alignItems: 'center',
+              fontWeight: 500,
+            },
+            '& > label > :is(input, select)': { width: '100%', minWidth: 0 },
+            '& > button': { minWidth: '13.5rem' },
+            '@container (max-width: 690px)': {
+              alignItems: 'end',
+              gap: '3',
+              '& > label': { gridTemplateColumns: 'minmax(0,1fr)', gap: '2', flexBasis: '13rem' },
+              '& > button': { minWidth: 0 },
+            },
+          },
+          '& [aria-label="Comparison review"] > .backup-controls': {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '3',
+            mt: '4',
+          },
           flex: '1',
           minHeight: '0',
-          '& > *': { maxWidth: '1120px' },
+          '& > *': { maxWidth: '55rem', mx: 'auto' },
+          '& > [aria-label="Comparison settings"]': { pt: '4' },
+          '& > [aria-label="Comparison review"]': { maxWidth: '80rem' },
+          '& > .backup-operation:has(.backup-decision), & > .backup-operation:has(table)': {
+            maxWidth: '80rem',
+          },
           '& > p, & :where(details, .backup-scope, .backup-entry-details) > p:not(.backup-path)': {
             maxWidth: '72ch',
             lineHeight: '1.6',
             overflowWrap: 'anywhere',
           },
           "& > [aria-label='Saved comparisons']:not(:empty)": {
-            maxWidth: '480px',
+            maxWidth: '55rem',
             marginBottom: '16px',
           },
           "& > [aria-label='Saved comparisons'] label": {
@@ -536,21 +585,9 @@ function BackupWorkspace({
             minWidth: '0',
             margin: '0',
           },
-          '& > details > summary': { paddingBlock: '12px', fontWeight: '600', cursor: 'pointer' },
-          '& > details': {
-            borderBlock: run ? '1px solid {colors.border}' : '0',
-            paddingBlock: '4px 20px',
-          },
-          '& > h2': { fontSize: '18px', fontWeight: '600' },
           '@media (max-width: 760px)': { paddingInline: '16px' },
         }}
       >
-        {!run && !running && (
-          <UtilityWelcome
-            title="Compare your library with a destination"
-            description="Choose a destination and a comparison method. Comparing leaves both folders unchanged."
-          />
-        )}
         {profileControls}
         {notice && <Text role="status">{notice}</Text>}
         {backgroundRun && (
@@ -559,22 +596,7 @@ function BackupWorkspace({
             <progress aria-label="Background comparison in progress" />
           </chakra.section>
         )}
-        {run && (
-          <Text>
-            Showing scan from {formatScanDate(run.startedAt)}
-            {historical ? ' · Historical version; scan again before reviewing a transfer.' : ''}
-          </Text>
-        )}
-        <details open={!run || setupOpen}>
-          <summary
-            hidden={!run}
-            onClick={(event) => {
-              event.preventDefault();
-              setSetupOpen((value) => !value);
-            }}
-          >
-            Comparison settings
-          </summary>
+        <chakra.section ref={settings} tabIndex={-1} aria-label="Comparison settings">
           {rebindFrom && (
             <chakra.section aria-label="Profile rebinding review">
               <Heading as="h2" unstyled>
@@ -584,17 +606,17 @@ function BackupWorkspace({
                 className="backup-path"
                 css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
               >
-                Previous source: {rebindFrom.sourceLabel} · {rebindFrom.sourceDisplayPath} ·{' '}
-                {rebindFrom.sourceRootId}
+                Previous source: {rebindFrom.sourceLabel} ·{' '}
+                {folderDisplayPath(rebindFrom.sourceDisplayPath)} · {rebindFrom.sourceRootId}
               </Text>
               <Text
                 className="backup-path"
                 css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
               >
-                Previous destination: {rebindFrom.destinationDisplayPath}
+                Previous destination: {folderDisplayPath(rebindFrom.destinationDisplayPath)}
               </Text>
               <Text>
-                The cards below show the current base and newly selected destination. The previous
+                The folders below show the current base and newly selected destination. The previous
                 profile and historical observations are retained. A fresh comparison is required; no
                 destination content is adopted or removed.
               </Text>
@@ -608,275 +630,242 @@ function BackupWorkspace({
               </label>
             </chakra.section>
           )}
-          <Text>
-            Sync copies in one direction, from your library to the destination. Files found only at
-            the destination stay there. Review the proposed actions and limits before approving a
-            copy.
-          </Text>
+          <Heading as="h2" unstyled m={0} mb="4" fontWeight={600} fontSize="lg">
+            Folder pair
+          </Heading>
           <Box
             className="backup-scope"
             css={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: '16px',
-              marginBlock: '16px',
-              '& section': {
-                minWidth: '0',
+              gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)',
+              gap: '3',
+              alignItems: 'stretch',
+              '& > section': {
+                minW: 0,
+                bg: 'accent.subtle',
+                p: '5',
+                borderRadius: 'panel',
+                alignContent: 'center',
+                '&:last-child': { bg: 'lavender.subtle' },
+                display: 'grid',
+                gridTemplateColumns: 'auto minmax(0,1fr)',
+                columnGap: '4',
+                rowGap: '1',
+                alignItems: 'center',
                 overflowWrap: 'anywhere',
-                '& h3': { margin: '0 0 8px' },
               },
-              '@media (max-width: 850px)': { gridTemplateColumns: '1fr' },
+              '& section > svg': { gridRow: '1 / span 3', alignSelf: 'center' },
+              '& section > :not(svg)': { gridColumn: 2 },
+              '& h3': { m: 0, fontSize: 'sm', color: 'fg.secondary', fontWeight: 500 },
+              '& p': { fontSize: 'sm', color: 'fg.secondary', m: 0 },
+              '& .backup-path': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+              '& > svg': { color: 'brand.solid', alignSelf: 'center' },
+              '& > .down': { display: 'none' },
+              '& button': { justifySelf: 'start', mt: '1' },
+              '@container (max-width:640px)': {
+                gridTemplateColumns: 'minmax(0,1fr)',
+                gap: '2',
+                '& > section': { p: '4' },
+                '& > .right': { display: 'none' },
+                '& > .down': { display: 'block', ms: '3' },
+              },
             }}
           >
             <chakra.section aria-label="Fixed source library">
+              <LibraryFolder empty={base?.availability !== 'online'} />
               <Heading as="h3" unstyled>
-                Library (source)
+                Source library
               </Heading>
               <strong>{base?.label ?? 'No base library configured'}</strong>
-              <Text
-                className="backup-path"
-                css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
-              >
-                {base?.displayPath}
-              </Text>
-              <Text>
-                {base?.availability ?? 'unavailable'} · All regular files, including hidden files,
-                sidecars and unknown formats.
-              </Text>
+              <Text className="backup-path">{folderDisplayPath(base?.displayPath ?? '')}</Text>
+              <Text>{base?.availability ?? 'unavailable'} · All regular files</Text>
             </chakra.section>
+            <AppIcon icon={ArrowRight} className="right" size={22} />
+            <AppIcon icon={ArrowDown} className="down" size={22} />
             <chakra.section aria-label="Comparison destination">
+              <LibraryFolder archive empty={!profile && !destination} />
               <Heading as="h3" unstyled>
                 Destination
               </Heading>
-              <Text
-                className="backup-path"
-                css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
-              >
-                {profile?.destinationDisplayPath ??
-                  destination?.displayPath ??
-                  'Choose a separate folder.'}
-              </Text>
-              <Button
-                disabled={busy || running || !base || Boolean(profile)}
-                onClick={() =>
-                  void action(async () => {
-                    const token = ++generation.current;
-                    const selected = await pickDirectory();
-                    if (alive.current && token === generation.current && selected) {
-                      retire();
-                      setDestination(selected);
-                      setRebindReviewed(false);
-                    }
-                  })
-                }
-              >
-                Choose destination
-              </Button>
-              <Text>
-                Stillharbour compares only its own set of files in this folder. Choosing the folder
-                leaves unrelated files outside the comparison.
-              </Text>
+              {(profile || destination) && (
+                <Text
+                  className="backup-path"
+                  css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+                >
+                  {folderDisplayPath(
+                    profile?.destinationDisplayPath ?? destination?.displayPath ?? '',
+                  )}
+                </Text>
+              )}
+              {!profile && (
+                <Button
+                  bg="bg.canvas"
+                  color="brand.solid"
+                  borderColor="brand.solid"
+                  borderRadius="2rem"
+                  whiteSpace="normal"
+                  h="auto"
+                  textAlign="start"
+                  _hover={{ bg: 'accent.subtle', borderColor: 'brand.solid' }}
+                  disabled={busy || running || !base || Boolean(profile)}
+                  onClick={() =>
+                    void action(async () => {
+                      const token = ++generation.current;
+                      const selected = await pickDirectory();
+                      if (alive.current && token === generation.current && selected) {
+                        retire();
+                        setDestination(selected);
+                        setRebindReviewed(false);
+                      }
+                    })
+                  }
+                >
+                  Choose destination
+                </Button>
+              )}
             </chakra.section>
           </Box>
-          {!profile && (
-            <Box
-              className="backup-controls"
-              css={{
-                display: 'flex',
-                gap: '12px',
-                alignItems: 'flex-end',
-                flexWrap: 'wrap',
-                marginBlock: '16px',
-                '& select': { marginInlineStart: '0' },
-                '& .primary': { marginTop: '0' },
-                '& > label': {
-                  flex: '0 1 360px',
-                  maxWidth: '480px',
-                  fontSize: '13px',
-                  minWidth: '0',
-                },
-                '& > p': {
-                  flexBasis: '100%',
-                  margin: '0',
-                  color: '{colors.fg.muted}',
-                  fontSize: '13px',
-                  maxWidth: '70ch',
-                },
-                "& label:not(:has(> input[type='checkbox']))": {
-                  display: 'grid',
-                  gap: '8px',
-                  minWidth: '0',
-                  margin: '0',
-                },
-                "& > [data-scope='field']": { flex: '0 1 360px', minWidth: '0' },
-                '@media (max-width: 760px)': {
-                  "& > [data-scope='field']": { flexBasis: '100%' },
-                  '& > label': { flexBasis: '100%' },
-                },
-              }}
-            >
+          <Heading as="h2" unstyled m={0} mt="8" mb="4" fontWeight={600} fontSize="lg">
+            Comparison
+          </Heading>
+          <UtilityGroup className="comparison-rows" mb="2">
+            <Box className="backup-controls">
               <Field.Root asChild unstyled>
                 <label>
                   <Field.Label asChild unstyled>
-                    <span>Comparison profile name </span>
+                    <span>Comparison method</span>
                   </Field.Label>
-                  <Input
-                    value={profileLabel}
-                    maxLength={80}
+                  <NativeSelect
+                    value={mode}
                     disabled={busy || running}
-                    onChange={(event) => setProfileLabel(event.target.value)}
-                  />
+                    onChange={(event) => {
+                      retire();
+                      setMode(event.target.value as CompareMode);
+                    }}
+                  >
+                    <option value="verified">Verified · Compare file contents</option>
+                    <option value="quick">Quick · Skip file contents</option>
+                  </NativeSelect>
                 </label>
               </Field.Root>
               <Button
+                className="primary"
                 disabled={
                   busy ||
                   running ||
-                  !destination?.identityAvailable ||
-                  !profileLabel.trim() ||
-                  Boolean(rebindFrom && !rebindReviewed) ||
+                  !(profile || destination?.identityAvailable) ||
                   base?.availability !== 'online'
                 }
                 onClick={() =>
                   void action(async () => {
-                    if (!destination || !base) return;
-                    const token = generation.current;
-                    const value = await libraryData(
-                      rebindFrom
-                        ? {
-                            kind: 'backup_profile_rebind',
-                            prior_id: rebindFrom.id,
-                            selection_id: destination.id,
-                            label: profileLabel,
-                            reviewed: rebindReviewed,
-                          }
-                        : {
-                            kind: 'backup_profile_save',
-                            selection_id: destination.id,
-                            label: profileLabel,
-                          },
-                      'backup_profile',
-                    );
-                    if (!alive.current || token !== generation.current) return;
-                    if (value.sourceRootId !== base.id)
-                      throw new Error(
-                        'The base library changed. Choose the destination and review the new source again.',
-                      );
-                    onProfileSaved(value);
-                  })
-                }
-              >
-                Save comparison profile
-              </Button>
-              <Text>
-                Remembers this source and destination for future comparisons. Saving a profile does
-                not approve copying or create destination files.
-              </Text>
-            </Box>
-          )}
-          <Box
-            className="backup-controls"
-            css={{
-              display: 'flex',
-              gap: '12px',
-              alignItems: 'flex-end',
-              flexWrap: 'wrap',
-              marginBlock: '16px',
-              '& select': { marginInlineStart: '0' },
-              '& .primary': { marginTop: '0' },
-              '& > label': {
-                flex: '0 1 360px',
-                maxWidth: '480px',
-                fontSize: '13px',
-                minWidth: '0',
-              },
-              '& > p': {
-                flexBasis: '100%',
-                margin: '0',
-                color: '{colors.fg.muted}',
-                fontSize: '13px',
-                maxWidth: '70ch',
-              },
-              "& label:not(:has(> input[type='checkbox']))": {
-                display: 'grid',
-                gap: '8px',
-                minWidth: '0',
-                margin: '0',
-              },
-              "& > [data-scope='field']": { flex: '0 1 360px', minWidth: '0' },
-              '@media (max-width: 760px)': {
-                "& > [data-scope='field']": { flexBasis: '100%' },
-                '& > label': { flexBasis: '100%' },
-              },
-            }}
-          >
-            <Field.Root asChild unstyled>
-              <label>
-                <Field.Label asChild unstyled>
-                  <span>Comparison </span>
-                </Field.Label>
-                <NativeSelect
-                  value={mode}
-                  disabled={busy || running}
-                  onChange={(event) => {
+                    if ((!destination && !profile) || !base) return;
                     retire();
-                    setMode(event.target.value as CompareMode);
-                  }}
-                >
-                  <option value="verified">Verified (complete bytes)</option>
-                  <option value="quick">Quick (content not checked)</option>
-                </NativeSelect>
-              </label>
-            </Field.Root>
-            <Button
-              className="primary"
-              disabled={
-                busy ||
-                running ||
-                !(profile || destination?.identityAvailable) ||
-                base?.availability !== 'online'
-              }
-              onClick={() =>
-                void action(async () => {
-                  if ((!destination && !profile) || !base) return;
-                  retire();
-                  const token = generation.current;
-                  const result = await libraryData(
-                    profile
-                      ? { kind: 'backup_profile_compare', profile_id: profile.id, mode }
-                      : { kind: 'backup_compare_start', selection_id: destination!.id, mode },
-                    'backup_comparison',
-                  );
-                  if (!alive.current || token !== generation.current) return;
-                  if (result.sourceRootId !== base.id || result.profileId !== profileId)
-                    throw new Error('The base library changed. Reopen Sync and compare again.');
-                  setRun(result);
-                  setBackgroundRun(result);
-                  setSetupOpen(false);
-                })
-              }
-            >
-              Compare
-            </Button>
-            {running && (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void action(async () => {
-                    const current = backgroundRun ?? run;
-                    if (!current) return;
-                    await libraryData(
-                      { kind: 'backup_compare_cancel', run_id: current.id },
+                    const token = generation.current;
+                    const result = await libraryData(
+                      profile
+                        ? { kind: 'backup_profile_compare', profile_id: profile.id, mode }
+                        : { kind: 'backup_compare_start', selection_id: destination!.id, mode },
                       'backup_comparison',
                     );
+                    if (!alive.current || token !== generation.current) return;
+                    if (result.sourceRootId !== base.id || result.profileId !== profileId)
+                      throw new Error('The base library changed. Reopen Sync and compare again.');
+                    setRun(result);
+                    setBackgroundRun(result);
+                    requestAnimationFrame(() => focusUtilitySection(results.current));
                   })
                 }
               >
-                Cancel comparison
+                Compare
               </Button>
+              {running && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void action(async () => {
+                      const current = backgroundRun ?? run;
+                      if (!current) return;
+                      await libraryData(
+                        { kind: 'backup_compare_cancel', run_id: current.id },
+                        'backup_comparison',
+                      );
+                    })
+                  }
+                >
+                  Cancel comparison
+                </Button>
+              )}
+            </Box>
+            {!profile && (
+              <Box className="backup-controls">
+                <Field.Root asChild unstyled>
+                  <label>
+                    <Field.Label asChild unstyled>
+                      <span>Comparison profile name </span>
+                    </Field.Label>
+                    <Input
+                      placeholder="Optional"
+                      value={profileLabel}
+                      maxLength={80}
+                      disabled={busy || running}
+                      onChange={(event) => setProfileLabel(event.target.value)}
+                    />
+                  </label>
+                </Field.Root>
+                <Button
+                  disabled={
+                    busy ||
+                    running ||
+                    !destination?.identityAvailable ||
+                    !profileLabel.trim() ||
+                    Boolean(rebindFrom && !rebindReviewed) ||
+                    base?.availability !== 'online'
+                  }
+                  onClick={() =>
+                    void action(async () => {
+                      if (!destination || !base) return;
+                      const token = generation.current;
+                      const value = await libraryData(
+                        rebindFrom
+                          ? {
+                              kind: 'backup_profile_rebind',
+                              prior_id: rebindFrom.id,
+                              selection_id: destination.id,
+                              label: profileLabel,
+                              reviewed: rebindReviewed,
+                            }
+                          : {
+                              kind: 'backup_profile_save',
+                              selection_id: destination.id,
+                              label: profileLabel,
+                            },
+                        'backup_profile',
+                      );
+                      if (!alive.current || token !== generation.current) return;
+                      if (value.sourceRootId !== base.id)
+                        throw new Error(
+                          'The base library changed. Choose the destination and review the new source again.',
+                        );
+                      onProfileSaved(value);
+                    })
+                  }
+                >
+                  Save comparison profile
+                </Button>
+              </Box>
             )}
-          </Box>
-        </details>
+          </UtilityGroup>
+          <UtilityDetails label="What gets compared">
+            <Text>
+              Comparing leaves both folders unchanged. The source includes hidden files, sidecars
+              and unknown formats. Only the Stillharbour dataset is checked at the destination.
+            </Text>
+            <Text>
+              Saving a profile remembers the folder pair. Copying requires a separate review and
+              keeps destination-only files.
+            </Text>
+          </UtilityDetails>
+        </chakra.section>
         {running && run && (
           <Button
             disabled={busy}
@@ -892,10 +881,6 @@ function BackupWorkspace({
             Stop background scan
           </Button>
         )}
-        <Text>
-          Comparison is not a backup or an approval. Preparation, copying and recovery each require
-          a separate action review.
-        </Text>
         {!base && <Text role="status">Configure a base library before comparing.</Text>}
         {base && base.availability !== 'online' && (
           <Text role="status">
@@ -935,53 +920,118 @@ function BackupWorkspace({
           </Text>
         )}
         {run && (
-          <chakra.section aria-label="Comparison review">
-            <Heading as="h3" unstyled>
-              {run.state.replaceAll('_', ' ')}
-            </Heading>
+          <chakra.section
+            aria-label="Comparison review"
+            ref={results}
+            tabIndex={-1}
+            css={{
+              borderTop: '1px solid {colors.border}',
+              pt: '5',
+              mt: '8',
+              '& > h3': {
+                m: 0,
+                fontSize: 'lg',
+                fontWeight: 600,
+                _firstLetter: { textTransform: 'uppercase' },
+              },
+              '& > p': {
+                my: '2',
+                maxWidth: '66ch',
+                fontSize: 'sm',
+                lineHeight: 1.55,
+                color: 'fg.secondary',
+                overflowWrap: 'anywhere',
+              },
+              '& > .backup-path': { maxWidth: 'none', color: 'fg' },
+              '& > label': {
+                display: 'grid',
+                gap: '2',
+                my: '4',
+                maxWidth: 'md',
+                fontSize: 'sm',
+                fontWeight: 500,
+              },
+            }}
+          >
+            <Box
+              display="flex"
+              gap="3"
+              alignItems="baseline"
+              justifyContent="space-between"
+              flexWrap="wrap"
+            >
+              <Heading
+                as="h3"
+                unstyled
+                m="0"
+                fontSize="lg"
+                fontWeight={600}
+                _firstLetter={{ textTransform: 'uppercase' }}
+              >
+                {run.state.replaceAll('_', ' ')}
+              </Heading>
+              <Text as="span" color="fg.secondary" fontSize="sm">
+                Showing scan from {formatScanDate(run.startedAt)}
+                {historical ? ' · Historical version · Scan again before copying.' : ''}
+              </Text>
+            </Box>
+
             <Text role="status">{run.message}</Text>
             <Text
               className="backup-path"
               css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
             >
-              Dataset: {run.datasetDisplayPath}
+              Dataset: {folderDisplayPath(run.datasetDisplayPath)}
             </Text>
-            <Text>
-              {run.historyMessage} Prior observation:{' '}
-              {run.baselineId ?? 'none (initial comparison)'}
-            </Text>
-            <Text>
-              {run.entries} entries observed · {run.bytesRead} content bytes read
-            </Text>
-            <Text>
-              Modified timestamps are filesystem observations in UTC, with filesystem-dependent
-              precision; they are separate from capture and birth dates.
-            </Text>
-            {run.summary && (
+            <UtilityDetails label="Comparison details">
+              <Text>
+                {run.historyMessage} Prior observation: {run.baselineId ?? 'none'}
+              </Text>
+              <Text>
+                {run.entries.toLocaleString()} {run.entries === 1 ? 'entry' : 'entries'} ·{' '}
+                {run.bytesRead} bytes read
+              </Text>
+              <Text>
+                Modified times use filesystem timestamps in UTC. Precision varies. Reviews expire on
+                restart or a new comparison.
+              </Text>
+            </UtilityDetails>
+            {totals && (
               <List.Root
                 unstyled
                 aria-label="Comparison totals"
                 className="backup-totals"
                 css={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '12px 24px',
-                  padding: '0',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit,minmax(min(13rem,100%),1fr))',
+                  columnGap: '5',
+                  rowGap: '2',
+                  p: 0,
+                  my: '4',
                   listStyle: 'none',
+                  '& li': {
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'start',
+                    gap: '2',
+                    borderBottom: '1px solid {colors.border}',
+                    py: '2',
+                    fontSize: 'sm',
+                    color: 'fg.secondary',
+                  },
+                  '& strong': { fontVariantNumeric: 'tabular-nums', color: 'fg', fontSize: 'md' },
                 }}
               >
-                {categories.map((finding) => (
-                  <List.Item unstyled key={finding}>
-                    {finding.replaceAll('_', ' ')}: {run.summary![summaryKeys[finding]]}
-                  </List.Item>
-                ))}
+                {categories
+                  .filter((finding) => totals[summaryKeys[finding]] > 0)
+                  .map((finding) => (
+                    <List.Item unstyled key={finding}>
+                      <span>{finding.replaceAll('_', ' ')}</span>{' '}
+                      <strong>{totals[summaryKeys[finding]]}</strong>
+                    </List.Item>
+                  ))}
               </List.Root>
             )}
-            <Text>
-              Reads use the shared application I/O budget. Filesystem metadata, other applications
-              and physical disk traffic are outside that byte cap. Reviews are session-only and
-              expire on restart or a new comparison.
-            </Text>
             {run.issues.length > 0 && (
               <details open>
                 <summary>Issues ({run.issues.length}; first 200 shown)</summary>
@@ -994,7 +1044,7 @@ function BackupWorkspace({
                         className="backup-path"
                         css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                       >
-                        {issue.displayPath}
+                        {folderDisplayPath(issue.displayPath)}
                       </Text>
                       : {issue.message}
                     </List.Item>
@@ -1021,6 +1071,7 @@ function BackupWorkspace({
                     {categories.map((finding) => (
                       <option key={finding} value={finding}>
                         Show {finding.replaceAll('_', ' ')}
+                        {totals ? ' (' + totals[summaryKeys[finding]] + ')' : ''}
                       </option>
                     ))}
                   </NativeSelect>
@@ -1029,12 +1080,18 @@ function BackupWorkspace({
             )}
             {page && (
               <>
-                <ComparisonTable
-                  entries={page.entries}
-                  selectedId={selected?.id}
-                  disabled={busy}
-                  onSelect={setSelected}
-                />
+                {page.entries.length === 0 ? (
+                  <Text role="status">
+                    {category ? 'No findings match this filter.' : 'No comparison entries.'}
+                  </Text>
+                ) : (
+                  <ComparisonTable
+                    entries={page.entries}
+                    selectedId={selected?.id}
+                    disabled={busy}
+                    onSelect={setSelected}
+                  />
+                )}
                 {selected && (
                   <chakra.section
                     aria-label="Entry details"
@@ -1058,7 +1115,7 @@ function BackupWorkspace({
                       className="backup-path"
                       css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                     >
-                      {selected.displayPath}
+                      {folderDisplayPath(selected.displayPath)}
                     </Heading>
                     <Text>
                       {selected.category.replaceAll('_', ' ')} ·{' '}
@@ -1097,67 +1154,34 @@ function BackupWorkspace({
                     <Button onClick={() => setSelected(null)}>Close entry details</Button>
                   </chakra.section>
                 )}
-                <Box
-                  className="backup-controls"
-                  css={{
-                    display: 'flex',
-                    gap: '12px',
-                    alignItems: 'flex-end',
-                    flexWrap: 'wrap',
-                    marginBlock: '16px',
-                    '& select': { marginInlineStart: '0' },
-                    '& .primary': { marginTop: '0' },
-                    '& > label': {
-                      flex: '0 1 360px',
-                      maxWidth: '480px',
-                      fontSize: '13px',
-                      minWidth: '0',
-                    },
-                    '& > p': {
-                      flexBasis: '100%',
-                      margin: '0',
-                      color: '{colors.fg.muted}',
-                      fontSize: '13px',
-                      maxWidth: '70ch',
-                    },
-                    "& label:not(:has(> input[type='checkbox']))": {
-                      display: 'grid',
-                      gap: '8px',
-                      minWidth: '0',
-                      margin: '0',
-                    },
-                    "& > [data-scope='field']": { flex: '0 1 360px', minWidth: '0' },
-                    '@media (max-width: 760px)': {
-                      "& > [data-scope='field']": { flexBasis: '100%' },
-                      '& > label': { flexBasis: '100%' },
-                    },
-                  }}
-                >
-                  <Button
-                    disabled={offset === 0}
-                    onClick={() => {
-                      setPage(null);
-                      setSelected(null);
-                      setOffset(Math.max(0, offset - 200));
-                    }}
-                  >
-                    Previous
-                  </Button>
-                  <Text as="span">
-                    Entries {page.entries.length ? offset + 1 : 0}–{offset + page.entries.length}
-                    {page.total !== undefined && ` of ${page.total}`}
-                  </Text>
-                  <Button
-                    disabled={page.nextOffset === null}
-                    onClick={() => {
-                      setPage(null);
-                      setSelected(null);
-                      setOffset(page.nextOffset ?? 0);
-                    }}
-                  >
-                    Next
-                  </Button>
-                </Box>
+                {(offset > 0 || page.nextOffset !== null) && (
+                  <Box className="backup-controls">
+                    <Button
+                      disabled={offset === 0}
+                      onClick={() => {
+                        setPage(null);
+                        setSelected(null);
+                        setOffset(Math.max(0, offset - 200));
+                      }}
+                    >
+                      Previous
+                    </Button>
+                    <Text as="span">
+                      Entries {page.entries.length ? offset + 1 : 0}–{offset + page.entries.length}
+                      {page.total !== undefined && ` of ${page.total}`}
+                    </Text>
+                    <Button
+                      disabled={page.nextOffset === null}
+                      onClick={() => {
+                        setPage(null);
+                        setSelected(null);
+                        setOffset(page.nextOffset ?? 0);
+                      }}
+                    >
+                      Next
+                    </Button>
+                  </Box>
+                )}
               </>
             )}
           </chakra.section>
@@ -1185,13 +1209,22 @@ function ComparisonTable({
   onSelect: (entry: ComparisonEntry) => void;
 }) {
   return (
-    <Box
+    <UtilityTable
       className="backup-table"
       css={{
         '& td button': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', textAlign: 'left' },
         overflow: 'auto',
         maxHeight: '60vh',
-        '& table': { width: '100%', borderCollapse: 'collapse', textAlign: 'left' },
+        '& table': {
+          width: '100%',
+          minWidth: '52rem',
+          borderCollapse: 'collapse',
+          textAlign: 'left',
+          fontSize: 'sm',
+          lineHeight: 1.5,
+        },
+        '& caption': { textAlign: 'start', pb: '3', fontWeight: 600 },
+        '& tr:has([aria-pressed=true]), & tbody tr:hover': { bg: 'bg.panel' },
         '& th': {
           padding: '12px',
           borderBottom: '1px solid {colors.border}',
@@ -1209,7 +1242,7 @@ function ComparisonTable({
       }}
     >
       <Table.Root unstyled>
-        <Table.Caption unstyled captionSide="top">
+        <Table.Caption unstyled srOnly data-hidden="">
           Comparison findings and proposed actions
         </Table.Caption>
         <Table.Header unstyled>
@@ -1234,21 +1267,27 @@ function ComparisonTable({
                   aria-pressed={selectedId === entry.id}
                   onClick={() => onSelect(entry)}
                 >
-                  {entry.displayPath}
+                  {folderDisplayPath(entry.displayPath)}
                 </Button>
               </Table.Cell>
               <Table.Cell unstyled>
+                <CompactColumn>Source · bytes / UTC</CompactColumn>
                 {entry.sourceBytes ?? '—'}
                 <br />
                 {entry.sourceModified ?? 'unknown'}
               </Table.Cell>
               <Table.Cell unstyled>
+                <CompactColumn>Destination · bytes / UTC</CompactColumn>
                 {entry.destinationBytes ?? '—'}
                 <br />
                 {entry.destinationModified ?? 'unknown'}
               </Table.Cell>
-              <Table.Cell unstyled>{entry.category.replaceAll('_', ' ')}</Table.Cell>
               <Table.Cell unstyled>
+                <CompactColumn>Finding</CompactColumn>
+                {entry.category.replaceAll('_', ' ')}
+              </Table.Cell>
+              <Table.Cell unstyled>
+                <CompactColumn>Proposed action</CompactColumn>
                 {entry.proposal.replaceAll('_', ' ')}
                 <Text>{entry.evidence}</Text>
               </Table.Cell>
@@ -1256,6 +1295,6 @@ function ComparisonTable({
           ))}
         </Table.Body>
       </Table.Root>
-    </Box>
+    </UtilityTable>
   );
 }

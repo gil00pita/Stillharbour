@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import {
   STORAGE_FILE_TYPES,
   type InspectionFinding,
@@ -76,7 +77,7 @@ export function matches(
   filters: Filters,
   cameras: CameraRecords,
 ): boolean {
-  const text = `${file.name} ${file.displayPath}`.toLocaleLowerCase();
+  const text = `${file.name} ${folderDisplayPath(file.displayPath)}`.toLocaleLowerCase();
   const camera = cameraOf(file, cameras);
   return (
     (!filters.search || text.includes(filters.search.toLocaleLowerCase())) &&
@@ -89,9 +90,9 @@ export function matches(
         : camera === filters.camera))
   );
 }
-export function pathParts(file: InspectionFinding): string[] {
+export function pathParts(path: string): string[] {
   // Display-only navigation. These labels never become filesystem/IPC inputs.
-  return file.displayPath.replaceAll('\\', '/').split('/').filter(Boolean).slice(0, -1);
+  return folderDisplayPath(path).replaceAll('\\', '/').split('/').filter(Boolean);
 }
 export function percentage(bytes: string, total: string): string {
   const denominator = byteValue(total);

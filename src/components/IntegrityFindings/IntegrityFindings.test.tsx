@@ -16,7 +16,7 @@ it('separates a changed baseline and offline presence from untested content with
   expect(screen.getByRole('rowheader', { name: /changed.png/ })).toBeVisible();
   expect(screen.getByRole('rowheader', { name: /offline.png/ })).toBeVisible();
   expect(screen.queryByRole('rowheader', { name: /unchecked.png/ })).not.toBeInTheDocument();
-  expect(screen.getByText(/it does not prove damage/)).toBeVisible();
+  expect(screen.getByText(/It does not prove damage/)).toBeVisible();
   expect(screen.getByText(/Reconnect the library/)).toBeVisible();
   expect(screen.getByText(/Compare it with a separate backup/)).toBeVisible();
 });

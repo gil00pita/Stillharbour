@@ -294,6 +294,84 @@
           "oklch(95% 0.0200 132.71)"
         ],
         "canonical": "#7AC724"
+      },
+      "harbour-paper": {
+        "role": "neutral",
+        "displayName": "Harbour paper",
+        "canonical": "#ffffff",
+        "purpose": "Light appearance. Dark appearance uses #141923."
+      },
+      "harbour-surface": {
+        "role": "neutral",
+        "displayName": "Harbour surface",
+        "canonical": "#f3f6fc",
+        "purpose": "Light appearance. Dark appearance uses #1c2330."
+      },
+      "harbour-sidebar": {
+        "role": "neutral",
+        "displayName": "Harbour sidebar",
+        "canonical": "#f7f9fe",
+        "purpose": "Light appearance. Dark appearance uses #10151e."
+      },
+      "harbour-line": {
+        "role": "neutral",
+        "displayName": "Harbour line",
+        "canonical": "#e0e6f0",
+        "purpose": "Light appearance. Dark appearance uses #313d50."
+      },
+      "harbour-text": {
+        "role": "neutral",
+        "displayName": "Harbour text",
+        "canonical": "#1c2331",
+        "purpose": "Light appearance. Dark appearance uses #f1f5ff."
+      },
+      "harbour-secondary": {
+        "role": "neutral",
+        "displayName": "Harbour secondary",
+        "canonical": "#52627b",
+        "purpose": "Light appearance. Dark appearance uses #b4c2d9."
+      },
+      "harbour-outline": {
+        "role": "neutral",
+        "displayName": "Harbour outline",
+        "canonical": "#78879f",
+        "purpose": "Light appearance. Dark appearance uses #7184a3."
+      },
+      "harbour-action": {
+        "role": "primary",
+        "displayName": "Harbour action",
+        "canonical": "#195ed9",
+        "purpose": "Light appearance. Dark appearance uses #94baff."
+      },
+      "harbour-hover": {
+        "role": "secondary",
+        "displayName": "Harbour hover",
+        "canonical": "#144db6",
+        "purpose": "Light appearance. Dark appearance uses #bad2ff."
+      },
+      "harbour-blue": {
+        "role": "secondary",
+        "displayName": "Harbour blue",
+        "canonical": "#e9f2ff",
+        "purpose": "Light appearance. Dark appearance uses #1b3152."
+      },
+      "harbour-mint": {
+        "role": "secondary",
+        "displayName": "Harbour mint",
+        "canonical": "#e9f8f3",
+        "purpose": "Light appearance. Dark appearance uses #183831."
+      },
+      "harbour-lavender": {
+        "role": "secondary",
+        "displayName": "Harbour lavender",
+        "canonical": "#f1efff",
+        "purpose": "Light appearance. Dark appearance uses #30294c."
+      },
+      "harbour-cream": {
+        "role": "secondary",
+        "displayName": "Harbour cream",
+        "canonical": "#fff6e7",
+        "purpose": "Light appearance. Dark appearance uses #3d3022."
       }
     },
     "typographyMeta": {
@@ -326,18 +404,7 @@
         "purpose": "Regular weight for editable values."
       }
     },
-    "shadows": [
-      {
-        "name": "selected-actions",
-        "value": "0 8px 24px rgb(0 0 0 / 16%)",
-        "purpose": "Floating BatchToolbar."
-      },
-      {
-        "name": "viewer-controls",
-        "value": "0 6px 24px rgb(0 0 0 / 0.28)",
-        "purpose": "Floating ViewerControls."
-      }
-    ],
+    "shadows": [],
     "motion": [
       {
         "name": "ui-ease",
@@ -383,17 +450,17 @@
       "name": "Primary action",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Shared 36px neutral action with visible focus.",
+      "description": "Shared 36px action with visible focus.",
       "html": "<button type=\"button\" class=\"ds-primary\">New snapshot profile</button>",
-      "css": ".ds-primary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:600;background:var(--stillharbour-colors-brand-solid,#20232b);color:var(--stillharbour-colors-brand-contrast,#f8f8fa);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-primary:hover:enabled{background:var(--stillharbour-colors-brand-hover,#292d36)}.ds-primary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-primary:active:enabled{background:var(--stillharbour-colors-brand-solid,#20232b)}.ds-primary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
+      "css": ".ds-primary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 17.5px;border:1px solid transparent;border-radius:2rem;font-weight:600;background:var(--stillharbour-colors-brand-solid,#195ed9);color:var(--stillharbour-colors-brand-contrast,#ffffff);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-primary:hover:enabled{background:var(--stillharbour-colors-brand-hover,#144db6)}.ds-primary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:5px}.ds-primary:active:enabled{background:var(--stillharbour-colors-brand-solid,#195ed9)}.ds-primary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
     },
     {
       "name": "Secondary action",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Shared 36px neutral action with visible focus.",
+      "description": "Shared 36px action with visible focus.",
       "html": "<button type=\"button\" class=\"ds-secondary\">Filter</button>",
-      "css": ".ds-secondary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-secondary:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-secondary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-secondary:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-secondary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
+      "css": ".ds-secondary{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:0.8rem;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f3f6fc);color:var(--stillharbour-colors-fg,#1c2331);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-secondary:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e9f2ff)}.ds-secondary:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:5px}.ds-secondary:active:enabled{background:var(--stillharbour-colors-brand-selected,#e9f2ff)}.ds-secondary:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}}"
     },
     {
       "name": "Search field",
@@ -401,15 +468,15 @@
       "refersTo": "field",
       "description": "Appearance-aware labelled filename/date/place field.",
       "html": "<label class=\"ds-field-label\">Search<input class=\"ds-field\" placeholder=\"Search filenames, dates or places…\" /></label>",
-      "css": ".ds-field-label{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:grid;gap:7px;color:var(--stillharbour-colors-fg-secondary,#4b5260)}.ds-field{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:7px 10.5px;border:1px solid var(--stillharbour-colors-border-control,#b4b9c5);border-radius:8px;background:var(--stillharbour-colors-bg-input,#f1f2f5);color:var(--stillharbour-colors-fg,#121419)}.ds-field::placeholder{color:var(--stillharbour-colors-fg-muted,#626978);opacity:1}.ds-field:hover,.ds-field:active{cursor:text}.ds-field:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:2px}.ds-field:disabled{opacity:.55;cursor:default}"
+      "css": ".ds-field-label{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:grid;gap:7px;color:var(--stillharbour-colors-fg-secondary,#52627b)}.ds-field{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:7px 10.5px;border:1px solid var(--stillharbour-colors-border-control,#78879f);border-radius:0.8rem;background:var(--stillharbour-colors-bg-input,#ffffff);color:var(--stillharbour-colors-fg,#1c2331)}.ds-field::placeholder{color:var(--stillharbour-colors-fg-muted,#52627b);opacity:1}.ds-field:hover,.ds-field:active{cursor:text}.ds-field:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:2px}.ds-field:disabled{opacity:.55;cursor:default}"
     },
     {
       "name": "Current destination",
       "kind": "nav",
       "refersTo": "navigation-current",
-      "description": "Neutral navigation state with semantic current page.",
+      "description": "Blue navigation state with semantic current page.",
       "html": "<nav aria-label=\"Main navigation\"><button class=\"ds-nav\" aria-current=\"page\">Photos</button></nav>",
-      "css": ".ds-nav{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;font-weight:600;padding:8px 12px;min-height:36px;border:0;border-radius:8px;background:var(--stillharbour-colors-bg-navigation,#e6e8ed);color:var(--stillharbour-colors-fg,#121419);cursor:pointer}.ds-nav:hover,.ds-nav:active{background:var(--stillharbour-colors-bg-navigation,#e6e8ed)}.ds-nav:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:2px}"
+      "css": ".ds-nav{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;font-weight:600;padding:8px 12px;min-height:36px;border:0;border-radius:0.8rem;background:var(--stillharbour-colors-bg-navigation,#e9f2ff);color:var(--stillharbour-colors-brand-solid,#195ed9);cursor:pointer}.ds-nav:hover,.ds-nav:active{background:var(--stillharbour-colors-bg-navigation,#e9f2ff)}.ds-nav:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:2px}"
     },
     {
       "name": "Active filter",
@@ -417,7 +484,7 @@
       "refersTo": "active-filter",
       "description": "Remove an individual filter while keeping the other criteria.",
       "html": "<button type=\"button\" class=\"ds-chip\" aria-label=\"Remove Extension filter\">Extension: <bdi>jpg</bdi><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"m6 6 12 12M6 18 18 6\"/></svg></button>",
-      "css": ".ds-chip{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);font-size:12px;min-height:28px;max-width:200px;padding:3px 7px;white-space:nowrap}.ds-chip:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-chip:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-chip:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-chip:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-chip{transition:none}}.ds-chip bdi{overflow:hidden;text-overflow:ellipsis}.ds-chip svg{flex-shrink:0}"
+      "css": ".ds-chip{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:0.8rem;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f3f6fc);color:var(--stillharbour-colors-fg,#1c2331);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);font-size:12px;min-height:28px;max-width:200px;padding:3px 7px;white-space:nowrap}.ds-chip:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e9f2ff)}.ds-chip:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:5px}.ds-chip:active:enabled{background:var(--stillharbour-colors-brand-selected,#e9f2ff)}.ds-chip:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-chip{transition:none}}.ds-chip bdi{overflow:hidden;text-overflow:ellipsis}.ds-chip svg{flex-shrink:0}"
     },
     {
       "name": "Flat Settings section",
@@ -425,7 +492,7 @@
       "refersTo": "settings-section",
       "description": "Library locations with a divider and an action to add a folder.",
       "html": "<section class=\"ds-section\"><div><h2>Library locations</h2><p>Photo folders indexed in place. Your photos stay where they are.</p></div><button type=\"button\" class=\"ds-folder\">Add photo folder</button></section>",
-      "css": ".ds-section{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:32px 0;border-bottom:1px solid var(--stillharbour-colors-border,#d8dbe2);background:var(--stillharbour-colors-bg-canvas,#f8f8fa);color:var(--stillharbour-colors-fg,#121419)}.ds-section h2{font-size:16px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}.ds-section p{margin:8px 0;color:var(--stillharbour-colors-fg-muted,#626978)}.ds-folder{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-folder:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-folder:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-folder:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-folder:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-folder{transition:none}}"
+      "css": ".ds-section{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:32px 0;border-bottom:1px solid var(--stillharbour-colors-border,#e0e6f0);background:var(--stillharbour-colors-bg-canvas,#ffffff);color:var(--stillharbour-colors-fg,#1c2331)}.ds-section h2{font-size:16px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}.ds-section p{margin:8px 0;color:var(--stillharbour-colors-fg-muted,#52627b)}.ds-folder{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:0.8rem;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f3f6fc);color:var(--stillharbour-colors-fg,#1c2331);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-folder:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e9f2ff)}.ds-folder:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:5px}.ds-folder:active:enabled{background:var(--stillharbour-colors-brand-selected,#e9f2ff)}.ds-folder:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-folder{transition:none}}"
     },
     {
       "name": "Floating selected actions",
@@ -433,7 +500,7 @@
       "refersTo": "selected-actions",
       "description": "A sample selection showing the count and a way to clear it.",
       "html": "<div class=\"ds-batch\" role=\"toolbar\" aria-label=\"Selected photo actions\"><span role=\"status\">3 selected</span><button type=\"button\" class=\"ds-batch-action\">Clear selection</button></div>",
-      "css": ".ds-batch{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:10.5px;border-radius:12px;max-height:50vh;overflow-y:auto;background:var(--stillharbour-colors-bg-elevated,rgba(248,248,250,.94));color:var(--stillharbour-colors-fg,#121419);box-shadow:0 8px 24px rgb(0 0 0 / 16%)}.ds-batch-action{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:8px;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f1f2f5);color:var(--stillharbour-colors-fg,#121419);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-batch-action:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e6e8ed)}.ds-batch-action:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:5px}.ds-batch-action:active:enabled{background:var(--stillharbour-colors-brand-selected,#e6e8ed)}.ds-batch-action:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-batch-action{transition:none}}"
+      "css": ".ds-batch{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:10.5px;border-radius:1.2rem;max-height:50vh;overflow-y:auto;background:var(--stillharbour-colors-bg-elevated,#ffffff);color:var(--stillharbour-colors-fg,#1c2331);border:1px solid var(--stillharbour-colors-border,#e0e6f0)}.ds-batch-action{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:36px;padding:7px 10.5px;border:1px solid transparent;border-radius:0.8rem;font-weight:500;background:var(--stillharbour-colors-bg-panel,#f3f6fc);color:var(--stillharbour-colors-fg,#1c2331);cursor:pointer;transition:background-color 140ms cubic-bezier(.22,1,.36,1);}.ds-batch-action:hover:enabled{background:var(--stillharbour-colors-bg-hover,#e9f2ff)}.ds-batch-action:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:5px}.ds-batch-action:active:enabled{background:var(--stillharbour-colors-brand-selected,#e9f2ff)}.ds-batch-action:disabled{opacity:.55;cursor:default}@media(prefers-reduced-motion:reduce){.ds-batch-action{transition:none}}"
     },
     {
       "name": "Viewer toggles",
@@ -441,22 +508,27 @@
       "refersTo": "viewer-controls",
       "description": "Info and Filmstrip from the floating photo controls.",
       "html": "<div class=\"ds-tools\" role=\"group\" aria-label=\"Photo controls\"><button type=\"button\" class=\"ds-tool\" aria-label=\"Info\" aria-pressed=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4M12 8h.01\"/></svg></button><button type=\"button\" class=\"ds-tool\" aria-label=\"Filmstrip\" aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"2\" width=\"20\" height=\"20\" rx=\"2\"/><path d=\"M6 2v20M18 2v20M2 7h4m12 0h4M2 12h20M2 17h4m12 0h4\"/></svg></button></div>",
-      "css": ".ds-tools{display:inline-flex;gap:4px;padding:8px;border-radius:12px;background:var(--stillharbour-colors-bg-panel,#f1f2f5);box-shadow:0 6px 24px rgb(0 0 0 / 0.28)}.ds-tool{box-sizing:border-box;display:grid;place-items:center;width:44px;min-height:44px;padding:8px;border:0;background:transparent;color:var(--stillharbour-colors-fg,#121419);cursor:pointer}.ds-tool:hover,.ds-tool:active,.ds-tool[aria-pressed=true]{background:var(--stillharbour-colors-border,#d8dbe2);color:var(--stillharbour-colors-brand-solid,#20232b)}.ds-tool:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#4b5260);outline-offset:2px}"
+      "css": ".ds-tools{display:inline-flex;gap:4px;padding:8px;border-radius:1.2rem;background:var(--stillharbour-colors-bg-panel,#f3f6fc);border:1px solid var(--stillharbour-colors-border,#e0e6f0)}.ds-tool{box-sizing:border-box;display:grid;place-items:center;width:44px;min-height:44px;padding:8px;border:0;background:transparent;color:var(--stillharbour-colors-fg,#1c2331);cursor:pointer}.ds-tool:hover,.ds-tool:active,.ds-tool[aria-pressed=true]{background:var(--stillharbour-colors-border,#e0e6f0);color:var(--stillharbour-colors-brand-solid,#195ed9)}.ds-tool:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:2px}"
     }
   ],
   "narrative": {
     "northStar": "Photo canvas inside the native workspace",
-    "overview": "Photographs lead. Cool neutral surfaces frame the library, and the owner's unchanged multicolour aperture identifies Stillharbour. A quiet sidebar, aligned page titles and compact controls keep the same landmarks in view as people move from browsing to review.\n\nGive first use room for one decision. In a populated library, keep the current photo, selection scope and available actions close together. When work stops, explain what happened, what remains safe and what the person can do next.",
+    "overview": "Photographs lead. White and dark blue-grey surfaces frame the library, and the owner's unchanged multicolour aperture identifies Stillharbour. A quiet sidebar, aligned page titles and compact controls keep the same landmarks in view as people move from browsing to review.\n\nGive first use room for one decision. In a populated library, keep the current photo, selection scope and available actions close together. When work stops, explain what happened, what remains safe and what the person can do next.",
     "keyCharacteristics": [
       "Local Inter Variable with tabular numbers for counts and file details.",
-      "Flat workspaces with depth reserved for tools floating over content.",
+      "Fine borders and solid fills separate workspaces, floating tools and menus.",
       "Visible distinctions between cached previews, catalog records and accessible originals.",
-      "Neutral selection and focus in both appearances."
+      "Blue actions, selection and keyboard focus throughout the app."
     ],
     "rules": [
       {
-        "name": "The Neutral Frame Rule",
-        "body": "Keep primary actions and selection neutral. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.",
+        "name": "Shared colours",
+        "body": "Use blue for actions, selection and focus across every page and portal. Use soft blue, mint, amber and lavender for related choices and library roles. Keep selection markers visible. Use spacing, fills and borders without shadows.",
+        "section": "colors"
+      },
+      {
+        "name": "Photo and file evidence",
+        "body": "Give photographs and file evidence a plain background. Preserve high contrast for controls over photographs. Reserve Prism colours for data such as storage category keys and photo labels.",
         "section": "colors"
       },
       {

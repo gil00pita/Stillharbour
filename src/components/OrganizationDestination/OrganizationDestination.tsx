@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { NativeSelect } from '@/components/NativeSelect';
@@ -224,7 +225,7 @@ export function OrganizationDestination({
       {selection && (
         <>
           <Text>
-            <bdi>{review?.destinationPath ?? selection.displayPath}</bdi>
+            <bdi>{folderDisplayPath(review?.destinationPath ?? selection.displayPath)}</bdi>
           </Text>
           <Button
             type="button"

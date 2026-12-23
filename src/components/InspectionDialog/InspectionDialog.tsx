@@ -68,7 +68,7 @@ export function InspectionDialog({
             '& p:not(:where(.duplicate-studio *, .storage-explorer *))': {
               color: '{colors.fg.muted}',
             },
-            '&\n  label:not(:where(.duplicate-studio *, .storage-explorer *)):not(.inspection-choice-card):not(\n    .inspection-choice-label\n  )':
+            '&\n  label:not(:where(.duplicate-studio *, .storage-explorer *, .inspection-roots *)):not(.inspection-choice-card):not(\n    .inspection-choice-label\n  )':
               {
                 display: 'flex',
                 flexDirection: 'column',

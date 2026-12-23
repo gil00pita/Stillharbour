@@ -1,4 +1,4 @@
-import { RadioCard, useSlotRecipe, Box, Image, Text } from '@chakra-ui/react';
+import { RadioCard, useSlotRecipe, Box } from '@chakra-ui/react';
 import { useId } from 'react';
 import { inspectionChoiceCardsRecipe } from './InspectionChoiceCards.slot-recipe';
 
@@ -6,8 +6,6 @@ export type InspectionChoice<Value extends string> = {
   value: Value;
   label: string;
   description?: string;
-  image?: string;
-  badge?: string;
 };
 
 export function InspectionChoiceCards<Value extends string>({
@@ -16,14 +14,14 @@ export function InspectionChoiceCards<Value extends string>({
   choices,
   onChange,
   disabled = false,
-  presentation = 'compact',
+  presentation = 'row',
 }: {
   label: string;
   value: Value;
   choices: readonly InspectionChoice<Value>[];
   onChange: (value: Value) => void;
   disabled?: boolean;
-  presentation?: 'illustrated' | 'compact' | 'inline';
+  presentation?: 'row' | 'inline';
 }) {
   const id = useId();
   const styles = useSlotRecipe({ recipe: inspectionChoiceCardsRecipe })({ presentation });
@@ -54,25 +52,11 @@ export function InspectionChoiceCards<Value extends string>({
               aria-describedby={choice.description ? `${id}-${index}` : undefined}
             />
             <RadioCard.ItemControl css={styles.itemControl}>
-              {choice.image && (
-                <Image
-                  src={choice.image}
-                  alt=""
-                  htmlWidth={640}
-                  htmlHeight={427}
-                  decoding="async"
-                />
-              )}
               <RadioCard.ItemContent css={styles.itemContent}>
                 <RadioCard.ItemText css={styles.itemText}>{choice.label}</RadioCard.ItemText>
                 {choice.description && (
                   <RadioCard.ItemDescription css={styles.itemDescription} id={`${id}-${index}`}>
                     {choice.description}
-                    {choice.badge && (
-                      <Text as="span" className="inspection-choice-badge">
-                        {choice.badge}
-                      </Text>
-                    )}
                   </RadioCard.ItemDescription>
                 )}
               </RadioCard.ItemContent>

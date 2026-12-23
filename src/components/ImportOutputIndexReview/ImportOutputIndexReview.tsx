@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -134,7 +135,7 @@ export function ImportOutputIndexReview({
             : result.alreadyRegistered
               ? 'Output folder already registered'
               : 'Output folder registered'}
-          : <bdi>{result.root.displayPath}</bdi>.
+          : <bdi>{folderDisplayPath(result.root.displayPath)}</bdi>.
         </Text>
       )}
       {result && !scan && (

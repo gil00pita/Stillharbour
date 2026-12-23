@@ -1,3 +1,5 @@
+import { Folder } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
 import { Box, RadioCard, Text, useSlotRecipe } from '@chakra-ui/react';
 import { useId, useState } from 'react';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -24,10 +26,16 @@ function matchesPattern(preset: OrganizationPreset, pattern: string, folderOnly:
     : preset.pattern === pattern;
 }
 
-function presetDescription(preset: OrganizationPreset, folderOnly: boolean) {
-  return folderOnly && ['By day', 'By month', 'Date & time'].includes(preset.name)
-    ? `${pathParts(preset.pattern).folders.length} folder levels · your filename choice`
-    : preset.description;
+// The formatter chooses filenames separately. A filename-only variation
+// of a layout would otherwise select the same folders twice.
+const folderLayouts = presets.filter(
+  (preset, index) =>
+    presets.findIndex((other) => matchesPattern(other, preset.pattern, true)) === index,
+);
+function folderLabel(preset: OrganizationPreset) {
+  if (preset.name === 'By day') return 'Year → Date';
+  if (preset.name === 'Date & time') return 'Full date';
+  return preset.name;
 }
 
 export function OrganizationPresets({
@@ -47,7 +55,8 @@ export function OrganizationPresets({
 }) {
   const id = useId();
   const styles = useSlotRecipe({ recipe: organizationPresetsRecipe })();
-  const selected = presets.find((preset) => matchesPattern(preset, pattern, folderOnly));
+  const layouts = folderOnly ? folderLayouts : presets;
+  const selected = layouts.find((preset) => matchesPattern(preset, pattern, folderOnly));
   const [localTab, setTab] = useState<LayoutTab>(selected?.group ?? 'custom');
   const tab = category ?? localTab;
   const [previousPattern, setPreviousPattern] = useState(pattern);
@@ -96,9 +105,11 @@ export function OrganizationPresets({
                 );
             }}
           >
-            <RadioCard.Label css={styles.label}>Folder layout</RadioCard.Label>
+            <RadioCard.Label css={styles.label} srOnly={folderOnly}>
+              Folder layout
+            </RadioCard.Label>
             <Box css={styles.grid} data-compact={folderOnly || undefined}>
-              {presets
+              {layouts
                 .filter((preset) => preset.group === tab)
                 .map((preset) => (
                   <RadioCard.Item key={preset.pattern} value={preset.pattern} css={styles.item}>
@@ -107,19 +118,26 @@ export function OrganizationPresets({
                       css={styles.control}
                       data-compact={folderOnly || undefined}
                     >
-                      <PresetIllustration
-                        paths={
-                          folderOnly
-                            ? [...preset.example.slice(0, -1), 'Photo filename']
-                            : preset.example
-                        }
-                        css={styles.illustration}
-                        compact={folderOnly}
-                      />
+                      {!folderOnly && (
+                        <PresetIllustration
+                          paths={preset.example}
+                          css={styles.illustration}
+                          compact={false}
+                        />
+                      )}
                       <RadioCard.ItemContent css={styles.content}>
-                        <RadioCard.ItemText css={styles.text}>{preset.name}</RadioCard.ItemText>
+                        <RadioCard.ItemText css={styles.text}>
+                          {folderOnly ? folderLabel(preset) : preset.name}
+                        </RadioCard.ItemText>
                         <RadioCard.ItemDescription css={styles.description}>
-                          {presetDescription(preset, folderOnly)}
+                          {folderOnly ? (
+                            <>
+                              <AppIcon icon={Folder} size={14} />
+                              {preset.example.slice(0, -1).join(' / ')}
+                            </>
+                          ) : (
+                            preset.description
+                          )}
                         </RadioCard.ItemDescription>
                       </RadioCard.ItemContent>
                       <RadioCard.ItemIndicator css={styles.indicator} />
@@ -138,7 +156,8 @@ export function OrganizationPresets({
                 margin: '8px 0',
               }}
             >
-              Current layout: {selected?.name ?? 'Custom'}. Choose a layout above to replace it.
+              Current layout:{' '}
+              {selected ? (folderOnly ? folderLabel(selected) : selected.name) : 'Custom'}
             </Text>
           )}
         </>
@@ -153,7 +172,17 @@ export function OrganizationPresets({
             margin: '8px 0',
           }}
         >
-          {categoryHelp[tab]}
+          {folderOnly
+            ? {
+                location:
+                  'Uses indexed place names. Missing or conflicting locations block affected photos.',
+                tags: 'A photo needs one clear tag hierarchy.',
+                camera:
+                  'Uses indexed camera metadata. Missing required fields block affected photos.',
+                date: '',
+                custom: '',
+              }[tab]
+            : categoryHelp[tab]}
         </Text>
       )}
     </Box>

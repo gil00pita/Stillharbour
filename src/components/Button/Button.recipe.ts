@@ -33,8 +33,16 @@ export const buttonRecipe = defineRecipe({
         borderColor: 'transparent',
         _hover: { bg: 'bg.hover', borderColor: 'transparent' },
         _active: { bg: 'brand.selected' },
+        '&[aria-pressed=true]:not(.photo-favorite)': {
+          bg: 'brand.selected',
+          color: 'brand.solid',
+          borderColor: 'brand.solid',
+        },
       },
       solid: {
+        borderRadius: 'pill',
+        px: '5',
+        '@media (max-width: 760px)': { px: '3' },
         bg: 'brand.solid',
         color: 'brand.contrast',
         borderColor: 'transparent',

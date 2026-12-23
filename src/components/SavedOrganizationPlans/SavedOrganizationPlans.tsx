@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Textarea } from '@/components/Textarea';
@@ -257,7 +258,8 @@ export function SavedOrganizationPlans({ onClose }: { onClose: () => void }) {
           {page?.plans.map((plan) => (
             <List.Item unstyled key={plan.id}>
               <Button disabled={busy} onClick={() => void open(plan.id)}>
-                <bdi>{plan.destinationPath}</bdi> · {plan.proposed} proposed · {plan.createdAt}
+                <bdi>{folderDisplayPath(plan.destinationPath)}</bdi> · {plan.proposed} proposed ·{' '}
+                {plan.createdAt}
               </Button>
             </List.Item>
           ))}
@@ -273,7 +275,7 @@ export function SavedOrganizationPlans({ onClose }: { onClose: () => void }) {
               Draft · {detail.plan.createdAt}
             </Heading>
             <Text>
-              <bdi>{detail.plan.destinationPath}</bdi>
+              <bdi>{folderDisplayPath(detail.plan.destinationPath)}</bdi>
             </Text>
             {detail.stale && (
               <Text role="alert">
@@ -343,7 +345,7 @@ export function SavedOrganizationPlans({ onClose }: { onClose: () => void }) {
                   {detail.plan.preview.rows.map((row) => (
                     <Table.Row unstyled key={row.assetId}>
                       <Table.Cell unstyled>
-                        <bdi>{row.sourcePath}</bdi>
+                        <bdi>{folderDisplayPath(row.sourcePath)}</bdi>
                         <Button
                           type="button"
                           disabled={busy || detail.stale || row.issues.length > 0}
@@ -451,7 +453,7 @@ export function SavedOrganizationPlans({ onClose }: { onClose: () => void }) {
             </Button>
             {savedExport && (
               <Text role="status">
-                Review file saved: <bdi>{savedExport.path}</bdi> ·{' '}
+                Review file saved: <bdi>{folderDisplayPath(savedExport.path)}</bdi> ·{' '}
                 {BigInt(savedExport.bytes).toLocaleString()} bytes verified.
               </Text>
             )}

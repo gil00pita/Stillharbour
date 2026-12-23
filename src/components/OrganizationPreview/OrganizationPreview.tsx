@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { issueLabels } from './issue-labels';
 import { defaultPreset } from '@/components/OrganizationPresets';
 import { OrganizationTemplateFields } from './components/OrganizationTemplateFields';
@@ -96,7 +97,7 @@ export function OrganizationPreview({
     }
   }
   const rows = preview?.rows.filter((row) =>
-    `${row.sourcePath} ${row.targetRelativePath ?? ''}`
+    `${folderDisplayPath(row.sourcePath)} ${row.targetRelativePath ?? ''}`
       .toLocaleLowerCase()
       .includes(search.toLocaleLowerCase()),
   );
@@ -360,7 +361,7 @@ export function OrganizationPreview({
                   {rows?.map((row) => (
                     <Table.Row unstyled key={row.assetId}>
                       <Table.Cell unstyled>
-                        <bdi>{row.sourcePath}</bdi>
+                        <bdi>{folderDisplayPath(row.sourcePath)}</bdi>
                         <small title={`Library ID: ${row.rootId}`}>
                           {roots.find((root) => root.id === row.rootId)?.label ??
                             'Unlisted library'}

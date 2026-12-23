@@ -51,6 +51,13 @@ beforeEach(() => {
     },
   );
 });
+it('shows one creation action when the library has no albums', async () => {
+  vi.mocked(metadata).mockResolvedValue({ items: [], total: 0, nextOffset: null });
+  render(<AlbumsPage onBrowse={vi.fn()} status={status} onOpen={vi.fn()} onRefresh={vi.fn()} />);
+  expect(await screen.findByRole('heading', { name: 'No albums yet' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'New album' })).toBeEnabled();
+});
+
 it('shows custom and tag albums together, opens albums and offers creation without filter buttons', async () => {
   const onOpen = vi.fn();
   render(<AlbumsPage onBrowse={vi.fn()} status={status} onOpen={onOpen} onRefresh={vi.fn()} />);

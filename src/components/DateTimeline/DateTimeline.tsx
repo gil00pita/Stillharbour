@@ -398,7 +398,7 @@ export function DateTimeline({
             height: '2px',
             zIndex: '3',
             background: 'var(--timeline-line)',
-            boxShadow: '0 1px 2px rgb(60 64 67 / 30%),\n    0 2px 6px 2px rgb(60 64 67 / 15%)',
+            outline: '1px solid {colors.bg.canvas}',
             pointerEvents: 'none',
           }}
           aria-hidden="true"

@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -120,7 +121,8 @@ export function RetainedCopyInspection({
       {result && (
         <>
           <Text>
-            <bdi>{result.destinationDisplayPath}</bdi> / <bdi>{result.outputFolder}</bdi>
+            <bdi>{folderDisplayPath(result.destinationDisplayPath)}</bdi> /{' '}
+            <bdi>{result.outputFolder}</bdi>
           </Text>
           <Text role="status">
             {result.inspection.allPublishedBytesVerified
@@ -132,7 +134,8 @@ export function RetainedCopyInspection({
               {result.files.slice(page * 64, (page + 1) * 64).map((file, index) => (
                 <List.Item unstyled key={file.id}>
                   <Text>
-                    <bdi>{file.sourcePath}</bdi> → <bdi>{file.targetPath}</bdi>
+                    <bdi>{folderDisplayPath(file.sourcePath)}</bdi> →{' '}
+                    <bdi>{folderDisplayPath(file.targetPath)}</bdi>
                   </Text>
                   <Text>
                     {file.bytes} bytes —{' '}

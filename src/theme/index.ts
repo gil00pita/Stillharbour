@@ -1,3 +1,5 @@
+import { tabsRecipe } from '../components/JobsPage/Tabs.slot-recipe';
+import { menuRecipe } from '../components/ViewerControls/Menu.slot-recipe';
 import { structurePathBuilderRecipe } from '../components/StructurePathBuilder/StructurePathBuilder.recipe';
 import { structureFormatterRecipe } from '../components/StructureFormatter/StructureFormatter.recipe';
 import { structureDialogRecipe } from '../components/StructureFormatter/StructureDialog.slot-recipe';
@@ -56,7 +58,11 @@ export const system = createSystem(
         zIndex: { popover: { value: 1500 }, modal: { value: 1400 }, tooltip: { value: 1600 } },
         colors,
         fonts,
-        radii: { control: { value: '8px' }, panel: { value: '12px' } },
+        radii: {
+          control: { value: '0.8rem' },
+          panel: { value: '1.2rem' },
+          pill: { value: '2rem' },
+        },
         sizes: {
           appHeader: { value: '64px' },
           control: { value: '36px' },
@@ -73,6 +79,8 @@ export const system = createSystem(
       },
       semanticTokens,
       slotRecipes: {
+        tabs: tabsRecipe,
+        menu: menuRecipe,
         dialog: structureDialogRecipe,
         organizationPresets: organizationPresetsRecipe,
         segmentGroup: segmentedControlRecipe,

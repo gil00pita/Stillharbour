@@ -50,9 +50,8 @@ export function JobCard({
       className="job-row"
       data-job-kind={kind}
       aria-label={label}
-      bg="bg.panel"
-      borderWidth="1px"
-      borderColor="border"
+      bg={running ? 'accent.subtle' : 'bg.canvas'}
+      border="1px solid {colors.border}"
       borderRadius="panel"
       p={{ base: '4', md: '5' }}
       mb="4"
@@ -93,7 +92,7 @@ export function JobCard({
           aria-controls={panel}
           onClick={() => (onExpandedChange ?? setOpen)(!shown)}
           color="fg.secondary"
-          bg={shown ? 'bg.subtle' : 'transparent'}
+          bg={shown ? 'brand.selected' : 'bg.panel'}
           px="2"
         >
           {shown ? 'Hide details' : 'Details'}

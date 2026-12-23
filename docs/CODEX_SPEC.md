@@ -19,11 +19,11 @@ Stillharbour logo and product illustrations keep their original artwork.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                   |
 | Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                         |
-| Presentation            | Bundled Inter, neutral Chakra styles, system appearance on first use, saved light/dark override, separate Display options and Filter panels, thumbnail scale and floating selection actions |
-| Viewer                  | Admitted original bytes or explicit preview fallback, neutral viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo   |
+| Presentation            | Local Inter, shared Chakra theme and recipes, system appearance with saved override, separate Display options and Filter panels, thumbnail scale and floating selection actions             |
+| Viewer                  | Admitted original bytes or explicit preview fallback, themed viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo    |
 | Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                   |
 | Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                    |
-| Map                     | Bundled offline world geometry, neutral zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                    |
+| Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                     |
 | People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                                |
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
 | Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files           |
@@ -213,8 +213,37 @@ Batch actions show the selection count and identify all-results selections.
 Tag editing keeps the selection visible and retains drafts while hidden.
 Catalog provides direct navigation to collections, categories and reviewed
 metadata export. Omit selectors with no choices after successful loading.
-First-use utilities show setup directly and preserve review and recovery
-controls. Checksum guidance accompanies the modes that use it.
+
+Show ordinary Windows drive and network paths throughout the interface.
+Display `\\?\E:\2011` as `E:\2011` and `\\?\UNC\server\share\Photos` as
+`\\server\share\Photos`. Apply the same formatting to tooltips, accessible
+names and review paths. Preserve volume GUIDs and other device namespaces
+without a drive or share equivalent. Native paths, identifiers and saved
+bindings remain unchanged.
+
+Use the same Chakra theme across setup, Photos, Folders, Albums / Tags, Map,
+Utilities, Jobs, Settings and the viewer, including menus and dialogs rendered
+in portals. Use white in light mode and blue-grey in dark mode. Blue identifies
+primary actions, focus and selection. Pair selected colours with visible
+markers or labels. Use soft blue, mint, amber and lavender to distinguish
+choices and library roles. Separate rounded controls and panels with spacing,
+fills and borders. Omit shadows. Preserve contrast over photographs and
+the meaning of user-assigned colours and storage category keys. Reuse the
+folder illustration in setup, library views and the empty album collection.
+Keep New album in the header and distinguish an empty collection from an
+unsuccessful search.
+
+Utilities open on the controls for the current task. Keep applicable settings
+visible. Reserve disclosures for reference material and technical detail.
+Group related settings in rows. Duplicates, Integrity and Storage show each
+library's name, path, indexed count and availability above file scope. Offer
+bulk selection for multiple libraries and show the selected count. Integrity
+shows all four checks together. The scan action stays in view during setup.
+Keep blocking reasons, incomplete coverage, manual review requirements and
+baseline acknowledgement visible. Offer history once there are reports.
+Sync places source and destination together, separates comparison from optional
+profile saving and keeps its I/O budget visible. Backup keeps profile controls
+together, with separate catalog recovery, credential guidance and transfer limits.
 
 Keep compact badges, counts and filmstrip labels at least 12 px at default
 scale. Use 13 px for toolbar labels and supporting guidance. Limit extended
@@ -327,14 +356,21 @@ enlarged photo. This setting applies to the viewer opened from any browsing
 surface and leaves gallery and map input unchanged. The native preferences
 writer retains its existing platform restrictions.
 
-Duplicates opens directly on Match mode before the first scan. Once a scan
-is saved, Scan settings in the header reopens the controls above the results.
+Duplicates uses labelled radio groups for scope, match mode and content
+algorithm. Hard-link exclusion stays visible. Property rules appear for
+property matching. In Duplicates, Integrity and Sync, Scan settings and Results
+move focus between the setup and report without resetting choices. Indicate
+the current section as the user scrolls. At narrow widths, Integrity, Sync and
+Structure Formatter keep each file and its labelled report fields together.
+Storage shows measurement settings inline on first use. A visible **Scan settings**
+button reopens them from the report at either width. The map uses the full
+width until selection.
 
 Storage results fill the available page width. The title bar provides live
 filename and folder search and a Filter button with an active count. A right
 sidebar stages file type, camera, modification age and minimum size as radio
 cards until applied. Colour mode and grouping stay with the map.
-Measurement details show the selected report's update time and status.
+Storage scan settings show the selected report's update time and status.
 Report updates and file modifications show short relative times that refresh
 while open. For fully loaded results without warnings, the results toolbar
 follows the drive overview directly. Map and List share one folder navigator
@@ -348,7 +384,14 @@ only when their type, logical length and allocation agree. Selected-scope
 logical bytes remain separate from drive usage.
 The existing scan scope and original-file protections are unchanged.
 
-Structure Formatter supports Undated (default), Skip photo or a single custom
+Structure Formatter shows a compact sample folder path beside each built-in
+folder layout. Show each distinct date folder pattern once, independent of
+filename choices. Place the layout types beside the list of patterns on wide
+screens and above it in narrow windows or when editing a custom rule.
+Editing rules sends no sample path requests. Keep Path template and saved
+template controls visible. Preview restructure opens a review of current
+and proposed paths, paired by file at every width.
+The formatter supports Undated (default), Skip photo or a single custom
 folder name for missing capture dates. A date-dependent rule falls back to the
 original filename with the selected stem case in either folder. Custom folder
 rules persist in presets and versioned templates and grant no planning authority.

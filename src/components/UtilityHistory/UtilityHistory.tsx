@@ -39,11 +39,7 @@ export function UtilityHistory({
       <Portal>
         <Popover.Positioner>
           <Popover.Content
-            bg="bg.panel"
-            color="fg"
-            borderWidth="1px"
-            borderColor="border.control"
-            borderRadius="panel"
+            bg="bg.canvas"
             p="4"
             width="sm"
             maxW="calc(100vw - 32px)"

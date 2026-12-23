@@ -76,7 +76,7 @@ export function BatchToolbar({
       p="3"
       bg="bg.toolbar"
       borderRadius="panel"
-      boxShadow="0 8px 24px rgb(0 0 0 / 16%)"
+      border="1px solid {colors.border.control}"
     >
       <Box
         className="results-heading"

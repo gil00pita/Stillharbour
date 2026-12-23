@@ -102,7 +102,7 @@ export function PhotoMinimap({
       overflow="hidden"
       borderRadius="control"
       bg="photo.controlBg"
-      boxShadow="0 0 0 1px {colors.photo.controlFg}, 0 2px 10px {colors.photo.controlBg}"
+      outline="1px solid {colors.photo.controlFg}"
       cursor="grab"
       touchAction="none"
       _active={{ cursor: 'grabbing' }}
@@ -140,7 +140,13 @@ export function PhotoMinimap({
         ref={indicator}
         position="absolute"
         border="2px solid {colors.photo.controlFg}"
-        boxShadow="inset 0 0 0 1px {colors.photo.controlInk}, 0 0 0 12rem {colors.photo.controlBg}"
+        outline="12rem solid {colors.photo.controlBg}"
+        _before={{
+          content: '""',
+          position: 'absolute',
+          inset: 0,
+          border: '1px solid {colors.photo.controlInk}',
+        }}
       />
     </IconButton>
   );

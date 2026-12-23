@@ -113,7 +113,15 @@ function ImageTile({
           outlineOffset: '-2px',
           background: '{colors.brand.selected}',
         },
-        '&.is-active': { boxShadow: 'inset 0 -2px 0 {colors.brand.solid}' },
+        '&.is-active::after': {
+          content: '""',
+          position: 'absolute',
+          insetInline: 0,
+          bottom: 0,
+          height: '2px',
+          bg: 'brand.solid',
+          pointerEvents: 'none',
+        },
       }}
       style={{ width }}
     >

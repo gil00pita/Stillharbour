@@ -17,7 +17,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { RefObject } from 'react';
-import { viewerBar, viewerMenu } from '@/components/ViewerControls';
+import { viewerBar } from '@/components/ViewerControls';
 import { AppIcon } from '@/components/AppIcon';
 import type { useViewerActions, useViewerFullscreen } from '../use-viewer-actions';
 
@@ -120,9 +120,9 @@ export function ViewerHeader({
             </Button>
           </Menu.Trigger>
           <Portal>
-            <Menu.Positioner zIndex="popover">
-              <Menu.Content aria-label="Open with" width="64" css={viewerMenu}>
-                <Text px="2" py="1.5" fontSize="xs" color="neutral.300">
+            <Menu.Positioner>
+              <Menu.Content aria-label="Open with" width="64">
+                <Text px="2" py="1.5" fontSize="xs" color="fg.secondary">
                   {edge
                     ? `Temporary PNG preview up to ${edge} px. Use Save As to keep changes.`
                     : 'Waiting for a cached preview.'}
@@ -153,8 +153,8 @@ export function ViewerHeader({
           </IconButton>
         </Menu.Trigger>
         <Portal>
-          <Menu.Positioner zIndex="popover">
-            <Menu.Content aria-label="More options" width="64" css={viewerMenu}>
+          <Menu.Positioner>
+            <Menu.Content aria-label="More options" width="64">
               {!video && (
                 <>
                   <Menu.Item
@@ -208,8 +208,8 @@ export function ViewerHeader({
                     Set as… <AppIcon icon={ChevronRight} />
                   </Menu.TriggerItem>
                   <Portal>
-                    <Menu.Positioner zIndex="popover">
-                      <Menu.Content css={viewerMenu} aria-label="Set as" minW="12rem">
+                    <Menu.Positioner>
+                      <Menu.Content aria-label="Set as" minW="12rem">
                         <Menu.Item
                           value="background"
                           disabled={disabled}
@@ -232,7 +232,7 @@ export function ViewerHeader({
                   </Portal>
                 </Menu.Root>
               )}
-              <Menu.Separator border="0" borderTop="1px solid {colors.neutral.600}" my="1" />
+              <Menu.Separator />
               <Menu.Item
                 value="name"
                 disabled={!!actions.pending || !actions.canCopy}
@@ -250,7 +250,7 @@ export function ViewerHeader({
                 Copy file path
               </Menu.Item>
               {!video && (
-                <Text px="2" py="1.5" my="0" fontSize="xs" color="neutral.300">
+                <Text px="2" py="1.5" my="0" fontSize="xs" color="fg.secondary">
                   {edge
                     ? `Image actions use a PNG preview up to ${edge} px. Save edits as a new file.`
                     : 'Image actions need a cached preview.'}

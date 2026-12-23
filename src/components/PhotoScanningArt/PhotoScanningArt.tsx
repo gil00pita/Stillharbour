@@ -5,8 +5,7 @@ export function PhotoScanningArt({ active }: { active: boolean }) {
     <chakra.svg
       className="photo-scanning-art"
       css={{
-        '--scan-art-shadow': '{colors.border}',
-        '--scan-art-back': '{colors.border}',
+        '--scan-art-back': '{colors.lavender.subtle}',
         '--scan-art-lens': '{colors.bg}',
         '--scan-art-frame': '{colors.bg.panel}',
         '--scan-art-outline': '{colors.fg.muted}',
@@ -36,7 +35,6 @@ export function PhotoScanningArt({ active }: { active: boolean }) {
       viewBox="0 0 302 215"
       fill="none"
     >
-      <ellipse cx="151" cy="189" rx="102" ry="8" fill="var(--scan-art-shadow)" opacity="0.45" />
       <g transform="rotate(-12 151 104)">
         <rect x="60" y="37" width="168" height="135" rx="12" fill="var(--scan-art-back)" />
         <rect x="70" y="47" width="148" height="101" rx="5" fill="var(--scan-art-lens)" />

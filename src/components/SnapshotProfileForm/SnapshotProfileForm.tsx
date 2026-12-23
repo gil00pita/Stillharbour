@@ -1,3 +1,6 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
+import { LibraryLocation } from '@/components/LibraryLocation';
+import { UtilityGroup } from '@/components/UtilityGroup';
 import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -115,94 +118,72 @@ export function SnapshotProfileForm({
     <chakra.section
       className="backup-review"
       css={{
-        border: '1px solid {colors.border}',
-        borderRadius: '8px',
-        padding: '20px',
-        marginBlock: '20px',
-        minWidth: '0',
-        background: '{colors.bg.panel}',
-        '& fieldset': {
-          display: 'grid',
-          gap: '16px',
-          minWidth: '0',
-          border: '1px solid {colors.border}',
-          borderRadius: '6px',
-          padding: '16px',
-          marginBlock: '20px',
+        borderTop: '1px solid {colors.border}',
+        pt: '5',
+        my: '5',
+        minWidth: 0,
+        '& p': {
+          fontSize: 'sm',
+          color: 'fg.secondary',
+          lineHeight: 1.55,
+          my: '2',
+          maxWidth: '66ch',
+          overflowWrap: 'anywhere',
         },
-        '& legend': { fontWeight: '600', paddingInline: '6px' },
-        '& label': { display: 'grid', gap: '8px', minWidth: '0' },
+        '& .backup-form-grid [data-part=label], & .backup-path': {
+          color: 'fg.secondary',
+          fontSize: 'sm',
+          lineHeight: 'control',
+          m: 0,
+        },
+        '& fieldset': { display: 'grid', gap: '4', minWidth: 0, border: 0, p: 0, m: 0, my: '5' },
+        '& form > fieldset': { borderTop: '1px solid {colors.border}', pt: '3' },
+        '& fieldset fieldset': { my: 0, gap: '2' },
+        '& legend': { fontWeight: 600, pe: '3', ps: 0 },
+        '& fieldset fieldset legend': { fontSize: 'sm', mb: '2' },
+        '& label': {
+          display: 'grid',
+          gap: '2',
+          minWidth: 0,
+          fontSize: 'sm',
+          alignContent: 'start',
+          overflowWrap: 'anywhere',
+        },
         "& label:has(> input[type='checkbox'])": {
           display: 'flex',
-          alignItems: 'flex-start',
-          gap: '8px',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: '2',
+          minHeight: '2rem',
         },
-        "& input[type='checkbox']": { flex: '0 0 auto', marginTop: '4px' },
-        "& input:not([type='checkbox'])": {
-          width: '100%',
-          boxSizing: 'border-box',
-          minWidth: '0',
-          border: '1px solid {colors.border}',
-          borderRadius: '6px',
-          background: '{colors.bg}',
-          color: 'inherit',
-          padding: '8px 10px',
-          font: 'inherit',
+        "& input[type='checkbox']": { flexShrink: 0 },
+        '& form :is(input,select,textarea)': { maxWidth: 'full' },
+        '& fieldset button': {
+          justifySelf: 'start',
+          maxWidth: 'full',
+          height: 'auto',
+          whiteSpace: 'normal',
         },
-        '& textarea': {
-          width: '100%',
-          boxSizing: 'border-box',
-          minWidth: '0',
-          border: '1px solid {colors.border}',
-          borderRadius: '6px',
-          background: '{colors.bg}',
-          color: 'inherit',
-          padding: '8px 10px',
-          font: 'inherit',
-          resize: 'vertical',
-          minHeight: '100px',
+        '& .backup-form-grid': { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' },
+        '& small': { color: 'fg.secondary' },
+        '@container (max-width: 620px)': {
+          '& .backup-form-grid': { gridTemplateColumns: 'minmax(0,1fr)' },
         },
-        '& select': {
-          width: '100%',
-          boxSizing: 'border-box',
-          minWidth: '0',
-          border: '1px solid {colors.border}',
-          borderRadius: '6px',
-          background: '{colors.bg}',
-          color: 'inherit',
-          padding: '8px 10px',
-          font: 'inherit',
-        },
-        '& .backup-form-grid': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-        '& small': { color: '{colors.fg.muted}' },
-        '& .backup-table': { maxHeight: '360px' },
-        '@media (max-width: 850px)': { '& .backup-form-grid': { gridTemplateColumns: '1fr' } },
       }}
       aria-label="New snapshot profile"
       aria-busy={busy}
     >
       <Heading as="h3" unstyled>
-        New encrypted snapshot profile
+        Encrypted snapshot
       </Heading>
-      <Text>
-        Source: {base?.label ?? 'No base library configured'}{' '}
-        <Text
-          as="span"
-          className="backup-path"
-          css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
-        >
-          {base?.displayPath}
-        </Text>
-      </Text>
-      <Text>
-        The base root is included automatically. Hidden files, companions and unknown regular files
-        remain in scope; unsupported or unavailable entries must be reported.
-      </Text>
-      {base && (
-        <Text>
-          Base availability: {base.availability}. An unavailable root cannot be treated as empty.
-        </Text>
+      {base ? (
+        <UtilityGroup p="6" bg="accent.subtle" borderColor="transparent" my="4">
+          <LibraryLocation root={base} />
+        </UtilityGroup>
+      ) : (
+        <Text>No base library configured</Text>
       )}
+      <Text>Includes hidden files, companions and other regular files.</Text>
       <chakra.form
         onSubmit={(event) => {
           event.preventDefault();
@@ -230,12 +211,8 @@ export function SnapshotProfileForm({
             });
         }}
       >
-        <chakra.fieldset
-          disabled={locked}
-          className="backup-form-grid"
-          css={{ '& > fieldset': { gridColumn: '1 / -1' } }}
-        >
-          <chakra.legend>Profile and source scope</chakra.legend>
+        <chakra.fieldset disabled={locked} className="backup-form-grid">
+          <chakra.legend>Source</chakra.legend>
           <Field.Root asChild unstyled>
             <label>
               <Field.Label asChild unstyled>
@@ -243,13 +220,15 @@ export function SnapshotProfileForm({
               </Field.Label>
               <Input
                 value={label}
+                autoFocus
+                css={{ scrollMarginBlock: '5rem' }}
                 maxLength={80}
                 onChange={(event) => setLabel(event.target.value)}
               />
             </label>
           </Field.Root>
           <chakra.fieldset>
-            <chakra.legend>Additional roots (optional)</chakra.legend>
+            <chakra.legend>Additional libraries</chakra.legend>
             {status.roots
               .filter((root) => root.id !== base?.id)
               .map((root) => (
@@ -287,7 +266,7 @@ export function SnapshotProfileForm({
                     Unavailable root {id} — uncheck explicitly to remove it from this new profile
                   </label>
                 ))}
-            {status.roots.length <= 1 && <Text>No additional roots are configured.</Text>}
+            {status.roots.length <= 1 && <Text>No other libraries.</Text>}
           </chakra.fieldset>
         </chakra.fieldset>
         <chakra.fieldset
@@ -326,12 +305,13 @@ export function SnapshotProfileForm({
             </label>
           </Field.Root>
           {protocol === 'local' ? (
-            <Box>
+            <Box display="grid" alignContent="start" gap="2" minW={0}>
               <Text
+                as="span"
                 className="backup-path"
                 css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
               >
-                {selection?.displayPath ?? 'Choose a separate parent folder for this repository.'}
+                {folderDisplayPath(selection?.displayPath ?? 'Repository folder')}
               </Text>
               <Button
                 type="button"
@@ -490,10 +470,7 @@ export function SnapshotProfileForm({
         </chakra.fieldset>
         <chakra.fieldset disabled={locked}>
           <chakra.legend>Device credential vault</chakra.legend>
-          <Text>
-            Passwords are entered in the native credential dialog. They are not stored in this form
-            or exported with profile settings.
-          </Text>
+          <Text>Passwords stay in the device vault.</Text>
           <Button
             type="button"
             disabled={!capabilities?.credentialsAvailable}
@@ -545,14 +522,12 @@ export function SnapshotProfileForm({
               )}
             </>
           )}
-          {!capabilities?.credentialsAvailable && (
-            <Text>
-              {capabilities?.unavailableReason ?? 'Checking native credential availability…'}
-            </Text>
-          )}
+          {!capabilities && <Text>Checking native credential availability…</Text>}
+          {capabilities &&
+            !capabilities.credentialsAvailable &&
+            !capabilities.unavailableReason && <Text>Device credentials are unavailable.</Text>}
           <Text>
-            Keep an independent recovery copy of your repository password. Losing it can make
-            encrypted backups unreadable.
+            Keep a separate copy of the password. Without it, you can lose access to backups.
           </Text>
         </chakra.fieldset>
         {error && (
@@ -582,37 +557,7 @@ export function SnapshotProfileForm({
             {error}
           </Text>
         )}
-        <Box
-          className="backup-controls"
-          css={{
-            display: 'flex',
-            gap: '12px',
-            alignItems: 'flex-end',
-            flexWrap: 'wrap',
-            marginBlock: '16px',
-            '& select': { marginInlineStart: '0' },
-            '& .primary': { marginTop: '0' },
-            '& > label': { flex: '0 1 360px', maxWidth: '480px', fontSize: '13px', minWidth: '0' },
-            '& > p': {
-              flexBasis: '100%',
-              margin: '0',
-              color: '{colors.fg.muted}',
-              fontSize: '13px',
-              maxWidth: '70ch',
-            },
-            "& label:not(:has(> input[type='checkbox']))": {
-              display: 'grid',
-              gap: '8px',
-              minWidth: '0',
-              margin: '0',
-            },
-            "& > [data-scope='field']": { flex: '0 1 360px', minWidth: '0' },
-            '@media (max-width: 760px)': {
-              "& > [data-scope='field']": { flexBasis: '100%' },
-              '& > label': { flexBasis: '100%' },
-            },
-          }}
-        >
+        <Box className="backup-controls" display="flex" gap="3" flexWrap="wrap" my="4">
           <Button className="primary" type="submit" disabled={locked || !canCreate}>
             Save snapshot profile
           </Button>
@@ -620,10 +565,7 @@ export function SnapshotProfileForm({
             Close new profile
           </Button>
         </Box>
-        <Text>
-          Saving stores the reviewed binding only. Starting a backup requires a separate scope
-          review and approval.
-        </Text>
+        <Text>Saving a profile does not start a backup.</Text>
       </chakra.form>
     </chakra.section>
   );

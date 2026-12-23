@@ -1,6 +1,38 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
 
+async function checkReportNavigation(settings, results) {
+  for (const [button, target] of [
+    ['Scan settings', settings],
+    ['Results', results],
+  ]) {
+    const trigger = $(`button=${button}`);
+    await trigger.waitForDisplayed();
+    // Inspect the application's focus transfer without the embedded driver's
+    // pointer emulation putting focus back on the toolbar button.
+    await browser.execute(
+      (element) => {
+        element.focus();
+        element.click();
+      },
+      await trigger,
+    );
+    await browser.waitUntil(() =>
+      browser.execute((target) => {
+        const header = document.querySelector('main .app-page-header')?.getBoundingClientRect();
+        const section = document.activeElement;
+        return (
+          header &&
+          header.top >= 0 &&
+          section?.getAttribute('aria-label') === target &&
+          section.getBoundingClientRect().top >= header.bottom - 1 &&
+          section.getBoundingClientRect().top < innerHeight
+        );
+      }, target),
+    );
+  }
+}
+
 // A separate native process and generated catalog; never scan personal libraries.
 describe('Utility scan lifecycle', () => {
   it('shows first-use settings, retains real reports and reconciles on return', async function () {
@@ -26,9 +58,9 @@ describe('Utility scan lifecycle', () => {
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
 
     for (const [section, kind, start] of [
-      ['Duplicates', 'duplicates', 'Start duplicate inspection'],
-      ['Integrity', 'health', 'Start quick header check'],
-      ['Storage', 'storage', 'Start storage inspection'],
+      ['Duplicates', 'duplicates', 'Find duplicates'],
+      ['Integrity', 'health', 'Check headers'],
+      ['Storage', 'storage', 'Measure storage'],
     ]) {
       await $(`button[aria-label="${section}"]`).click();
       if (section === 'Duplicates') {
@@ -37,7 +69,8 @@ describe('Utility scan lifecycle', () => {
         assert.equal(await $('section[aria-label="Scan introduction"]').isExisting(), false);
         assert.equal(await $('.inspection-setup > summary').isExisting(), false);
       } else {
-        await $('section[aria-label="Scan introduction"]').waitForDisplayed();
+        await $('.inspection-roots').waitForDisplayed();
+        assert.equal(await $('section[aria-label="Scan introduction"]').isExisting(), false);
       }
       assert.equal(await $('section[aria-label="Duplicate groups"]').isExisting(), false);
       assert.equal(
@@ -46,14 +79,7 @@ describe('Utility scan lifecycle', () => {
         0,
       );
       if (section === 'Integrity') {
-        await browser.execute(() => {
-          const mode = document.querySelector('select[aria-label="Integrity mode"]');
-          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(
-            mode,
-            'quick',
-          );
-          mode.dispatchEvent(new Event('change', { bubbles: true }));
-        });
+        await $('label:has(input[name="integrity-mode"][value="quick"])').click();
       }
       for (const [width, height] of [
         [1180, 780],
@@ -63,6 +89,17 @@ describe('Utility scan lifecycle', () => {
         assert.equal(
           await browser.execute(() => document.documentElement.scrollWidth > innerWidth),
           false,
+        );
+        assert.equal(
+          await browser.execute(() => {
+            const library = document.querySelector('.inspection-roots label');
+            const action = document.querySelector('.inspection-controls button.primary');
+            return [library, action].every((element) => {
+              const style = getComputedStyle(element);
+              return style.boxShadow === 'none' && style.filter === 'none';
+            });
+          }),
+          true,
         );
         await browser.saveScreenshot(`.context/utility-${kind}-welcome-${width}.png`);
       }
@@ -81,6 +118,7 @@ describe('Utility scan lifecycle', () => {
       );
       assert(['completed', 'partial'].includes(first.state), first.message);
       assert(await native({ kind: 'inspection_report', job_id: first.id }));
+      if (section !== 'Storage') await checkReportNavigation('Scan settings', 'Scan results');
       await $('button[aria-label="Photos"]').click();
       await $(`button[aria-label="${section}"]`).click();
       await browser.waitUntil(
@@ -113,8 +151,19 @@ describe('Utility scan lifecycle', () => {
       );
     }
 
+    await $('button[aria-label="Backup"]').click();
+    await $('button=New snapshot profile').waitForEnabled();
+    await $('button=New snapshot profile').click();
+    await browser.waitUntil(() =>
+      browser.execute(() =>
+        document.activeElement?.matches('section[aria-label="New snapshot profile"] input'),
+      ),
+    );
+    await $('button=Close new profile').click();
+    await browser.waitUntil(() => $('button=New snapshot profile').isFocused());
+
     await $('button[aria-label="Sync"]').click();
-    await $('section[aria-label="Scan introduction"]').waitForDisplayed();
+    await $('section[aria-label="Comparison settings"]').waitForDisplayed();
     const destination = await invoke('test_performance', {
       action: 'backup_destination_fixture',
       rows: null,
@@ -145,6 +194,7 @@ describe('Utility scan lifecycle', () => {
       { timeout: 45000 },
     );
     await $('.backup-table').waitForDisplayed();
+    await checkReportNavigation('Comparison settings', 'Comparison review');
     const saved = (await native({ kind: 'backup_comparison_history' }))[0];
     assert.equal(saved.profileId, profile.id);
     assert.equal(saved.planDigest, null);

@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { useEffect, useRef, useState } from 'react';
 import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
 import type { AssetSummary, DuplicateGroup, FindingPage, LibraryStatus } from '../../../bindings';
@@ -298,7 +299,7 @@ export function DuplicateDetail({
                       <bdi>{row.name}</bdi>
                     </strong>
                     <small>
-                      <bdi>{row.displayPath}</bdi>
+                      <bdi>{folderDisplayPath(row.displayPath)}</bdi>
                     </small>
                     <small>
                       {displayBytes(row.bytes)} ·{' '}
