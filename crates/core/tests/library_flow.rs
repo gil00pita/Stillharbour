@@ -871,57 +871,8 @@ fn independent_roots_keep_locations_distinct_and_frozen_scope_excludes_later_res
     assert!(second.verify_unchanged().is_ok());
 }
 
-#[test]
-fn case_aliases_cannot_register_or_scan_application_owned_data() {
-    let owned = tempfile::tempdir().unwrap();
-    let parent = owned.path().join("LibraryCase");
-    std::fs::create_dir(&parent).unwrap();
-    let data = parent.join("ManagedData");
-    std::fs::create_dir(&data).unwrap();
-    let (_, library) = open(&data);
-    image::RgbImage::from_pixel(16, 12, image::Rgb([10, 20, 30]))
-        .save(parent.join("original.png"))
-        .unwrap();
-    image::RgbImage::from_pixel(16, 12, image::Rgb([30, 20, 10]))
-        .save(data.join("cache.png"))
-        .unwrap();
-    let managed_alias = parent.join("MANAGEDDATA");
-    if managed_alias.exists() {
-        assert_eq!(
-            library
-                .register(
-                    managed_alias.join("thumbnails"),
-                    None,
-                    "Disallowed managed alias".into(),
-                    RootMode::Referenced,
-                    ScanFilter::default()
-                )
-                .unwrap_err()
-                .code,
-            ErrorCode::InvalidInput
-        );
-    }
-    let root_alias = owned.path().join("LIBRARYCASE");
-    let selected = if root_alias.exists() {
-        root_alias
-    } else {
-        parent.clone()
-    };
-    let job = library
-        .register(
-            selected,
-            None,
-            "Owned exclusion fixture".into(),
-            RootMode::Referenced,
-            ScanFilter::default(),
-        )
-        .unwrap();
-    wait(&library, &job.id);
-    let page = library.query(AssetQuery::default(), None, 240).unwrap();
-    assert_eq!(page.total, 1);
-    assert_eq!(page.assets[0].name, "original.png");
-    assert!(data.join("cache.png").is_file());
-}
+#[path = "common/library_overlap.rs"]
+mod library_overlap;
 
 #[test]
 fn photo_extension_preset_discovers_all_requested_suffixes_without_requiring_a_decoder() {

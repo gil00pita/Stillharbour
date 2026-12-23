@@ -12,6 +12,9 @@ use stillharbour_core::{
     library::{Library, LibraryOptions, THUMBNAIL_POLICY, WorkerPaths, model::*},
 };
 
+#[path = "common/library_overlap.rs"]
+mod library_overlap;
+
 fn wait(library: &Arc<Library>, job: &str) {
     wait_for_scan(library, job, Duration::from_secs(30));
 }

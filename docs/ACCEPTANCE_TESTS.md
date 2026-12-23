@@ -55,6 +55,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - Use generated directories to check [read-only protection](../crates/core/src/library/metadata_export/tests.rs).
   Refuse output at, below or above a protected root, including one target among
   multiple destinations. Refuse app-data ancestors on registration and relink.
+  On Windows and macOS, the [shared overlap test](../crates/core/tests/common/library_overlap.rs)
+  checks both directions of overlap and available case aliases before any
+  root or job is created. A separate sibling must scan only the original and
+  leave both original and cache bytes intact.
   Refuse concurrent registration during export and mode changes under an
   overlapping writer. A successful downgrade clears the preferred destination,
   including after a later upgrade. Reject stale form submissions and

@@ -2222,3 +2222,20 @@ formatting, lint, typecheck, 827 Vitest cases and 18 policy tests. Binding
 drift and whitespace checks passed. No workflow or preservation gate changed.
 The earlier macOS cancellations reported hosted runner capacity limits.
 Fresh cross-platform CI remains required.
+
+## 2026-12-23 — Check both directions of app-data overlap on PR 45
+
+The macOS workspace job at 4e23214 passed its core unit tests but the
+library flow test still expected a parent of the application data directory
+to register. Moved that case into a shared fixture for library_flow and
+windows_library. Check the native paths and available case aliases, require
+rejection before a root or job exists and verify that a separate sibling
+scans only its photo. Compare the original and cache bytes afterwards.
+Updated the acceptance criteria. Production code and CI gates are unchanged.
+
+The feature-enabled Windows library target passed 12 tests, including the
+new shared case, with two manual timing probes ignored. Rustfmt, focused
+Clippy, Prettier and whitespace checks passed. At 4e23214 the Windows
+foundation and both transport jobs passed on GitHub. The local Windows
+People, utilities and page chrome suites, production build and preflight
+also passed at that revision. The revised macOS test needs a hosted runner.
