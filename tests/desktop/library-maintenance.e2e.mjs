@@ -105,6 +105,10 @@ describe('Activity and Settings with generated photos', () => {
         ),
       { timeout: 45000 },
     );
+    // Close Photos before adding the second library. Visible tiles can request
+    // additional preview sizes even after the background job has finished.
+    await $('button[aria-label="Settings"]').click();
+    await $(remove).waitForEnabled();
     const other = await browser.tauri.execute(({ core }) =>
       core.invoke('test_performance', { action: 'import_comparison_fixture', rows: null }),
     );
@@ -128,7 +132,6 @@ describe('Activity and Settings with generated photos', () => {
       ).data.cachedPreviews;
     const retainedCount = await otherPreviews();
     assert.ok(retainedCount > 0);
-    await $('button[aria-label="Settings"]').click();
     await $(remove).waitForEnabled();
     const original = (await native({ kind: 'status' })).data.roots.find(
       (root) => root.label === 'Generated review',

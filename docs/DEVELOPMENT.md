@@ -315,6 +315,12 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default
   fixture, so those samples alone cannot guarantee a retryable scan issue.
+- In library maintenance, open Settings before registering the comparison
+  library. Otherwise visible tiles in Photos can add preview sizes after the
+  initial job finishes and change the retained cache count during review.
+- In viewer controls, wait for the generated jobs and gallery to agree, then
+  filter to one named photo. Check that same tile after resizing and rotating.
+  The virtualized gallery can unmount an arbitrary first-loaded tile.
 - In Structure Formatter, wait for the selected radio to receive focus in a
   rendered group before sending an arrow key. The example text can change
   while focus is still on the custom folder input. Check the resulting

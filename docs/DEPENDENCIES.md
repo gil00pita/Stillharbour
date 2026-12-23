@@ -162,6 +162,23 @@ prefixes in disposable child processes with a ten-second timeout. This bounds a
 regression's test hang; it is not a parser throughput or release-safety claim.
 See the implementation log for fresh installation/audit/check outcomes and CI limits.
 
+## 2026-12-23 WebdriverIO parser advisories
+
+Cheerio 1.2.0 in the development-only WebdriverIO graph still requests
+affected versions of [parse5](https://github.com/advisories/GHSA-wp8c-jm64-5g84)
+and [domutils](https://github.com/advisories/GHSA-42h4-gpjh-8xhf). Scope the
+overrides to Cheerio. Its HTML parser, stream and tree adapter use parse5
+8.1.1. The [local adapter](../scripts/cheerio-domutils/index.js) re-exports
+the registry package domutils 4.1.2 under the npm alias `domutils-patched`.
+It also exposes `isTag` from domhandler 5.0.3 for cheerio-select 2 and
+css-select 5, which expect that function on the DOM adapter.
+
+Keep the adapter in the checkout for `npm ci`. Remove it when the selector
+consumers support the patched API directly. Check `npm audit --audit-level=low`,
+`npm ls domutils domutils-patched parse5 --all` and `npm run test:release`.
+The policy tests exercise the Tauri service's WebdriverIO dependency with
+streamed Unicode HTML, nested text, serialization and selector ordering.
+
 ## FFmpeg fixture SDK
 
 Only the [Windows fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe) uses

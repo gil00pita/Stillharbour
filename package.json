@@ -61,7 +61,11 @@
     "glob": "14.0.9",
     "minimatch": "11.0.13",
     "@puppeteer/browsers": "3.3.2",
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "cheerio": {
+      "domutils": "$domutils",
+      "parse5": "8.1.1"
+    }
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -79,6 +83,7 @@
     "@wdio/spec-reporter": "10.1.0",
     "@wdio/tauri-plugin": "1.5.1",
     "@wdio/tauri-service": "1.5.1",
+    "domutils": "file:./scripts/cheerio-domutils",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",

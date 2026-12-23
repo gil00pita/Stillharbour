@@ -2077,3 +2077,32 @@ window sizes. Restored the ordinary build (Vite chunk size warning) and passed
 release preflight. Checked changed test scripts, local documentation links,
 Prettier and Git whitespace. Foundation, page chrome, live library, macOS
 formats and full current-head Windows and macOS CI remain pending before merge.
+
+## 2026-12-23 — Repair PR #43 checks
+
+Investigated [Foundation run 51371800848](https://github.com/gil00pita/Stillharbour/actions/runs/51371800848).
+Updated the npm manifest, lock, development-only Cheerio adapter and dependency
+policy tests for patched domutils and parse5. A direct domutils 4 override
+broke selector queries, so the adapter also exports domhandler's `isTag`.
+Updated the dependency and development notes. The maintenance fixture leaves
+Photos before adding the comparison library, keeping the exact retained
+preview count stable. Viewer controls wait for preparation and verify the
+same generated photo across resize, rotation and reopening.
+
+The Windows catalog crash test reported only a 45-second timeout. Reused the
+bounded child runner in `test_process.rs` and `rename_fixture/restart_tests.rs`
+to drain both pipes while running and report direction, phase and diagnostics.
+Allow 90 seconds per child. All six boundaries in both directions still
+require exit 81 and the same recovery, approval and catalog checks.
+
+Passed clean install, dependency tree, low-threshold audit (zero findings)
+and 18 policy tests with CI's Node 24.24.0 and npm 11.21.3. Passed rustfmt,
+core test Clippy with CI features, five recovery/process tests, 13 other
+child-runner cases and 16 gallery readiness tests under Vitest. Discarded
+an overlapping local desktop run on the default port. A fresh Windows
+instrumented build passed library maintenance, viewer controls and Activity
+on a dedicated embedded driver port with generated data. Lint, the ordinary
+build (existing chunk-size warning), release preflight, changed-file
+formatting and Git whitespace passed. No production
+permissions or preservation gates changed. Full Windows and macOS GitHub
+checks remain required before merge.
