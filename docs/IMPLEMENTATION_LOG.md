@@ -2509,3 +2509,16 @@ builds and release preflight passed. Vite warned about large chunks. Seven
 generated desktop suites passed covering utility scans, page chrome, appearance,
 control consistency, M4 application, viewer controls and the map. Both target
 platform CI runs are required on the merge commit.
+
+## 2026-12-23 — Wait for the filtered page request in PR 45 CI
+
+The Windows quality job on `1a638a0` observed the filter callback before
+the asset feed effect had issued its request. The rapid typing test in
+`FilterPanel.test.tsx` now excludes the initial page load and waits for
+exactly one page query for `jpg`. It still requires one change and an open
+panel. Updated the acceptance criteria. Application timing is unchanged.
+
+All 42 FilterPanel, asset feed and library controller tests passed on
+Windows. The affected case passed three additional runs. TypeScript,
+focused ESLint, Prettier and whitespace checks passed. The previous full
+frontend run predates this test change. Both platform CI runs remain required.

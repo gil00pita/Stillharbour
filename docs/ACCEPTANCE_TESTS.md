@@ -97,6 +97,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   filters, including zero. Omit the count on an initial query failure and
   keep it out of the filter panel. With Filters open, verify the total and
   visible thumbnails update together. Coalesce rapid typing and slider edits.
+  After the initial page loads, type `j`, `jp` and `jpg` in quick succession.
+  Wait for the page request and verify one filter change and one query for
+  `jpg`, with the panel still open.
   In the [Filters sidebar](../src/components/FilterSidebar/FilterSidebar.test.tsx),
   verify the X and Escape keep valid changes. Check that photo filters omit
   Apply, Library availability and Select all results. Keep the separate

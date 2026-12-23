@@ -341,20 +341,18 @@ it('updates results once after rapid typing and keeps the panel open', async () 
   for (const name of ['Apply filters', 'Select all results', 'Uniform grid'])
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   const extension = screen.getByLabelText('Extension');
+  vi.mocked(libraryData).mockClear();
   for (const value of ['j', 'jp', 'jpg']) fireEvent.change(extension, { target: { value } });
   expect(c.onChange).not.toHaveBeenCalled();
+  // The asset feed requests the page in an effect after the filter callback.
   await waitFor(() =>
-    expect(c.onChange).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ extension: 'jpg' }),
-    ),
+    expect(
+      vi.mocked(libraryData).mock.calls.filter(([request]) => request.kind === 'query'),
+    ).toEqual([
+      [expect.objectContaining({ query: expect.objectContaining({ extension: 'jpg' }) }), 'page'],
+    ]),
   );
-  expect(libraryData).toHaveBeenCalledWith(
-    expect.objectContaining({
-      kind: 'query',
-      query: expect.objectContaining({ extension: 'jpg' }),
-    }),
-    'page',
-  );
+  expect(c.onChange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ extension: 'jpg' }));
   expect(c.onClose).not.toHaveBeenCalled();
 });
 it('shows up to five matching tags in usage order and filters by the selected label', async () => {
