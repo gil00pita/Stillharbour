@@ -1,45 +1,10 @@
-import {
-  Combobox,
-  createListCollection,
-  Field,
-  IconButton,
-  Portal,
-  TagsInput,
-  Text,
-} from '@chakra-ui/react';
+import { Combobox, Field, IconButton, Portal, TagsInput, Text } from '@chakra-ui/react';
 import { X } from 'lucide-react';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AppIcon } from '@/components/AppIcon';
-import type { TagUsage } from '../../../bindings';
-import { metadata } from '../../../metadata/ipc';
-import { focusRing } from '../../../theme/focus-ring';
+import { useTagSuggestions } from '@/hooks/use-tag-suggestions';
 
-function useTagSuggestions(text: string) {
-  const [usage, setUsage] = useState<TagUsage[] | 'loading' | 'error' | null>(null);
-  function load() {
-    if (usage === 'loading' || Array.isArray(usage)) return;
-    setUsage('loading');
-    void metadata({ kind: 'tag_usage' }, 'tag_usage')
-      .then(setUsage)
-      .catch(() => setUsage('error'));
-  }
-  const collection = useMemo(() => {
-    const search = text.trim().toLowerCase();
-    const items: TagUsage[] = [];
-    if (Array.isArray(usage)) {
-      for (const tag of usage) {
-        if (tag.label.toLowerCase().includes(search)) items.push(tag);
-        if (items.length === 5) break;
-      }
-    }
-    return createListCollection({
-      items,
-      itemToValue: (tag) => tag.label,
-      itemToString: (tag) => tag.label,
-    });
-  }, [text, usage]);
-  return { collection, load, failed: usage === 'error' };
-}
+import { focusRing } from '../../../theme/focus-ring';
 
 export function FilterTag({
   value,

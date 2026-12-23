@@ -12,7 +12,7 @@ import { errorMessage, libraryData, nextThumbnailGeneration } from '../ipc';
 export function previewKey(key: ThumbnailKey): string {
   return `${key.assetId}:${key.revision}:${key.edge}`;
 }
-export function previewUrl(asset: AssetSummary, edge: number): string {
+export function previewUrl(asset: Pick<AssetSummary, 'id' | 'revision'>, edge: number): string {
   return `${convertFileSrc('', 'thumbnail')}${asset.id}/${asset.revision}/${edge}/${THUMBNAIL_POLICY}`;
 }
 

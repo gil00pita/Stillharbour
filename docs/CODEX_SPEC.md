@@ -24,6 +24,7 @@ Stillharbour logo and product illustrations keep their original artwork.
 | Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                   |
 | Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                    |
 | Map                     | Bundled offline world geometry, neutral zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                    |
+| People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                                |
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
 | Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files           |
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
@@ -351,6 +352,20 @@ Structure Formatter supports Undated (default), Skip photo or a single custom
 folder name for missing capture dates. A date-dependent rule falls back to the
 original filename with the selected stem case in either folder. Custom folder
 rules persist in presets and versioned templates and grant no planning authority.
+
+## People
+
+Scan all registered folders or one selected root on request. Process still
+photo previews only. Keep face descriptors in a dedicated worker and discard
+them after each scan. Show paged groups with face crops, full-photo context
+and selection controls. A photo can appear in multiple groups but only once
+per group. Keep unmatched single faces available. Report failed previews,
+omissions and incomplete batches. Allow cancellation without tagging.
+
+Apply one explicitly confirmed name as an exact catalog tag to all selected
+photo revisions in a single transaction. Preserve other tags. Group leftovers
+for separate review. Reusing a tag shares the existing tag album. Store no
+person identity or face index. See [People](decisions/ADR-0104-people.md).
 
 ## Closed execution gates
 
