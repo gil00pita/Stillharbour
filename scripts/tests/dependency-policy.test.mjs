@@ -224,6 +224,24 @@ test('WebdriverIO parses streamed Unicode HTML and selects nested text in docume
   assert.equal($('li').last().html(), 'Woods &amp; hills');
 });
 
+test('WebdriverIO can traverse and serialize Cheerio trees with the patched parser dependencies', async () => {
+  const webdriver = resolve('webdriverio', service);
+  const cheerio = resolve('cheerio', webdriver);
+  const selectors = resolve('cheerio-select', cheerio);
+  const adapter = await import(resolve('domutils', selectors));
+  const model = await import(resolve('domhandler', cheerio));
+  assert.equal(adapter.isTag, model.isTag);
+  const parser = resolve('parse5', cheerio);
+  for (const name of ['parse5-htmlparser2-tree-adapter', 'parse5-parser-stream']) {
+    assert.equal(resolve('parse5', resolve(name, cheerio)), parser);
+  }
+  const { load } = createRequire(webdriver)('cheerio');
+  const $ = load('<article>Intro <span>港 &amp; sea</span></article>', {}, false);
+  assert.deepEqual($('article').contents().toArray().map(adapter.isTag), [false, true]);
+  assert.equal($('article > span').text(), '港 & sea');
+  assert.equal($.html(), '<article>Intro <span>港 &amp; sea</span></article>');
+});
+
 test('the WebdriverIO selector parser escapes rule delimiters and bounds deep parsing', async () => {
   const webdriver = resolve('webdriverio', service);
   const cheerioModule = resolve('cheerio', webdriver);

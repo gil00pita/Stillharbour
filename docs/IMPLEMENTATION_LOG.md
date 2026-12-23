@@ -2106,3 +2106,78 @@ build (existing chunk-size warning), release preflight, changed-file
 formatting and Git whitespace passed. No production
 permissions or preservation gates changed. Full Windows and macOS GitHub
 checks remain required before merge.
+
+## 2026-12-23 — Find and name people in photos
+
+Added **People** under Utilities for the requested photo-only face gallery.
+App, People, the shared tag suggestions hook and preview helpers support
+opt-in local scans, paged review, deselection and reusing exact tags. The
+worker uses three models from the pinned face-api package. It discards
+descriptors after each scan. Updated npm pins, notices and the viewer test
+canvas overload. The Rust library, generated bindings and Tauri command
+validate all selected photo revisions before one additive tag transaction.
+Added component, catalog and Windows desktop coverage with a generated
+portrait fixture. Updated the guide, specification, acceptance, development
+and dependency notes and recorded ADR 0104. No original-file gate changed.
+
+On Windows, 25 catalog tests and 85 focused Vitest cases passed. Two earlier
+FilterPanel runs failed at different assertions for review switches and tag
+chip input. The final serial run passed without changing those tests.
+The catalog test now checks the gallery query because the synthetic root
+has no valid native path for detail reads. After installing the verified
+helper pair, Clippy passed for core and shell, including the desktop-test
+build. The native People spec passed twice, including the final gallery
+changes. Two generated photos produced one two-photo tag album. The video
+was skipped and all three sources verified unchanged.
+
+Rustfmt, binding drift, lint, strict TypeScript, 17 release policy tests,
+Prettier, local document paths, whitespace, the production build and
+release preflight passed. Vite warned about large chunks. React Doctor
+reported one warning for intentionally sequential face inference. Model
+distribution review, recognition quality, large-library performance, native
+macOS and current-head CI on both platforms remain open.
+
+## 2026-12-23 — Verify People across different photos
+
+For the completion and PR request, strengthened the People desktop fixture
+with a second drawing. It shows the first face at a different angle and
+scale alongside another face. Updated the fixture generator, desktop spec,
+preview descriptions, component assertion, acceptance, development and
+ADR 0104. The Windows WebView test matched the recurring face, loaded both
+full-photo previews, toggled selection, saved two names, found albums with
+two photos and one photo, and verified all three originals unchanged.
+All 85 affected Vitest cases, lint, the instrumented build, Rust formatting
+and whitespace checks passed. Synthetic drawings cannot establish accuracy
+on personal photos. The required npm audit flagged the existing WebdriverIO
+parser dependencies. Address those separately before cross-platform CI.
+
+## 2026-12-23 — Restore the required npm audit for the People PR
+
+Pinned parse5 8.1.1 and domutils 4.1.2 in the npm graph. The direct
+domutils upgrade broke selector traversal. Added a private test-tooling
+adapter under scripts/domutils-compat to supply the removed isTag export,
+expanded dependency-policy tests and documented the pins. No audit rule
+or workflow changed.
+
+An isolated npm 11.16.0 clean install, dependency resolution and audit
+passed with zero reported vulnerabilities. All 18 policy tests, focused
+ESLint, Prettier, whitespace and the Windows People desktop scenario
+passed. The ordinary production build and preflight passed after the
+desktop test. Vite warned about chunk size. Both platform workflows
+remain required on the PR.
+
+## 2026-12-23 — Merge main into the Activity branch
+
+Merged `622a910` (People) into PR #43. Resolved the npm manifest and lockfile
+with main's existing domutils adapter, removed the duplicate adapter and kept
+both sets of dependency tests. Combined the fixture instructions and log
+entries. Updated the dependency notes to cover streamed HTML.
+
+Clean install, dependency tree, low-threshold audit (zero findings), 19 policy
+tests, 54 focused frontend tests and 35 Rust catalog and maintenance tests
+passed. Rustfmt, binding drift, lint, Prettier, whitespace, the production
+build and release preflight passed with the existing Vite chunk warning.
+The isolated Windows build passed Activity, People, maintenance and viewer
+controls. An additional local fixture verified that opening Activity preserved
+an unsaved People tag through review and submission. Both platforms still
+require CI on the merge commit.

@@ -7,6 +7,7 @@ import {
   Map as MapIcon,
   SlidersHorizontal,
   Copy,
+  UsersRound,
   ShieldCheck,
   HardDrive,
   HardDriveDownload,
@@ -49,6 +50,7 @@ import { libraryData } from '../../ipc';
 import { BackupScreen } from '@/components/BackupScreen';
 import { SyncScreen } from '@/components/SyncScreen';
 import { StructureFormatter } from '@/components/StructureFormatter';
+import { People } from '@/components/People';
 import { useCatalogSwitchState } from '../../backup/catalogSwitchState';
 import { CatalogSwitchStopped } from '@/components/CatalogSwitchStopped';
 import { NotesDraftContext, type NotesDraft } from '../../metadata/notesDrafts';
@@ -56,7 +58,14 @@ import { ErrorToast } from '@/components/ErrorToast';
 import { Box, Text, Heading, Image, chakra, useMediaQuery } from '@chakra-ui/react';
 
 type AppSection =
-  Section | 'Settings' | InspectionSection | 'Backup' | 'Sync' | 'Structure Formatter' | 'Map';
+  | Section
+  | 'Settings'
+  | InspectionSection
+  | 'Backup'
+  | 'Sync'
+  | 'Structure Formatter'
+  | 'Map'
+  | 'People';
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
   const stopped = useCatalogSwitchState();
@@ -284,6 +293,7 @@ const navigationIcons = {
   Map: MapIcon,
   Utilities: SlidersHorizontal,
   Duplicates: Copy,
+  People: UsersRound,
   Integrity: ShieldCheck,
   Storage: HardDrive,
   Backup: HardDriveDownload,
@@ -501,6 +511,7 @@ function Sidebar({
               {(
                 [
                   'Structure Formatter',
+                  'People',
                   'Duplicates',
                   'Integrity',
                   'Storage',
@@ -874,6 +885,8 @@ function WorkspaceContent({
         onError={showError}
       />
     );
+  if (section === 'People')
+    return status ? <People roots={status.roots} onRefresh={refresh} /> : null;
   if (section === 'Structure Formatter')
     return status ? (
       <StructureFormatter

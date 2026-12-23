@@ -16,6 +16,9 @@ vi.mock('@tauri-apps/api/core', () => ({
 const a = fixtureAsset('a');
 const b = fixtureAsset('b');
 const c = fixtureAsset('c');
+// These spies use the 2D overload, independent of WebGPU declarations.
+const canvas2d: { getContext(type: '2d'): CanvasRenderingContext2D | null } =
+  HTMLCanvasElement.prototype;
 const root: LibraryRoot = {
   id: 'generated-root',
   label: 'Generated library',
@@ -497,7 +500,7 @@ it('saves each turn for the active revision, refits and keeps the minimap aligne
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
   const rotate = vi.fn();
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+  vi.spyOn(canvas2d, 'getContext').mockReturnValue({
     translate: vi.fn(),
     rotate,
     drawImage: vi.fn(),
@@ -722,7 +725,7 @@ it('adjusts maximum zoom for the loaded preview, viewport and later original', a
 });
 it('tracks the visible photo on the minimap without navigating when panning with arrow keys', async () => {
   const drawImage = vi.fn();
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+  vi.spyOn(canvas2d, 'getContext').mockReturnValue({
     translate: vi.fn(),
     rotate: vi.fn(),
     drawImage,

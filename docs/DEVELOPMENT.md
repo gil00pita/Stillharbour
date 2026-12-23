@@ -311,6 +311,13 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
+- The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
+  for a generated solo portrait, a second photo with that person and
+  another face, and one AVI. Both images are drawings made with ellipses.
+  After the isolated test build, run
+  `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
+  Keep the fixture separate from real libraries. The matcher runs in the
+  WebView worker with the bundled weights.
 - The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default
