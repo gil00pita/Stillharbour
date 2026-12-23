@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -86,7 +87,7 @@ export function InspectionIssues({ jobId }: { jobId: string }) {
                 {page.rows.map((issue, index) => (
                   <Table.Row unstyled key={index}>
                     <Table.ColumnHeader unstyled scope="row">
-                      {issue.displayPath}
+                      {folderDisplayPath(issue.displayPath)}
                     </Table.ColumnHeader>
                     <Table.Cell unstyled>{issue.entryKind}</Table.Cell>
                     <Table.Cell unstyled>{issue.inventory.replaceAll('_', ' ')}</Table.Cell>

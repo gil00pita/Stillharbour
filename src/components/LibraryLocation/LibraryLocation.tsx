@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { useId } from 'react';
 import { Box, Icon, chakra } from '@chakra-ui/react';
 import type { LibraryRoot } from '../../bindings';
@@ -18,7 +19,7 @@ export function LibraryFolder({
       w="4.5rem"
       h="auto"
       flexShrink={0}
-      color={empty ? 'fg.muted' : archive ? 'utility.purple' : 'utility.action'}
+      color={empty ? 'fg.muted' : archive ? 'lavender.fg' : 'brand.solid'}
       fill="none"
     >
       <svg viewBox="0 0 76 68">
@@ -85,7 +86,7 @@ export function LibraryLocation({ root }: { root: LibraryRoot }) {
         {root.label}
       </chakra.bdi>
       <chakra.bdi color="fg.secondary" fontSize="sm">
-        {root.displayPath}
+        {folderDisplayPath(root.displayPath)}
       </chakra.bdi>
       <Box
         as="span"
@@ -100,7 +101,7 @@ export function LibraryLocation({ root }: { root: LibraryRoot }) {
         <Box
           as="span"
           textTransform="capitalize"
-          color={root.availability === 'online' ? 'utility.green' : 'fg'}
+          color={root.availability === 'online' ? 'mint.fg' : 'fg'}
           fontWeight={600}
         >
           {root.availability}

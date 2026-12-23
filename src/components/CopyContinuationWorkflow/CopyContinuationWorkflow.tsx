@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -249,7 +250,8 @@ export function CopyContinuationWorkflow({
             Continuation review
           </Heading>
           <Text>
-            <bdi>{review.destinationDisplayPath}</bdi> / <bdi>{review.outputFolder}</bdi>
+            <bdi>{folderDisplayPath(review.destinationDisplayPath)}</bdi> /{' '}
+            <bdi>{review.outputFolder}</bdi>
           </Text>
           <Text>
             All retained bytes will be freshly compared with their sources. Matching stages may be
@@ -321,10 +323,10 @@ export function CopyContinuationWorkflow({
                 {review.files.slice(page * 64, (page + 1) * 64).map((row) => (
                   <Table.Row unstyled key={row.file.id}>
                     <Table.Cell unstyled>
-                      <bdi>{row.file.sourcePath}</bdi>
+                      <bdi>{folderDisplayPath(row.file.sourcePath)}</bdi>
                     </Table.Cell>
                     <Table.Cell unstyled>
-                      <bdi>{row.file.targetPath}</bdi>
+                      <bdi>{folderDisplayPath(row.file.targetPath)}</bdi>
                     </Table.Cell>
                     <Table.Cell unstyled>{phases[row.recordedPhase]}</Table.Cell>
                     <Table.Cell unstyled>

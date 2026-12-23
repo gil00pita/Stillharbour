@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { UtilityNavigation } from '@/components/UtilityNavigation';
 import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
 import { focusUtilitySection } from '@/utils/focus-utility-section';
@@ -605,14 +606,14 @@ function BackupWorkspace({
                 className="backup-path"
                 css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
               >
-                Previous source: {rebindFrom.sourceLabel} · {rebindFrom.sourceDisplayPath} ·{' '}
-                {rebindFrom.sourceRootId}
+                Previous source: {rebindFrom.sourceLabel} ·{' '}
+                {folderDisplayPath(rebindFrom.sourceDisplayPath)} · {rebindFrom.sourceRootId}
               </Text>
               <Text
                 className="backup-path"
                 css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
               >
-                Previous destination: {rebindFrom.destinationDisplayPath}
+                Previous destination: {folderDisplayPath(rebindFrom.destinationDisplayPath)}
               </Text>
               <Text>
                 The folders below show the current base and newly selected destination. The previous
@@ -641,11 +642,11 @@ function BackupWorkspace({
               alignItems: 'stretch',
               '& > section': {
                 minW: 0,
-                bg: 'utility.blue',
+                bg: 'accent.subtle',
                 p: '5',
                 borderRadius: 'panel',
                 alignContent: 'center',
-                '&:last-child': { bg: 'utility.lavender' },
+                '&:last-child': { bg: 'lavender.subtle' },
                 display: 'grid',
                 gridTemplateColumns: 'auto minmax(0,1fr)',
                 columnGap: '4',
@@ -658,7 +659,7 @@ function BackupWorkspace({
               '& h3': { m: 0, fontSize: 'sm', color: 'fg.secondary', fontWeight: 500 },
               '& p': { fontSize: 'sm', color: 'fg.secondary', m: 0 },
               '& .backup-path': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
-              '& > svg': { color: 'utility.action', alignSelf: 'center' },
+              '& > svg': { color: 'brand.solid', alignSelf: 'center' },
               '& > .down': { display: 'none' },
               '& button': { justifySelf: 'start', mt: '1' },
               '@container (max-width:640px)': {
@@ -676,7 +677,7 @@ function BackupWorkspace({
                 Source library
               </Heading>
               <strong>{base?.label ?? 'No base library configured'}</strong>
-              <Text className="backup-path">{base?.displayPath}</Text>
+              <Text className="backup-path">{folderDisplayPath(base?.displayPath ?? '')}</Text>
               <Text>{base?.availability ?? 'unavailable'} · All regular files</Text>
             </chakra.section>
             <AppIcon icon={ArrowRight} className="right" size={22} />
@@ -691,19 +692,21 @@ function BackupWorkspace({
                   className="backup-path"
                   css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                 >
-                  {profile?.destinationDisplayPath ?? destination?.displayPath}
+                  {folderDisplayPath(
+                    profile?.destinationDisplayPath ?? destination?.displayPath ?? '',
+                  )}
                 </Text>
               )}
               {!profile && (
                 <Button
-                  bg="utility.paper"
-                  color="utility.action"
-                  borderColor="utility.action"
+                  bg="bg.canvas"
+                  color="brand.solid"
+                  borderColor="brand.solid"
                   borderRadius="2rem"
                   whiteSpace="normal"
                   h="auto"
                   textAlign="start"
-                  _hover={{ bg: 'utility.blue', borderColor: 'utility.action' }}
+                  _hover={{ bg: 'accent.subtle', borderColor: 'brand.solid' }}
                   disabled={busy || running || !base || Boolean(profile)}
                   onClick={() =>
                     void action(async () => {
@@ -978,7 +981,7 @@ function BackupWorkspace({
               className="backup-path"
               css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
             >
-              Dataset: {run.datasetDisplayPath}
+              Dataset: {folderDisplayPath(run.datasetDisplayPath)}
             </Text>
             <UtilityDetails label="Comparison details">
               <Text>
@@ -1041,7 +1044,7 @@ function BackupWorkspace({
                         className="backup-path"
                         css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                       >
-                        {issue.displayPath}
+                        {folderDisplayPath(issue.displayPath)}
                       </Text>
                       : {issue.message}
                     </List.Item>
@@ -1112,7 +1115,7 @@ function BackupWorkspace({
                       className="backup-path"
                       css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                     >
-                      {selected.displayPath}
+                      {folderDisplayPath(selected.displayPath)}
                     </Heading>
                     <Text>
                       {selected.category.replaceAll('_', ' ')} ·{' '}
@@ -1264,7 +1267,7 @@ function ComparisonTable({
                   aria-pressed={selectedId === entry.id}
                   onClick={() => onSelect(entry)}
                 >
-                  {entry.displayPath}
+                  {folderDisplayPath(entry.displayPath)}
                 </Button>
               </Table.Cell>
               <Table.Cell unstyled>

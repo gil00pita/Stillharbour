@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import { ExportHistory } from '@/components/ExportHistory';
 import { useId, useState } from 'react';
@@ -77,7 +78,9 @@ export function MetadataExportPanel({
         },
         'metadata_export_saved',
       );
-      setNotice(`${result.files} new files saved to ${result.destination}. ${result.message}`);
+      setNotice(
+        `${result.files} new files saved to ${folderDisplayPath(result.destination)}. ${result.message}`,
+      );
       setReview(null);
       setAccepted(false);
     } catch (error) {
@@ -136,7 +139,7 @@ export function MetadataExportPanel({
             Review {review.files.length} new export {review.files.length === 1 ? 'file' : 'files'}
           </Heading>
           <Text>
-            <bdi>{review.destination}</bdi>
+            <bdi>{folderDisplayPath(review.destination)}</bdi>
           </Text>
           <Text>{review.message}</Text>
           <details>

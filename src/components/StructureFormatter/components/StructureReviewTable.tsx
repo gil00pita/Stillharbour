@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
 import { Box, Table, Text } from '@chakra-ui/react';
 import type { Ref } from 'react';
@@ -62,19 +63,21 @@ export function StructureReviewTable({
           {preview.rows.map((row) => (
             <Table.Row unstyled key={row.assetId}>
               <Table.Cell unstyled>
-                <bdi>{row.sourceComponents?.at(-1) ?? row.sourcePath}</bdi>
+                <bdi>{row.sourceComponents?.at(-1) ?? folderDisplayPath(row.sourcePath)}</bdi>
                 <small>
                   {roots.find((root) => root.id === row.rootId)?.label ?? 'Unlisted library'}
                 </small>
               </Table.Cell>
               <Table.Cell unstyled>
                 <CompactColumn>Current path</CompactColumn>
-                <bdi>{row.sourcePath}</bdi>
+                <bdi>{folderDisplayPath(row.sourcePath)}</bdi>
               </Table.Cell>
               <Table.Cell unstyled>
                 <CompactColumn>Proposed path</CompactColumn>
                 <bdi>
-                  {row.skipReason ? row.sourcePath : (row.targetRelativePath ?? 'No valid target')}
+                  {row.skipReason
+                    ? folderDisplayPath(row.sourcePath)
+                    : (row.targetRelativePath ?? 'No valid target')}
                 </bdi>
                 {row.skipReason && <small>Kept in place</small>}
               </Table.Cell>

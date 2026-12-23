@@ -464,6 +464,7 @@ export function InspectionScreen({
             minH: '2rem',
             flexWrap: 'wrap',
           },
+          '& .scan-heading button': { color: 'brand.solid' },
           '& .scan-heading strong': { fontSize: 'lg', fontWeight: 600, letterSpacing: '-0.02em' },
           '& .scan-options label:not(.inspection-choice-card)': {
             display: 'flex',
@@ -512,17 +513,17 @@ export function InspectionScreen({
             p: '5',
             border: '1px solid transparent',
             borderRadius: 'panel',
-            bg: 'utility.surface',
+            bg: 'bg.panel',
             cursor: 'pointer',
             '& > input': { position: 'absolute', insetInlineEnd: '4', top: '4' },
             '& > span': { pe: '6' },
             '& > span > svg': { alignSelf: 'end' },
-            '&[data-base=true]:has(:checked)': { bg: 'utility.blue' },
-            '&[data-base=false]:has(:checked)': { bg: 'utility.lavender' },
-            '&:has(:checked)': { borderColor: 'utility.action' },
-            '&:hover': { borderColor: 'utility.action' },
+            '&[data-base=true]:has(:checked)': { bg: 'accent.subtle' },
+            '&[data-base=false]:has(:checked)': { bg: 'lavender.subtle' },
+            '&:has(:checked)': { borderColor: 'brand.solid' },
+            '&:hover': { borderColor: 'brand.solid' },
             '&:has(input:focus-visible)': {
-              outline: '2px solid {colors.utility.action}',
+              outline: '2px solid {colors.brand.solid}',
               outlineOffset: '3px',
             },
           },
@@ -714,23 +715,23 @@ export function InspectionScreen({
                     fontSize: 'sm',
                     '& svg': { flexShrink: 0, boxSize: '1.6rem' },
                     '&:has([value=compare_baseline])': {
-                      bg: 'utility.mint',
-                      '& svg': { color: 'utility.green' },
+                      bg: 'mint.subtle',
+                      '& svg': { color: 'mint.fg' },
                     },
                     '&:has([value=establish_baseline])': {
-                      bg: 'utility.lavender',
-                      '& svg': { color: 'utility.purple' },
+                      bg: 'lavender.subtle',
+                      '& svg': { color: 'lavender.fg' },
                     },
                     '&:has([value=quick])': {
-                      bg: 'utility.cream',
-                      '& svg': { color: 'utility.amber' },
+                      bg: 'amber.subtle',
+                      '& svg': { color: 'amber.fg' },
                     },
                     '&:has([value=deep])': {
-                      bg: 'utility.blue',
-                      '& svg': { color: 'utility.action' },
+                      bg: 'accent.subtle',
+                      '& svg': { color: 'brand.solid' },
                     },
-                    '&:has(:checked)': { borderColor: 'utility.action', fontWeight: 600 },
-                    '&:hover': { borderColor: 'utility.action' },
+                    '&:has(:checked)': { borderColor: 'brand.solid', fontWeight: 600 },
+                    '&:hover': { borderColor: 'brand.solid' },
                   },
                   '@container (max-width: 600px)': {
                     gridTemplateColumns: 'minmax(0,1fr)',
@@ -868,6 +869,7 @@ export function InspectionScreen({
             <chakra.section
               className="inspection-job"
               css={{
+                '& strong': { color: 'brand.solid' },
                 borderRadius: 'control',
                 p: '4',
                 my: '4',

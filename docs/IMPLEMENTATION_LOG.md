@@ -2169,3 +2169,65 @@ Chakra type generation, changed-file ESLint, typecheck, Foundation syntax,
 Prettier, Git whitespace checks, production build and release preflight passed. Vite warned about large
 chunks. Full Foundation execution, native macOS, both-platform CI and
 packaged release acceptance remain pending.
+
+## 2026-12-23 — Apply the Utilities palette throughout Stillharbour
+
+The owner requested the same shadow-free style on every page through the
+Chakra theme and recipes. Replaced the Utilities-only shell and portal
+overrides with shared colours, semantic roles and radii in `src/theme`.
+Updated the Button and SegmentedControl recipes and registered shared Menu
+and Tabs slot recipes. Applied the roles to setup, navigation, library
+views, viewer controls, dialogs, Jobs, Settings and all six Utilities.
+Reused the folder illustration, condensed the empty album view and kept
+one New album action. The offline map now repaints when appearance changes
+without resetting the viewport. Preserved high-contrast photo controls,
+category colours and the owner's logo. No native operations changed.
+
+Updated DESIGN.md, the Impeccable design data, the specification,
+decisions, acceptance criteria and development guide. Updated App,
+AlbumsPage, Basemap and desktop appearance checks. A first test run exposed
+a missing map mock method. After the fix, all 810 frontend tests passed.
+After the final palette and empty-state edits, 135 tests in 12 affected
+files passed, including the new empty-album case. The lowest calculated
+contrast across the checked pairs was 5.08:1 for text and 3.21:1 for
+control borders.
+
+Windows tests used an isolated instrumented Tauri build and generated
+libraries. The appearance, control consistency, viewer controls, display
+menu, Albums, Map, Jobs, Utilities scans, Structure Formatter and Storage
+Explorer specs passed. The page-chrome hover case timed out twice waiting
+for native pointer hover at line 280. Its assertion remains intact. A
+separate Edge run with simulated IPC passed hover reveal and dismissal,
+keyboard focus, selection and the photo context menu in both appearances.
+
+A local Windows walkthrough checked the shared canvas and active navigation
+colour across 12 destinations in light and dark mode. No rendered box
+shadows or horizontal document overflow were detected. The offline preview
+loaded all 26 native screenshots, including both welcome screens. The
+final build passed the walkthrough and six rerun specs covering appearance,
+Albums, Storage, Map, Structure Formatter and Utilities scans.
+Chakra type generation, changed-file ESLint, TypeScript, Prettier, Git
+whitespace checks, production build and release preflight passed. Vite reported large chunks. The native hover
+case, full Foundation run, macOS desktop validation and both-platform CI
+remain open before merge.
+
+## 2026-12-23 — Show ordinary Windows paths across the app
+
+The owner reported `\\?\E:\2011` in the interface. Reused `folderDisplayPath`
+in library and job details, scan findings, comparison and snapshot views,
+copy and organization reviews, exports and restore screens. Formatted
+Storage and duplicate search labels, tooltips and accessible names. Storage
+now splits the root and file in the same display format before deriving
+breadcrumbs. Native locators, saved bindings, raw comparisons, operation
+inputs and device namespaces are unchanged. Updated the specification,
+acceptance criteria and development guide.
+
+Added InspectionScreen, SyncScreen and StorageExplorer coverage for drive
+and UNC paths, mixed root and finding formats and unchanged selection
+IDs. All 812 frontend tests passed with four VM thread workers. Edge with
+simulated IPC checked visible text, titles and accessible labels in Settings
+and all six Utilities. A missing date bucket response in the test harness
+initially triggered a notice. The corrected walkthrough passed without it.
+TypeScript, changed-file ESLint, Prettier, Git whitespace checks, production
+build and release preflight passed. Vite warned about large chunks. Native
+desktop suites and both-platform CI remain pending for this display change.

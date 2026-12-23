@@ -74,6 +74,31 @@ function setup(next: string | null = null, multiple = false) {
     </>,
   );
 }
+it('matches a prefixed Windows file to its plain root and formats every storage view', async () => {
+  const path = 'E:\\2011\\Trips\\Beach.jpg';
+  const photo = storageFile('photo', { name: 'Beach.jpg', displayPath: '\\\\?\\' + path });
+  const { container } = render(
+    <StorageExplorer
+      headerRef={createRef<HTMLDivElement>()}
+      jobId="job"
+      summary={storageSummary}
+      roots={[{ ...storageRoot, displayPath: 'E:\\2011' }]}
+      volumes={[volume]}
+      firstPage={{ jobId: 'job', rows: [photo], next: null }}
+    />,
+  );
+  const tile = container.querySelector('.storage-tile')!;
+  expect(tile.getAttribute('title')).toContain(path);
+  expect(tile.getAttribute('aria-label')).not.toContain('\\\\?\\');
+  fireEvent.doubleClick(screen.getByRole('button', { name: /^Generated library: / }));
+  expect(screen.getByRole('button', { name: /^Trips: / })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'List' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Beach.jpg' }));
+  expect(screen.getByLabelText('File inspector')).toHaveTextContent(path);
+  expect(container).not.toHaveTextContent('\\\\?\\');
+  expect(photo.displayPath).toBe('\\\\?\\' + path);
+});
+
 it('keeps physical drive totals stable through category filters and uses only the requested colour modes', async () => {
   setup();
   const overview = screen.getByRole('region', { name: 'Storage overview' });

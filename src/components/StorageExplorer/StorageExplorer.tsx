@@ -1,4 +1,4 @@
-import { utilityPalette } from '../../theme/utility-palette';
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import {
   File,
   FileImage,
@@ -149,8 +149,8 @@ export function StorageExplorer({
   }
   function folderPath(file: InspectionFinding): string[] {
     const root = roots.find((root) => root.id === file.rootId);
-    const prefix = root?.displayPath.replaceAll('\\', '/').split('/').filter(Boolean) ?? [];
-    const parts = pathParts(file);
+    const prefix = pathParts(root?.displayPath ?? '');
+    const parts = pathParts(file.displayPath).slice(0, -1);
     const relative = prefix.every((part, index) => parts[index] === part)
       ? parts.slice(prefix.length)
       : parts;
@@ -283,15 +283,13 @@ export function StorageExplorer({
       </Portal>
       {filterOpen && (
         <Portal>
-          <Box display="contents" css={utilityPalette}>
-            <StorageFilters
-              filters={filters}
-              files={page.rows}
-              cameras={cameras}
-              onApply={applyFilters}
-              onClose={() => setFilterOpen(false)}
-            />
-          </Box>
+          <StorageFilters
+            filters={filters}
+            files={page.rows}
+            cameras={cameras}
+            onApply={applyFilters}
+            onClose={() => setFilterOpen(false)}
+          />
         </Portal>
       )}
       {activeFilters.length > 0 && (
@@ -502,7 +500,7 @@ export function StorageExplorer({
                         >
                           {file.name}
                         </Button>
-                        <small>{file.displayPath}</small>
+                        <small>{folderDisplayPath(file.displayPath)}</small>
                       </Table.ColumnHeader>
                       <Table.Cell unstyled data-bytes={file.bytes}>
                         {displayBytes(file.bytes)}
@@ -527,7 +525,7 @@ export function StorageExplorer({
                 </Heading>
                 <dl>
                   <dt>Location</dt>
-                  <dd>{selectedFile.displayPath}</dd>
+                  <dd>{folderDisplayPath(selectedFile.displayPath)}</dd>
                   <dt>Size</dt>
                   <dd>{displayBytes(selectedFile.bytes)}</dd>
                   <dt>Share of current view</dt>

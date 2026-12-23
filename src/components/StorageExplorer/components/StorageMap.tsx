@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Text } from '@chakra-ui/react';
 import type { InspectionFinding } from '../../../bindings';
 import { mapTiles } from '../../../inspection/treemap';
@@ -76,7 +77,7 @@ export function StorageMap({
                   <Button
                     key={child.id}
                     className="storage-tile"
-                    aria-label={`${child.label}: ${displayBytes(child.bytes)}${file ? ` · ${file.displayPath}` : ''}`}
+                    aria-label={`${child.label}: ${displayBytes(child.bytes)}${file ? ` · ${folderDisplayPath(file.displayPath)}` : ''}`}
                     aria-pressed={selected === child.id}
                     data-small={tile.width * tile.height * child.width * child.height < 400000}
                     style={{
@@ -86,7 +87,7 @@ export function StorageMap({
                       height: `${child.height * 2}%`,
                       background: `color-mix(in srgb, ${color} 30%, var(--surface))`,
                     }}
-                    title={`${child.label} · ${displayBytes(child.bytes)}${file ? ` · ${file.displayPath}` : ''}`}
+                    title={`${child.label} · ${displayBytes(child.bytes)}${file ? ` · ${folderDisplayPath(file.displayPath)}` : ''}`}
                     onClick={() => (file ? select(file) : openGroup(group))}
                   >
                     <Text as="span">{child.label}</Text>

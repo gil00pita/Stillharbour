@@ -321,11 +321,17 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   sizing container on the form so WebView2 can lay out the entire fieldset.
 - After resizing the window, wait for the sidebar to reach the intended
   width before measuring the welcome section for notification tests.
-- Utility colours live under `utility` in `src/theme/semantic-tokens.ts`.
-  The active shell uses `src/components/App/utility-workspace.ts`. Apply
-  `src/theme/utility-palette.ts` to portalled controls outside that shell. Check keyboard focus, radio
-  and checkbox states in both appearances. Check the normal Photos palette
-  after leaving a utility.
+- Format Windows path labels with `folderDisplayPath` from
+  `src/utils/folder-display-path.ts`. Use it at the point of presentation,
+  including for tooltip text, accessible names and display-only folder
+  navigation. Keep raw values for identity comparisons and native requests.
+- Define the shared light and dark values in `src/theme/colors.ts` and use
+  their roles from `src/theme/semantic-tokens.ts`. Register component-owned
+  recipes in `src/theme/index.ts`. Menus and dialogs inherit document tokens
+  in portals. Use borders and fills for separation and leave shadows off.
+  Check focus, selection, radio and checkbox states in both appearances.
+  Run the desktop `appearance` and `control-consistency` specs for shared
+  changes and include affected views such as `viewer-controls` and `map`.
 - Utility scan tests start from inline settings, then open Scan settings
   for a saved Storage report. To check focus transfer from Scan settings and
   Results, focus the trigger and call its DOM `click()` in the embedded driver.

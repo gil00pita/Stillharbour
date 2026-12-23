@@ -4,7 +4,7 @@ import { chakra } from '@chakra-ui/react';
 export const UtilityGroup = chakra('div', {
   base: {
     minWidth: 0,
-    bg: 'utility.paper',
+    bg: 'bg.canvas',
     border: '1px solid {colors.border}',
     borderRadius: 'panel',
     '& > :first-child': { borderTopRadius: 'inherit' },

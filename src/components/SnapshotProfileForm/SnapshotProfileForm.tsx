@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { LibraryLocation } from '@/components/LibraryLocation';
 import { UtilityGroup } from '@/components/UtilityGroup';
 import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
@@ -176,7 +177,7 @@ export function SnapshotProfileForm({
         Encrypted snapshot
       </Heading>
       {base ? (
-        <UtilityGroup p="6" bg="utility.blue" borderColor="transparent" my="4">
+        <UtilityGroup p="6" bg="accent.subtle" borderColor="transparent" my="4">
           <LibraryLocation root={base} />
         </UtilityGroup>
       ) : (
@@ -310,7 +311,7 @@ export function SnapshotProfileForm({
                 className="backup-path"
                 css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
               >
-                {selection?.displayPath ?? 'Repository folder'}
+                {folderDisplayPath(selection?.displayPath ?? 'Repository folder')}
               </Text>
               <Button
                 type="button"

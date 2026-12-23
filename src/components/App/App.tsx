@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
-import { utilityWorkspace } from './utility-workspace';
+import { LibraryFolder } from '@/components/LibraryLocation';
 import { PageHeader } from '@/components/PageHeader';
 import { metadata } from '../../metadata/ipc';
 import { AlbumsPage } from '@/components/AlbumsPage';
@@ -145,16 +145,12 @@ function ConnectedApplication() {
     !foundation || !preferences || Boolean(selected) || (!hasLibrary && section !== 'Settings');
   return (
     <Box
-      data-utilities={
-        !jobsOpen && !configuring && utilities.some((item) => item === section) ? '' : undefined
-      }
       className={`app-shell ${hasLibrary ? 'has-library' : ''} ${collapsed ? 'navigation-collapsed' : ''}`}
       css={{
         height: '100vh',
         minHeight: '0',
         display: 'grid',
         '--sidebar-width': sidebarWidth,
-        '&[data-utilities]': utilityWorkspace,
         gridTemplateColumns: 'var(--sidebar-width) minmax(0, 1fr)',
         gridTemplateRows: 'minmax(0, 1fr)',
         '&.has-library main:not(.setup-page, .settings-main, .jobs-main)': { overflow: 'hidden' },
@@ -398,7 +394,7 @@ function Sidebar({
         },
         "& nav[aria-label] button[aria-current='page']": {
           background: '{colors.bg.navigation}',
-          color: 'var(--stillharbour-colors-fg, {colors.fg})',
+          color: 'brand.solid',
           fontWeight: '600',
         },
         '& nav svg': { flexShrink: '0' },
@@ -639,8 +635,8 @@ function LibraryWelcome({
       }}
       aria-labelledby="welcome-title"
     >
-      <Box className="folder-mark" css={{ color: '{colors.brand.solid}', marginBottom: '24px' }}>
-        <AppIcon icon={Folder} size={40} />
+      <Box className="folder-mark" mb="5">
+        <LibraryFolder />
       </Box>
       <Heading as="h2" unstyled id="welcome-title">
         {hasLibrary ? 'Add another library folder.' : 'A home for the moments you keep.'}

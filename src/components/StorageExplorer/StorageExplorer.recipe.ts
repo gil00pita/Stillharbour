@@ -124,7 +124,7 @@ export const storageExplorerRecipe = defineRecipe({
       height: '480px',
       overflow: 'hidden',
       borderRadius: 'control',
-      background: 'harbour.sidebar',
+      background: 'bg.sidebar',
     },
     '& .storage-map-group, & .storage-tile': {
       position: 'absolute',
@@ -144,8 +144,8 @@ export const storageExplorerRecipe = defineRecipe({
       border: 0,
       borderRadius: 0,
       fontSize: 'xs',
-      background: 'harbour.sidebar',
-      color: 'harbour.ink',
+      background: 'bg.sidebar',
+      color: 'fg',
       overflow: 'hidden',
       whiteSpace: 'nowrap',
       textOverflow: 'ellipsis',
@@ -208,10 +208,6 @@ export const storageExplorerRecipe = defineRecipe({
       marginTop: '24px',
       paddingTop: '16px',
       borderTop: '1px solid var(--border)',
-    },
-    '& [aria-pressed=true]:not(.storage-tile, .storage-bar > *, .storage-key > *)': {
-      background: 'harbour.selected',
-      color: 'harbour.ink',
     },
     '& .storage-empty': { padding: '48px 24px', textAlign: 'center' },
     '@container (max-width: 880px)': {

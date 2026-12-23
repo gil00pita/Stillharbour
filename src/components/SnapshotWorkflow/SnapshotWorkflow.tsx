@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { LibraryLocation } from '@/components/LibraryLocation';
 import { UtilityGroup } from '@/components/UtilityGroup';
 import { ArchiveRestore, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -362,7 +363,7 @@ export function SnapshotWorkflow({
         </Box>
       </Box>
       {!loading && !error && !profiles.length && !showSetup && base && (
-        <UtilityGroup p="6" bg="utility.blue" borderColor="transparent" mb="4">
+        <UtilityGroup p="6" bg="accent.subtle" borderColor="transparent" mb="4">
           <LibraryLocation root={base} />
         </UtilityGroup>
       )}
@@ -776,7 +777,7 @@ function SnapshotProfileWorkspace({
                     className="backup-path"
                     css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                   >
-                    {root?.displayPath ?? id}
+                    {folderDisplayPath(root?.displayPath ?? id)}
                   </Text>
                 </List.Item>
               );
@@ -792,7 +793,7 @@ function SnapshotProfileWorkspace({
             Encrypted repository
           </Heading>
           <Text className="backup-path" css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-            {profile.destinationDisplay}
+            {folderDisplayPath(profile.destinationDisplay)}
           </Text>
           <Text>
             {profile.protocol} · {profile.status.replaceAll('_', ' ')}
@@ -1390,7 +1391,7 @@ function SnapshotProfileWorkspace({
                           className="backup-path"
                           css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                         >
-                          {entry.displayPath}
+                          {folderDisplayPath(entry.displayPath)}
                         </Table.Cell>
                         <Table.Cell unstyled>{entry.kind}</Table.Cell>
                         <Table.Cell unstyled>{entry.bytes}</Table.Cell>
@@ -1739,7 +1740,7 @@ export function SnapshotReviewPanel({
           : 'Review restore to a new protected output'}
       </Heading>
       <Text className="backup-path" css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-        Target: {review.targetDisplay}
+        Target: {folderDisplayPath(review.targetDisplay)}
       </Text>
       <List.Root unstyled aria-label="Reviewed snapshot source paths">
         {review.sourceDisplayPaths.map((path, index) => (
@@ -1749,7 +1750,7 @@ export function SnapshotReviewPanel({
             css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
             key={index}
           >
-            {path}
+            {folderDisplayPath(path)}
           </List.Item>
         ))}
       </List.Root>
@@ -1799,7 +1800,7 @@ export function SnapshotReviewPanel({
                   className="backup-path"
                   css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                 >
-                  {item.displayPath}
+                  {folderDisplayPath(item.displayPath)}
                 </Table.Cell>
                 <Table.Cell unstyled>{item.bytes}</Table.Cell>
                 <Table.Cell unstyled>

@@ -1,4 +1,3 @@
-import { utilityPalette } from '../../theme/utility-palette';
 import { History } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Button, IconButton, Popover, Portal, Stack, Text } from '@chakra-ui/react';
@@ -40,13 +39,7 @@ export function UtilityHistory({
       <Portal>
         <Popover.Positioner>
           <Popover.Content
-            css={utilityPalette}
-            bg="utility.paper"
-            shadow="none"
-            color="fg"
-            borderWidth="1px"
-            borderColor="border.control"
-            borderRadius="panel"
+            bg="bg.canvas"
             p="4"
             width="sm"
             maxW="calc(100vw - 32px)"

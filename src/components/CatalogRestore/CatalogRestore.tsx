@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -347,14 +348,14 @@ function CatalogRestoreWorkspace({
                   className="backup-path"
                   css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                 >
-                  Saved location: {root.savedDisplayPath}
+                  Saved location: {folderDisplayPath(root.savedDisplayPath)}
                 </Text>
                 <Text
                   className="backup-path"
                   css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                 >
                   {root.confirmed
-                    ? `Native identity confirmed: ${root.confirmedDisplayPath}`
+                    ? `Native identity confirmed: ${folderDisplayPath(root.confirmedDisplayPath ?? '')}`
                     : 'Native identity not confirmed'}
                 </Text>
                 <Button

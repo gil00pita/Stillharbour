@@ -42,7 +42,7 @@ export function UtilityNavigation({ settings, results }: { settings: Target; res
           _hover: { bg: 'bg.hover' },
         },
         '& button[aria-current]': {
-          color: 'fg',
+          color: 'brand.solid',
           fontWeight: 600,
           _after: {
             content: '""',
@@ -51,7 +51,7 @@ export function UtilityNavigation({ settings, results }: { settings: Target; res
             insetInline: '3',
             height: '2px',
             borderRadius: 'control',
-            bg: 'fg',
+            bg: 'brand.solid',
           },
         },
         '@media (max-width:760px)': { '& button': { px: '2' } },

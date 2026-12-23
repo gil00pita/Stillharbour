@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { List, Text, chakra } from '@chakra-ui/react';
 import type { LibraryRoot, OrganizationRow } from '../../bindings';
 
@@ -109,7 +110,7 @@ export function OrganizationTrees({
             <List.Root unstyled>
               {unresolved.map((row) => (
                 <List.Item unstyled key={row.assetId}>
-                  <bdi>{row.sourcePath}</bdi> · blocked
+                  <bdi>{folderDisplayPath(row.sourcePath)}</bdi> · blocked
                 </List.Item>
               ))}
             </List.Root>
@@ -152,11 +153,11 @@ function PathBranch({ node, source = false }: { node: Branch; source?: boolean }
       ))}
       {node.files.map((row) => (
         <List.Item unstyled key={`file:${row.assetId}`}>
-          <bdi title={source ? row.sourcePath : undefined}>
+          <bdi title={source ? folderDisplayPath(row.sourcePath) : undefined}>
             {source
               ? row.sourceComponents?.length && row.sourceComponents.length <= 65
                 ? row.sourceComponents.at(-1)
-                : row.sourcePath
+                : folderDisplayPath(row.sourcePath)
               : row.targetRelativePath?.split('/').at(-1)}
           </bdi>{' '}
           · {BigInt(row.bytes).toLocaleString()} bytes

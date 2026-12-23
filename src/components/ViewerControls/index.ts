@@ -1,2 +1,2 @@
-export { viewerBar, viewerMenu } from './viewer-styles';
+export { viewerBar } from './viewer-styles';
 export { ViewerControls } from './ViewerControls';

@@ -1867,8 +1867,8 @@ async function assertPhotoScanningArt() {
     }
   });
   assert.deepEqual(palettes, {
-    light: { accent: 'rgb(32, 35, 43)', frame: 'rgb(241, 242, 245)' },
-    dark: { accent: 'rgb(216, 219, 226)', frame: 'rgb(25, 28, 35)' },
+    light: { accent: 'rgb(25, 94, 217)', frame: 'rgb(243, 246, 252)' },
+    dark: { accent: 'rgb(148, 186, 255)', frame: 'rgb(28, 35, 48)' },
   });
 }
 async function assertFileSizeVisible() {

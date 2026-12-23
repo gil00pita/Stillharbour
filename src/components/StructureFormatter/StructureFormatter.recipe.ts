@@ -1,4 +1,3 @@
-import { utilityPalette } from '../../theme/utility-palette';
 import { defineRecipe, defineStyle } from '@chakra-ui/react';
 
 export const structureFormatterRecipe = defineRecipe({
@@ -18,23 +17,23 @@ export const structureFormatterRecipe = defineRecipe({
       gridTemplateColumns: 'minmax(0,1fr)',
       border: '1px solid {colors.border}',
       borderRadius: 'panel',
-      bg: 'utility.paper',
+      bg: 'bg.canvas',
       '& > [data-scope=field]': {
-        bg: 'utility.paper',
+        bg: 'bg.canvas',
         borderTopRadius: 'inherit',
         borderBottom: '1px solid {colors.border}',
       },
       '& .segmented-control': { p: '2', border: 0, bg: 'transparent', gap: '1' },
       '& .segmented-control label': {
         color: 'fg',
-        '&:has([value=date])': { bg: 'utility.blue', '& svg': { color: 'utility.action' } },
-        '&:has([value=location])': { bg: 'utility.mint', '& svg': { color: 'utility.green' } },
-        '&:has([value=tags])': { bg: 'utility.cream', '& svg': { color: 'utility.amber' } },
-        '&:has([value=camera])': { bg: 'utility.lavender', '& svg': { color: 'utility.purple' } },
-        '&:has([value=custom])': { bg: 'utility.surface', '& svg': { color: 'fg.secondary' } },
-        '&:hover': { borderColor: 'utility.action' },
+        '&:has([value=date])': { bg: 'accent.subtle', '& svg': { color: 'brand.solid' } },
+        '&:has([value=location])': { bg: 'mint.subtle', '& svg': { color: 'mint.fg' } },
+        '&:has([value=tags])': { bg: 'amber.subtle', '& svg': { color: 'amber.fg' } },
+        '&:has([value=camera])': { bg: 'lavender.subtle', '& svg': { color: 'lavender.fg' } },
+        '&:has([value=custom])': { bg: 'bg.panel', '& svg': { color: 'fg.secondary' } },
+        '&:hover': { borderColor: 'brand.solid' },
       },
-      '& .organization-presets svg': { color: 'utility.action' },
+      '& .organization-presets svg': { color: 'brand.solid' },
       '& .organization-presets': { m: 0, p: '2', minWidth: 0 },
       '& > p': { px: '4' },
       '@container (min-width: 650px)': {
@@ -131,7 +130,12 @@ export const structureFormatterRecipe = defineRecipe({
         alignItems: 'baseline',
         flexDirection: 'row-reverse',
       },
-      '& strong': { fontSize: 'md', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
+      '& strong': {
+        color: 'brand.solid',
+        fontSize: 'md',
+        fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums',
+      },
       '& span': { color: 'fg.secondary', fontSize: 'sm' },
       '@container (max-width: 620px)': {
         display: 'grid',
@@ -167,7 +171,6 @@ export const structureFormatterRecipe = defineRecipe({
       display: 'flex',
       gap: '2',
       flexWrap: 'wrap',
-      '& [aria-pressed=true]': { bg: 'brand.selected', color: 'fg' },
     },
     '& .structure-review-search': { flex: '1 1 14rem', maxWidth: 'sm' },
     '& .structure-review-table': {
@@ -236,7 +239,6 @@ export const structureFormatterRecipe = defineRecipe({
 });
 
 export const structureDialogStyle = defineStyle({
-  ...utilityPalette,
   bg: 'bg',
   color: 'fg',
   borderRadius: 'panel',
@@ -270,8 +272,6 @@ export const structureDialogStyle = defineStyle({
     height: 'control',
     minHeight: 'control',
     paddingBlock: 0,
-    px: '5',
-    borderRadius: '2rem',
   },
   _motionReduce: { animation: 'none' },
 });

@@ -5,11 +5,10 @@ export function EmptyLibraryArt() {
     <chakra.svg
       className="empty-library-art"
       css={{
-        '--empty-art-shadow': '{colors.border}',
-        '--empty-art-frame-start': 'color-mix(in srgb, {colors.bg.panel} 50%, {colors.fg.muted})',
-        '--empty-art-frame-end': 'color-mix(in srgb, {colors.bg.panel} 35%, {colors.fg.muted})',
+        '--empty-art-frame-start': '{colors.brand.solid}',
+        '--empty-art-frame-end': '{colors.lavender.fg}',
         '--empty-art-paper-start': 'color-mix(in srgb, {colors.bg.panel} 92%, white)',
-        '--empty-art-paper-end': '{colors.bg.panel}',
+        '--empty-art-paper-end': '{colors.accent.subtle}',
         display: 'block',
         width: 'min(302px, 100%)',
         height: 'auto',
@@ -24,16 +23,6 @@ export function EmptyLibraryArt() {
       xmlns="http://www.w3.org/2000/svg"
     >
       <g clipPath="url(#clip0_28_12)">
-        <path
-          opacity="0.8"
-          d="M21 195.955C53 179.955 95 170.955 149 170.955C205 170.955 249 179.955 280 195.955C242 185.955 199 180.955 150 180.955C102 180.955 59 185.955 21 195.955Z"
-          fill="var(--empty-art-shadow)"
-        />
-        <path
-          opacity="0.52"
-          d="M54 182.955C79 174.955 112 170.955 151 170.955C189 170.955 222 174.955 247 182.955C217 178.955 185 176.955 151 176.955C117 176.955 84 178.955 54 182.955Z"
-          fill="var(--empty-art-shadow)"
-        />
         <path
           d="M173.859 16.3171C175.971 7.16915 185.099 1.46512 194.247 3.5769L267.325 20.448C276.473 22.56 282.177 31.6885 280.065 40.8367L256.896 141.197C254.783 150.345 245.655 156.049 236.507 153.937L163.429 137.066C154.281 134.954 148.577 125.826 150.689 116.677L173.859 16.3171Z"
           fill="url(#paint0_linear_28_12)"

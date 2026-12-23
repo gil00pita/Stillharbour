@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { UtilityGroup } from '@/components/UtilityGroup';
 import { UtilityDetails } from '@/components/UtilityDetails';
 import { AppIcon } from '@/components/AppIcon';
@@ -212,7 +213,7 @@ export function SyncWorkflow({
           }}
         >
           <Text className="backup-path" css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-            Different destination: {selected.displayPath}
+            Different destination: {folderDisplayPath(selected.displayPath)}
           </Text>
           <label>
             <input
@@ -525,7 +526,8 @@ export function SyncWorkflow({
               className="backup-path"
               css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
             >
-              {job.sourceDisplayPath} → {job.datasetDisplayPath}
+              {folderDisplayPath(job.sourceDisplayPath)} →{' '}
+              {folderDisplayPath(job.datasetDisplayPath)}
             </Text>
             <Text role="status">{job.message}</Text>
             <Text>
@@ -684,7 +686,7 @@ export function SyncWorkflow({
                         className="backup-path"
                         css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                       >
-                        {version.displayPath}
+                        {folderDisplayPath(version.displayPath)}
                       </Text>
                       <Text>
                         {version.bytes} bytes · Full digest: {version.fullDigest}
@@ -835,10 +837,10 @@ function SyncReviewPanel({
         {actionNames[review.action]}
       </Heading>
       <Text className="backup-path" css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-        Source: {review.sourceDisplayPath}
+        Source: {folderDisplayPath(review.sourceDisplayPath)}
       </Text>
       <Text className="backup-path" css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-        Dataset: {review.datasetDisplayPath}
+        Dataset: {folderDisplayPath(review.datasetDisplayPath)}
       </Text>
       <chakra.dl
         className="backup-review-totals"
@@ -927,7 +929,7 @@ function SyncReviewPanel({
                   className="backup-path"
                   css={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
                 >
-                  {item.displayPath}
+                  {folderDisplayPath(item.displayPath)}
                 </Table.Cell>
                 <Table.Cell unstyled>{item.action.replaceAll('_', ' ')}</Table.Cell>
                 <Table.Cell unstyled>{item.sourceBytes ?? 'Not applicable'}</Table.Cell>

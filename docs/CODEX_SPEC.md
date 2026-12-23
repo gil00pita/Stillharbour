@@ -19,11 +19,11 @@ Stillharbour logo and product illustrations keep their original artwork.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                   |
 | Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                         |
-| Presentation            | Bundled Inter, neutral Chakra styles, system appearance on first use, saved light/dark override, separate Display options and Filter panels, thumbnail scale and floating selection actions |
-| Viewer                  | Admitted original bytes or explicit preview fallback, neutral viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo   |
+| Presentation            | Local Inter, shared Chakra theme and recipes, system appearance with saved override, separate Display options and Filter panels, thumbnail scale and floating selection actions             |
+| Viewer                  | Admitted original bytes or explicit preview fallback, themed viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo    |
 | Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                   |
 | Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                    |
-| Map                     | Bundled offline world geometry, neutral zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                    |
+| Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                     |
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
 | Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files           |
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
@@ -212,12 +212,25 @@ Batch actions show the selection count and identify all-results selections.
 Tag editing keeps the selection visible and retains drafts while hidden.
 Catalog provides direct navigation to collections, categories and reviewed
 metadata export. Omit selectors with no choices after successful loading.
-The six Utilities use a white light-mode workspace with blue actions, rounded
-controls and blue, mint, amber and lavender surfaces. Use darker equivalents
-in dark mode. Separate elements with spacing, fills and borders. Omit shadows.
-Keep a text label and a check, radio or other non-colour state for each choice.
-This palette applies while a utility is active. Other workspaces retain their
-own colours.
+
+Show ordinary Windows drive and network paths throughout the interface.
+Display `\\?\E:\2011` as `E:\2011` and `\\?\UNC\server\share\Photos` as
+`\\server\share\Photos`. Apply the same formatting to tooltips, accessible
+names and review paths. Preserve volume GUIDs and other device namespaces
+without a drive or share equivalent. Native paths, identifiers and saved
+bindings remain unchanged.
+
+Use the same Chakra theme across setup, Photos, Folders, Albums / Tags, Map,
+Utilities, Jobs, Settings and the viewer, including menus and dialogs rendered
+in portals. Use white in light mode and blue-grey in dark mode. Blue identifies
+primary actions, focus and selection. Pair selected colours with visible
+markers or labels. Use soft blue, mint, amber and lavender to distinguish
+choices and library roles. Separate rounded controls and panels with spacing,
+fills and borders. Omit shadows. Preserve contrast over photographs and
+the meaning of user-assigned colours and storage category keys. Reuse the
+folder illustration in setup, library views and the empty album collection.
+Keep New album in the header and distinguish an empty collection from an
+unsuccessful search.
 
 Utilities open on the controls for the current task. Keep applicable settings
 visible. Reserve disclosures for reference material and technical detail.

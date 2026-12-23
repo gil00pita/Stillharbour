@@ -222,12 +222,23 @@ it('keeps a reopened profile on its bound root when the base changes and blocks 
 });
 
 it('binds the source and sends only the native selection ID and verified policy', async () => {
-  open();
+  const root = { ...status.roots[0]!, displayPath: '\\\\?\\E:\\2011' };
+  const picked = {
+    id: 'selection',
+    displayPath: '\\\\?\\UNC\\storage\\photos',
+    identityAvailable: true,
+  };
+  vi.mocked(pickDirectory).mockResolvedValueOnce(picked);
+  open({ ...status, roots: [root] });
+  expect(screen.getByText('E:\\2011')).toBeVisible();
   expect(screen.getByText('Family')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /choose source/i })).not.toBeInTheDocument();
   await compare();
   await screen.findByText('different content');
+  expect(screen.getByText('\\\\storage\\photos')).toBeVisible();
+  expect(root.displayPath).toBe('\\\\?\\E:\\2011');
+  expect(picked.displayPath).toBe('\\\\?\\UNC\\storage\\photos');
   expect(libraryData).toHaveBeenCalledWith(
     { kind: 'backup_compare_start', selection_id: 'selection', mode: 'verified' },
     'backup_comparison',

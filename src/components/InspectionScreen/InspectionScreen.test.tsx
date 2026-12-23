@@ -103,12 +103,20 @@ it('selects libraries together without starting a scan and distinguishes indexed
   setup('Duplicates', {
     ...status,
     roots: [
-      { ...root, fileCount: 42 },
-      { ...root, id: 'two', label: 'Travel', displayPath: '/travel', fileCount: 8 },
+      { ...root, displayPath: '\\\\?\\E:\\2011', fileCount: 42 },
+      {
+        ...root,
+        id: 'two',
+        label: 'Travel',
+        displayPath: '\\\\?\\UNC\\server\\photos\\Travel',
+        fileCount: 8,
+      },
     ],
   });
   const action = screen.getByRole('button', { name: 'Find duplicates' });
   await waitFor(() => expect(action).toBeEnabled());
+  expect(screen.getByText('E:\\2011')).toBeVisible();
+  expect(screen.getByText('\\\\server\\photos\\Travel')).toBeVisible();
   expect(screen.getByRole('checkbox', { name: /Generated root.*42 indexed/ })).toBeChecked();
   expect(screen.getByRole('checkbox', { name: /Travel.*8 indexed/ })).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));

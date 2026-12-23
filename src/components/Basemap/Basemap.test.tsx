@@ -2,6 +2,7 @@ import type { MapOptions } from 'maplibre-gl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '../../test/render';
 import Basemap from '@/components/Basemap';
+import { colors } from '../../theme/colors';
 import { WORLD } from '../../map/state';
 import { SATELLITE_SOURCE, SATELLITE_TILES, satelliteRequest } from '../../map/satellite';
 
@@ -14,6 +15,7 @@ const mock = vi.hoisted(() => ({
   removeSource: vi.fn(),
   removeLayer: vi.fn(),
   jumpTo: vi.fn(),
+  setPaintProperty: vi.fn(),
   unsubscribe: vi.fn(),
   remove: vi.fn(),
   disconnect: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock('maplibre-gl', () => ({
     resize() {}
     remove = mock.remove;
     jumpTo = mock.jumpTo;
+    setPaintProperty = mock.setPaintProperty;
     addSource(id: string, source: unknown) {
       mock.addSource(id, source);
       mock.sources.add(id);
@@ -120,6 +123,36 @@ describe('map view controls', () => {
       }
     }
   });
+  it('updates the offline map palette in place when appearance changes', () => {
+    mount();
+    for (const theme of ['dark', 'light'] as const) {
+      mock.setPaintProperty.mockClear();
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: 'stillharbour-appearance', newValue: theme }),
+        );
+      });
+      expect(mock.setPaintProperty).toHaveBeenCalledWith(
+        'ocean',
+        'background-color',
+        colors.harbour.blue[theme].value,
+      );
+      expect(mock.setPaintProperty).toHaveBeenCalledWith(
+        'land',
+        'fill-color',
+        colors.harbour.paper[theme].value,
+      );
+      expect(mock.setPaintProperty).toHaveBeenCalledWith(
+        'land',
+        'fill-outline-color',
+        colors.harbour.outline[theme].value,
+      );
+    }
+    expect(mock.maps).toHaveLength(1);
+    expect(mock.jumpTo).not.toHaveBeenCalled();
+    expect(mock.addSource).not.toHaveBeenCalled();
+  });
+
   it('releases event subscriptions, resize observation and the map on unmount', () => {
     const { unmount, instance } = mount();
     expect(Object.keys(instance.events)).toHaveLength(5);

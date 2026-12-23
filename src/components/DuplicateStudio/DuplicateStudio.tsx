@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Copy } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { useRef, useState, type MouseEvent } from 'react';
@@ -44,7 +45,7 @@ export function DuplicateStudio({
     const names =
       findings?.rows
         .filter((row) => group.memberIds.includes(row.id))
-        .map((row) => `${row.name} ${row.displayPath}`)
+        .map((row) => `${row.name} ${folderDisplayPath(row.displayPath)}`)
         .join(' ') ?? '';
     return (
       (filter === 'All groups' ||

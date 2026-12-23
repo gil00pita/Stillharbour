@@ -14,8 +14,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Display and filters                 | Live photo filters, display drafts, focus return, whole-query selection and compact slider access                                                     | [Display panel](../src/components/DisplayPanel/DisplayPanel.test.tsx), [display native suite](../tests/desktop/display-menu.e2e.mjs), [FilterPanel](../src/components/FilterPanel/FilterPanel.test.tsx) |
 | Selection and favourites            | Exact rest/reveal states, keyboard reachability, confirmed catalog saves, errors, busy guards, aligned nonoverlapping controls and no original writes | [AssetTile](../src/components/AssetTile/AssetTile.test.tsx), [page chrome](../tests/desktop/page-chrome.e2e.mjs), [appearance](../tests/desktop/appearance.e2e.mjs)                                     |
 | Albums and tags                     | Empty/explicit picker mode, atomic creation, persistent catalog membership, duplicate-name errors and retained pending saves                          | [AlbumEditor](../src/components/AlbumEditor/AlbumEditor.test.tsx), [Albums native suite](../tests/desktop/albums.e2e.mjs)                                                                               |
-| Viewer                              | Guarded original/preview routes, image limits, bounded retry, neutral light/dark controls, minimap pan, filtered navigation and return focus/scroll   | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
-| Map and search                      | Indexed GPS/zero values, bundled places, bounded clusters, explicit photo load/handoff, marker geometry, neutral zoom and explicit-only NASA requests | [MapScreen](../src/components/MapScreen/MapScreen.test.tsx), [map suite](../tests/desktop/map.e2e.mjs), [map handoff](../tests/desktop/map-photos.e2e.mjs)                                              |
+| Viewer                              | Guarded original/preview routes, image limits, bounded retry, themed light/dark controls, minimap pan, filtered navigation and return focus/scroll    | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
+| Map and search                      | Indexed GPS/zero values, bundled places, bounded clusters, explicit photo load/handoff, marker geometry, themed zoom and explicit-only NASA requests  | [MapScreen](../src/components/MapScreen/MapScreen.test.tsx), [map suite](../tests/desktop/map.e2e.mjs), [map handoff](../tests/desktop/map-photos.e2e.mjs)                                              |
 | Catalog metadata exports            | Source/sidecar retention, new-output publication, exact selection/version review, conflicts and retained tag history                                  | [Metadata native suite](../tests/desktop/metadata-export.e2e.mjs), [core export adapter](../crates/core/src/library/metadata_export)                                                                    |
 | Utilities and Jobs                  | Actual job IDs/states, bounded results/history, partial/offline coverage, baseline acknowledgement and explicit failed-run retry                      | [InspectionScreen](../src/components/InspectionScreen/InspectionScreen.test.tsx), [utility native suite](../tests/desktop/utilities-scans.e2e.mjs), [Jobs](../tests/desktop/jobs-page.e2e.mjs)          |
 | Structure and selected-photo plans  | Paged whole-catalog review, inline layout diagrams, metadata/missing-date rules, presets, revalidation, simulation and closed execution gates         | [Structure native suite](../tests/desktop/structure-formatter.e2e.mjs), [OrganizationDestination](../src/components/OrganizationDestination/OrganizationDestination.test.tsx), Foundation               |
@@ -90,10 +90,23 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   selections independent of colour. Verify no shadows on folder choices,
   option groups, actions or the template drag preview. Check the light and
   dark palettes with multiple libraries, long paths and unavailable folders.
-  Return to Photos and confirm that its navigation and controls keep their
-  normal colours.
+  Check the illustrated welcome state and a single New album action when
+  there are no albums. A search without matches should suggest a new name.
+  Switch between Utilities, Photos, Folders, Albums / Tags, Map, Jobs and
+  Settings. Check the same canvas, sidebar, blue current page and focus
+  treatment throughout each appearance. Check setup, selected photo actions,
+  the viewer and portalled menus and dialogs for matching rounded controls,
+  readable labels and no shadows. Theme changes must preserve the map view
+  and keep photo controls legible over both light and dark images.
   Keep baseline acknowledgement, excluded-file guidance, history, recovery
   and independent review requirements reachable.
+
+- With generated Windows drive and UNC paths, check setup, Settings, Utilities,
+  job details, copy and export reviews, and restore locations. Show `E:\2011`
+  and `\\server\share\Photos` without the extended prefix, including in
+  tooltips and accessible names. Check Storage folder navigation when only
+  the root or finding carries a prefix. Preserve volume GUIDs, ordinary paths,
+  selection IDs and the raw values used for native identity checks.
 
 - Resize through 761, 850 and 851 px with the sidebar expanded and collapsed.
   In Albums / Tags, verify the search frame stays at least 140 px wide and

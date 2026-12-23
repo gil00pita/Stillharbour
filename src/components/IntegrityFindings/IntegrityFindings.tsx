@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
 import { Box, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import { useState } from 'react';
@@ -73,7 +74,7 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
           flexWrap: 'wrap',
           gap: '2',
           alignItems: 'center',
-          '& button[aria-pressed=true]': { bg: 'brand.selected', color: 'fg', fontWeight: 600 },
+          '& button[aria-pressed=true]': { fontWeight: 600 },
         }}
         role="group"
         aria-label="Health finding filters"
@@ -143,7 +144,7 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
                 <Table.ColumnHeader unstyled scope="row">
                   <bdi>{row.name}</bdi>
                   <small>
-                    <bdi>{row.displayPath}</bdi>
+                    <bdi>{folderDisplayPath(row.displayPath)}</bdi>
                   </small>
                 </Table.ColumnHeader>
                 <Table.Cell unstyled>

@@ -429,10 +429,7 @@ it.each(['map', 'album'] as const)(
     expect(screen.getByLabelText('Photo query')).toHaveTextContent(
       scope === 'map' ? 'Map area' : 'Album photos',
     );
-    const workspace = screen.getByRole('main').parentElement;
-    expect(workspace).not.toHaveAttribute('data-utilities');
     fireEvent.click(screen.getByRole('button', { name: 'Structure Formatter' }));
-    expect(workspace).toHaveAttribute('data-utilities');
     expect(screen.getByRole('heading', { name: 'Structure Formatter' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();
     expect(screen.getByRole('radiogroup', { name: 'Filename format' })).toBeVisible();
@@ -444,6 +441,6 @@ it.each(['map', 'album'] as const)(
       expect.anything(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Photos' }));
-    expect(workspace).not.toHaveAttribute('data-utilities');
+    expect(screen.getByRole('button', { name: 'Photos' })).toHaveAttribute('aria-current', 'page');
   },
 );

@@ -115,7 +115,7 @@ export const inspectionChoiceCardsRecipe = defineSlotRecipe({
           borderRadius: 'control',
           bg: 'transparent',
           _hover: { bg: 'bg.hover' },
-          '&[data-state=checked]': { bg: 'brand.selected', borderColor: 'utility.action' },
+          '&[data-state=checked]': { bg: 'brand.selected', borderColor: 'brand.solid' },
         },
         itemIndicator: { display: 'none' },
         itemText: {
@@ -125,7 +125,7 @@ export const inspectionChoiceCardsRecipe = defineSlotRecipe({
           textAlign: 'center',
           fontWeight: 500,
           color: 'fg.secondary',
-          _checked: { color: 'utility.action', fontWeight: 600 },
+          _checked: { color: 'brand.solid', fontWeight: 600 },
         },
       },
       inline: {
