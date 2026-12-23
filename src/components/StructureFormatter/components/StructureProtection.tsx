@@ -60,11 +60,15 @@ export function StructureProtection() {
       </Heading>
       <Text
         className="help"
-        css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
+        css={{
+          fontSize: '13px',
+          color: '{colors.fg.secondary}',
+          lineHeight: '20px',
+          margin: '8px 0',
+        }}
         id="structure-protection-help"
       >
-        Restructuring requires backup and sync to be idle, with no enabled future schedules or
-        unresolved jobs. You can keep configuring rules and previewing the library.
+        Backup and sync must be idle before moving files.
       </Text>
       <Box aria-live="polite" aria-atomic="true" mt="2">
         {failed ? (
@@ -79,9 +83,7 @@ export function StructureProtection() {
               ))}
             </Box>
           ) : (
-            <Text>
-              No active backup or sync, unresolved jobs or enabled backup schedules found.
-            </Text>
+            <Text>Idle · No pending jobs or schedules.</Text>
           )
         ) : (
           <Text>Checking backup, sync and schedules…</Text>

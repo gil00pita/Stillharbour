@@ -79,6 +79,7 @@ it('searches observed files, separates exact and uncertain evidence, and selects
     target: { value: 'missing' },
   });
   expect(screen.getByText('No groups match')).toBeVisible();
+  expect(screen.queryByText(/Choose a cluster/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Can automate' }));
   expect(screen.getByText('Automatic cleanup is unavailable')).toBeVisible();
 });
@@ -136,5 +137,5 @@ it('distinguishes an active inspection from a successful empty result', () => {
   );
   expect(screen.getByRole('heading', { name: 'Finding duplicate clusters…' })).toBeVisible();
   expect(screen.getByText(/Comparing the selected folders/)).toBeVisible();
-  expect(screen.queryByText('No completed duplicate groups')).not.toBeInTheDocument();
+  expect(screen.queryByText('No duplicate groups found')).not.toBeInTheDocument();
 });

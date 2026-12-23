@@ -12,6 +12,7 @@ import type {
   ThumbnailResult,
 } from '../../bindings';
 import { Button } from '@/components/Button';
+import { LibraryFolder } from '@/components/LibraryLocation';
 import { SearchField } from '@/components/SearchField';
 import { metadata } from '../../metadata/ipc';
 import { errorMessage } from '../../ipc';
@@ -154,19 +155,11 @@ export function AlbumsPage({
         </chakra.header>
       </PageHeader>
       <Box className="albums-content">
-        <Box className="albums-intro">
-          <Box>
-            <Heading as="h2" unstyled>
-              A place for every memory
-            </Heading>
-            <Text>Your photo tags, gathered into albums. Your own collections, too.</Text>
-          </Box>
-          {page && (
-            <Text as="span">
-              {page.total} {page.total === 1 ? 'album' : 'albums'}
-            </Text>
-          )}
-        </Box>
+        {page && page.items.length > 0 && (
+          <Text className="albums-intro">
+            {page.total} {page.total === 1 ? 'album' : 'albums'}
+          </Text>
+        )}
         {error && (
           <Box role="alert">
             <Text>{error}</Text>
@@ -195,15 +188,15 @@ export function AlbumsPage({
         )}
         {page && !page.items.length && (
           <Box className="albums-empty">
-            <Heading as="h3" unstyled>
-              {search ? 'No albums found' : 'Your collections start here'}
+            {!search && <LibraryFolder archive />}
+            <Heading as="h2" unstyled>
+              {search ? 'No albums found' : 'No albums yet'}
             </Heading>
             <Text>
               {search
                 ? 'Try another album name.'
-                : 'Create an album, or scan photos with embedded keywords to gather them here automatically.'}
+                : 'Create an album or scan photos with keywords to group them automatically.'}
             </Text>
-            {!search && <Button onClick={() => setCreating(true)}>New album</Button>}
           </Box>
         )}
         {page?.nextOffset != null && (

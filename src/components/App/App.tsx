@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
+import { LibraryFolder } from '@/components/LibraryLocation';
 import { PageHeader } from '@/components/PageHeader';
 import { metadata } from '../../metadata/ipc';
 import { AlbumsPage } from '@/components/AlbumsPage';
@@ -66,6 +67,15 @@ type AppSection =
   | 'Structure Formatter'
   | 'Map'
   | 'People';
+const utilities = [
+  'Structure Formatter',
+  'People',
+  'Duplicates',
+  'Integrity',
+  'Storage',
+  'Backup',
+  'Sync',
+] as const satisfies readonly AppSection[];
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
   const stopped = useCatalogSwitchState();
@@ -125,7 +135,9 @@ function ConnectedApplication() {
     <Box
       className={`app-shell ${hasLibrary ? 'has-library' : ''} ${collapsed ? 'navigation-collapsed' : ''}`}
       css={{
-        height: '100vh',
+        // Focus changes in WKWebView must only scroll the active workspace.
+        position: 'fixed',
+        inset: '0',
         minHeight: '0',
         display: 'grid',
         '--sidebar-width': sidebarWidth,
@@ -362,7 +374,7 @@ function Sidebar({
         },
         "& nav[aria-label] button[aria-current='page']": {
           background: '{colors.bg.navigation}',
-          color: 'var(--stillharbour-colors-fg, {colors.fg})',
+          color: 'brand.solid',
           fontWeight: '600',
         },
         '& nav svg': { flexShrink: '0' },
@@ -508,17 +520,7 @@ function Sidebar({
               >
                 Utilities
               </Box>
-              {(
-                [
-                  'Structure Formatter',
-                  'People',
-                  'Duplicates',
-                  'Integrity',
-                  'Storage',
-                  'Backup',
-                  'Sync',
-                ] as const
-              ).map((item) => (
+              {utilities.map((item) => (
                 <Button
                   key={item}
                   aria-label={item}
@@ -613,8 +615,8 @@ function LibraryWelcome({
       }}
       aria-labelledby="welcome-title"
     >
-      <Box className="folder-mark" css={{ color: '{colors.brand.solid}', marginBottom: '24px' }}>
-        <AppIcon icon={Folder} size={40} />
+      <Box className="folder-mark" mb="5">
+        <LibraryFolder />
       </Box>
       <Heading as="h2" unstyled id="welcome-title">
         {hasLibrary ? 'Add another library folder.' : 'A home for the moments you keep.'}

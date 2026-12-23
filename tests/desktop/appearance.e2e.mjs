@@ -45,12 +45,27 @@ async function chooseTheme(theme, width) {
     await browser.saveScreenshot(
       `.context/redesign-native/screenshots/settings-${theme}-${width}.png`,
     );
+  if (width === 1180) {
+    // The same action colour must survive navigation in and out of Utilities.
+    const selected = await browser.execute(() => {
+      const current = document.querySelector('.sidebar button[aria-current="page"]');
+      return getComputedStyle(current).color;
+    });
+    await $('.sidebar button[aria-label="Structure Formatter"]').click();
+    await $('.structure-flow-footer button.primary').waitForDisplayed();
+    const preview = await browser.execute(() => {
+      const action = document.querySelector('.structure-flow-footer button.primary');
+      const style = getComputedStyle(action);
+      return { color: style.backgroundColor, shadow: style.boxShadow };
+    });
+    assert.deepEqual(preview, { color: selected, shadow: 'none' });
+  }
   await $('.sidebar button[aria-label="Photos"]').click();
   await $('.asset-open', { strict: false }).waitForDisplayed();
   assert.equal(await $('.app-page-header button[aria-label$=" appearance"]').isExisting(), false);
 }
 
-describe('Neutral gallery appearance', () => {
+describe('Shared workspace appearance', () => {
   it('themes the real gallery, saves a thumbnail favorite and preserves generated originals', async function () {
     this.timeout(120000);
     await mkdir('.context/redesign-native/screenshots', { recursive: true });
@@ -116,6 +131,9 @@ describe('Neutral gallery appearance', () => {
             height: innerHeight,
             appearance: localStorage.getItem('stillharbour-appearance'),
             background: getComputedStyle(document.documentElement).backgroundColor,
+            headerBackground: getComputedStyle(header).backgroundColor,
+            selection: getComputedStyle(rail.querySelector('button[aria-current="page"]')).color,
+            sidebar: getComputedStyle(rail).backgroundColor,
             font: getComputedStyle(header).fontFamily,
             gutter: getComputedStyle(row).gap,
             header: bounds.height,
@@ -157,6 +175,11 @@ describe('Neutral gallery appearance', () => {
         await browser.saveScreenshot(
           `.context/redesign-native/screenshots/gallery-${appearance}-${width}.png`,
         );
+        const dark = appearance === 'dark';
+        assert.equal(geometry.background, dark ? 'rgb(20, 25, 35)' : 'rgb(255, 255, 255)');
+        assert.equal(geometry.headerBackground, geometry.background);
+        assert.equal(geometry.sidebar, dark ? 'rgb(16, 21, 30)' : 'rgb(247, 249, 254)');
+        assert.equal(geometry.selection, dark ? 'rgb(148, 186, 255)' : 'rgb(25, 94, 217)');
         assert.equal(geometry.header, 64);
         assert.equal(geometry.gutter, '6px');
         assert.equal(geometry.controlsFit, true, JSON.stringify(geometry));

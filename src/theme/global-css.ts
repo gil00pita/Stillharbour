@@ -104,6 +104,7 @@ export const globalCss: Record<string, SystemStyleObject> = {
     margin: '0',
   },
   h3: {
+    letterSpacing: '-0.02em',
     fontSize: '14px',
     fontWeight: '500',
     margin: '0',
@@ -187,6 +188,7 @@ export const globalCss: Record<string, SystemStyleObject> = {
     outline: '2px solid {colors.brand.solid}',
     outlineOffset: '2px',
   },
+  "input[type='radio']": { accentColor: 'brand.solid' },
   "input[type='checkbox']": {
     width: '16px',
     height: '16px',
@@ -216,10 +218,6 @@ export const globalCss: Record<string, SystemStyleObject> = {
   },
   'button:not(.primary):not(.asset-open):not(.chakra-button):hover:enabled': {
     background: '{colors.bg.hover}',
-  },
-  "button[aria-pressed='true']:not(.photo-favorite)": {
-    background: '{colors.brand.selected} !important',
-    color: '{colors.fg}',
   },
   summary: {
     cursor: 'pointer',

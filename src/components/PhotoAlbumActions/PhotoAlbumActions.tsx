@@ -81,23 +81,12 @@ export function PhotoAlbumActions({
       >
         <Portal>
           <Menu.Positioner>
-            <Menu.Content
-              aria-label="Photo options"
-              bg="bg.panel"
-              color="fg"
-              border="1px solid {colors.border.control}"
-              borderRadius="control"
-              p="1"
-              minW="64"
-              zIndex="popover"
-            >
+            <Menu.Content aria-label="Photo options" minW="64">
               {selection && (
                 <Menu.Item
                   value="select-photo"
                   disabled={selection.disabled}
-                  cursor="pointer"
                   p="3"
-                  _highlighted={{ bg: 'bg.hover' }}
                   onClick={() => {
                     if (!target || selection.disabled) return;
                     selection.onSelect(target);
@@ -109,9 +98,7 @@ export function PhotoAlbumActions({
               )}
               <Menu.Item
                 value="add-to-album"
-                cursor="pointer"
                 p="3"
-                _highlighted={{ bg: 'bg.hover' }}
                 onClick={() => {
                   setOpen(false);
                   setChoosing(true);

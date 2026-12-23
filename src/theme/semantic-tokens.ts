@@ -8,197 +8,137 @@ export const semanticTokens = {
     },
     bg: {
       DEFAULT: {
-        value: {
-          base: '{colors.neutral.50}',
-          _dark: '{colors.neutral.900}',
-        },
+        value: { base: '{colors.harbour.paper.light}', _dark: '{colors.harbour.paper.dark}' },
       },
       canvas: {
-        value: {
-          base: '{colors.neutral.50}',
-          _dark: '{colors.neutral.900}',
-        },
+        value: { base: '{colors.harbour.paper.light}', _dark: '{colors.harbour.paper.dark}' },
       },
       surface: {
-        value: {
-          base: '{colors.neutral.100}',
-          _dark: '{colors.neutral.850}',
-        },
+        value: { base: '{colors.harbour.surface.light}', _dark: '{colors.harbour.surface.dark}' },
       },
       panel: {
-        value: {
-          base: '{colors.neutral.100}',
-          _dark: '{colors.neutral.850}',
-        },
+        value: { base: '{colors.harbour.surface.light}', _dark: '{colors.harbour.surface.dark}' },
       },
       sidebar: {
-        value: {
-          base: '{colors.neutral.100}',
-          _dark: '{colors.neutral.950}',
-        },
+        value: { base: '{colors.harbour.sidebar.light}', _dark: '{colors.harbour.sidebar.dark}' },
       },
       toolbar: {
-        value: {
-          base: '{colors.neutral.50}',
-          _dark: '{colors.neutral.900}',
-        },
-      },
-      navigation: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.700}',
-        },
+        value: { base: '{colors.harbour.paper.light}', _dark: '{colors.harbour.paper.dark}' },
       },
       input: {
-        value: {
-          base: '{colors.neutral.100}',
-          _dark: '{colors.neutral.900}',
-        },
+        value: { base: '{colors.harbour.paper.light}', _dark: '{colors.harbour.paper.dark}' },
       },
       hover: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.700}',
-        },
+        value: { base: '{colors.harbour.blue.light}', _dark: '{colors.harbour.blue.dark}' },
+      },
+      navigation: {
+        value: { base: '{colors.harbour.blue.light}', _dark: '{colors.harbour.blue.dark}' },
       },
       subtle: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.800}',
-        },
+        value: { base: '{colors.harbour.surface.light}', _dark: '{colors.harbour.surface.dark}' },
       },
       elevated: {
-        value: {
-          base: 'rgba(248, 248, 250, 0.94)',
-          _dark: 'rgba(25, 28, 35, 0.94)',
-        },
+        value: { base: '{colors.harbour.paper.light}', _dark: '{colors.harbour.paper.dark}' },
       },
     },
     fg: {
       DEFAULT: {
-        value: {
-          base: '{colors.neutral.900}',
-          _dark: '{colors.neutral.100}',
-        },
+        value: { base: '{colors.harbour.text.light}', _dark: '{colors.harbour.text.dark}' },
       },
       muted: {
         value: {
-          base: '{colors.neutral.500}',
-          _dark: '{colors.neutral.400}',
+          base: '{colors.harbour.secondary.light}',
+          _dark: '{colors.harbour.secondary.dark}',
         },
       },
       secondary: {
         value: {
-          base: '{colors.neutral.600}',
-          _dark: '{colors.neutral.300}',
+          base: '{colors.harbour.secondary.light}',
+          _dark: '{colors.harbour.secondary.dark}',
         },
       },
     },
     border: {
       DEFAULT: {
-        value: {
-          base: '{colors.neutral.200}',
-          _dark: '{colors.neutral.700}',
-        },
+        value: { base: '{colors.harbour.line.light}', _dark: '{colors.harbour.line.dark}' },
       },
       subtle: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.800}',
-        },
+        value: { base: '{colors.harbour.line.light}', _dark: '{colors.harbour.line.dark}' },
       },
       control: {
-        value: {
-          base: '{colors.neutral.300}',
-          _dark: '{colors.neutral.600}',
-        },
+        value: { base: '{colors.harbour.outline.light}', _dark: '{colors.harbour.outline.dark}' },
       },
       button: {
-        value: {
-          base: '{colors.neutral.300}',
-          _dark: '{colors.neutral.600}',
-        },
+        value: { base: '{colors.harbour.outline.light}', _dark: '{colors.harbour.outline.dark}' },
       },
     },
     brand: {
       solid: {
-        value: {
-          base: '{colors.neutral.800}',
-          _dark: '{colors.neutral.200}',
-        },
-      },
-      contrast: {
-        value: {
-          base: '{colors.neutral.50}',
-          _dark: '{colors.neutral.950}',
-        },
+        value: { base: '{colors.harbour.action.light}', _dark: '{colors.harbour.action.dark}' },
       },
       hover: {
-        value: {
-          base: '{colors.neutral.700}',
-          _dark: '{colors.neutral.100}',
-        },
+        value: { base: '{colors.harbour.hover.light}', _dark: '{colors.harbour.hover.dark}' },
       },
       focusRing: {
-        value: {
-          base: '{colors.neutral.600}',
-          _dark: '{colors.neutral.300}',
-        },
+        value: { base: '{colors.harbour.action.light}', _dark: '{colors.harbour.action.dark}' },
       },
       selected: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.700}',
-        },
+        value: { base: '{colors.harbour.blue.light}', _dark: '{colors.harbour.blue.dark}' },
       },
+      contrast: { value: { base: '{colors.harbour.paper.light}', _dark: '{colors.harbour.ink}' } },
     },
     switch: {
-      track: { value: { base: '{colors.neutral.300}', _dark: '{colors.neutral.600}' } },
-      checked: { value: { base: '{colors.neutral.600}', _dark: '{colors.neutral.300}' } },
+      track: {
+        value: { base: '{colors.harbour.outline.light}', _dark: '{colors.harbour.outline.dark}' },
+      },
+      checked: {
+        value: { base: '{colors.harbour.action.light}', _dark: '{colors.harbour.action.dark}' },
+      },
       thumb: { value: '{colors.neutral.50}' },
-      checkedThumb: { value: { base: '{colors.neutral.50}', _dark: '{colors.neutral.850}' } },
+      checkedThumb: { value: { base: '{colors.neutral.50}', _dark: '{colors.harbour.ink}' } },
     },
     text: {
       primary: {
-        value: {
-          base: '{colors.neutral.900}',
-          _dark: '{colors.neutral.100}',
-        },
+        value: { base: '{colors.harbour.text.light}', _dark: '{colors.harbour.text.dark}' },
       },
       muted: {
         value: {
-          base: '{colors.neutral.500}',
-          _dark: '{colors.neutral.400}',
+          base: '{colors.harbour.secondary.light}',
+          _dark: '{colors.harbour.secondary.dark}',
         },
       },
     },
     accent: {
       solid: {
-        value: {
-          base: '{colors.neutral.800}',
-          _dark: '{colors.neutral.200}',
-        },
+        value: { base: '{colors.harbour.action.light}', _dark: '{colors.harbour.action.dark}' },
       },
       subtle: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.700}',
-        },
+        value: { base: '{colors.harbour.blue.light}', _dark: '{colors.harbour.blue.dark}' },
       },
     },
-    danger: {
+    mint: {
+      subtle: {
+        value: { base: '{colors.harbour.mint.light}', _dark: '{colors.harbour.mint.dark}' },
+      },
+      fg: { value: { base: '{colors.harbour.green.light}', _dark: '{colors.harbour.green.dark}' } },
+    },
+    lavender: {
+      subtle: {
+        value: { base: '{colors.harbour.lavender.light}', _dark: '{colors.harbour.lavender.dark}' },
+      },
       fg: {
-        value: {
-          base: '{colors.neutral.900}',
-          _dark: '{colors.neutral.100}',
-        },
+        value: { base: '{colors.harbour.purple.light}', _dark: '{colors.harbour.purple.dark}' },
       },
-      bg: {
-        value: {
-          base: '{colors.neutral.150}',
-          _dark: '{colors.neutral.800}',
-        },
+    },
+    amber: {
+      subtle: {
+        value: { base: '{colors.harbour.cream.light}', _dark: '{colors.harbour.cream.dark}' },
       },
+      fg: { value: { base: '{colors.harbour.amber.light}', _dark: '{colors.harbour.amber.dark}' } },
+    },
+    danger: {
+      bg: { value: { base: '{colors.harbour.blush.light}', _dark: '{colors.harbour.blush.dark}' } },
+      fg: { value: { base: '{colors.harbour.error.light}', _dark: '{colors.harbour.error.dark}' } },
     },
   },
 };

@@ -27,6 +27,7 @@ describe('Structure Formatter — entire generated library', () => {
     await $('button[aria-label="Structure Formatter"]').click();
     await $('button=Preview restructure').waitForDisplayed();
     assert.equal(await $('.structure-source').isExisting(), false);
+    assert.equal(await $('[aria-label="Example structure"]').isExisting(), false);
     assert.equal(
       await $('.organization-presets input:checked').getValue(),
       '{capture:%Y}/{capture:%m}/{original_stem}.{ext}',
@@ -48,7 +49,7 @@ describe('Structure Formatter — entire generated library', () => {
         label.textContent.includes('Event name'),
       ),
     }));
-    assert.deepEqual(controls, { cards: 8, illustrations: 8, dropdowns: 0, eventField: false });
+    assert.deepEqual(controls, { cards: 7, illustrations: 7, dropdowns: 0, eventField: false });
     assert.deepEqual(await native({ kind: 'organization_protection_status' }), {
       kind: 'organization_protection_status',
       data: { blockers: [] },
@@ -57,9 +58,7 @@ describe('Structure Formatter — entire generated library', () => {
       browser.execute(() =>
         document
           .querySelector('.structure-page')
-          ?.textContent.includes(
-            'No active backup or sync, unresolved jobs or enabled backup schedules found.',
-          ),
+          ?.textContent.includes('Idle · No pending jobs or schedules.'),
       ),
     );
     assert.equal(await $('button=Run restructure').isEnabled(), false);
@@ -97,8 +96,8 @@ describe('Structure Formatter — entire generated library', () => {
           '{capture:%Y-%m-%d}/{original_stem}.{ext}',
       ),
     );
-    // A folder edit can update the example tree before WebView2 has laid out
-    // the radio groups. Never send the arrow key to the previous text field.
+    // Wait for WebView2 to lay out the radio groups after a folder edit
+    // before sending an arrow key to the newly focused input.
     const focusSegment = (label) =>
       browser.waitUntil(
         () =>
@@ -143,11 +142,7 @@ describe('Structure Formatter — entire generated library', () => {
     const folder = await $('input[name="missing-date-folder"]');
     await folder.waitForDisplayed();
     await folder.setValue('To sort');
-    await browser.waitUntil(() =>
-      browser.execute(() =>
-        document.querySelector('.structure-sample-tree')?.textContent.includes('To sort'),
-      ),
-    );
+    assert.equal(await folder.getValue(), 'To sort');
     await focusSegment('Filename stem case');
     const visibleRuleGroups = await browser.execute(
       () =>
@@ -172,6 +167,16 @@ describe('Structure Formatter — entire generated library', () => {
     await $('button=Save preset').click();
     await $('[role="dialog"] input').waitForDisplayed();
     await $('[role="dialog"] input').setValue('Native session preset');
+    assert.equal(
+      await browser.execute(() => {
+        const preset = getComputedStyle(document.querySelector('[role="dialog"] button.primary'));
+        const preview = getComputedStyle(
+          document.querySelector('.structure-flow-footer button.primary'),
+        );
+        return preset.backgroundColor === preview.backgroundColor && preset.boxShadow === 'none';
+      }),
+      true,
+    );
     await $('[role="dialog"] button.primary').click();
     await $('[role="dialog"]').waitForExist({ reverse: true });
     await $('button[aria-label="Saved presets"]').click();
@@ -665,7 +670,6 @@ describe('Structure Formatter — entire generated library', () => {
         (kind) =>
           kind.startsWith('organization_') &&
           ![
-            'organization_template_examples',
             'organization_protection_status',
             'organization_library_start',
             'organization_library_advance',

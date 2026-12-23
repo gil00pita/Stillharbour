@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
 import { native } from './m5-metadata-helpers.mjs';
+import { fixtureDisplayPath } from './fixture-display-path.mjs';
 
 const dialog = '.maintenance-review[role="dialog"]';
 const remove = 'button[aria-label="Remove library Generated review"]';
@@ -136,7 +137,7 @@ describe('Activity and Settings with generated photos', () => {
     const original = (await native({ kind: 'status' })).data.roots.find(
       (root) => root.label === 'Generated review',
     );
-    const display = original.displayPath.replace(/^\\\\\?\\(?=[a-z]:\\)/i, '');
+    const display = fixtureDisplayPath(original.displayPath);
     assert.equal(
       await browser.execute(
         (selector) =>

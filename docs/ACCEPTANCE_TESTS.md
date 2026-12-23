@@ -14,11 +14,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Display and filters                 | Live photo filters, display drafts, focus return, whole-query selection and compact slider access                                                     | [Display panel](../src/components/DisplayPanel/DisplayPanel.test.tsx), [display native suite](../tests/desktop/display-menu.e2e.mjs), [FilterPanel](../src/components/FilterPanel/FilterPanel.test.tsx) |
 | Selection and favourites            | Exact rest/reveal states, keyboard reachability, confirmed catalog saves, errors, busy guards, aligned nonoverlapping controls and no original writes | [AssetTile](../src/components/AssetTile/AssetTile.test.tsx), [page chrome](../tests/desktop/page-chrome.e2e.mjs), [appearance](../tests/desktop/appearance.e2e.mjs)                                     |
 | Albums and tags                     | Empty/explicit picker mode, atomic creation, persistent catalog membership, duplicate-name errors and retained pending saves                          | [AlbumEditor](../src/components/AlbumEditor/AlbumEditor.test.tsx), [Albums native suite](../tests/desktop/albums.e2e.mjs)                                                                               |
-| Viewer                              | Guarded original/preview routes, image limits, bounded retry, neutral light/dark controls, minimap pan, filtered navigation and return focus/scroll   | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
-| Map and search                      | Indexed GPS/zero values, bundled places, bounded clusters, explicit photo load/handoff, marker geometry, neutral zoom and explicit-only NASA requests | [MapScreen](../src/components/MapScreen/MapScreen.test.tsx), [map suite](../tests/desktop/map.e2e.mjs), [map handoff](../tests/desktop/map-photos.e2e.mjs)                                              |
+| Viewer                              | Guarded original/preview routes, image limits, bounded retry, themed light/dark controls, minimap pan, filtered navigation and return focus/scroll    | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
+| Map and search                      | Indexed GPS/zero values, bundled places, bounded clusters, explicit photo load/handoff, marker geometry, themed zoom and explicit-only NASA requests  | [MapScreen](../src/components/MapScreen/MapScreen.test.tsx), [map suite](../tests/desktop/map.e2e.mjs), [map handoff](../tests/desktop/map-photos.e2e.mjs)                                              |
 | Catalog metadata exports            | Source/sidecar retention, new-output publication, exact selection/version review, conflicts and retained tag history                                  | [Metadata native suite](../tests/desktop/metadata-export.e2e.mjs), [core export adapter](../crates/core/src/library/metadata_export)                                                                    |
 | Utilities and Activity              | Actual job IDs/states, bounded results/history, partial/offline coverage, baseline acknowledgement and explicit failed-run retry                      | [InspectionScreen](../src/components/InspectionScreen/InspectionScreen.test.tsx), [utility native suite](../tests/desktop/utilities-scans.e2e.mjs), [Activity](../tests/desktop/jobs-page.e2e.mjs)      |
-| Structure and selected-photo plans  | Paged whole-catalog review, examples labelled illustrative, metadata/missing-date rules, presets, revalidation, simulation and closed execution gates | [Structure native suite](../tests/desktop/structure-formatter.e2e.mjs), [OrganizationDestination](../src/components/OrganizationDestination/OrganizationDestination.test.tsx), Foundation               |
+| Structure and selected-photo plans  | Paged whole-catalog review, inline layout diagrams, metadata/missing-date rules, presets, revalidation, simulation and closed execution gates         | [Structure native suite](../tests/desktop/structure-formatter.e2e.mjs), [OrganizationDestination](../src/components/OrganizationDestination/OrganizationDestination.test.tsx), Foundation               |
 | Recovery and experimental workflows | Generated-scope authority, durable records, byte/version/neighbor survival and separate process/transport evidence                                    | [Catalog suite](../wdio.catalog.conf.mjs), [native CI](../.github/workflows/check.yml), [transport CI](../.github/workflows/m4-transports.yml)                                                          |
 | Production exclusion                | Empty/missing inventory refusal, default feature graph, reviewed helper resources and no fixture/test server in production                            | [Release policy regressions](../scripts/tests/release-policy.test.mjs), [production preflight](../scripts/release-check.mjs)                                                                            |
 
@@ -104,9 +104,28 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   a tag draft, then save and check that the draft clears. Check Catalog with
   no existing collections or categories and with saved entries. Its Export
   shortcut must focus the review area without choosing a folder or writing.
-  Inspect first-use Integrity, Storage, Sync and Backup setup at 660×560.
+  Inspect all seven Utilities, including People, in both appearances at 660×560 and 1180×780.
+  Check blue actions, tinted folder choices, readable focus and visible
+  selections independent of colour. Verify no shadows on folder choices,
+  option groups, actions or the template drag preview. Check the light and
+  dark palettes with multiple libraries, long paths and unavailable folders.
+  Check the illustrated welcome state and a single New album action when
+  there are no albums. A search without matches should suggest a new name.
+  Switch between Utilities, Photos, Folders, Albums / Tags, Map, Activity and
+  Settings. Check the same canvas, sidebar, blue current page and focus
+  treatment throughout each appearance. Check setup, selected photo actions,
+  the viewer and portalled menus and dialogs for matching rounded controls,
+  readable labels and no shadows. Theme changes must preserve the map view
+  and keep photo controls legible over both light and dark images.
   Keep baseline acknowledgement, excluded-file guidance, history, recovery
   and independent review requirements reachable.
+
+- With generated Windows drive and UNC paths, check setup, Settings, Utilities,
+  job details, copy and export reviews, and restore locations. Show `E:\2011`
+  and `\\server\share\Photos` without the extended prefix, including in
+  tooltips and accessible names. Check Storage folder navigation when only
+  the root or finding carries a prefix. Preserve volume GUIDs, ordinary paths,
+  selection IDs and the raw values used for native identity checks.
 
 - Resize through 761, 850 and 851 px with the sidebar expanded and collapsed.
   In Albums / Tags, verify the search frame stays at least 140 px wide and
@@ -178,9 +197,26 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   In [place search](../src/components/PlaceSearch/PlaceSearch.test.tsx), the
   first Escape with suggestions open must leave the typed text intact.
 - [Duplicates](../src/components/InspectionScreen/InspectionScreen.test.tsx)
-  must open directly on Match mode without an introduction, a settings
-  disclosure or an automatic first scan. Check that Scan settings reopens
-  the selected mode after a scan. Keep the Integrity and Storage introductions.
+  must show scope, match mode, algorithm, hard-link exclusion and applicable
+  property rules without opening a disclosure. Verify keyboard selection and
+  ensure changing options starts no scan. Duplicates, Integrity and Storage
+  must open without introductions. Check library paths, availability, indexed
+  counts, both file scopes and optional scope help. With two libraries, clear
+  the selection, verify the blocking reason and select all again without
+  starting a scan. Check the sticky action at 660×560 and 1180×780. Verify
+  all four Integrity modes are visible together. Keep baseline acknowledgement
+  and manual review limits visible when applicable.
+  In Duplicates, Integrity and Sync, use **Scan settings** and **Results** to
+  move focus both ways without starting a job or clearing a draft. Check the
+  current section after keyboard activation and manual scrolling. Verify that
+  Integrity and Sync show each file with its labelled evidence at 660×560
+  without horizontal scrolling. Check short reports, empty and filtered
+  groups, incomplete coverage and history.
+  Storage starts with inline measurement settings. In results, check
+  **Scan settings**, full-width map before selection and the inspector
+  after selection. Backup must focus the new profile name and return focus
+  on close. Check that Sync shows the budget before comparison and that
+  saving a comparison profile remains optional.
 - [Folders](../src/components/FolderExplorer/FolderExplorer.test.tsx) must show
   the filtered library count, clear a search in place and expose paging when
   another page is available. Verify Back still works from the library list.
@@ -219,7 +255,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   or update line. Check title bar search and the Filter button at both widths.
   Verify all four radio groups, draft changes, reset, apply, cancel, Escape,
   focus return, active count and unchanged drive totals. Check the Photos
-  sidebar still stages filters. Check the selected report's status in Measurement details
+  sidebar still stages filters. Check the selected report's status in Scan settings
   and verify that incomplete scans still show warnings.
   With all files loaded and no warnings, verify the toolbar follows the drive
   bar without a counting accordion or a paragraph about loaded observations.
@@ -282,11 +318,15 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - [Structure Formatter](../src/components/StructureFormatter/StructureFormatter.test.tsx)
   opens without the introductory scope block. **Year → Month** and **Original**
   are selected. At both desktop widths all five layout choices must fit inside
-  their control. Check that the example filenames and the disabled execution
-  reason remain readable. The whole-catalog scope and separate selected-photo
-  defaults stay unchanged.
-  A custom missing-date folder must be a single valid name. Check that examples,
-  saved presets and [native review](../tests/desktop/structure-formatter.e2e.mjs)
+  their control. Verify that Path template and saved templates are visible
+  without expansion. Check seven distinct date layouts with inline folder
+  paths and no separate example panel. Layout types sit beside the pattern
+  list at 1180×780 and above it at 660×560. Verify current and proposed paths
+  stay together without scrolling sideways at the smaller size. Editing rules must send
+  no `organization_template_examples` requests. Keep the disabled execution
+  reason readable, the whole-catalog scope and the separate selected-photo defaults.
+  A custom missing-date folder must be a single valid name. Check that saved
+  presets and [native review](../tests/desktop/structure-formatter.e2e.mjs)
   agree on that folder and respect stem case. After editing the folder, focus
   the selected stem case and confirm all five rule groups still occupy space.
   Use the arrow keys to select lowercase and then uppercase. Dated and

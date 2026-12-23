@@ -133,13 +133,9 @@ export function StructureReview({
         <Button type="button" onClick={onEdit}>
           Edit structure
         </Button>
-        <Heading as="h2" fontSize="2xl" mt="4" ref={heading} tabIndex={-1}>
+        <Heading as="h2" fontSize="lg" m="0" ref={heading} tabIndex={-1}>
           Review your changes
         </Heading>
-        <Text color="fg.muted" mt="2">
-          Before-and-after paths for your entire indexed library. This preview has not changed any
-          files.
-        </Text>
       </Box>
       {!summary ? (
         <Text role="alert">

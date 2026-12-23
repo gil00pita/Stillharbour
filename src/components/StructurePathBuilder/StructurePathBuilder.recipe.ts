@@ -110,7 +110,7 @@ export const chipDragPreviewStyle = defineStyle({
   bg: 'brand.selected',
   color: 'fg',
   borderRadius: 'control',
-  boxShadow: 'lg',
+  border: '1px solid {colors.border.control}',
   fontSize: 'sm',
   overflowWrap: 'anywhere',
   '& svg': { flexShrink: 0 },

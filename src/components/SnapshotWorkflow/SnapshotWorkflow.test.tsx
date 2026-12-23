@@ -1045,7 +1045,16 @@ it('offers profile creation without an empty selector when no profiles are saved
   handler = async (request) =>
     request.kind === 'profiles' ? { kind: 'profiles', data: [] } : normal(request);
   open();
-  await screen.findByText('Set up your first backup profile');
+  await screen.findByText('No profiles yet');
+  expect(screen.getByText('Encryption and recovery').closest('details')).not.toHaveAttribute(
+    'open',
+  );
+  const create = screen.getByRole('button', { name: 'New snapshot profile' });
+  fireEvent.click(create);
+  expect(create).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: 'Snapshot profile name' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Close new profile' }));
+  await waitFor(() => expect(create).toHaveFocus());
   expect(screen.queryByRole('combobox', { name: 'Snapshot profile' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'New snapshot profile' })).toBeEnabled();
   expect(screen.getByRole('region', { name: 'Latest retained catalog' })).toBeVisible();

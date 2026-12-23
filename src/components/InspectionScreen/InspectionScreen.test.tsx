@@ -83,7 +83,7 @@ it('starts a native job with selected IDs and explicit scope, then waits for nat
   await waitFor(() =>
     expect(libraryData).toHaveBeenCalledWith({ kind: 'inspection_jobs' }, 'inspection_jobs'),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Start storage inspection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Measure storage' }));
   await screen.findByText('Reading generated scope');
   expect(libraryData).toHaveBeenCalledWith(
     {
@@ -96,11 +96,42 @@ it('starts a native job with selected IDs and explicit scope, then waits for nat
   await waitFor(() => expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled());
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
+it('selects libraries together without starting a scan and distinguishes indexed counts', async () => {
+  const root = status.roots[0]!;
+  setup('Duplicates', {
+    ...status,
+    roots: [
+      { ...root, displayPath: '\\\\?\\E:\\2011', fileCount: 42 },
+      {
+        ...root,
+        id: 'two',
+        label: 'Travel',
+        displayPath: '\\\\?\\UNC\\server\\photos\\Travel',
+        fileCount: 8,
+      },
+    ],
+  });
+  const action = screen.getByRole('button', { name: 'Find duplicates' });
+  await waitFor(() => expect(action).toBeEnabled());
+  expect(screen.getByText('E:\\2011')).toBeVisible();
+  expect(screen.getByText('\\\\server\\photos\\Travel')).toBeVisible();
+  expect(screen.getByRole('checkbox', { name: /Generated root.*42 indexed/ })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /Travel.*8 indexed/ })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(action).toBeDisabled();
+  expect(screen.getByText('0 selected')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+  expect(action).toBeEnabled();
+  expect(screen.getByText('2 selected')).toBeVisible();
+  expect(libraryData).not.toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'inspection_start' }),
+    expect.anything(),
+  );
+});
+
 it('requires a separate acknowledgement before establishing append-only baselines', async () => {
   setup('Integrity');
-  fireEvent.change(screen.getByLabelText('Integrity mode'), {
-    target: { value: 'establish_baseline' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Record new checksum baselines' }));
   expect(screen.getByRole('button', { name: /Establish/ })).toBeDisabled();
   const acknowledgement = screen.getByRole('checkbox', { name: /baseline/i });
   fireEvent.click(acknowledgement);
@@ -110,25 +141,52 @@ it('requires a separate acknowledgement before establishing append-only baseline
     expect.anything(),
   );
 });
+it.each(['Integrity', 'Storage'] as const)(
+  'shows the %s scope and explains an empty selection before scanning',
+  async (section) => {
+    setup(section);
+    const libraries = screen.getByRole('group', { name: 'Libraries' });
+    const folder = within(libraries).getByRole('checkbox', { name: /Generated root/ });
+    expect(libraries).toHaveTextContent('/generated');
+    expect(
+      screen.getByRole('radio', {
+        name: section === 'Storage' ? 'All eligible files' : 'Photos & companions',
+      }),
+    ).toBeChecked();
+    fireEvent.click(folder);
+    expect(screen.getByText('Select at least one library to continue.')).toBeVisible();
+    const start = screen.getByRole('button', {
+      name: section === 'Storage' ? 'Measure storage' : 'Compare checksums',
+    });
+    expect(start).toBeDisabled();
+    fireEvent.click(folder);
+    await waitFor(() => expect(start).toBeEnabled());
+    expect(libraryData).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'inspection_start' }),
+      expect.anything(),
+    );
+  },
+);
+
 it('blocks an offline root and renders native failures without fake results', async () => {
   vi.mocked(libraryData).mockRejectedValue(new Error('Catalog unavailable'));
   setup('Storage', {
     ...status,
     roots: status.roots.map((root) => ({ ...root, availability: 'offline' })),
   });
-  expect(screen.getByRole('button', { name: 'Start storage inspection' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Measure storage' })).toBeDisabled();
   expect(await screen.findByRole('alert')).toHaveTextContent('Catalog unavailable');
 });
 
-it('uses illustrated radio choices without starting an inspection until explicit approval', async () => {
+it('uses compact radio choices without starting an inspection until explicit approval', async () => {
   setup('Duplicates');
-  const exact = screen.getByRole('radio', { name: 'Identical file contents' });
+  const exact = screen.getByRole('radio', { name: 'Identical files' });
   expect(exact).toBeChecked();
   expect(screen.getByRole('radiogroup', { name: 'Match mode' })).toBeVisible();
   expect(screen.queryByRole('combobox', { name: 'Match mode' })).not.toBeInTheDocument();
-  expect(document.querySelectorAll('.duplicate-match-options img')).toHaveLength(3);
-  fireEvent.click(screen.getByRole('radio', { name: 'Matching file properties' }));
-  expect(screen.getByRole('radio', { name: 'Matching file properties' })).toBeChecked();
+  expect(document.querySelectorAll('.duplicate-match-options img')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('radio', { name: 'File properties' }));
+  expect(screen.getByRole('radio', { name: 'File properties' })).toBeChecked();
   expect(exact).not.toBeChecked();
   expect(await screen.findByRole('group', { name: 'Advanced candidate rules' })).toBeVisible();
   fireEvent.click(screen.getByRole('radio', { name: 'Any selected criterion' }));
@@ -140,7 +198,7 @@ it('uses illustrated radio choices without starting an inspection until explicit
   const allFiles = screen.getByRole('radio', { name: 'All eligible files' });
   fireEvent.click(allFiles);
   await waitFor(() => expect(allFiles.closest('label')).toHaveAttribute('data-state', 'checked'));
-  fireEvent.click(screen.getByText('Advanced matching options'));
+  expect(screen.getByRole('radiogroup', { name: 'Content algorithm' })).toBeVisible();
   const directBytes = screen.getByRole('radio', { name: 'Direct bytes' });
   fireEvent.click(directBytes);
   expect(libraryData).not.toHaveBeenCalledWith(
@@ -150,7 +208,7 @@ it('uses illustrated radio choices without starting an inspection until explicit
   await waitFor(() =>
     expect(directBytes.closest('label')).toHaveAttribute('data-state', 'checked'),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Start duplicate inspection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find duplicates' }));
   await screen.findByText('Reading generated scope');
   expect(libraryData).toHaveBeenCalledWith(
     {
@@ -173,23 +231,23 @@ it('uses illustrated radio choices without starting an inspection until explicit
   expect(exact).toBeDisabled();
   expect(allFiles).toBeDisabled();
   expect(directBytes).toBeDisabled();
-  expect(exact).not.toBeVisible();
-  expect(screen.getByRole('button', { name: 'Scan settings' })).toBeDisabled();
+  expect(exact.closest('label')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Results' })).toBeEnabled();
 });
 
 it('preserves PNG-only manual review and blocks empty property rules with card selection', async () => {
   setup('Duplicates');
-  fireEvent.click(screen.getByRole('radio', { name: 'Static PNG8 pixels' }));
-  expect(screen.getByText('Manual review only')).toBeVisible();
+  fireEvent.click(screen.getByRole('radio', { name: 'PNG8 pixels' }));
+  expect(await screen.findByText(/Review matches manually/)).toBeVisible();
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Start duplicate inspection' })).toBeEnabled(),
+    expect(screen.getByRole('button', { name: 'Find duplicates' })).toBeEnabled(),
   );
-  fireEvent.click(screen.getByRole('radio', { name: 'Matching file properties' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'File properties' }));
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Base filename' }));
-  expect(screen.getByRole('button', { name: 'Start duplicate inspection' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Find duplicates' })).toBeDisabled();
   expect(screen.getByText('Choose at least one property criterion.')).toBeVisible();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Logical size' }));
-  expect(screen.getByRole('button', { name: 'Start duplicate inspection' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Find duplicates' })).toBeEnabled();
 });
 
 it.each(['Duplicates', 'Integrity', 'Storage'] as const)(
@@ -198,7 +256,7 @@ it.each(['Duplicates', 'Integrity', 'Storage'] as const)(
     setup(section);
     if (section === 'Duplicates') {
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Start duplicate inspection' })).toBeEnabled(),
+        expect(screen.getByRole('button', { name: 'Find duplicates' })).toBeEnabled(),
       );
       expect(screen.getByRole('radiogroup', { name: 'Match mode' })).toBeVisible();
       expect(screen.queryByRole('region', { name: 'Scan introduction' })).not.toBeInTheDocument();
@@ -207,44 +265,54 @@ it.each(['Duplicates', 'Integrity', 'Storage'] as const)(
       ).not.toBeInTheDocument();
       expect(screen.queryByText('Duplicate inspection settings')).not.toBeInTheDocument();
     } else {
-      expect(await screen.findByRole('region', { name: 'Scan introduction' })).toBeVisible();
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: /^(Compare checksums|Measure storage)$/ }),
+        ).toBeEnabled(),
+      );
+      expect(screen.queryByRole('region', { name: 'Scan introduction' })).not.toBeInTheDocument();
+      const help = screen.getByText('What gets scanned');
+      expect(screen.getByText(/Library exclusions apply/)).not.toBeVisible();
+      fireEvent.click(help);
+      expect(screen.getByText(/Library exclusions apply/)).toBeVisible();
+      fireEvent.click(help);
       expect(
         screen.queryByText(/^(Health check|Storage measurement) settings$/),
       ).not.toBeInTheDocument();
       if (section === 'Integrity') {
-        const mode = screen.getByRole('combobox', { name: 'Integrity mode' });
-        expect(screen.getByText(/A baseline saves/)).toBeVisible();
-        fireEvent.change(mode, { target: { value: 'quick' } });
-        expect(screen.queryByText(/A baseline saves/)).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Start quick header check' })).toBeEnabled();
+        const modes = within(screen.getByRole('radiogroup', { name: 'Integrity mode' }));
+        expect(modes.getByRole('radio', { name: 'Compare with saved checksums' })).toBeChecked();
+        const quick = modes.getByRole('radio', { name: 'Quick signature and header check' });
+        fireEvent.click(quick);
+        expect(quick).toBeChecked();
+        expect(screen.getByRole('button', { name: 'Check headers' })).toBeEnabled();
       }
     }
     expect(screen.queryByRole('region', { name: 'Duplicate groups' })).not.toBeInTheDocument();
     expect(
       vi.mocked(libraryData).mock.calls.some(([request]) => request.kind === 'inspection_start'),
     ).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Scan history' }));
-    expect(await screen.findByText('Your scans will appear here.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Scan history' })).not.toBeInTheDocument();
   },
 );
 
-it('reopens duplicate options from the header after a scan without losing the match mode', async () => {
+it('jumps between results and visible settings without losing the match mode', async () => {
   setup('Duplicates');
-  const start = screen.getByRole('button', { name: 'Start duplicate inspection' });
+  const start = screen.getByRole('button', { name: 'Find duplicates' });
   await waitFor(() => expect(start).toBeEnabled());
-  fireEvent.click(screen.getByRole('radio', { name: 'Static PNG8 pixels' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'PNG8 pixels' }));
   vi.mocked(libraryData).mockImplementationOnce(async (request) => {
     if (request.kind !== 'inspection_start') throw new Error('Expected a scan');
     return { ...job, input: request.input, state: 'canceled' };
   });
   fireEvent.click(start);
-  const toggle = await screen.findByRole('button', { name: 'Scan settings' });
-  expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(toggle);
-  expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByRole('radio', { name: 'Static PNG8 pixels' })).toBeChecked();
-  fireEvent.click(toggle);
-  expect(screen.queryByRole('radiogroup', { name: 'Match mode' })).not.toBeInTheDocument();
+  const jump = await screen.findByRole('button', { name: 'Scan settings' });
+  fireEvent.click(jump);
+  expect(screen.getByRole('region', { name: 'Scan settings' })).toHaveFocus();
+  expect(screen.getByRole('radio', { name: 'PNG8 pixels' })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+  expect(screen.getByRole('region', { name: 'Scan results' })).toHaveFocus();
+  expect(screen.getByRole('radiogroup', { name: 'Match mode' })).toBeVisible();
 });
 
 const savedReport = (id: string): InspectionReport => ({
@@ -304,7 +372,7 @@ it('keeps saved results visible during actual reconciliation and lets history st
   expect(container.querySelector('.inspection-content')?.firstElementChild).toContainElement(
     overview,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Storage measurement' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Scan settings' }));
   const dialog = screen.getByRole('dialog', { name: 'Storage measurement' });
   expect(within(dialog).getByText(/^Updated/)).toHaveTextContent(
     'Updated 5 min ago · completed · Historical version',
@@ -372,10 +440,10 @@ it('requires explicitly removing a previously registered missing root from the n
   expect(
     vi.mocked(libraryData).mock.calls.some(([request]) => request.kind === 'inspection_start'),
   ).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Storage measurement' }));
-  expect(screen.getByRole('button', { name: 'Start storage inspection' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan settings' }));
+  expect(screen.getByRole('button', { name: 'Measure storage' })).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox', { name: /Previously registered folder/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Start storage inspection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Measure storage' }));
   await waitFor(() =>
     expect(libraryData).toHaveBeenCalledWith(
       { kind: 'inspection_start', input: job.input },
@@ -434,7 +502,7 @@ it('places Storage search and filters in the title bar and keeps retained contro
   expect(within(inline).getByRole('button', { name: 'Cancel inspection' })).toBeEnabled();
   expect(inline.compareDocumentPosition(explorer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByText(/Inventory:/)).not.toBeInTheDocument();
-  const opener = screen.getByRole('button', { name: 'Storage measurement' });
+  const opener = screen.getByRole('button', { name: 'Scan settings' });
   fireEvent.click(opener);
   const dialog = screen.getByRole('dialog', { name: 'Storage measurement' });
   expect(within(dialog).getByText(/^Updated/)).toHaveTextContent('completed');
@@ -443,10 +511,9 @@ it('places Storage search and filters in the title bar and keeps retained contro
   expect(within(dialog).getByText('Reading generated scope')).toBeVisible();
   expect(screen.getAllByRole('button', { name: 'Cancel inspection' })).toHaveLength(1);
   expect(inline).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByText('Scan details'));
   expect(within(dialog).getByText(/Inventory:/)).toHaveTextContent('3 incomplete directories');
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Review retained inspection issues' }),
-  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'View issues' }));
   await within(dialog).findByText('No retained issues for this report.');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -524,11 +591,9 @@ it('retries loading a failed saved report without starting another scan', async 
 it('requires a fresh acknowledgement when retrying failed baseline establishment', async () => {
   setup('Integrity');
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Start checksum comparison' })).toBeEnabled(),
+    expect(screen.getByRole('button', { name: 'Compare checksums' })).toBeEnabled(),
   );
-  fireEvent.change(screen.getByLabelText('Integrity mode'), {
-    target: { value: 'establish_baseline' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Record new checksum baselines' }));
   fireEvent.click(screen.getByRole('checkbox', { name: /baseline/i }));
   vi.mocked(libraryData).mockImplementation(async (request) => {
     if (request.kind === 'inspection_start')

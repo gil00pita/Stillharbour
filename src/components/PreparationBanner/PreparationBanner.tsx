@@ -54,8 +54,7 @@ export function PreparationBanner({
       ))}
       {items.length > 1 && (
         <Button
-          size="xs"
-          variant="ghost"
+          bg="transparent"
           ms="2"
           my="1"
           aria-expanded={expanded}

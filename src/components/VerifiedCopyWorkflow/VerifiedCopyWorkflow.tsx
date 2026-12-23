@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -593,7 +594,7 @@ function CopyWorkflowSession({
               : 'Prepared copy review'}
           </Heading>
           <Text>
-            Destination: <bdi>{review.destinationDisplayPath}</bdi>
+            Destination: <bdi>{folderDisplayPath(review.destinationDisplayPath)}</bdi>
           </Text>
           <Text>
             New output folder:{' '}
@@ -659,10 +660,10 @@ function CopyWorkflowSession({
                 {review.files.slice(page * 64, (page + 1) * 64).map((file) => (
                   <Table.Row unstyled key={file.id}>
                     <Table.Cell unstyled>
-                      <bdi>{file.sourcePath}</bdi>
+                      <bdi>{folderDisplayPath(file.sourcePath)}</bdi>
                     </Table.Cell>
                     <Table.Cell unstyled>
-                      <bdi>{file.targetPath}</bdi>
+                      <bdi>{folderDisplayPath(file.targetPath)}</bdi>
                     </Table.Cell>
                     <Table.Cell unstyled>{BigInt(file.bytes).toLocaleString()}</Table.Cell>
                   </Table.Row>

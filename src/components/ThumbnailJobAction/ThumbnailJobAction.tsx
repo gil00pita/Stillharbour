@@ -67,13 +67,6 @@ export function ThumbnailJobAction({
           <Menu.Positioner>
             <Menu.Content
               aria-label="Choose thumbnail library"
-              bg="bg.panel"
-              color="fg"
-              borderWidth="1px"
-              borderColor="border.control"
-              borderRadius="control"
-              p="1"
-              shadow="lg"
               minW="56"
               maxH="64"
               overflowY="auto"
@@ -85,7 +78,6 @@ export function ThumbnailJobAction({
                   value={root.id}
                   px="3"
                   py="2"
-                  _highlighted={{ bg: 'bg.hover' }}
                   disabled={pending || root.availability !== 'online'}
                   onSelect={() => void generate(root.id)}
                 >
@@ -100,7 +92,7 @@ export function ThumbnailJobAction({
         </Portal>
       </Menu.Root>
       {error && (
-        <Text role="alert" color="fg.error" fontSize="sm" mt="2" maxW="sm" overflowWrap="anywhere">
+        <Text role="alert" color="danger.fg" fontSize="sm" mt="2" maxW="sm" overflowWrap="anywhere">
           {error}
         </Text>
       )}

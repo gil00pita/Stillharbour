@@ -2052,6 +2052,211 @@ focus, typed text, dialog dismissal and keyboard selection with normal
 and delayed frames. Prettier and `git diff --check` passed. The next gate
 is the new GitHub run on Windows and macOS.
 
+## 2026-12-20 — Redesign all six Utilities pages
+
+Audited Utilities with Impeccable (13/20 before changes). The request gave
+setup and results equal priority and kept applicable settings visible.
+Updated the inspection screens, Duplicate Studio, Integrity findings,
+Storage explorer, Structure Formatter, snapshot and Sync components and
+their tests. Added `src/utils/focus-utility-section.ts` for keyboard navigation
+between settings and results. Kept the full-width Storage report, independent
+catalog recovery and protected password controls. Updated the specification,
+acceptance tests and user guide. No native operations or safety gates changed.
+
+On Windows, 141 focused tests in 17 files, changed-source ESLint and the
+utility scans, Storage explorer and Structure Formatter desktop specs passed
+with disposable fixtures. The ordinary build and release preflight passed
+after the instrumented build. Vite still warned about large chunks.
+Checked all six pages with browser fixtures in light and dark modes at
+1180×780 and 660×560. The detector sampled hover and focus states within its
+time limit. Backup and Sync retain the desktop heading scale despite a
+type-size advisory. Prettier and Git whitespace checks passed. Both-platform
+CI is still required before merge. Native macOS and packaged release checks
+remain outstanding.
+
+## 2026-12-21 — Bring the latest Photos changes into the Utilities worktree
+
+Fast-forwarded to `photos-settings-icon-to-filter` at `f27d7d2` and kept
+the pending Utilities edits. Preserved both additions to this log and
+verified the original Utilities changes in the spec, guide and acceptance
+tests. Typecheck, 69 focused frontend tests and `git diff --check` passed.
+Native checks were not repeated for this integration. Both-platform CI
+remains required before merge.
+
+## 2026-12-21 — Remove the Structure Formatter example panel
+
+Removed the requested side panel, its styles and its automatic sample
+requests from Structure Formatter. OrganizationPresets now fits two
+illustrated folder choices across a wide editor and one in a narrow editor.
+Kept the explicit catalog preview and all execution gates. Updated the
+component and desktop tests, specification, acceptance criteria, development
+notes and user guide.
+
+All 59 focused frontend tests and changed-file ESLint passed. Checked the
+dark layout with browser fixtures at 1718×1360, 1180×780 and 660×560.
+Windows locked the default executable while the development app was open.
+The Structure Formatter desktop spec passed with a separate instrumented
+build and generated library. The ordinary build, release preflight, Prettier
+and Git whitespace checks passed. Vite warned about large chunks. Native
+macOS and both-platform CI remain pending.
+
+## 2026-12-22 — Simplify every Utilities page
+
+The owner requested a second pass with less explanatory text. Used Impeccable
+to review all six pages. Removed introductory blocks and repeated guidance.
+Kept settings, blocking reasons and safety decisions visible. Scope help and
+technical scan details now open on demand. Updated InspectionScreen, its
+choice controls, Duplicate Studio, Integrity findings, Storage explorer,
+Structure Formatter, Backup, Sync and their component and desktop tests.
+The formatter shows seven distinct date layouts with inline paths. The two
+month options produced the same folder path once naming was independent.
+Storage uses the full map until selection. Setup and report navigation scrolls
+only the content pane. No backend, preservation or execution gates changed.
+
+Updated the spec, acceptance tests, development notes and guide. Fast-forwarded
+the earlier Photos integration to the last local `photos-settings-icon-to-filter`
+commit `9f38dce` with all Utilities edits preserved. The remote branch was gone.
+
+All four focused Windows desktop specs passed in an isolated instrumented
+build with generated data before the independent tag suggestion change.
+They covered Structure Formatter, duplicate options, utility scan lifecycle
+including Backup focus and Sync comparison, and Storage explorer. The
+embedded driver's pointer simulation interfered with a focus assertion.
+The test now activates the focused DOM button directly. Edge browser checks
+with simulated IPC exercised pointer navigation and 24 setup, form and result
+views at 1180×780 light and 660×560 dark. Narrow Integrity and Sync tables
+scroll horizontally. The full Foundation spec was syntax checked only.
+After integrating Photos, 184 focused Vitest cases in 19 files passed.
+Changed-file ESLint, typecheck, production build, release preflight,
+Prettier and Git whitespace checks passed. Vite warned about large chunks.
+Native macOS, both-platform CI and packaged release checks remain pending.
+
+## 2026-12-22 — Rework Utilities using Mobbin and the owner's colour reference
+
+The owner asked for a fresh Impeccable review using Mobbin, then supplied a
+reference for the palette and requested a flat look without shadows.
+Restructured all six Utilities around folder choices, compact settings and
+file evidence. InspectionScreen adds multi-library selection, four visible
+Integrity checks and a labelled Scan settings button for Storage reports.
+UtilityNavigation tracks the section in view. UtilityTable keeps each file
+with its labelled fields at narrow widths. Updated Structure Formatter's
+pattern picker, Backup profile controls, Sync folder pair, report layouts
+and the related component and desktop tests. No example panel or sample
+requests returned. Backend behaviour and preservation gates are unchanged.
+
+Scoped blue actions, pale fills and dark equivalents to Utilities through
+App, the shared utility components and semantic tokens. The palette also
+applies to preset and simulation dialogs, Storage filters and scan history
+outside the main shell. The folder artwork is original inline SVG. Updated the design notes, spec, acceptance tests,
+development instructions and guide. No reference images ship with the app.
+
+All 185 focused Vitest cases in 19 files passed after the indexed count
+test was updated to check which library each count describes. All four
+focused Windows desktop specs passed with generated fixtures in an isolated
+instrumented build. They cover Structure Formatter, duplicate controls, scan
+lifecycle including Backup and Sync, and Storage explorer. Edge checks with
+simulated IPC covered 48 views at 660×560 and 1180×780 in both appearances,
+including keyboard navigation and scroll position. No rendered shadows
+were detected in those views. An independent Impeccable review accepted
+the 24 light desktop and dark compact captures. The local comparison viewer
+loaded those 48 current and 24 previous views. A follow-up check caught
+neutral buttons on dialogs mounted outside the shell. After consolidating
+a duplicate style key flagged by TypeScript, browser checks confirmed the
+preset button matches the preview action in light and dark modes and has
+no shadow.
+
+Chakra type generation, changed-file ESLint, typecheck, Foundation syntax,
+Prettier, Git whitespace checks, production build and release preflight passed. Vite warned about large
+chunks. Full Foundation execution, native macOS, both-platform CI and
+packaged release acceptance remain pending.
+
+## 2026-12-23 — Apply the Utilities palette throughout Stillharbour
+
+The owner requested the same shadow-free style on every page through the
+Chakra theme and recipes. Replaced the Utilities-only shell and portal
+overrides with shared colours, semantic roles and radii in `src/theme`.
+Updated the Button and SegmentedControl recipes and registered shared Menu
+and Tabs slot recipes. Applied the roles to setup, navigation, library
+views, viewer controls, dialogs, Jobs, Settings and all six Utilities.
+Reused the folder illustration, condensed the empty album view and kept
+one New album action. The offline map now repaints when appearance changes
+without resetting the viewport. Preserved high-contrast photo controls,
+category colours and the owner's logo. No native operations changed.
+
+Updated DESIGN.md, the Impeccable design data, the specification,
+decisions, acceptance criteria and development guide. Updated App,
+AlbumsPage, Basemap and desktop appearance checks. A first test run exposed
+a missing map mock method. After the fix, all 810 frontend tests passed.
+After the final palette and empty-state edits, 135 tests in 12 affected
+files passed, including the new empty-album case. The lowest calculated
+contrast across the checked pairs was 5.08:1 for text and 3.21:1 for
+control borders.
+
+Windows tests used an isolated instrumented Tauri build and generated
+libraries. The appearance, control consistency, viewer controls, display
+menu, Albums, Map, Jobs, Utilities scans, Structure Formatter and Storage
+Explorer specs passed. The page-chrome hover case timed out twice waiting
+for native pointer hover at line 280. Its assertion remains intact. A
+separate Edge run with simulated IPC passed hover reveal and dismissal,
+keyboard focus, selection and the photo context menu in both appearances.
+
+A local Windows walkthrough checked the shared canvas and active navigation
+colour across 12 destinations in light and dark mode. No rendered box
+shadows or horizontal document overflow were detected. The offline preview
+loaded all 26 native screenshots, including both welcome screens. The
+final build passed the walkthrough and six rerun specs covering appearance,
+Albums, Storage, Map, Structure Formatter and Utilities scans.
+Chakra type generation, changed-file ESLint, TypeScript, Prettier, Git
+whitespace checks, production build and release preflight passed. Vite reported large chunks. The native hover
+case, full Foundation run, macOS desktop validation and both-platform CI
+remain open before merge.
+
+## 2026-12-23 — Show ordinary Windows paths across the app
+
+The owner reported `\\?\E:\2011` in the interface. Reused `folderDisplayPath`
+in library and job details, scan findings, comparison and snapshot views,
+copy and organization reviews, exports and restore screens. Formatted
+Storage and duplicate search labels, tooltips and accessible names. Storage
+now splits the root and file in the same display format before deriving
+breadcrumbs. Native locators, saved bindings, raw comparisons, operation
+inputs and device namespaces are unchanged. Updated the specification,
+acceptance criteria and development guide.
+
+Added InspectionScreen, SyncScreen and StorageExplorer coverage for drive
+and UNC paths, mixed root and finding formats and unchanged selection
+IDs. All 812 frontend tests passed with four VM thread workers. Edge with
+simulated IPC checked visible text, titles and accessible labels in Settings
+and all six Utilities. A missing date bucket response in the test harness
+initially triggered a notice. The corrected walkthrough passed without it.
+TypeScript, changed-file ESLint, Prettier, Git whitespace checks, production
+build and release preflight passed. Vite warned about large chunks. Native
+desktop suites and both-platform CI remain pending for this display change.
+
+## 2026-12-23 — Repair PR #42 checks
+
+Investigated [Foundation run 51371379620](https://github.com/gil00pita/Stillharbour/actions/runs/51371379620).
+Updated the npm manifests and [dependency notes](DEPENDENCIES.md) for the
+two WebdriverIO parser advisories. The private `scripts/domutils-compat`
+adapter restores the selector predicate removed by domutils 4. Added ESM
+and CommonJS coverage to the dependency tests. Anchored the app shell to
+the viewport after focus navigation moved the Sync header offscreen in
+WKWebView. Desktop tests now check the ordinary Windows drive spelling
+and verify the Storage root map after its breadcrumbs unmount. Added the
+same return journey to the StorageExplorer component test.
+
+A clean Windows install passed npm audit at the low threshold. Node 24
+with npm 11.16.0 also passed the lockfile dry run, audit and all ten
+dependency tests. All 812 frontend tests and 18 release and dependency
+checks passed. ESLint, TypeScript, production build, release preflight and
+Git whitespace checks passed. Vite warned about large chunks. Prettier
+passed after excluding one ignored local Impeccable audit report.
+Windows utility scans, Storage and library maintenance passed with
+generated fixtures. The first Foundation run lost its driver connection.
+The dedicated-port retry passed all nine Windows cases, including the
+destination path check. The 16 macOS cases were skipped on Windows.
+GitHub reported no available runner for the original macOS preservation
+job. Both platform gates remain required before merge.
+
 ## 2026-12-23 — Replace the Jobs page with inline progress and Activity
 
 Implemented the [Activity plan](ACTIVITY_PLAN.md). App, ActivityButton and
@@ -2166,6 +2371,23 @@ passed. The ordinary production build and preflight passed after the
 desktop test. Vite warned about chunk size. Both platform workflows
 remain required on the PR.
 
+## 2026-12-23 — Merge main into the Utilities redesign
+
+Merged main through `622a910` at the owner's request. Resolved the sidebar
+and specification conflicts by retaining the themed controls and adding
+People to the shared Utilities list. Updated the acceptance checklist for
+seven pages and preserved both implementation histories. Kept main's
+scoped domutils adapter, package manifests, lockfile and dependency notes.
+Removed the duplicate adapter and kept both sets of parser tests.
+
+Before the merge, all 24 Windows desktop suites passed locally, including
+the two fixture cases that timed out on GitHub. With the merged dependency
+graph, a clean Node 24 and npm 11.16.0 install, npm audit, dependency
+resolution, all 19 release and dependency tests and the generated bindings
+check passed. All 819 frontend tests, lint, TypeScript and whitespace checks
+passed. Prettier passed excluding the same ignored audit report. The merged
+desktop scenarios and both platform gates remain pending.
+
 ## 2026-12-23 — Merge main into the Activity branch
 
 Merged `622a910` (People) into PR #43. Resolved the npm manifest and lockfile
@@ -2181,3 +2403,26 @@ The isolated Windows build passed Activity, People, maintenance and viewer
 controls. An additional local fixture verified that opening Activity preserved
 an unsaved People tag through review and submission. Both platforms still
 require CI on the merge commit.
+
+## 2026-12-23 — Reconcile Activity with the Utilities redesign
+
+Merged main at `1d3af26` into PR #43 and reconciled the specification and
+acceptance tests. InspectionScreen, DuplicateStudio and SyncScreen retain
+the new Utilities layout with one set of live controls. Activity uses the
+shared theme, Windows display paths and the existing tabs recipe. Its
+scrolling feed now contains the hidden filter label at minimum window size.
+Updated the viewer, People and preview controls to match the generated
+Chakra types.
+
+All 824 frontend tests passed before the theme adjustments. The 143 affected
+tests passed after those adjustments and 46 passed after fixing the drawer.
+Type generation, type checking, lint, formatting, 20 policy tests, npm audit,
+the production build and release preflight passed. Vite still warns about
+chunk size.
+
+Twelve selected Windows desktop suites passed across runs. The first run
+caught the drawer overflow and a generated comparison fixture's cache
+cleanup conflict. Activity, maintenance, page chrome and foundation passed
+on a fresh run with the drawer fix. Cache safeguards are unchanged.
+Whitespace checks passed. GitHub reported unavailable macOS runners on
+the previous commit. Both platforms still require CI on this merge.

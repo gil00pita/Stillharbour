@@ -61,9 +61,7 @@ export async function reviewCatalogMetadata(directory) {
     arrow.src = '/icons/lucide-chevron-down.svg';
     return {
       dark: document.documentElement.classList.contains('dark'),
-      canvas: getComputedStyle(document.documentElement)
-        .getPropertyValue('--stillharbour-colors-bg')
-        .trim(),
+      canvas: getComputedStyle(document.documentElement).backgroundColor,
       button: button ? { fontSize: getComputedStyle(button).fontSize, type: button.type } : null,
       input: input
         ? {
@@ -78,9 +76,9 @@ export async function reviewCatalogMetadata(directory) {
       ),
     };
   });
-  assert.equal(theme.canvas, theme.dark ? '#121419' : '#f8f8fa');
+  assert.equal(theme.canvas, theme.dark ? 'rgb(20, 25, 35)' : 'rgb(255, 255, 255)');
   assert.equal(theme.button.fontSize, '13px');
-  assert.equal(theme.input.background, theme.dark ? 'rgb(18, 20, 25)' : 'rgb(241, 242, 245)');
+  assert.equal(theme.input.background, theme.canvas);
   assert.equal(theme.input.minHeight, '36px');
   assert.equal(theme.selectHasArrow, true);
   const setField = async (label, value) => {

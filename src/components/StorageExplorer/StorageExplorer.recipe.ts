@@ -2,15 +2,15 @@ import { defineRecipe } from '@chakra-ui/react';
 
 export const storageExplorerRecipe = defineRecipe({
   base: {
-    marginBlock: '24px',
+    marginBlock: '0',
+    containerType: 'inline-size',
     minWidth: 0,
     '& .storage-capacity': {
-      background: 'bg.panel',
-      borderRadius: 'panel',
-      padding: '3',
+      borderBottom: '1px solid {colors.border}',
+      pb: '4',
       display: 'grid',
       gridTemplateColumns: 'minmax(0, 1fr)',
-      gap: '2',
+      gap: '3',
     },
     '& .storage-overview-heading': {
       display: 'flex',
@@ -30,14 +30,14 @@ export const storageExplorerRecipe = defineRecipe({
       justifyContent: 'space-between',
       marginBlock: '12px',
     },
-    '& .storage-overview-heading h2': { margin: 0, fontSize: 'sm', fontWeight: '500' },
+    '& .storage-overview-heading h2': { margin: 0, fontSize: 'md', fontWeight: 600 },
     '& .storage-note': {
       fontSize: '12px',
       color: 'fg.secondary',
     },
     '& .storage-bar': {
       display: 'flex',
-      height: '24px',
+      height: '1.25rem',
       borderRadius: '4px',
       overflow: 'hidden',
       background: 'bg.panel',
@@ -108,13 +108,14 @@ export const storageExplorerRecipe = defineRecipe({
       gap: '24px',
       alignItems: 'start',
     },
+    '& .storage-workspace[data-inspecting=false]': { gridTemplateColumns: 'minmax(0, 1fr)' },
     '& .storage-workspace > *, & .storage-inspector': { minWidth: 0 },
     '& .storage-inspector': {
-      borderLeft: '1px solid var(--border)',
-      paddingLeft: '24px',
+      borderInlineStart: '1px solid {colors.border}',
+      paddingInlineStart: '5',
       overflowWrap: 'anywhere',
     },
-    '& .storage-inspector h3': { marginTop: 0 },
+    '& .storage-inspector h3': { marginTop: 0, fontSize: 'md', fontWeight: 600 },
     '& .storage-inspector dt': { color: 'var(--muted)', fontSize: '12px', marginTop: '12px' },
     '& .storage-inspector dd': { margin: '4px 0', fontSize: '13px' },
     '& .storage-file-icon': { fontSize: '24px', paddingBlock: '16px', color: 'var(--secondary)' },
@@ -123,7 +124,7 @@ export const storageExplorerRecipe = defineRecipe({
       height: '480px',
       overflow: 'hidden',
       borderRadius: 'control',
-      background: 'harbour.sidebar',
+      background: 'bg.sidebar',
     },
     '& .storage-map-group, & .storage-tile': {
       position: 'absolute',
@@ -143,8 +144,8 @@ export const storageExplorerRecipe = defineRecipe({
       border: 0,
       borderRadius: 0,
       fontSize: 'xs',
-      background: 'harbour.sidebar',
-      color: 'harbour.ink',
+      background: 'bg.sidebar',
+      color: 'fg',
       overflow: 'hidden',
       whiteSpace: 'nowrap',
       textOverflow: 'ellipsis',
@@ -208,20 +209,16 @@ export const storageExplorerRecipe = defineRecipe({
       paddingTop: '16px',
       borderTop: '1px solid var(--border)',
     },
-    '& [aria-pressed=true]:not(.storage-tile, .storage-bar > *, .storage-key > *)': {
-      background: 'harbour.selected',
-      color: 'harbour.ink',
-    },
     '& .storage-empty': { padding: '48px 24px', textAlign: 'center' },
-    '@media (max-width: 1100px)': {
+    '@container (max-width: 880px)': {
       '& .storage-workspace': { gridTemplateColumns: 'minmax(0, 1fr) 220px', gap: '16px' },
     },
-    '@media (max-width: 760px)': {
+    '@container (max-width: 675px)': {
       '& .storage-workspace': { gridTemplateColumns: 'minmax(0, 1fr)' },
       '& .storage-inspector': {
-        borderLeft: 0,
+        borderInlineStart: 0,
         borderTop: '1px solid var(--border)',
-        paddingLeft: 0,
+        paddingInlineStart: 0,
         paddingTop: '16px',
       },
       '& .storage-map': { height: '360px' },

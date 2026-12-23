@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -453,7 +454,7 @@ function ImportComparisonSession({
                 {report.files.slice(page * 64, (page + 1) * 64).map((file) => (
                   <Table.Row unstyled key={file.fileId}>
                     <Table.Cell unstyled>
-                      <bdi>{file.sourcePath}</bdi>
+                      <bdi>{folderDisplayPath(file.sourcePath)}</bdi>
                     </Table.Cell>
                     <Table.Cell unstyled>{labels[file.state]}</Table.Cell>
                     <Table.Cell unstyled>

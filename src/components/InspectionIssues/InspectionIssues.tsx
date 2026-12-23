@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ export function InspectionIssues({ jobId }: { jobId: string }) {
   return (
     <chakra.section aria-label="Inspection issues">
       <Button disabled={busy} onClick={() => void load()}>
-        Review retained inspection issues
+        View issues
       </Button>
       {error && <Text role="alert">{error}</Text>}
       {page && (
@@ -86,7 +87,7 @@ export function InspectionIssues({ jobId }: { jobId: string }) {
                 {page.rows.map((issue, index) => (
                   <Table.Row unstyled key={index}>
                     <Table.ColumnHeader unstyled scope="row">
-                      {issue.displayPath}
+                      {folderDisplayPath(issue.displayPath)}
                     </Table.ColumnHeader>
                     <Table.Cell unstyled>{issue.entryKind}</Table.Cell>
                     <Table.Cell unstyled>{issue.inventory.replaceAll('_', ' ')}</Table.Cell>

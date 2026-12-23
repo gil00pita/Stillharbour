@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
 
 // Own disposable native catalog and generated media; never a user's photo library.
-describe('Illustrated duplicate matching cards', () => {
-  it('selects cards at desktop/minimum sizes and inspects unchanged fixtures', async function () {
+describe('Duplicate matching controls', () => {
+  it('selects match modes at desktop/minimum sizes and inspects unchanged fixtures', async function () {
     this.timeout(60000);
     const invoke = (command, args) =>
       browser.tauri.execute(
@@ -38,10 +38,7 @@ describe('Illustrated duplicate matching cards', () => {
         ].slice(0, 3);
         return {
           overflow: document.documentElement.scrollWidth > innerWidth,
-          images: cards.map((card) => {
-            const image = card.querySelector('img');
-            return image.complete && image.naturalWidth > 0 && image.alt === '';
-          }),
+          clipped: cards.some((card) => card.scrollWidth > card.clientWidth + 1),
           bounds: cards.map((card) => ({
             x: card.getBoundingClientRect().x,
             y: card.getBoundingClientRect().y,
@@ -50,10 +47,10 @@ describe('Illustrated duplicate matching cards', () => {
         };
       });
       assert.equal(metrics.overflow, false);
-      assert.deepEqual(metrics.images, [true, true, true]);
-      assert(metrics.bounds.every((card) => card.width > 200));
-      if (width === 660) assert(metrics.bounds[1].y > metrics.bounds[0].y);
-      else assert.equal(metrics.bounds[1].y, metrics.bounds[0].y);
+      assert.equal(metrics.clipped, false);
+      assert.equal(metrics.bounds.length, 3);
+      assert(metrics.bounds.every((card) => card.width > 80));
+      assert.equal(metrics.bounds[1].y, metrics.bounds[0].y);
       await browser.saveScreenshot(`.context/duplicates-native-${width}.png`);
     }
     // The embedded driver's arrow simulation emits change without the click
@@ -62,7 +59,7 @@ describe('Illustrated duplicate matching cards', () => {
     await $('.inspection-rule-options').waitForExist();
     assert(
       await browser.execute(
-        () => document.querySelector('.duplicate-match-options > div').clientHeight > 200,
+        () => document.querySelector('.duplicate-match-options > div').clientHeight > 0,
       ),
     );
     await browser.saveScreenshot('.context/duplicates-native-properties.png');
@@ -72,9 +69,11 @@ describe('Illustrated duplicate matching cards', () => {
     assert.equal(before.data.length, 0);
     await $('label:has(input[value="exact_content"])').click();
     await browser.execute(() =>
-      document.querySelector('.duplicate-controls button').scrollIntoView({ block: 'center' }),
+      document
+        .querySelector('.duplicate-controls button.primary')
+        .scrollIntoView({ block: 'center' }),
     );
-    await $('button=Start duplicate inspection').click();
+    await $('button=Find duplicates').click();
     await browser.waitUntil(
       async () => {
         const jobs = await invoke('library_request', { request: { kind: 'inspection_jobs' } });

@@ -21,7 +21,14 @@ export const thumbnailControlStyles = defineStyle({
   _focusVisible: {
     outline: '2px solid {colors.photo.controlFg}',
     outlineOffset: 0,
-    boxShadow: '0 0 0 4px {colors.photo.controlInk}',
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      inset: '-4px',
+      border: '2px solid {colors.photo.controlInk}',
+      borderRadius: 'inherit',
+      pointerEvents: 'none',
+    },
   },
 });
 

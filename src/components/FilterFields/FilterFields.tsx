@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { X } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { mapFilterLabel } from '@/utils/map-filter-label';
@@ -194,7 +195,8 @@ export function LibraryFacets({
                   aria-pressed={query.folder === folder.path}
                   onClick={() => onFilter({ folder: folder.path })}
                 >
-                  <bdi>{folder.path || 'Library folder'}</bdi> <small>{folder.count}</small>
+                  <bdi>{folderDisplayPath(folder.path || 'Library folder')}</bdi>{' '}
+                  <small>{folder.count}</small>
                 </Button>
               ))}
             </>

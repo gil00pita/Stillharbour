@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -172,7 +173,7 @@ export function BundleInventoryReview({
       aria-busy={busy}
     >
       <Heading as="h3" unstyled ref={heading} tabIndex={-1}>
-        Companions for <bdi>{row.sourcePath}</bdi>
+        Companions for <bdi>{folderDisplayPath(row.sourcePath)}</bdi>
       </Heading>
       <Text>
         Read all filenames in this photo’s immediate folder, including files excluded from the

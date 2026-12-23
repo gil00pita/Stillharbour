@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -358,7 +359,7 @@ export function GeneratedRenameLab() {
                       <Table.Cell unstyled>{member.before}</Table.Cell>
                       <Table.Cell unstyled>{member.after}</Table.Cell>
                       <Table.Cell unstyled>{member.observed}</Table.Cell>
-                      <Table.Cell unstyled>{member.catalogPath}</Table.Cell>
+                      <Table.Cell unstyled>{folderDisplayPath(member.catalogPath)}</Table.Cell>
                     </Table.Row>
                   ))}
                 </Table.Body>

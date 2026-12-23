@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import {
   Ban,
   X,
@@ -212,7 +213,7 @@ export function ActivityDrawer({
   const timeline: ReactNode[] = [];
   if (activeCount) {
     timeline.push(
-      <Heading key="active" as="h2" size="sm" mb="3">
+      <Heading key="active" as="h2" unstyled mb="3">
         In progress ({activeCount})
       </Heading>,
     );
@@ -225,7 +226,7 @@ export function ActivityDrawer({
     const day = Number.isFinite(time) ? activityDay(new Date(time), today) : 'Earlier';
     if (day !== lastDay) {
       timeline.push(
-        <Heading key={day} as="h2" size="sm" mb="3" mt={timeline.length ? '5' : '0'}>
+        <Heading key={day} as="h2" unstyled mb="3" mt={timeline.length ? '5' : '0'}>
           {day}
         </Heading>,
       );
@@ -241,7 +242,7 @@ export function ActivityDrawer({
   }
   if (playback && !preparing) {
     timeline.push(
-      <Heading key="playback-heading" as="h2" size="sm" my="3">
+      <Heading key="playback-heading" as="h2" unstyled my="3">
         Latest playback
       </Heading>,
       playbackCard,
@@ -295,14 +296,7 @@ export function ActivityDrawer({
             lineHeight: 'short',
             mb: '3',
           },
-          '& .job-row': {
-            px: '0',
-            pt: '1',
-            pb: '4',
-            mb: '3',
-            borderRadius: '0',
-            borderBottom: '1px solid {colors.border}',
-          },
+          '& .job-row': { p: '3', mb: '3' },
           '& .job-row .job-counts': { mt: '2' },
           '& .job-row .job-progress': { mt: '2' },
           '& .job-row .job-progress .help': { mt: '1' },
@@ -334,13 +328,20 @@ export function ActivityDrawer({
             border="0"
             _hover={{ bg: 'bg.hover' }}
             title="Close activity"
-            variant="ghost"
             onClick={onClose}
           >
             <AppIcon icon={X} />
           </IconButton>
         </Flex>
-        <Box ref={body} className="activity-feed" overflowY="auto" minH="0" p="4" flex="1">
+        <Box
+          ref={body}
+          className="activity-feed"
+          position="relative"
+          overflowY="auto"
+          minH="0"
+          p="4"
+          flex="1"
+        >
           {!status ? (
             <Text role="status">Connecting to activity…</Text>
           ) : (
@@ -753,7 +754,7 @@ function JobDetailList({
                 <Box minW="0">
                   {entry.path && (
                     <Text fontWeight="medium">
-                      <bdi>{entry.path}</bdi>
+                      <bdi>{folderDisplayPath(entry.path)}</bdi>
                     </Text>
                   )}
                   <Text color="fg.secondary">
