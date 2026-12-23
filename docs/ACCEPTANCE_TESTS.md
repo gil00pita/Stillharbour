@@ -22,6 +22,25 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Recovery and experimental workflows | Generated-scope authority, durable records, byte/version/neighbor survival and separate process/transport evidence                                    | [Catalog suite](../wdio.catalog.conf.mjs), [native CI](../.github/workflows/check.yml), [transport CI](../.github/workflows/m4-transports.yml)                                                          |
 | Production exclusion                | Empty/missing inventory refusal, default feature graph, reviewed helper resources and no fixture/test server in production                            | [Release policy regressions](../scripts/tests/release-policy.test.mjs), [production preflight](../scripts/release-check.mjs)                                                                            |
 
+## People
+
+- [People tests](../src/components/People/People.test.tsx) cover matching,
+  separate faces in a shared photo, paging, video and unavailable previews,
+  cancellation, retry, existing names, partial selection and UTF-8 limits.
+  Opening the utility alone must never start analysis.
+- [Catalog tests](../crates/core/src/library/catalog_metadata/tests.rs)
+  require idempotent additive tags, exact Unicode labels and rejection of a
+  whole selection containing a duplicate ID, stale revision or video.
+- [Desktop fixture](../tests/desktop/people.e2e.mjs) runs the real worker
+  on two different generated portraits and skips the video. Confirm the
+  recurring face matches across both pictures, the shared photo is in both
+  groups, full-photo previews load, selection toggles change the count, the
+  two tag albums have two and one photos respectively, and sources are
+  unchanged. Also check cancelling,
+  leaving the page, keyboard selection and unavailable previews manually.
+  Generated artwork tests the integration. It does not establish
+  recognition accuracy across people, ages, poses or lighting conditions.
+
 ## Scope of a pass
 
 - In the [Photos toolbar](../src/components/LibraryHeader/LibraryHeader.test.tsx),
@@ -85,7 +104,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   a tag draft, then save and check that the draft clears. Check Catalog with
   no existing collections or categories and with saved entries. Its Export
   shortcut must focus the review area without choosing a folder or writing.
-  Inspect all six Utilities in both appearances at 660×560 and 1180×780.
+  Inspect all seven Utilities, including People, in both appearances at 660×560 and 1180×780.
   Check blue actions, tinted folder choices, readable focus and visible
   selections independent of colour. Verify no shadows on folder choices,
   option groups, actions or the template drag preview. Check the light and

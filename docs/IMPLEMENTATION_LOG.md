@@ -2256,3 +2256,79 @@ The dedicated-port retry passed all nine Windows cases, including the
 destination path check. The 16 macOS cases were skipped on Windows.
 GitHub reported no available runner for the original macOS preservation
 job. Both platform gates remain required before merge.
+
+## 2026-12-23 — Find and name people in photos
+
+Added **People** under Utilities for the requested photo-only face gallery.
+App, People, the shared tag suggestions hook and preview helpers support
+opt-in local scans, paged review, deselection and reusing exact tags. The
+worker uses three models from the pinned face-api package. It discards
+descriptors after each scan. Updated npm pins, notices and the viewer test
+canvas overload. The Rust library, generated bindings and Tauri command
+validate all selected photo revisions before one additive tag transaction.
+Added component, catalog and Windows desktop coverage with a generated
+portrait fixture. Updated the guide, specification, acceptance, development
+and dependency notes and recorded ADR 0104. No original-file gate changed.
+
+On Windows, 25 catalog tests and 85 focused Vitest cases passed. Two earlier
+FilterPanel runs failed at different assertions for review switches and tag
+chip input. The final serial run passed without changing those tests.
+The catalog test now checks the gallery query because the synthetic root
+has no valid native path for detail reads. After installing the verified
+helper pair, Clippy passed for core and shell, including the desktop-test
+build. The native People spec passed twice, including the final gallery
+changes. Two generated photos produced one two-photo tag album. The video
+was skipped and all three sources verified unchanged.
+
+Rustfmt, binding drift, lint, strict TypeScript, 17 release policy tests,
+Prettier, local document paths, whitespace, the production build and
+release preflight passed. Vite warned about large chunks. React Doctor
+reported one warning for intentionally sequential face inference. Model
+distribution review, recognition quality, large-library performance, native
+macOS and current-head CI on both platforms remain open.
+
+## 2026-12-23 — Verify People across different photos
+
+For the completion and PR request, strengthened the People desktop fixture
+with a second drawing. It shows the first face at a different angle and
+scale alongside another face. Updated the fixture generator, desktop spec,
+preview descriptions, component assertion, acceptance, development and
+ADR 0104. The Windows WebView test matched the recurring face, loaded both
+full-photo previews, toggled selection, saved two names, found albums with
+two photos and one photo, and verified all three originals unchanged.
+All 85 affected Vitest cases, lint, the instrumented build, Rust formatting
+and whitespace checks passed. Synthetic drawings cannot establish accuracy
+on personal photos. The required npm audit flagged the existing WebdriverIO
+parser dependencies. Address those separately before cross-platform CI.
+
+## 2026-12-23 — Restore the required npm audit for the People PR
+
+Pinned parse5 8.1.1 and domutils 4.1.2 in the npm graph. The direct
+domutils upgrade broke selector traversal. Added a private test-tooling
+adapter under scripts/domutils-compat to supply the removed isTag export,
+expanded dependency-policy tests and documented the pins. No audit rule
+or workflow changed.
+
+An isolated npm 11.16.0 clean install, dependency resolution and audit
+passed with zero reported vulnerabilities. All 18 policy tests, focused
+ESLint, Prettier, whitespace and the Windows People desktop scenario
+passed. The ordinary production build and preflight passed after the
+desktop test. Vite warned about chunk size. Both platform workflows
+remain required on the PR.
+
+## 2026-12-23 — Merge main into the Utilities redesign
+
+Merged main through `622a910` at the owner's request. Resolved the sidebar
+and specification conflicts by retaining the themed controls and adding
+People to the shared Utilities list. Updated the acceptance checklist for
+seven pages and preserved both implementation histories. Kept main's
+scoped domutils adapter, package manifests, lockfile and dependency notes.
+Removed the duplicate adapter and kept both sets of parser tests.
+
+Before the merge, all 24 Windows desktop suites passed locally, including
+the two fixture cases that timed out on GitHub. With the merged dependency
+graph, a clean Node 24 and npm 11.16.0 install, npm audit, dependency
+resolution, all 19 release and dependency tests and the generated bindings
+check passed. All 819 frontend tests, lint, TypeScript and whitespace checks
+passed. Prettier passed excluding the same ignored audit report. The merged
+desktop scenarios and both platform gates remain pending.

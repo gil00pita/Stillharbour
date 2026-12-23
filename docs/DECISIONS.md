@@ -11,6 +11,8 @@ reads video metadata and prepares still frames for the gallery and viewer.
 playback and seeking in the large viewer.
 [ADR 0103](decisions/ADR-0103-video-compatibility.md) records mobile video
 discovery, the isolated FFmpeg evaluation and the remaining compatibility plan.
+[ADR 0104](decisions/ADR-0104-people.md) covers temporary local face
+grouping and confirmed photo name tags.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

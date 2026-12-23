@@ -10,6 +10,31 @@ pub struct LibraryFixture {
     baseline: BTreeMap<PathBuf, String>,
 }
 impl LibraryFixture {
+    /// One generated portrait, a shared photo with that face and a video to skip.
+    pub fn generate_people() -> Result<Self> {
+        let directory = tempfile::Builder::new()
+            .prefix("stillharbour-people-")
+            .tempdir()?;
+        let root = directory.path();
+        std::fs::write(
+            root.join("Solo.jpg"),
+            include_bytes!("../tests/fixtures/generated-portrait.jpg"),
+        )?;
+        std::fs::write(
+            root.join("Together.jpg"),
+            include_bytes!("../tests/fixtures/generated-pair.jpg"),
+        )?;
+        std::fs::write(
+            root.join("Clip.avi"),
+            include_bytes!("../tests/fixtures/generated-mjpeg.avi"),
+        )?;
+        let baseline = manifest(root)?;
+        Ok(Self {
+            directory,
+            baseline,
+        })
+    }
+
     /// Generated video test patterns and a tagged wide-gamut camera JPEG.
     pub fn generate_media() -> Result<Self> {
         use image::ImageEncoder;
