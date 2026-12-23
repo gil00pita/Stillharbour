@@ -56,6 +56,24 @@ Native select backgrounds use a [static chevron](../public/icons/lucide-chevron-
 When updating Lucide, regenerate it with React DOM's `renderToStaticMarkup`
 on `createElement(ChevronDown, { size: 16, color: '#778190' })`.
 
+## People worker
+
+The exact npm pin [@vladmandic/face-api 1.7.15](https://github.com/vladmandic/face-api)
+supplies the browser runtime, bundled TensorFlow.js 4.22.0, manifests and
+three quantized weight files. Vite includes them in the worker loaded on
+request. No model download, external helper or CSP change is required.
+Retain the [fork MIT notice](../public/licenses/face-api-MIT.txt),
+[upstream MIT notice](../public/licenses/face-api-js-MIT.txt) and
+[TensorFlow.js Apache license](../public/licenses/tensorflow-js-Apache-2.0.txt).
+The npm integrity pin covers the full package. Review model provenance and
+distribution terms before release.
+
+| Weight in the package's model directory | SHA-256                                                            |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| tiny_face_detector_model.bin            | `b7503ce7df31039b1c43316a9b865cab6a70dd748cc602d3fa28b551503c3871` |
+| face_landmark_68_tiny_model.bin         | `b98e9f2f7da76f8a6dda9741a36ed485b224b889d552de2b2c1bb16217f67bfc` |
+| face_recognition_model.bin              | `b413e420d6840b2775fba32008db6f3cddb07d485967fb42cfcf379c16a8c589` |
+
 ## Helper and data provenance
 
 | Resource                      | Canonical inventory                                                                                                                     |

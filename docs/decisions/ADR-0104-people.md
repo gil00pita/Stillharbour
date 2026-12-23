@@ -1,0 +1,51 @@
+# 0104 — People and reviewed name tags
+
+Accepted for the development build on 2026-12-23.
+
+## Context
+
+People should help a user tag the same person across photos. Faces can be
+missed, two people can look similar and a single photo can contain multiple
+people. Derived face data and saved names are sensitive.
+
+## Decision
+
+Start analysis only from **People**. Use the existing library cursor, still
+format allowlist generated from the native discovery preset, thumbnail queue
+and checked, rotation-aware 512-pixel preview action. Each request references
+catalog IDs and revisions. The renderer receives no new path authority.
+
+Run the [bundled models](../DEPENDENCIES.md#people-worker) on the CPU in a
+dedicated Web Worker. This keeps inference off the UI thread without a
+cloud service, new native runtime or broader network policy. The trade-off is
+a larger worker and potentially long scans. The worker sees preview pixels
+and returns face crops and group numbers. It receives no names or paths.
+No face descriptor crosses the worker boundary or enters the catalog.
+
+Compare each descriptor against the first face in each group using Euclidean
+distance below 0.5. Prefer the nearest eligible group. Exclude groups already
+matched in the same photo. This avoids linking people through long chains of
+weak matches. The choice favours more reviewable groups and can split one
+person across groups. The threshold is a heuristic, not a confidence score.
+Process one preview at a time and at most 16 detections per photo. Stop at
+a page boundary before another 32 photos could exceed 5,000 faces. Continuing
+creates fresh groups. The worker terminates on completion, cancellation or
+failure. The review keeps only temporary crops and photo references.
+
+A name is an ordinary exact catalog tag. An independent person table would
+require reconciling tag edits, deletions and migrations. Existing filters
+and tag albums already provide the desired grouping. Reviewers can deselect
+wrong matches and use the same name across groups. The Rust catalog actor
+validates distinct present photo IDs, media formats and source revisions in
+the same transaction as the additive tag merge and 64-tag check. Existing
+source observations, originals and sidecars remain unchanged. This operation
+does not infer identity from existing tags or edit them automatically.
+
+## Evidence and limits
+
+See the [People checks](../ACCEPTANCE_TESTS.md#people) and dated
+[implementation log](../IMPLEMENTATION_LOG.md). The two test-only drawings
+use canvas ellipses and radial gradients. The second changes the scale and
+angle of the first face and adds another person.
+Recognition quality, large-library throughput, platform compatibility and
+model distribution review remain release considerations.

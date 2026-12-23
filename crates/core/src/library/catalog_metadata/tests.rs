@@ -19,6 +19,49 @@ pub(super) fn fixture() -> (tempfile::TempDir, Catalog, Vec<String>) {
 }
 
 #[test]
+fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
+    let (_temp, catalog, ids) = fixture();
+    let photo = |i: usize| (ids[i].clone(), "original-revision".to_string());
+    let tag = |photos| {
+        store::add_tags(
+            &catalog,
+            store::TagTarget::Photos(photos),
+            vec!["  Zoë 李  ".into()],
+        )
+    };
+    let tags = |i: usize| {
+        store::query(&catalog, AssetQuery::default(), None, 10)
+            .unwrap()
+            .assets
+            .into_iter()
+            .find(|row| row.id == ids[i])
+            .unwrap()
+            .tags
+    };
+    for invalid in [photo(2), (ids[1].clone(), "old".into()), photo(0)] {
+        assert_eq!(
+            tag(vec![photo(0), invalid]).unwrap_err().code,
+            ErrorCode::Conflict
+        );
+        assert_eq!(tags(0), ["Family"]);
+    }
+    for _ in 0..2 {
+        assert_eq!(tag(vec![photo(0), photo(1)]).unwrap(), 2);
+    }
+    assert_eq!(tags(0), ["Family", "Zoë 李"]);
+    assert_eq!(tags(1), ["Travel", "Zoë 李"]);
+    assert_eq!(tags(2), ["Travel"]);
+    let id = ids[1].clone();
+    catalog
+        .call(move |db| {
+            db.execute("UPDATE assets SET detected_format='MOV' WHERE id=?", [id])?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(tag(vec![photo(1)]).unwrap_err().code, ErrorCode::Conflict);
+}
+
+#[test]
 fn tag_usage_ranks_distinct_catalog_media_and_breaks_ties_by_label() {
     let (_temp, catalog, ids) = fixture();
     let usage = || {

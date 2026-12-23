@@ -9,6 +9,15 @@ pub const DEFAULT_PHOTO_EXTENSIONS: &[&str] = &[
     "3g2",
 ];
 
+pub fn still_extensions() -> Vec<&'static str> {
+    use crate::media::PreviewFormat;
+    DEFAULT_PHOTO_EXTENSIONS
+        .iter()
+        .copied()
+        .filter(|ext| !matches!(PreviewFormat::from_extension(ext), PreviewFormat::Video))
+        .collect()
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OrganizationProtectionBlocker {
@@ -1097,6 +1106,10 @@ pub enum LibraryRequest {
     AddTags {
         selection: AssetSelection,
         tags: Vec<String>,
+    },
+    TagPerson {
+        photos: Vec<(String, String)>,
+        name: String,
     },
     Thumbnails {
         keys: Vec<ThumbnailKey>,
