@@ -1,3 +1,4 @@
+import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
 import { Box, Heading, Table, Text, chakra } from '@chakra-ui/react';
 import { useState } from 'react';
 import type { InspectionFinding } from '../../bindings';
@@ -25,21 +26,22 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
       <Heading as="h2" unstyled>
         File health findings
       </Heading>
-      <Text>
-        A different checksum means the file has changed since the saved baseline. An edit can cause
-        this, so it does not prove damage.
-      </Text>
+      {rows.some((row) => row.checksum === 'changed_since_baseline') && (
+        <Text fontSize="sm">A changed checksum can reflect an edit. It does not prove damage.</Text>
+      )}
       <chakra.dl
         className="inspection-metrics"
         css={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '12px',
-          '& > div': { border: '1px solid {colors.border}', padding: '16px', borderRadius: '8px' },
-          '& dt': { color: '{colors.fg.muted}', fontSize: '12px' },
-          '& dd': { margin: '8px 0 0', fontSize: '20px', overflowWrap: 'anywhere' },
-          '& > div:first-child': { gridColumn: '1 / -1', border: '0', paddingInline: '0' },
-          '& > div:first-child dd': { fontSize: '28px' },
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+          gap: '4',
+          py: '3',
+          borderBlock: '1px solid {colors.border}',
+          fontVariantNumeric: 'tabular-nums',
+          '& > div': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2' },
+          '& dt': { color: 'fg.secondary', fontSize: 'sm' },
+          '& dd': { m: 0, fontSize: 'md', fontWeight: 600, overflowWrap: 'anywhere' },
+          '@media (max-width: 800px)': { gridTemplateColumns: 'repeat(2, minmax(0,1fr))' },
         }}
       >
         <Box>
@@ -66,7 +68,13 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
       </chakra.dl>
       <Box
         className="inspection-actions"
-        css={{ display: 'flex', flexWrap: 'wrap', gap: '8px 20px', alignItems: 'center' }}
+        css={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '2',
+          alignItems: 'center',
+          '& button[aria-pressed=true]': { bg: 'brand.selected', color: 'fg', fontWeight: 600 },
+        }}
         role="group"
         aria-label="Health finding filters"
       >
@@ -77,13 +85,22 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
           Needs attention
         </Button>
       </Box>
-      <Box
+      <UtilityTable
         className="inspection-table-wrap"
         css={{
           width: '100%',
           overflow: 'auto',
           margin: '16px 0',
-          '& table': { width: '100%', borderCollapse: 'collapse', fontSize: '13px' },
+          '& table': {
+            width: '100%',
+            minWidth: '48rem',
+            borderCollapse: 'collapse',
+            fontSize: 'sm',
+            overflowWrap: 'anywhere',
+            lineHeight: 1.5,
+          },
+          '& thead': { bg: 'bg.panel' },
+          '& tbody tr:hover': { bg: 'bg.panel' },
           '& caption': { textAlign: 'left', marginBottom: '8px' },
           '& th': {
             textAlign: 'left',
@@ -100,7 +117,7 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
           },
           '& th small': {
             display: 'block',
-            maxWidth: '32rem',
+            maxWidth: '20rem',
             overflowWrap: 'anywhere',
             fontWeight: '400',
             color: '{colors.fg.muted}',
@@ -108,7 +125,7 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
         }}
       >
         <Table.Root unstyled>
-          <Table.Caption unstyled captionSide="top">
+          <Table.Caption unstyled srOnly data-hidden="">
             Saved checks for files on this page
           </Table.Caption>
           <Table.Header unstyled>
@@ -129,10 +146,20 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
                     <bdi>{row.displayPath}</bdi>
                   </small>
                 </Table.ColumnHeader>
-                <Table.Cell unstyled>{row.inventory.replaceAll('_', ' ')}</Table.Cell>
-                <Table.Cell unstyled>{row.content.replaceAll('_', ' ')}</Table.Cell>
-                <Table.Cell unstyled>{row.checksum.replaceAll('_', ' ')}</Table.Cell>
                 <Table.Cell unstyled>
+                  <CompactColumn>Presence</CompactColumn>
+                  {row.inventory.replaceAll('_', ' ')}
+                </Table.Cell>
+                <Table.Cell unstyled>
+                  <CompactColumn>Content check</CompactColumn>
+                  {row.content.replaceAll('_', ' ')}
+                </Table.Cell>
+                <Table.Cell unstyled>
+                  <CompactColumn>Checksum</CompactColumn>
+                  {row.checksum.replaceAll('_', ' ')}
+                </Table.Cell>
+                <Table.Cell unstyled>
+                  <CompactColumn>Coverage</CompactColumn>
                   {row.error?.message ?? row.coverage}
                   {row.inventory === 'offline' && (
                     <Text>
@@ -157,7 +184,7 @@ export function IntegrityFindings({ rows }: { rows: InspectionFinding[] }) {
               : 'No file results on this page. Check the scan status to see what was covered.'}
           </Text>
         )}
-      </Box>
+      </UtilityTable>
     </chakra.section>
   );
 }

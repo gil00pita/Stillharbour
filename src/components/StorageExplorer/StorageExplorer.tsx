@@ -1,3 +1,4 @@
+import { utilityPalette } from '../../theme/utility-palette';
 import {
   File,
   FileImage,
@@ -258,7 +259,7 @@ export function StorageExplorer({
       css={[
         styles,
         {
-          '& .inspection-table-wrap :is(th, td):not(:first-child)': {
+          '& .inspection-table-wrap :is(th, td):not(:first-of-type)': {
             textAlign: 'right',
             fontVariantNumeric: 'tabular-nums',
           },
@@ -282,13 +283,15 @@ export function StorageExplorer({
       </Portal>
       {filterOpen && (
         <Portal>
-          <StorageFilters
-            filters={filters}
-            files={page.rows}
-            cameras={cameras}
-            onApply={applyFilters}
-            onClose={() => setFilterOpen(false)}
-          />
+          <Box display="contents" css={utilityPalette}>
+            <StorageFilters
+              filters={filters}
+              files={page.rows}
+              cameras={cameras}
+              onApply={applyFilters}
+              onClose={() => setFilterOpen(false)}
+            />
+          </Box>
         </Portal>
       )}
       {activeFilters.length > 0 && (
@@ -321,7 +324,8 @@ export function StorageExplorer({
       )}
       {cameraFailures > 0 && (
         <Text role="status">
-          Camera metadata unavailable for {cameraFailures} files.{' '}
+          Camera metadata unavailable for {cameraFailures} {cameraFailures === 1 ? 'file' : 'files'}
+          .{' '}
           <Button
             onClick={() => {
               cameraCache.current = Object.fromEntries(
@@ -349,7 +353,8 @@ export function StorageExplorer({
       )}
       <Box className="storage-toolbar">
         <strong data-bytes={bytes}>
-          {filtered.length.toLocaleString()} files · {displayBytes(bytes)}
+          {filtered.length.toLocaleString()} {filtered.length === 1 ? 'file' : 'files'} ·{' '}
+          {displayBytes(bytes)}
           {simulate ? ' · Simulation' : ''}
         </strong>
         <Field.Root>
@@ -386,71 +391,75 @@ export function StorageExplorer({
           </Button>
         </Box>
       </Box>
-      <chakra.nav className="storage-breadcrumbs" aria-label="Storage folders">
-        {focusedFiles && (
+      {(focusedFiles || trail.length > 0) && (
+        <chakra.nav className="storage-breadcrumbs" aria-label="Storage folders">
+          {focusedFiles && (
+            <Button
+              onClick={() => {
+                setFocusedFiles(null);
+                setSelection(null);
+              }}
+            >
+              Clear group selection
+            </Button>
+          )}
           <Button
             onClick={() => {
               setFocusedFiles(null);
+              setTrail([]);
               setSelection(null);
             }}
+            aria-current={!trail.length ? 'location' : undefined}
           >
-            Clear group selection
+            Selected scope
           </Button>
-        )}
-        <Button
-          onClick={() => {
-            setFocusedFiles(null);
-            setTrail([]);
-            setSelection(null);
-          }}
-          aria-current={!trail.length ? 'location' : undefined}
-        >
-          Selected scope
-        </Button>
-        {trail.map((part, index) => (
+          {trail.map((part, index) => (
+            <Button
+              key={JSON.stringify(trail.slice(0, index + 1))}
+              aria-current={index === trail.length - 1 ? 'location' : undefined}
+              onClick={() => {
+                setFocusedFiles(null);
+                setTrail(trail.slice(0, index + 1));
+                setSelection(null);
+              }}
+            >
+              {index === 0
+                ? (roots.find((root) => root.id === part)?.label ?? 'Registered root')
+                : part}
+            </Button>
+          ))}
           <Button
-            key={JSON.stringify(trail.slice(0, index + 1))}
-            aria-current={index === trail.length - 1 ? 'location' : undefined}
+            disabled={!trail.length}
             onClick={() => {
               setFocusedFiles(null);
-              setTrail(trail.slice(0, index + 1));
+              setTrail(trail.slice(0, -1));
               setSelection(null);
             }}
           >
-            {index === 0
-              ? (roots.find((root) => root.id === part)?.label ?? 'Registered root')
-              : part}
+            Parent folder
           </Button>
-        ))}
-        <Button
-          disabled={!trail.length}
-          onClick={() => {
-            setFocusedFiles(null);
-            setTrail(trail.slice(0, -1));
-            setSelection(null);
-          }}
-        >
-          Parent folder
-        </Button>
-      </chakra.nav>
-      <Box className="storage-legend" aria-label={`${mode} map legend`}>
-        {legend.map((label) => {
-          const file = page.rows.find((file) =>
-            mode === 'Age'
-              ? ageOf(file) === label
-              : mode === 'Camera'
-                ? cameraOf(file, cameras) === label
-                : categoryOf(file) === label,
-          );
-          return (
-            <Text as="span" key={label}>
-              <i style={{ background: file ? colorOf(file, mode, cameras) : 'var(--muted)' }} />{' '}
-              {label}
-            </Text>
-          );
-        })}
-      </Box>
-      <Box className="storage-workspace">
+        </chakra.nav>
+      )}
+      {view === 'Map' && mode !== 'File type' && (
+        <Box className="storage-legend" aria-label={`${mode} map legend`}>
+          {legend.map((label) => {
+            const file = filtered.find((file) =>
+              mode === 'Age'
+                ? ageOf(file) === label
+                : mode === 'Camera'
+                  ? cameraOf(file, cameras) === label
+                  : categoryOf(file) === label,
+            );
+            if (!file) return null;
+            return (
+              <Text as="span" key={label}>
+                <i style={{ background: colorOf(file, mode, cameras) }} /> {label}
+              </Text>
+            );
+          })}
+        </Box>
+      )}
+      <Box className="storage-workspace" data-inspecting={!!selection || tray.length > 0}>
         <Box>
           {!filtered.length ? (
             <Box className="storage-empty" role="status">
@@ -506,127 +515,126 @@ export function StorageExplorer({
             </chakra.section>
           )}
         </Box>
-        <chakra.aside className="storage-inspector" aria-label="File inspector">
-          {!selection && (
-            <>
-              <Heading as="h3" unstyled>
-                File inspector
-              </Heading>
-              <Text>Select a file or folder to inspect its size and location.</Text>
-            </>
-          )}
-          {selectedFile && (
-            <>
-              <Box className="storage-file-icon">
-                <AppIcon icon={fileIcons[categoryOf(selectedFile)]} size={24} />
-              </Box>
-              <Heading as="h3" unstyled>
-                {selectedFile.name}
-              </Heading>
-              <dl>
-                <dt>Location</dt>
-                <dd>{selectedFile.displayPath}</dd>
-                <dt>Size</dt>
-                <dd>{displayBytes(selectedFile.bytes)}</dd>
-                <dt>Share of current view</dt>
-                <dd>
-                  {filtered.some((file) => file.id === selectedFile.id)
-                    ? percentage(selectedFile.bytes, bytes)
-                    : 'Outside current view'}
-                </dd>
-                <dt>File type</dt>
-                <dd>
-                  {categoryOf(selectedFile)}
-                  {selectedFile.format ? ` · ${selectedFile.format}` : ''}
-                </dd>
-                <dt>Last modified</dt>
-                <dd>
-                  <RelativeTime value={selectedFile.filesystemModified} />
-                </dd>
-                <dt>Camera make / model</dt>
-                <dd>{selectedFile.isMedia ? cameraOf(selectedFile, cameras) : 'Not applicable'}</dd>
-                <dt>Availability</dt>
-                <dd>{selectedFile.inventory.replaceAll('_', ' ')}</dd>
-              </dl>
-              {selectedFile.error && <Text role="status">{selectedFile.error.message}</Text>}
-              <Button
-                disabled={!!protectedFile || tray.some((file) => file.id === selectedFile.id)}
-                onClick={() => setTray((previous) => [...previous, selectedFile])}
-              >
-                Add to review tray
-              </Button>
-              {protectedFile && (
-                <Text className="storage-note">
-                  Protected, read-only or protection status unknown. Review selection is
-                  unavailable.
-                </Text>
-              )}
-            </>
-          )}
-          {selectedGroup && (
-            <>
-              <Heading as="h3" unstyled>
-                {selectedGroup.name}
-              </Heading>
-              <Text>
-                {selectedGroup.files.length} files · {displayBytes(totalBytes(selectedGroup.files))}
-              </Text>
-              <dl>
-                {categories.map((category) => {
-                  const entries = selectedGroup.files.filter(
-                    (file) => categoryOf(file) === category,
-                  );
-                  return (
-                    entries.length > 0 && (
-                      <Box key={category}>
-                        <dt>{category}</dt>
-                        <dd>{displayBytes(totalBytes(entries))}</dd>
-                      </Box>
-                    )
-                  );
-                })}
-              </dl>
-              <Button onClick={() => openGroup(selectedGroup)}>
-                {selectedGroup.path ? 'Open folder' : 'Open group in list'}
-              </Button>
-            </>
-          )}
-          <chakra.section className="storage-tray" aria-label="Review tray">
-            <Heading as="h3" unstyled>
-              Review tray · {tray.length}
-            </Heading>
-            <Text className="storage-note">Planning only. No files are moved or deleted.</Text>
-            {tray.map((file) => (
-              <Text key={file.id}>
-                {file.name} · {displayBytes(file.bytes)}{' '}
+        {(selection || tray.length > 0) && (
+          <chakra.aside className="storage-inspector" aria-label="File inspector">
+            {selectedFile && (
+              <>
+                <Box className="storage-file-icon">
+                  <AppIcon icon={fileIcons[categoryOf(selectedFile)]} size={24} />
+                </Box>
+                <Heading as="h3" unstyled>
+                  {selectedFile.name}
+                </Heading>
+                <dl>
+                  <dt>Location</dt>
+                  <dd>{selectedFile.displayPath}</dd>
+                  <dt>Size</dt>
+                  <dd>{displayBytes(selectedFile.bytes)}</dd>
+                  <dt>Share of current view</dt>
+                  <dd>
+                    {filtered.some((file) => file.id === selectedFile.id)
+                      ? percentage(selectedFile.bytes, bytes)
+                      : 'Outside current view'}
+                  </dd>
+                  <dt>File type</dt>
+                  <dd>
+                    {categoryOf(selectedFile)}
+                    {selectedFile.format ? ` · ${selectedFile.format}` : ''}
+                  </dd>
+                  <dt>Last modified</dt>
+                  <dd>
+                    <RelativeTime value={selectedFile.filesystemModified} />
+                  </dd>
+                  <dt>Camera make / model</dt>
+                  <dd>
+                    {selectedFile.isMedia ? cameraOf(selectedFile, cameras) : 'Not applicable'}
+                  </dd>
+                  <dt>Availability</dt>
+                  <dd>{selectedFile.inventory.replaceAll('_', ' ')}</dd>
+                </dl>
+                {selectedFile.error && <Text role="status">{selectedFile.error.message}</Text>}
                 <Button
-                  aria-label={`Remove ${file.name} from tray`}
-                  onClick={() =>
-                    setTray((previous) => previous.filter((item) => item.id !== file.id))
-                  }
+                  disabled={!!protectedFile || tray.some((file) => file.id === selectedFile.id)}
+                  onClick={() => setTray((previous) => [...previous, selectedFile])}
                 >
-                  Remove
+                  Add to review tray
                 </Button>
-              </Text>
-            ))}
-            <Button
-              disabled={!tray.length}
-              aria-pressed={simulate}
-              onClick={() => {
-                setSimulate((value) => !value);
-                setSelection(null);
-              }}
-            >
-              {simulate ? 'End simulation' : 'Preview without these files'}
-            </Button>
-            {simulate && (
-              <Text role="status">
-                Simulation: {displayBytes(totalBytes(tray))} of logical file sizes excluded. This is
-                not guaranteed reclaimed disk space. Drive totals are unchanged.
-              </Text>
+                {protectedFile && (
+                  <Text className="storage-note">
+                    Protected, read-only or protection status unknown. Review selection is
+                    unavailable.
+                  </Text>
+                )}
+              </>
             )}
-          </chakra.section>
-        </chakra.aside>
+            {selectedGroup && (
+              <>
+                <Heading as="h3" unstyled>
+                  {selectedGroup.name}
+                </Heading>
+                <Text>
+                  {selectedGroup.files.length} files ·{' '}
+                  {displayBytes(totalBytes(selectedGroup.files))}
+                </Text>
+                <dl>
+                  {categories.map((category) => {
+                    const entries = selectedGroup.files.filter(
+                      (file) => categoryOf(file) === category,
+                    );
+                    return (
+                      entries.length > 0 && (
+                        <Box key={category}>
+                          <dt>{category}</dt>
+                          <dd>{displayBytes(totalBytes(entries))}</dd>
+                        </Box>
+                      )
+                    );
+                  })}
+                </dl>
+                <Button onClick={() => openGroup(selectedGroup)}>
+                  {selectedGroup.path ? 'Open folder' : 'Open group in list'}
+                </Button>
+              </>
+            )}
+            {tray.length > 0 && (
+              <chakra.section className="storage-tray" aria-label="Review tray">
+                <Heading as="h3" unstyled>
+                  Review tray · {tray.length}
+                </Heading>
+                <Text className="storage-note">Preview only · Files stay in place.</Text>
+                {tray.map((file) => (
+                  <Text key={file.id}>
+                    {file.name} · {displayBytes(file.bytes)}{' '}
+                    <Button
+                      aria-label={`Remove ${file.name} from tray`}
+                      onClick={() =>
+                        setTray((previous) => previous.filter((item) => item.id !== file.id))
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </Text>
+                ))}
+                <Button
+                  disabled={!tray.length}
+                  aria-pressed={simulate}
+                  onClick={() => {
+                    setSimulate((value) => !value);
+                    setSelection(null);
+                  }}
+                >
+                  {simulate ? 'End simulation' : 'Preview without these files'}
+                </Button>
+                {simulate && (
+                  <Text role="status">
+                    Simulation: {displayBytes(totalBytes(tray))} of logical file sizes excluded.
+                    This is not guaranteed reclaimed disk space. Drive totals are unchanged.
+                  </Text>
+                )}
+              </chakra.section>
+            )}
+          </chakra.aside>
+        )}
       </Box>
     </Box>
   );

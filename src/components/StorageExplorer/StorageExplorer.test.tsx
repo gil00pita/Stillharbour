@@ -99,7 +99,7 @@ it('keeps physical drive totals stable through category filters and uses only th
     ),
   ).toEqual(['File type', 'Age', 'Camera']);
   fireEvent.click(within(overview).getByRole('button', { name: /^Videos: / }));
-  expect(screen.getByText('1 files · 9.6 GB')).toBeVisible();
+  expect(screen.getByText('1 file · 9.6 GB')).toBeVisible();
   expect(overview).toHaveTextContent('15 GB of 20 GB used');
   expect(within(overview).getByRole('button', { name: /^Videos: / })).toHaveAttribute(
     'aria-pressed',
@@ -209,9 +209,9 @@ it('combines title bar search with radio card filters and clears empty results',
   fireEvent.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAccessibleName('Filter (4 active)');
-  expect(screen.getByText('1 files · 9.6 GB')).toBeVisible();
+  expect(screen.getByText('1 file · 9.6 GB')).toBeVisible();
   fireEvent.change(search, { target: { value: 'Trips' } });
-  expect(screen.getByText('1 files · 9.6 GB')).toBeVisible();
+  expect(screen.getByText('1 file · 9.6 GB')).toBeVisible();
   fireEvent.change(search, { target: { value: 'absent' } });
   expect(screen.getByRole('status')).toHaveTextContent('No files match');
   fireEvent.click(screen.getByRole('button', { name: 'Clear storage filters' }));
@@ -260,6 +260,7 @@ it('discloses partial paging, loads more observations, and preserves failures as
   const bar = screen.getByRole('group', { name: 'Drive capacity by file type' });
   const before = bar.innerHTML;
   await screen.findByRole('button', { name: 'Retry camera metadata' });
+  expect(screen.getByText(/Camera metadata unavailable for 1 file\./)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Load more file observations' }));
   await waitFor(() => expect(screen.getByText('4 files · 9.6 GB')).toBeVisible());
   expect(screen.queryByText(/Filters cover loaded/)).toBeNull();

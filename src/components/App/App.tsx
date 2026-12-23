@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
+import { utilityWorkspace } from './utility-workspace';
 import { PageHeader } from '@/components/PageHeader';
 import { metadata } from '../../metadata/ipc';
 import { AlbumsPage } from '@/components/AlbumsPage';
@@ -57,6 +58,14 @@ import { Box, Text, Heading, Image, chakra, useMediaQuery } from '@chakra-ui/rea
 
 type AppSection =
   Section | 'Settings' | InspectionSection | 'Backup' | 'Sync' | 'Structure Formatter' | 'Map';
+const utilities = [
+  'Structure Formatter',
+  'Duplicates',
+  'Integrity',
+  'Storage',
+  'Backup',
+  'Sync',
+] as const satisfies readonly AppSection[];
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
   const stopped = useCatalogSwitchState();
@@ -136,12 +145,16 @@ function ConnectedApplication() {
     !foundation || !preferences || Boolean(selected) || (!hasLibrary && section !== 'Settings');
   return (
     <Box
+      data-utilities={
+        !jobsOpen && !configuring && utilities.some((item) => item === section) ? '' : undefined
+      }
       className={`app-shell ${hasLibrary ? 'has-library' : ''} ${collapsed ? 'navigation-collapsed' : ''}`}
       css={{
         height: '100vh',
         minHeight: '0',
         display: 'grid',
         '--sidebar-width': sidebarWidth,
+        '&[data-utilities]': utilityWorkspace,
         gridTemplateColumns: 'var(--sidebar-width) minmax(0, 1fr)',
         gridTemplateRows: 'minmax(0, 1fr)',
         '&.has-library main:not(.setup-page, .settings-main, .jobs-main)': { overflow: 'hidden' },
@@ -531,16 +544,7 @@ function Sidebar({
               >
                 Utilities
               </Box>
-              {(
-                [
-                  'Structure Formatter',
-                  'Duplicates',
-                  'Integrity',
-                  'Storage',
-                  'Backup',
-                  'Sync',
-                ] as const
-              ).map((item) => (
+              {utilities.map((item) => (
                 <Button
                   key={item}
                   aria-label={item}

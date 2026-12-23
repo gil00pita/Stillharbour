@@ -128,7 +128,8 @@ export function StructureFormatter({
           overflow: 'auto',
           minHeight: '0',
           flex: '1',
-          '& > *': { maxWidth: '1120px' },
+          '& > *': { maxWidth: step === 'edit' ? '59rem' : '1120px', mx: 'auto' },
+          '& #structure-rules-form': { pt: '4', pb: '4' },
           '@media (max-width: 760px)': { paddingInline: '16px' },
         }}
         ref={content}

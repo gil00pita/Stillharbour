@@ -135,7 +135,7 @@ Give first use room for one decision. In a populated library, keep the current p
 - Local Inter Variable with tabular numbers for counts and file details.
 - Flat workspaces with depth reserved for tools floating over content.
 - Visible distinctions between cached previews, catalog records and accessible originals.
-- Neutral selection and focus in both appearances.
+- Neutral selection and focus in browsing views. Utilities use blue in both appearances.
 
 ## Colors
 
@@ -157,7 +157,9 @@ Follow the system appearance until the user saves a manual choice. Use the roles
 | Primary hover                           | 700      | 100       |
 | Focus ring                              | 600      | 300       |
 
-**The Neutral Frame Rule.** Keep primary actions and selection neutral. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.
+**The Neutral Frame Rule.** Keep primary actions and selection neutral around photos. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.
+
+**Utilities.** Scope the [utility palette](src/theme/semantic-tokens.ts) to the six tools. Use white paper in light mode, dark blue-grey paper in dark mode and blue for primary actions, selection and focus. Group related controls with fine borders and rounded corners. Use mint, amber, lavender and blue fills for folder and check choices. Keep the radio, checkbox or current-section marker visible. Give file evidence a plain background. Use no shadows in Utilities.
 
 **The State Has Words Rule.** Pair status with a label or an accessible state. Distinguish an offline library, a missing file, a failed request and an empty result.
 

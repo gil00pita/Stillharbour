@@ -1,5 +1,24 @@
 export const semanticTokens = {
   colors: {
+    // Scoped by the Utilities workspace. Other workspaces retain the neutral palette.
+    utility: {
+      paper: { value: { base: '#ffffff', _dark: '#141923' } },
+      sidebar: { value: { base: '#f7f9fe', _dark: '#10151e' } },
+      surface: { value: { base: '#f3f6fc', _dark: '#1c2330' } },
+      line: { value: { base: '#e0e6f0', _dark: '#313d50' } },
+      text: { value: { base: '#1c2331', _dark: '#f1f5ff' } },
+      secondary: { value: { base: '#52627b', _dark: '#b4c2d9' } },
+      action: { value: { base: '#195ed9', _dark: '#94baff' } },
+      hover: { value: { base: '#144db6', _dark: '#bad2ff' } },
+      onAction: { value: { base: '#ffffff', _dark: '#101d37' } },
+      blue: { value: { base: '#e9f2ff', _dark: '#1b3152' } },
+      mint: { value: { base: '#e9f8f3', _dark: '#183831' } },
+      green: { value: { base: '#087755', _dark: '#69dfb8' } },
+      lavender: { value: { base: '#f1efff', _dark: '#30294c' } },
+      purple: { value: { base: '#6547c9', _dark: '#c4adff' } },
+      cream: { value: { base: '#fff6e7', _dark: '#3d3022' } },
+      amber: { value: { base: '#a25304', _dark: '#ffc278' } },
+    },
     photo: {
       controlBg: { value: 'rgba(14, 16, 20, 0.70)' },
       controlHover: { value: 'rgba(14, 16, 20, 0.85)' },

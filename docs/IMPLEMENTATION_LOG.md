@@ -2051,3 +2051,121 @@ On Windows, both keyboard cases and `npm run check:frontend` passed with
 focus, typed text, dialog dismissal and keyboard selection with normal
 and delayed frames. Prettier and `git diff --check` passed. The next gate
 is the new GitHub run on Windows and macOS.
+
+## 2026-12-20 — Redesign all six Utilities pages
+
+Audited Utilities with Impeccable (13/20 before changes). The request gave
+setup and results equal priority and kept applicable settings visible.
+Updated the inspection screens, Duplicate Studio, Integrity findings,
+Storage explorer, Structure Formatter, snapshot and Sync components and
+their tests. Added `src/utils/focus-utility-section.ts` for keyboard navigation
+between settings and results. Kept the full-width Storage report, independent
+catalog recovery and protected password controls. Updated the specification,
+acceptance tests and user guide. No native operations or safety gates changed.
+
+On Windows, 141 focused tests in 17 files, changed-source ESLint and the
+utility scans, Storage explorer and Structure Formatter desktop specs passed
+with disposable fixtures. The ordinary build and release preflight passed
+after the instrumented build. Vite still warned about large chunks.
+Checked all six pages with browser fixtures in light and dark modes at
+1180×780 and 660×560. The detector sampled hover and focus states within its
+time limit. Backup and Sync retain the desktop heading scale despite a
+type-size advisory. Prettier and Git whitespace checks passed. Both-platform
+CI is still required before merge. Native macOS and packaged release checks
+remain outstanding.
+
+## 2026-12-21 — Bring the latest Photos changes into the Utilities worktree
+
+Fast-forwarded to `photos-settings-icon-to-filter` at `f27d7d2` and kept
+the pending Utilities edits. Preserved both additions to this log and
+verified the original Utilities changes in the spec, guide and acceptance
+tests. Typecheck, 69 focused frontend tests and `git diff --check` passed.
+Native checks were not repeated for this integration. Both-platform CI
+remains required before merge.
+
+## 2026-12-21 — Remove the Structure Formatter example panel
+
+Removed the requested side panel, its styles and its automatic sample
+requests from Structure Formatter. OrganizationPresets now fits two
+illustrated folder choices across a wide editor and one in a narrow editor.
+Kept the explicit catalog preview and all execution gates. Updated the
+component and desktop tests, specification, acceptance criteria, development
+notes and user guide.
+
+All 59 focused frontend tests and changed-file ESLint passed. Checked the
+dark layout with browser fixtures at 1718×1360, 1180×780 and 660×560.
+Windows locked the default executable while the development app was open.
+The Structure Formatter desktop spec passed with a separate instrumented
+build and generated library. The ordinary build, release preflight, Prettier
+and Git whitespace checks passed. Vite warned about large chunks. Native
+macOS and both-platform CI remain pending.
+
+## 2026-12-22 — Simplify every Utilities page
+
+The owner requested a second pass with less explanatory text. Used Impeccable
+to review all six pages. Removed introductory blocks and repeated guidance.
+Kept settings, blocking reasons and safety decisions visible. Scope help and
+technical scan details now open on demand. Updated InspectionScreen, its
+choice controls, Duplicate Studio, Integrity findings, Storage explorer,
+Structure Formatter, Backup, Sync and their component and desktop tests.
+The formatter shows seven distinct date layouts with inline paths. The two
+month options produced the same folder path once naming was independent.
+Storage uses the full map until selection. Setup and report navigation scrolls
+only the content pane. No backend, preservation or execution gates changed.
+
+Updated the spec, acceptance tests, development notes and guide. Fast-forwarded
+the earlier Photos integration to the last local `photos-settings-icon-to-filter`
+commit `9f38dce` with all Utilities edits preserved. The remote branch was gone.
+
+All four focused Windows desktop specs passed in an isolated instrumented
+build with generated data before the independent tag suggestion change.
+They covered Structure Formatter, duplicate options, utility scan lifecycle
+including Backup focus and Sync comparison, and Storage explorer. The
+embedded driver's pointer simulation interfered with a focus assertion.
+The test now activates the focused DOM button directly. Edge browser checks
+with simulated IPC exercised pointer navigation and 24 setup, form and result
+views at 1180×780 light and 660×560 dark. Narrow Integrity and Sync tables
+scroll horizontally. The full Foundation spec was syntax checked only.
+After integrating Photos, 184 focused Vitest cases in 19 files passed.
+Changed-file ESLint, typecheck, production build, release preflight,
+Prettier and Git whitespace checks passed. Vite warned about large chunks.
+Native macOS, both-platform CI and packaged release checks remain pending.
+
+## 2026-12-22 — Rework Utilities using Mobbin and the owner's colour reference
+
+The owner asked for a fresh Impeccable review using Mobbin, then supplied a
+reference for the palette and requested a flat look without shadows.
+Restructured all six Utilities around folder choices, compact settings and
+file evidence. InspectionScreen adds multi-library selection, four visible
+Integrity checks and a labelled Scan settings button for Storage reports.
+UtilityNavigation tracks the section in view. UtilityTable keeps each file
+with its labelled fields at narrow widths. Updated Structure Formatter's
+pattern picker, Backup profile controls, Sync folder pair, report layouts
+and the related component and desktop tests. No example panel or sample
+requests returned. Backend behaviour and preservation gates are unchanged.
+
+Scoped blue actions, pale fills and dark equivalents to Utilities through
+App, the shared utility components and semantic tokens. The palette also
+applies to preset and simulation dialogs, Storage filters and scan history
+outside the main shell. The folder artwork is original inline SVG. Updated the design notes, spec, acceptance tests,
+development instructions and guide. No reference images ship with the app.
+
+All 185 focused Vitest cases in 19 files passed after the indexed count
+test was updated to check which library each count describes. All four
+focused Windows desktop specs passed with generated fixtures in an isolated
+instrumented build. They cover Structure Formatter, duplicate controls, scan
+lifecycle including Backup and Sync, and Storage explorer. Edge checks with
+simulated IPC covered 48 views at 660×560 and 1180×780 in both appearances,
+including keyboard navigation and scroll position. No rendered shadows
+were detected in those views. An independent Impeccable review accepted
+the 24 light desktop and dark compact captures. The local comparison viewer
+loaded those 48 current and 24 previous views. A follow-up check caught
+neutral buttons on dialogs mounted outside the shell. After consolidating
+a duplicate style key flagged by TypeScript, browser checks confirmed the
+preset button matches the preview action in light and dark modes and has
+no shadow.
+
+Chakra type generation, changed-file ESLint, typecheck, Foundation syntax,
+Prettier, Git whitespace checks, production build and release preflight passed. Vite warned about large
+chunks. Full Foundation execution, native macOS, both-platform CI and
+packaged release acceptance remain pending.

@@ -306,13 +306,29 @@ it does not continuously monitor every original or start a copy/backup operation
 History keeps the selected earlier report visible. Offline roots need reconnecting
 before new inspections.
 
-In **Duplicates**, choose a **Match mode** to set up your first scan. After
-a scan, use **Scan settings** in the header to change your choices.
+Select libraries and a **File scope** in Duplicates, Integrity or Storage.
+With several libraries, **Select all** and **Clear selection** change the
+whole list. Each folder shows its indexed file count and availability.
+**What gets scanned** explains exclusions. If the scan button is disabled,
+check the message beside it.
 
-Integrity and Storage open directly to the first scan controls. In Sync,
-choose a destination for a new comparison. **Saved comparison** appears
-when a profile is available. In Backup, choose **New snapshot profile** to
-get started. Local catalog recovery remains available separately when eligible.
+- For **Duplicates**, choose a **Match mode** and algorithm, then **Find duplicates**.
+  **File properties** also shows the candidate rules.
+- For **Integrity**, select the check. Recording new checksum baselines requires
+  acknowledgement.
+- For **Storage**, select **Measure storage** to open the map.
+
+Once you have a report in Duplicates, Integrity or Sync, use **Scan settings**
+and **Results** in the header to jump between them. The underline follows
+the section as you scroll. Changing scan settings doesn’t start a scan.
+In Storage, use **Scan settings** to review or change a measurement.
+
+In Sync, choose a destination, check the comparison method and select
+**Compare**. Saving the folder pair as a profile is optional. **Saved comparison**
+appears when a profile is available. The shared **Application I/O budget**
+is below the comparison controls. In Backup, choose **New snapshot profile**
+to go to the profile name. Local catalog recovery remains available separately
+when eligible.
 
 Duplicates distinguishes exact bytes, property candidates and its declared
 normalized static-pixel policy. Normalized pixels require manual review and do
@@ -332,7 +348,7 @@ size. **Apply filters** updates the results. **Close** or Escape discards edits.
 To clear the search and all filters, select **Reset filters** then **Apply filters**.
 Search and filters cover loaded files and leave the drive totals unchanged.
 
-Open **Measurement details** to see when the selected report was updated and
+Open **Scan settings** to see when the selected report was updated and
 its status. The file inspector shows an icon for the selected file's type.
 Hover over a relative time in either place to see the local date and time.
 
@@ -474,8 +490,10 @@ such as `To sort`. When the rule needs a missing date, the preview proposes
 `To sort/IMG_0421.jpg` using the original filename and your stem case choice.
 Paths and reserved device names are blocked. Rules that need no date are unaffected.
 
-**Illustrative preview** uses four invented examples. **Preview restructure**
-builds the actual paged catalog report. Review global counts, before/after paths,
+Select a layout type to see its folder patterns and example paths. In a
+narrow window the layout types move above the patterns. **Path template** and
+**Saved templates** are below the naming options. Choose **Preview restructure**
+to see the proposed paths for your catalog. Review global counts, before/after paths,
 search, attention and skipped rows. Session presets remember the custom folder
 within the open catalog and clear on reload. Durable catalog templates are separate.
 Saved custom folder rules are preview-only in selected-photo planning.

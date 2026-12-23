@@ -35,7 +35,7 @@ export function InspectionIssues({ jobId }: { jobId: string }) {
   return (
     <chakra.section aria-label="Inspection issues">
       <Button disabled={busy} onClick={() => void load()}>
-        Review retained inspection issues
+        View issues
       </Button>
       {error && <Text role="alert">{error}</Text>}
       {page && (

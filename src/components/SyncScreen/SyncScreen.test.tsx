@@ -169,8 +169,8 @@ it('saves only the native destination selection and requires a fresh profile com
     ),
   );
   await waitFor(() => expect(screen.getByRole('button', { name: 'Compare' })).toBeEnabled());
-  expect(screen.getByRole('button', { name: 'Choose destination' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Choose destination' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
   expect(
     vi
       .mocked(libraryData)
@@ -224,7 +224,7 @@ it('keeps a reopened profile on its bound root when the base changes and blocks 
 it('binds the source and sends only the native selection ID and verified policy', async () => {
   open();
   expect(screen.getByText('Family')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /choose source/i })).not.toBeInTheDocument();
   await compare();
   await screen.findByText('different content');
@@ -240,7 +240,12 @@ it('retires the previous review after changing comparison policy', async () => {
   open();
   await compare();
   await screen.findByText('different content');
-  fireEvent.change(screen.getByRole('combobox', { name: 'Comparison' }), {
+  fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+  expect(screen.getByRole('region', { name: 'Comparison review' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Scan settings' }));
+  expect(screen.getByRole('region', { name: 'Comparison settings' })).toHaveFocus();
+  expect(screen.getByRole('combobox', { name: 'Budget preset' })).toBeVisible();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Comparison method' }), {
     target: { value: 'quick' },
   });
   expect(screen.queryByText('different content')).not.toBeInTheDocument();
@@ -275,7 +280,9 @@ it('inspects escaped observations and clears details when filtering the entire r
       'backup_comparison_page',
     ),
   );
-  expect(await screen.findByText('Entries 0–0 of 0')).toBeVisible();
+  expect(await screen.findByText('No findings match this filter.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Entry details' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Start / })).not.toBeInTheDocument();
 });
@@ -400,7 +407,7 @@ it('requires explicit scope review before creating a replacement profile binding
       'backup_profile',
     ),
   );
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
 });
 
 it('does not resurrect a stored profile comparison after the same root ID is relinked', async () => {
@@ -426,7 +433,7 @@ it('does not resurrect a stored profile comparison after the same root ID is rel
     ).toBeGreaterThan(1),
   );
   expect(screen.queryByText('Read-only comparison finished.')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
 });
 
 it('keeps the inspected comparison entry fixed while a durable transfer is active', async () => {
@@ -496,7 +503,7 @@ it('shows saved comparison findings while a saved profile really scans in the ba
     { kind: 'backup_profile_compare', profile_id: profile.id, mode: 'verified' },
     'backup_comparison',
   );
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Scan history' }));
   fireEvent.click(await screen.findByRole('button', { name: /Verified comparison.*needs review/ }));
   finished = true;
@@ -504,7 +511,7 @@ it('shows saved comparison findings while a saved profile really scans in the ba
     await screen.findByText('Latest scan finished. Earlier versions remain available in history.'),
   ).toBeVisible();
   expect(screen.getByText(/Showing scan from/)).toHaveTextContent('Historical version');
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
 });
 
 it('retains saved comparisons after restart without turning their display paths into execution inputs', async () => {
@@ -519,7 +526,7 @@ it('retains saved comparisons after restart without turning their display paths 
   open();
   expect(await screen.findByText(/Reconnect the source and choose the destination/)).toBeVisible();
   expect(screen.getByRole('region', { name: 'Comparison review' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Review append plan' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Review append plan' })).not.toBeInTheDocument();
   expect(
     vi
       .mocked(libraryData)

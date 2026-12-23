@@ -61,7 +61,7 @@ async function reviewBackupComparison(evidence, existingPicker) {
     await picker.mockReturnValue({ kind: 'directory', data: destination });
     await $('button[aria-label="Sync"]').click();
     await $('.backup-workspace').waitForDisplayed();
-    assert.equal(await $('button=Review append plan').isEnabled(), false);
+    assert.equal(await $('button=Review append plan').isExisting(), false);
     await $('button=Choose destination').click();
     await browser.waitUntil(async () => $('button=Compare').isEnabled());
     await $('input[maxlength="80"]').setValue('Generated native comparison');
@@ -137,7 +137,9 @@ async function reviewBackupComparison(evidence, existingPicker) {
       'section[aria-label="Comparison review"] select',
     );
     await browser.waitUntil(async () =>
-      (await $('section[aria-label="Comparison review"]').getText()).includes('Entries 0–0 of 0'),
+      (await $('section[aria-label="Comparison review"]').getText()).includes(
+        'No findings match this filter.',
+      ),
     );
     assert.equal(await $('section[aria-label="Entry details"]').isExisting(), false);
     await changeSizeUnit(
@@ -297,18 +299,16 @@ async function reviewReadOnlyInspections(evidence) {
     await $('button[aria-label="Expand navigation"]').click();
   const receipts = [];
   for (const [section, label] of [
-    ['Storage', 'Start storage inspection'],
-    ['Duplicates', 'Start duplicate inspection'],
-    ['Integrity', 'Start quick header check'],
+    ['Storage', 'Measure storage'],
+    ['Duplicates', 'Find duplicates'],
+    ['Integrity', 'Check headers'],
   ]) {
     await $(`button[aria-label="${section}"]`).click();
-    if (section === 'Storage') await $('button[aria-label="Storage measurement"]').click();
-    if (!(await $('.inspection-controls').isDisplayed()))
-      await $(
-        section === 'Duplicates' ? 'button=Scan settings' : '.inspection-setup > summary',
-      ).click();
+    if (section === 'Storage' && (await $('button=Scan settings').isExisting()))
+      await $('button=Scan settings').click();
     await $('.inspection-controls').waitForDisplayed();
-    if (section === 'Integrity') await changeSizeUnit('Integrity mode', 'quick');
+    if (section === 'Integrity')
+      await $('label:has(input[name="integrity-mode"][value="quick"])').click();
     const before = (await native({ kind: 'inspection_jobs' })).data.map((job) => job.id);
     await $(`button=${label}`).click();
     let job;
@@ -323,12 +323,13 @@ async function reviewReadOnlyInspections(evidence) {
     assert.ok(['completed', 'partial'].includes(job.state), job.message);
     if (section === 'Storage') {
       await $('.storage-explorer').waitForExist();
-      await $('dialog[aria-label="Storage measurement"]').$('button=Close').click();
+      const details = await $('dialog[aria-label="Storage measurement"]');
+      if (await details.isExisting()) await details.$('button=Close').click();
       await $('.storage-toolbar').$('button=List').click();
     }
     await $(
       section === 'Duplicates'
-        ? '.duplicate-totals'
+        ? '.duplicate-workspace'
         : 'section[aria-label="Inspected files"] tbody tr:first-child',
     ).waitForDisplayed();
     const report = (await native({ kind: 'inspection_report', job_id: job.id })).data;
@@ -338,13 +339,13 @@ async function reviewReadOnlyInspections(evidence) {
     assert.ok(bytes.every((value, index) => index === 0 || value <= bytes[index - 1]));
     assert.equal(report.storage.quarantineFreedBytes, '0');
     assert.equal(report.storage.reclaimablePhysicalBytes, null);
-    if (section === 'Storage') await $('button[aria-label="Storage measurement"]').click();
+    if (section === 'Storage') await $('button=Scan settings').click();
     await browser.waitUntil(async () =>
       browser.execute(
         () =>
           document
-            .querySelector('.inspection-job')
-            ?.textContent.includes('Re-run to check current files') &&
+            .querySelector('[aria-label="Scan results"] summary')
+            ?.textContent.includes('Scan details') &&
           document.querySelectorAll('.inspection-job progress').length === 0,
       ),
     );

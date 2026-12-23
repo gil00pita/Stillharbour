@@ -15,9 +15,9 @@ export function StructureSummary({
       aria-label={simulated ? 'Simulated changes' : 'Proposed changes'}
     >
       {[
-        [summary.moves, simulated ? 'Simulated moves' : 'Photos & videos to move'],
+        [summary.moves, simulated ? 'Simulated moves' : 'Moves'],
         [summary.folders, 'Destination folders'],
-        [summary.renames, simulated ? 'Simulated renames' : 'Files to rename'],
+        [summary.renames, simulated ? 'Simulated renames' : 'Renames'],
         [summary.missingDates, 'Missing capture date'],
       ].map(([count, label]) => (
         <Box key={label}>

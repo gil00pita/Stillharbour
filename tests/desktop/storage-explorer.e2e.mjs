@@ -23,15 +23,13 @@ describe('Storage explorer · generated native observations', () => {
     await $('button=Save & Start scanning').click();
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
     await $('button[aria-label="Storage"]').click();
-    await $('button[aria-label="Storage measurement"]').click();
-    await $('dialog[aria-label="Storage measurement"]').waitForDisplayed();
-    await $(
-      'dialog[aria-label="Storage measurement"] .inspection-controls button.primary:enabled',
-    ).waitForDisplayed();
-    await $('button=Start storage inspection').click();
+    await $('.inspection-controls button.primary:enabled').waitForDisplayed();
+    assert.equal(await $('button=Scan settings').isExisting(), false);
+    await $('button=Measure storage').click();
     await $('.storage-explorer').waitForExist({ timeout: 45000 });
+    await $('button=Scan settings').click();
     await $('dialog[aria-label="Storage measurement"]').$('button=Close').click();
-    assert.equal(await $('button[aria-label="Storage measurement"]').isFocused(), true);
+    assert.equal(await $('button=Scan settings').isFocused(), true);
     assert.equal(
       await browser.execute(() => {
         const content = document.querySelector('.inspection-content');
@@ -154,14 +152,14 @@ describe('Storage explorer · generated native observations', () => {
       assert.equal(await filter.isFocused(), true);
     }
     await browser.setWindowSize(1180, 780);
-    await $('button[aria-label="Storage measurement"]').click();
+    await $('button=Scan settings').click();
     await $('dialog[aria-label="Storage measurement"] .inspection-job').waitForDisplayed();
     const updated = await $('dialog[aria-label="Storage measurement"] time');
     assert.match(await updated.getText(), /just now|\d+ min ago/);
     assert(await updated.getAttribute('title'));
     await browser.keys('Escape');
     await $('dialog[aria-label="Storage measurement"]').waitForExist({ reverse: true });
-    assert.equal(await $('button[aria-label="Storage measurement"]').isFocused(), true);
+    assert.equal(await $('button=Scan settings').isFocused(), true);
     await $('.storage-toolbar').$('button=Map').click();
     assert.equal(await $('.storage-workspace details').isExisting(), false);
     assert.doesNotMatch(await $('.storage-workspace').getText(), /Area represents logical size/);

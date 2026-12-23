@@ -1,3 +1,4 @@
+import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
 import { Box, Table, Text } from '@chakra-ui/react';
 import type { Ref } from 'react';
 import { issueLabels } from '@/components/OrganizationPreview';
@@ -39,7 +40,7 @@ export function StructureReviewTable({
       </Box>
     );
   return (
-    <Box className="structure-review-table" aria-busy={busy}>
+    <UtilityTable className="structure-review-table" aria-busy={busy}>
       <Table.Root unstyled>
         <Table.Caption unstyled ref={caption} tabIndex={-1} captionSide="top">
           {busy
@@ -67,15 +68,18 @@ export function StructureReviewTable({
                 </small>
               </Table.Cell>
               <Table.Cell unstyled>
+                <CompactColumn>Current path</CompactColumn>
                 <bdi>{row.sourcePath}</bdi>
               </Table.Cell>
               <Table.Cell unstyled>
+                <CompactColumn>Proposed path</CompactColumn>
                 <bdi>
                   {row.skipReason ? row.sourcePath : (row.targetRelativePath ?? 'No valid target')}
                 </bdi>
                 {row.skipReason && <small>Kept in place</small>}
               </Table.Cell>
               <Table.Cell unstyled>
+                <CompactColumn>Review</CompactColumn>
                 <RowStatus row={row} />
                 {row.captureMissing && !row.usedUndated && !row.skipReason && (
                   <small>No indexed capture date</small>
@@ -90,6 +94,6 @@ export function StructureReviewTable({
           ))}
         </Table.Body>
       </Table.Root>
-    </Box>
+    </UtilityTable>
   );
 }

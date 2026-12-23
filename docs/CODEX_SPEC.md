@@ -212,8 +212,24 @@ Batch actions show the selection count and identify all-results selections.
 Tag editing keeps the selection visible and retains drafts while hidden.
 Catalog provides direct navigation to collections, categories and reviewed
 metadata export. Omit selectors with no choices after successful loading.
-First-use utilities show setup directly and preserve review and recovery
-controls. Checksum guidance accompanies the modes that use it.
+The six Utilities use a white light-mode workspace with blue actions, rounded
+controls and blue, mint, amber and lavender surfaces. Use darker equivalents
+in dark mode. Separate elements with spacing, fills and borders. Omit shadows.
+Keep a text label and a check, radio or other non-colour state for each choice.
+This palette applies while a utility is active. Other workspaces retain their
+own colours.
+
+Utilities open on the controls for the current task. Keep applicable settings
+visible. Reserve disclosures for reference material and technical detail.
+Group related settings in rows. Duplicates, Integrity and Storage show each
+library's name, path, indexed count and availability above file scope. Offer
+bulk selection for multiple libraries and show the selected count. Integrity
+shows all four checks together. The scan action stays in view during setup.
+Keep blocking reasons, incomplete coverage, manual review requirements and
+baseline acknowledgement visible. Offer history once there are reports.
+Sync places source and destination together, separates comparison from optional
+profile saving and keeps its I/O budget visible. Backup keeps profile controls
+together, with separate catalog recovery, credential guidance and transfer limits.
 
 Keep compact badges, counts and filmstrip labels at least 12 px at default
 scale. Use 13 px for toolbar labels and supporting guidance. Limit extended
@@ -326,14 +342,21 @@ enlarged photo. This setting applies to the viewer opened from any browsing
 surface and leaves gallery and map input unchanged. The native preferences
 writer retains its existing platform restrictions.
 
-Duplicates opens directly on Match mode before the first scan. Once a scan
-is saved, Scan settings in the header reopens the controls above the results.
+Duplicates uses labelled radio groups for scope, match mode and content
+algorithm. Hard-link exclusion stays visible. Property rules appear for
+property matching. In Duplicates, Integrity and Sync, Scan settings and Results
+move focus between the setup and report without resetting choices. Indicate
+the current section as the user scrolls. At narrow widths, Integrity, Sync and
+Structure Formatter keep each file and its labelled report fields together.
+Storage shows measurement settings inline on first use. A visible **Scan settings**
+button reopens them from the report at either width. The map uses the full
+width until selection.
 
 Storage results fill the available page width. The title bar provides live
 filename and folder search and a Filter button with an active count. A right
 sidebar stages file type, camera, modification age and minimum size as radio
 cards until applied. Colour mode and grouping stay with the map.
-Measurement details show the selected report's update time and status.
+Storage scan settings show the selected report's update time and status.
 Report updates and file modifications show short relative times that refresh
 while open. For fully loaded results without warnings, the results toolbar
 follows the drive overview directly. Map and List share one folder navigator
@@ -347,7 +370,14 @@ only when their type, logical length and allocation agree. Selected-scope
 logical bytes remain separate from drive usage.
 The existing scan scope and original-file protections are unchanged.
 
-Structure Formatter supports Undated (default), Skip photo or a single custom
+Structure Formatter shows a compact sample folder path beside each built-in
+folder layout. Show each distinct date folder pattern once, independent of
+filename choices. Place the layout types beside the list of patterns on wide
+screens and above it in narrow windows or when editing a custom rule.
+Editing rules sends no sample path requests. Keep Path template and saved
+template controls visible. Preview restructure opens a review of current
+and proposed paths, paired by file at every width.
+The formatter supports Undated (default), Skip photo or a single custom
 folder name for missing capture dates. A date-dependent rule falls back to the
 original filename with the selected stem case in either folder. Custom folder
 rules persist in presets and versioned templates and grant no planning authority.

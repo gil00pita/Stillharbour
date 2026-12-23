@@ -315,12 +315,25 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   byte. Platform readers can accept the malformed samples in the default
   fixture, so those samples alone cannot guarantee a retryable scan issue.
 - In Structure Formatter, wait for the selected radio to receive focus in a
-  rendered group before sending an arrow key. The example text can change
-  while focus is still on the custom folder input. Check the resulting
+  rendered group before sending an arrow key. Focus can remain on the
+  custom folder input after editing its value. Check the resulting
   selection and saved rule after keyboard activation. Keep the responsive
   sizing container on the form so WebView2 can lay out the entire fieldset.
 - After resizing the window, wait for the sidebar to reach the intended
   width before measuring the welcome section for notification tests.
+- Utility colours live under `utility` in `src/theme/semantic-tokens.ts`.
+  The active shell uses `src/components/App/utility-workspace.ts`. Apply
+  `src/theme/utility-palette.ts` to portalled controls outside that shell. Check keyboard focus, radio
+  and checkbox states in both appearances. Check the normal Photos palette
+  after leaving a utility.
+- Utility scan tests start from inline settings, then open Scan settings
+  for a saved Storage report. To check focus transfer from Scan settings and
+  Results, focus the trigger and call its DOM `click()` in the embedded driver.
+  Its pointer simulation can return focus to the button after activation.
+  In a browser, check both pointer clicks and Enter. Verify that the focused
+  section clears the fixed header and that `aria-current` follows scrolling.
+  At 660×560, check the report container width as well as the document width
+  so a nested horizontal scrollbar cannot hide clipped evidence.
 - Wait for the actual Storage and catalog controls to match `:enabled`.
   Their enclosing fieldsets can remain disabled while saved inspections
   load or the organizer refreshes after a successful native write. Keep

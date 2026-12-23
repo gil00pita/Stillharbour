@@ -429,11 +429,13 @@ it.each(['map', 'album'] as const)(
     expect(screen.getByLabelText('Photo query')).toHaveTextContent(
       scope === 'map' ? 'Map area' : 'Album photos',
     );
+    const workspace = screen.getByRole('main').parentElement;
+    expect(workspace).not.toHaveAttribute('data-utilities');
     fireEvent.click(screen.getByRole('button', { name: 'Structure Formatter' }));
+    expect(workspace).toHaveAttribute('data-utilities');
     expect(screen.getByRole('heading', { name: 'Structure Formatter' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();
     expect(screen.getByRole('radiogroup', { name: 'Filename format' })).toBeVisible();
-    fireEvent.click(screen.getByText('Advanced path rule'));
     expect(screen.getByRole('textbox', { name: 'Path template' })).toBeVisible();
     expect(screen.queryByLabelText('Photo query')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Choose photos' })).not.toBeInTheDocument();
@@ -441,5 +443,7 @@ it.each(['map', 'album'] as const)(
       expect.objectContaining({ kind: 'organization_library_start' }),
       expect.anything(),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Photos' }));
+    expect(workspace).not.toHaveAttribute('data-utilities');
   },
 );

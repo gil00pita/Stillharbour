@@ -1,4 +1,8 @@
-import { Field, Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
+import { UtilityGroup } from '@/components/UtilityGroup';
+import { UtilityDetails } from '@/components/UtilityDetails';
+import { AppIcon } from '@/components/AppIcon';
+import { RefreshCw } from 'lucide-react';
+import { Field, Box, Heading, IconButton, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
@@ -173,21 +177,20 @@ export function SyncWorkflow({
       aria-busy={busy}
       className="backup-operation"
       css={{
-        marginBlock: '28px',
-        paddingTop: '24px',
+        marginBlock: '5',
+        paddingTop: '4',
         borderTop: '1px solid {colors.border}',
         minWidth: '0',
         '& code': { overflowWrap: 'anywhere' },
       }}
       id="safe-copy-workflow"
     >
-      <Heading as="h2" unstyled>
-        Safe copy / one-way sync
-      </Heading>
-      <Text>
-        Add reviewed source-only files to the Stillharbour dataset. Source files and
-        destination-only files are retained.
-      </Text>
+      {run && (
+        <Heading as="h2" unstyled>
+          One-way sync
+        </Heading>
+      )}
+      {run && <Text>Source files and destination-only files stay in place.</Text>}
       {!capabilities && !capabilityError && (
         <Text role="status">Checking transfer availability…</Text>
       )}
@@ -255,32 +258,31 @@ export function SyncWorkflow({
           )}
         </Box>
       )}
-      <Text>
-        {keep.size} explicit keep-destination decisions. Decisions persist across pages of this
-        comparison.
-      </Text>
-      <Button
-        disabled={busy || Boolean(running) || !canReview}
-        onClick={() =>
-          void action(async () => {
-            if (!run) return;
-            const value = await request(
-              { kind: 'review_append', run_id: run.id, keep_destination: [...keep] },
-              'review',
-            );
-            if (!alive.current) return;
-            if (value.runId !== run.id || value.sourceRootId !== run.sourceRootId)
-              throw new Error('The append review belongs to another comparison. Recompare.');
-            showReview(value);
-          })
-        }
-      >
-        Review append plan
-      </Button>
-      {!canReview && (
-        <Text>
-          A complete Verified comparison is required. Every difference needs an explicit decision.
-        </Text>
+      {run && (
+        <>
+          {keep.size > 0 && <Text>Keep destination · {keep.size} selected across all pages</Text>}
+          <Button
+            disabled={busy || Boolean(running) || !canReview}
+            onClick={() =>
+              void action(async () => {
+                if (!run) return;
+                const value = await request(
+                  { kind: 'review_append', run_id: run.id, keep_destination: [...keep] },
+                  'review',
+                );
+                if (!alive.current) return;
+                if (value.runId !== run.id || value.sourceRootId !== run.sourceRootId)
+                  throw new Error('The append review belongs to another comparison. Recompare.');
+                showReview(value);
+              })
+            }
+          >
+            Review append plan
+          </Button>
+          {!canReview && (
+            <Text>Finish a verified comparison and review every difference first.</Text>
+          )}
+        </>
       )}
       {review && (
         <SyncReviewPanel
@@ -368,139 +370,104 @@ export function SyncWorkflow({
           {error}
         </Text>
       )}
-      <chakra.details
+      <chakra.section
         className="backup-io"
         css={{
-          '& form': {
-            display: 'grid',
-            gap: '16px',
-            minWidth: '0',
-            border: '1px solid {colors.border}',
-            borderRadius: '6px',
-            padding: '16px',
-            marginBlock: '20px',
-          },
-          '& label': { display: 'grid', gap: '8px', minWidth: '0' },
-          '& input': {
-            width: '100%',
-            boxSizing: 'border-box',
-            minWidth: '0',
-            border: '1px solid {colors.border}',
-            borderRadius: '6px',
-            background: '{colors.bg}',
-            color: 'inherit',
-            padding: '8px 10px',
-            font: 'inherit',
-          },
-        }}
-      >
-        <summary>Application I/O budget</summary>
-        <Text>
-          {capabilities?.ioScope ??
-            'The backend reports which application-owned reads and writes it can pace.'}{' '}
-          This is a logical byte budget; it does not cap physical disk traffic or other
-          applications.
-        </Text>
-        <chakra.form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (validRate)
-              void action(async () => {
-                const value = await request(
-                  { kind: 'set_limit', bytes_per_second: rate },
-                  'capabilities',
-                );
-                if (alive.current) {
-                  setCapabilities(value);
-                  setRate(value.bytesPerSecond);
-                }
-              });
-          }}
-        >
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Budget preset </span>
-              </Field.Label>
-              <NativeSelect
-                disabled={busy}
-                value={rate === '10485760' || rate === '41943040' ? rate : 'custom'}
-                onChange={(event) => {
-                  if (event.target.value !== 'custom') setRate(event.target.value);
-                }}
-              >
-                <option value="10485760">Quiet — 10 MiB/s</option>
-                <option value="41943040">Balanced — 40 MiB/s</option>
-                <option value="custom">Custom</option>
-              </NativeSelect>
-            </label>
-          </Field.Root>
-          <Field.Root asChild unstyled>
-            <label>
-              <Field.Label asChild unstyled>
-                <span>Maximum issued bytes per second </span>
-              </Field.Label>
-              <Input
-                inputMode="numeric"
-                maxLength={10}
-                value={rate}
-                disabled={busy}
-                onChange={(event) => setRate(event.target.value)}
-              />
-            </label>
-          </Field.Root>
-          <Button type="submit" disabled={busy || !validRate}>
-            Apply shared budget
-          </Button>
-        </chakra.form>
-        <Text>
-          Changes affect comparison, copying and verification using this shared application budget.
-          Allowed range: 1 KiB/s–1 GiB/s.
-        </Text>
-      </chakra.details>
-      <Box
-        className="backup-controls"
-        css={{
-          display: 'flex',
-          gap: '12px',
-          alignItems: 'flex-end',
-          flexWrap: 'wrap',
-          marginBlock: '16px',
-          '& select': { marginInlineStart: '0' },
-          '& .primary': { marginTop: '0' },
-          '& > label': { flex: '0 1 360px', maxWidth: '480px', fontSize: '13px', minWidth: '0' },
+          borderBottom: '1px solid {colors.border}',
+          py: '4',
+          mb: '4',
           '& > p': {
-            flexBasis: '100%',
-            margin: '0',
-            color: '{colors.fg.muted}',
-            fontSize: '13px',
-            maxWidth: '70ch',
+            fontSize: 'sm',
+            lineHeight: 1.55,
+            color: 'fg.secondary',
+            my: '2',
+            maxWidth: '65ch',
           },
-          "& label:not(:has(> input[type='checkbox']))": {
-            display: 'grid',
-            gap: '8px',
-            minWidth: '0',
-            margin: '0',
-          },
-          "& > [data-scope='field']": { flex: '0 1 360px', minWidth: '0' },
-          '@media (max-width: 760px)': {
-            "& > [data-scope='field']": { flexBasis: '100%' },
-            '& > label': { flexBasis: '100%' },
-          },
+          '& form': { display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: '4' },
+          '& label': { display: 'grid', gap: '2', minWidth: 0, fontSize: 'sm', flex: '1 1 17rem' },
         }}
       >
-        <Heading as="h3" unstyled>
+        <Heading as="h3" fontSize="lg" fontWeight={600} m="0">
+          Application I/O budget
+        </Heading>
+        <UtilityGroup my="4" p="5">
+          <chakra.form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (validRate)
+                void action(async () => {
+                  const value = await request(
+                    { kind: 'set_limit', bytes_per_second: rate },
+                    'capabilities',
+                  );
+                  if (alive.current) {
+                    setCapabilities(value);
+                    setRate(value.bytesPerSecond);
+                  }
+                });
+            }}
+          >
+            <Field.Root asChild unstyled>
+              <label>
+                <Field.Label asChild unstyled>
+                  <span>Budget preset </span>
+                </Field.Label>
+                <NativeSelect
+                  disabled={busy}
+                  value={rate === '10485760' || rate === '41943040' ? rate : 'custom'}
+                  onChange={(event) => {
+                    if (event.target.value !== 'custom') setRate(event.target.value);
+                  }}
+                >
+                  <option value="10485760">Quiet — 10 MiB/s</option>
+                  <option value="41943040">Balanced — 40 MiB/s</option>
+                  <option value="custom">Custom</option>
+                </NativeSelect>
+              </label>
+            </Field.Root>
+            <Field.Root asChild unstyled>
+              <label>
+                <Field.Label asChild unstyled>
+                  <span>Limit (bytes per second)</span>
+                </Field.Label>
+                <Input
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={rate}
+                  disabled={busy}
+                  onChange={(event) => setRate(event.target.value)}
+                />
+              </label>
+            </Field.Root>
+            <Button type="submit" disabled={busy || !validRate}>
+              Apply shared budget
+            </Button>
+          </chakra.form>
+        </UtilityGroup>
+        {!validRate && <Text role="alert">Enter 1,024 to 1,073,741,824 bytes per second.</Text>}
+        <UtilityDetails label="What the limit covers">
+          <Text>{capabilities?.ioScope ?? 'Applies to comparison, copying and verification.'}</Text>
+          <Text>
+            1 KiB/s to 1 GiB/s. Physical disk traffic and other apps are outside the limit.
+          </Text>
+        </UtilityDetails>
+      </chakra.section>
+      <Box display="flex" alignItems="center" gap="3" flexWrap="wrap" my="4">
+        <Heading as="h3" fontSize="lg" fontWeight={600} m="0">
           Transfer history and recovery
         </Heading>
-        <Button
+        <IconButton
+          aria-label="Refresh safe-copy history"
+          title="Refresh safe-copy history"
+          variant="outline"
           disabled={busy}
           onClick={() => {
             setHistoryLoading(true);
             setRefresh((current) => current + 1);
           }}
         >
-          Refresh safe-copy history
-        </Button>
+          <AppIcon icon={RefreshCw} size={16} />
+        </IconButton>
       </Box>
       {historyError && (
         <Text
@@ -530,9 +497,7 @@ export function SyncWorkflow({
         </Text>
       )}
       {historyLoading && <Text role="status">Loading safe-copy history…</Text>}
-      {!jobs.length && !historyError && !historyLoading && (
-        <Text>No safe-copy jobs are recorded in this catalog.</Text>
-      )}
+      {!jobs.length && !historyError && !historyLoading && <Text>No transfers yet.</Text>}
       <List.Root
         unstyled
         className="backup-job-list"

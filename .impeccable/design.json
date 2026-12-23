@@ -451,12 +451,17 @@
       "Local Inter Variable with tabular numbers for counts and file details.",
       "Flat workspaces with depth reserved for tools floating over content.",
       "Visible distinctions between cached previews, catalog records and accessible originals.",
-      "Neutral selection and focus in both appearances."
+      "Neutral selection and focus in browsing views. Utilities use blue in both appearances."
     ],
     "rules": [
       {
         "name": "The Neutral Frame Rule",
-        "body": "Keep primary actions and selection neutral. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.",
+        "body": "Keep primary actions and selection neutral around photos. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.",
+        "section": "colors"
+      },
+      {
+        "name": "Utilities",
+        "body": "Use white or dark blue-grey paper, blue actions and focus, and soft blue, mint, amber and lavender choices. Keep visible selection markers and plain file evidence. Separate controls with spacing and borders without shadows.",
         "section": "colors"
       },
       {

@@ -2,9 +2,8 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 
 const messages = {
-  edit: 'Previewing leaves originals untouched. Actual restructuring remains disabled pending reviewed execution and proven recovery.',
-  review:
-    'Simulation only. No files will be moved or renamed; actual restructuring remains disabled.',
+  edit: 'Preview only · File moves are disabled.',
+  review: 'Simulation only · No files will move.',
   complete:
     'Simulation finished. Your library is unchanged; actual restructuring remains disabled.',
 };

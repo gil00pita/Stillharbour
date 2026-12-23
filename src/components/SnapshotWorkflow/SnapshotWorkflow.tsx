@@ -1,10 +1,14 @@
-import { Field, Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
+import { LibraryLocation } from '@/components/LibraryLocation';
+import { UtilityGroup } from '@/components/UtilityGroup';
+import { ArchiveRestore, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
+import { Field, Box, Heading, IconButton, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
-import { UtilityWelcome } from '@/components/UtilityWelcome';
+import { UtilityDetails } from '@/components/UtilityDetails';
 import { UtilityHistory } from '@/components/UtilityHistory';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   LibraryStatus,
   SnapshotApproval,
@@ -44,9 +48,11 @@ function Evidence({
       css={{
         display: 'grid',
         gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-        gap: '12px 24px',
-        '& dt': { color: '{colors.fg.muted}' },
-        '& dd': { margin: '2px 0 0', overflowWrap: 'anywhere' },
+        gap: '4',
+        py: '4',
+        borderBlock: '1px solid {colors.border}',
+        '& dt': { color: 'fg.secondary', fontSize: 'sm' },
+        '& dd': { mt: '1', mx: 0, fontWeight: 600, overflowWrap: 'anywhere' },
         '@media (max-width: 850px)': { gridTemplateColumns: '1fr' },
       }}
     >
@@ -84,7 +90,15 @@ export function SnapshotWorkflow({
   const [catalogReviewEpoch, setCatalogReviewEpoch] = useState(0);
   const [profiles, setProfiles] = useState<SnapshotProfile[]>([]);
   const [selectedId, setSelectedId] = useState('');
+  const newProfile = useRef<HTMLButtonElement>(null);
   const [showSetup, setShowSetup] = useState(false);
+  const restoreCreateFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!showSetup && restoreCreateFocus.current) {
+      restoreCreateFocus.current = false;
+      newProfile.current?.focus();
+    }
+  }, [showSetup]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -144,6 +158,7 @@ export function SnapshotWorkflow({
     };
   }, [refresh]);
   const selected = profiles.find((profile) => profile.id === selectedId);
+  const base = status.roots.find((root) => root.isBase);
   const sourceBinding = selected?.rootIds.map((id) => {
     const root = status.roots.find((root) => root.id === id);
     return [id, root?.displayPath, root?.availability];
@@ -157,48 +172,48 @@ export function SnapshotWorkflow({
         '& > p': { color: '{colors.fg.muted}' },
         '& select': { maxWidth: '100%' },
         '& input': { maxWidth: '100%' },
-        '& h2': { fontSize: '20px', fontWeight: '500', margin: '24px 0 12px' },
+        containerType: 'inline-size',
+        '& > .backup-operation > h3, & > .backup-review > h3': {
+          m: 0,
+          mb: '4',
+          fontSize: 'lg',
+          fontWeight: 600,
+          overflowWrap: 'anywhere',
+        },
+        '& .backup-key-recovery': {
+          my: '4',
+          borderBlock: '1px solid {colors.border}',
+          py: '3',
+          '& summary': { fontWeight: 600, cursor: 'pointer' },
+          '& > p': { maxWidth: '66ch', lineHeight: 1.55 },
+        },
+        '& > .backup-operation > p': { my: '2', fontSize: 'sm', color: 'fg.secondary' },
         flex: '1',
         minHeight: '0',
-        '& > *': { maxWidth: '1120px' },
+        '& > *': { maxWidth: selected ? '78rem' : '55rem', mx: 'auto' },
+        '& > .backup-controls': { pt: '4' },
+        '& > .backup-recovery': { mt: '8', py: '5', borderBlock: '1px solid {colors.border}' },
+        '& > .backup-recovery:has(> p[role=status])': {
+          display: 'flex',
+          alignItems: 'center',
+          gap: '3',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+        },
+        '& > .backup-recovery > h3': { fontSize: 'md', m: 0 },
+        '& > .backup-recovery > p[role=status]': { m: 0, fontSize: 'sm' },
+        '& > .backup-review': { borderTop: 0, pt: 0 },
         '& > p, & :where(.backup-helper-limits, .backup-recovery, .backup-review, .backup-operation) > p:not(.backup-path)':
           {
-            maxWidth: '72ch',
+            maxWidth: '58ch',
+            textWrap: 'pretty',
             lineHeight: '1.6',
             overflowWrap: 'anywhere',
           },
-        "& > [aria-label='Saved comparisons']": { maxWidth: '480px', marginBottom: '24px' },
-        "& > [aria-label='Saved comparisons'] label": {
-          display: 'grid',
-          gap: '8px',
-          minWidth: '0',
-          margin: '0',
-        },
-        '& > details > summary': { paddingBlock: '12px', fontWeight: '600', cursor: 'pointer' },
-        '& > details': { borderBlock: '1px solid {colors.border}', paddingBlock: '4px 20px' },
-        '& > h2': { fontSize: '18px', fontWeight: '600' },
+        '& > h2': { fontSize: 'xl', fontWeight: 600, mt: 0, mb: '3' },
         '@media (max-width: 760px)': { paddingInline: '16px' },
       }}
     >
-      {!loading && !error && !profiles.length ? (
-        <UtilityWelcome
-          title="Set up your first backup profile"
-          description="Choose what to back up from your base library and where to store it. Backups and restores need separate approval."
-        />
-      ) : (
-        <Heading as="h2" unstyled>
-          Encrypted versioned backup
-        </Heading>
-      )}
-      <Text>
-        Each snapshot saves a version in an encrypted restic repository. Keep the repository
-        password. To check that you can recover your files, restore a copy and verify it against the
-        original.
-      </Text>
-      <Text>
-        Removing a source leaves earlier snapshots in place. For a copy you can browse directly, use
-        Sync.
-      </Text>
       {capabilityError && (
         <Text
           className="error"
@@ -254,17 +269,14 @@ export function SnapshotWorkflow({
           {error} Choose Refresh snapshot profiles to try again.
         </Text>
       )}
-      {capabilities?.unavailableReason && (
-        <Text role="status">{capabilities.unavailableReason}</Text>
-      )}
       <Box
         className="backup-controls"
         css={{
-          display: 'flex',
+          display: showSetup && !profiles.length && !error ? 'none' : 'flex',
           gap: '12px',
           alignItems: 'flex-end',
           flexWrap: 'wrap',
-          marginBlock: '16px',
+          marginBottom: '4',
           '& select': { marginInlineStart: '0' },
           '& .primary': { marginTop: '0' },
           '& > label': { flex: '0 1 360px', maxWidth: '480px', fontSize: '13px', minWidth: '0' },
@@ -288,6 +300,16 @@ export function SnapshotWorkflow({
           },
         }}
       >
+        {!loading && !error && !profiles.length && !showSetup && (
+          <Box flex="1 1 10rem" minW={0}>
+            <Heading as="h2" unstyled fontSize="lg" fontWeight={600} m="0">
+              Backup profiles
+            </Heading>
+            <Text mt="1" mb="0" fontSize="sm" color="fg.secondary">
+              No profiles yet
+            </Text>
+          </Box>
+        )}
         {(profiles.length > 0 || selectedId || loading || error) && (
           <Field.Root asChild unstyled>
             <label>
@@ -312,64 +334,56 @@ export function SnapshotWorkflow({
             </label>
           </Field.Root>
         )}
-        <Button
-          className={!profiles.length && !showSetup ? 'primary' : undefined}
-          disabled={locked || loading}
-          onClick={() => {
-            setSelectedId('');
-            setShowSetup(true);
-          }}
-        >
-          New snapshot profile
-        </Button>
-        <Button
-          disabled={locked}
-          onClick={() => {
-            setLoading(true);
-            refreshProfileViews();
-          }}
-        >
-          Refresh snapshot profiles
-        </Button>
-      </Box>
-      <chakra.section
-        className="backup-recovery"
-        css={{
-          borderBlock: '1px solid {colors.border}',
-          paddingBlock: '12px',
-          marginBlock: '16px',
-          '& h3': { margin: '0 0 8px', fontSize: '14px', fontWeight: '500' },
-          '& p': { color: '{colors.fg.muted}', fontSize: 'sm' },
-        }}
-        aria-label="Latest retained catalog"
-      >
-        <Heading as="h3" unstyled>
-          Catalog saved before the latest switch
-        </Heading>
-        {capabilities?.latestRetainedCatalogTransactionId && catalogId && (
-          <Text>
-            Review the local catalog saved before your latest restore. Stillharbour checks that it
-            is available and saves your current edits before preparing another switch.
-          </Text>
-        )}
-        {capabilities?.latestRetainedCatalogTransactionId && catalogId ? (
-          <RetainedCatalogRestore
-            key={catalogReviewEpoch}
-            transactionId={capabilities.latestRetainedCatalogTransactionId}
-            catalogId={catalogId}
+        <Box display="flex" alignItems="center" gap="2">
+          <Button
+            ref={newProfile}
+            aria-expanded={showSetup}
+            className={!profiles.length && !showSetup ? 'primary' : undefined}
+            disabled={locked || loading || showSetup}
+            onClick={() => {
+              setSelectedId('');
+              setShowSetup(true);
+            }}
+          >
+            <AppIcon icon={Plus} size={16} /> New snapshot profile
+          </Button>
+          <IconButton
+            aria-label="Refresh snapshot profiles"
+            title="Refresh snapshot profiles"
+            variant="outline"
             disabled={locked}
-            onActivityChange={onRetainedActivity}
-          />
-        ) : (
-          <Text role="status">
-            {!capabilities
-              ? 'Stillharbour hasn’t confirmed whether a saved catalog is available.'
-              : !capabilities.latestRetainedCatalogTransactionId
-                ? 'There’s no saved local catalog available to review in this session.'
-                : 'Stillharbour can’t identify the open catalog, so it can’t review a switch.'}
+            onClick={() => {
+              setLoading(true);
+              refreshProfileViews();
+            }}
+          >
+            <AppIcon icon={RefreshCw} size={16} />
+          </IconButton>
+        </Box>
+      </Box>
+      {!loading && !error && !profiles.length && !showSetup && base && (
+        <UtilityGroup p="6" bg="utility.blue" borderColor="transparent" mb="4">
+          <LibraryLocation root={base} />
+        </UtilityGroup>
+      )}
+      {capabilities?.unavailableReason && (
+        <Box
+          role="status"
+          display="flex"
+          gap="3"
+          alignItems="center"
+          color="fg.secondary"
+          mb="4"
+          fontSize="sm"
+          lineHeight="1.55"
+          css={{ '& svg': { flexShrink: 0 } }}
+        >
+          <AppIcon icon={ShieldCheck} />
+          <Text as="span" maxW="66ch">
+            {capabilities.unavailableReason}
           </Text>
-        )}
-      </chakra.section>
+        </Box>
+      )}
       {selectedId && !selected && !loading && (
         <Text role="alert">
           This profile is unavailable. Choose Refresh snapshot profiles to try again. The repository
@@ -385,7 +399,10 @@ export function SnapshotWorkflow({
           capabilities={capabilities}
           disabled={profileBusy || retainedActivities.size > 0}
           onActivityChange={setCreationBusy}
-          onClose={() => setShowSetup(false)}
+          onClose={() => {
+            restoreCreateFocus.current = true;
+            setShowSetup(false);
+          }}
           onSaved={(value) => {
             setProfiles((current) => [
               value,
@@ -417,31 +434,68 @@ export function SnapshotWorkflow({
           }}
         />
       )}
-      {capabilities && (
-        <chakra.aside
-          className="backup-helper-limits"
-          css={{
-            '& p': { marginTop: '2', fontSize: 'sm' },
-            border: '1px solid {colors.border}',
-            borderRadius: '8px',
-            padding: '20px',
-            marginBlock: '20px',
-            minWidth: '0',
-            color: '{colors.fg.muted}',
-          }}
-        >
-          <Heading as="h3" unstyled>
-            Transfer and schedule limits
-          </Heading>
-          <Text>{capabilities.helperLimits}</Text>
-          <Text>{capabilities.scheduleLimits}</Text>
+      <chakra.section
+        className="backup-recovery"
+        css={{
+          pt: '5',
+          mt: '6',
+          '& h3': {
+            m: 0,
+            mb: '2',
+            fontSize: 'md',
+            fontWeight: 600,
+            display: 'flex',
+            gap: '2',
+            alignItems: 'center',
+          },
+          '& p': { color: 'fg.secondary', fontSize: 'sm', my: '2' },
+        }}
+        aria-label="Latest retained catalog"
+      >
+        <Heading as="h3" unstyled>
+          <AppIcon icon={ArchiveRestore} /> Catalog recovery
+        </Heading>
+        {capabilities?.latestRetainedCatalogTransactionId && catalogId && (
           <Text>
-            An upload shows data was transferred. A repository check examines its structure.
-            Comparing restored files checks their contents. None of these checks alone tells you
-            whether the same failure could affect both the originals and the backup.
+            Review the catalog saved before the last switch. Your current edits will be saved first.
           </Text>
-        </chakra.aside>
-      )}
+        )}
+        {capabilities?.latestRetainedCatalogTransactionId && catalogId ? (
+          <RetainedCatalogRestore
+            key={catalogReviewEpoch}
+            transactionId={capabilities.latestRetainedCatalogTransactionId}
+            catalogId={catalogId}
+            disabled={locked}
+            onActivityChange={onRetainedActivity}
+          />
+        ) : (
+          <Text role="status">
+            {!capabilities
+              ? 'Checking for a previous catalog…'
+              : !capabilities.latestRetainedCatalogTransactionId
+                ? 'No previous catalog available.'
+                : 'Stillharbour can’t identify the open catalog, so it can’t review a switch.'}
+          </Text>
+        )}
+      </chakra.section>
+      <Box mt="4" pt="3" display="flex" flexWrap="wrap" columnGap="6">
+        <UtilityDetails label="Encryption and recovery">
+          <Text>
+            Snapshots are encrypted. Keep a separate copy of the repository password. Removing a
+            source keeps earlier snapshots.
+          </Text>
+          <Text>
+            To check recovery, restore a copy and compare its contents with the original. An upload
+            or repository check alone can’t confirm recovery.
+          </Text>
+        </UtilityDetails>
+        {capabilities && (
+          <UtilityDetails label="Transfer and schedule limits">
+            <Text>{capabilities.helperLimits}</Text>
+            <Text>{capabilities.scheduleLimits}</Text>
+          </UtilityDetails>
+        )}
+      </Box>
     </Box>
   );
 }
@@ -695,16 +749,16 @@ function SnapshotProfileWorkspace({
         css={{
           display: 'grid',
           gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-          gap: '24px',
-          marginBlock: '24px',
-          '& section': {
-            minWidth: '0',
-            overflowWrap: 'anywhere',
-            border: '1px solid {colors.border}',
-            padding: '20px',
-            borderRadius: '8px',
-          },
-          '@media (max-width: 850px)': { gridTemplateColumns: '1fr' },
+          gap: '5',
+          my: '4',
+          bg: 'bg.panel',
+          p: '5',
+          borderRadius: 'control',
+          '& section': { minWidth: 0, overflowWrap: 'anywhere' },
+          '& h4': { m: 0, fontSize: 'md', fontWeight: 600 },
+          '& p, & li': { fontSize: 'sm', lineHeight: 1.55, my: '2', color: 'fg.secondary' },
+          '& .backup-path': { color: 'fg' },
+          '@container (max-width: 620px)': { gridTemplateColumns: 'minmax(0,1fr)' },
         }}
       >
         <chakra.section aria-label="Snapshot source roots">
@@ -1426,8 +1480,10 @@ function SnapshotProfileWorkspace({
           </Button>
         </chakra.section>
       )}
-      <details>
-        <summary>Retention preview</summary>
+      <Box my="5" lineHeight="1.55" maxW="66ch" fontSize="sm">
+        <Heading as="h4" m="0" fontSize="md" fontWeight={600}>
+          Retention preview
+        </Heading>
         <Text>
           Keep all {snapshots.length} listed snapshots. No automatic pruning, forgetting or history
           expiry is enabled. Source removal does not authorize deleting repository history.
@@ -1436,7 +1492,7 @@ function SnapshotProfileWorkspace({
           This is the application's recorded snapshot history; an incomplete or unavailable
           repository is not treated as empty.
         </Text>
-      </details>
+      </Box>
       <Heading as="h4" unstyled>
         Snapshot jobs
       </Heading>

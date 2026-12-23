@@ -28,7 +28,7 @@ it('checks on entry in a hidden window, pauses background polls and refreshes on
     await Promise.resolve();
   });
   expect(library).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/No active backup or sync/)).toBeVisible();
+  expect(screen.getByText(/No pending jobs or schedules/)).toBeVisible();
   await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(library).toHaveBeenCalledTimes(1);
   await act(async () => fireEvent(window, new Event('focus')));
@@ -62,7 +62,7 @@ it('keeps failures blocked, and rechecks without canceling jobs or changing sche
   render(<StructureProtection />);
   expect(await screen.findByText(/Could not verify backup and sync/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-  expect(await screen.findByText(/No active backup or sync/)).toBeVisible();
+  expect(await screen.findByText(/No pending jobs or schedules/)).toBeVisible();
   expect(vi.mocked(library).mock.calls.map(([request]) => request.kind)).toEqual([
     'organization_protection_status',
     'organization_protection_status',
@@ -83,7 +83,7 @@ it('refreshes changes in native jobs and schedules, coalesces pending requests a
   await act(async () =>
     resolve({ kind: 'organization_protection_status', data: { blockers: [] } }),
   );
-  expect(screen.getByText(/No active backup or sync/)).toBeVisible();
+  expect(screen.getByText(/No pending jobs or schedules/)).toBeVisible();
   vi.mocked(library).mockResolvedValue({
     kind: 'organization_protection_status',
     data: { blockers: ['backup_scheduled'] },
@@ -97,7 +97,7 @@ it('refreshes changes in native jobs and schedules, coalesces pending requests a
 });
 it('rechecks when the application gains focus and rejects an unexpected native reply', async () => {
   render(<StructureProtection />);
-  await screen.findByText(/No active backup or sync/);
+  await screen.findByText(/No pending jobs or schedules/);
   vi.mocked(library).mockResolvedValue({ kind: 'updated', data: 0 });
   fireEvent(window, new Event('focus'));
   expect(await screen.findByText(/Could not verify backup and sync/)).toBeVisible();
