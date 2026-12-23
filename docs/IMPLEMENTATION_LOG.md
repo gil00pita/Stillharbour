@@ -2051,3 +2051,80 @@ On Windows, both keyboard cases and `npm run check:frontend` passed with
 focus, typed text, dialog dismissal and keyboard selection with normal
 and delayed frames. Prettier and `git diff --check` passed. The next gate
 is the new GitHub run on Windows and macOS.
+
+## 2026-12-23 — Start the restart-safe Backup & Sync plan
+
+Saved the [implementation handoff](MOBILE_BACKUP_PLAN.md) and [ADR 0104](decisions/ADR-0104-mobile-backup.md).
+App, BackupScreen, SyncScreen, SnapshotWorkflow and Structure guidance now use
+one workspace. Overview reports catalog locations. Devices explains the closed
+gate. Folder Sync loads comparisons on activation. Restore reuses existing
+recovery checks. Updated component tests, native navigation cases, the guide,
+spec, acceptance criteria, indexes and release status.
+
+Added a test-only receipt experiment under `crates/core/src/backup`. Generated
+bytes and progress share a disposable SQLite transaction. No live schema,
+network receiver, phone access or production execution change. The next step
+is B2b protocol and security review before pairing.
+
+On Windows, 106 focused Vitest cases, typecheck, lint, three receipt tests,
+Rust formatting and core Clippy (library and tests with warnings denied)
+passed. Chrome with simulated locations covered manual tab activation and
+layout at 660×560 light and 1180×780 dark. After fetching and verifying the
+missing pinned helpers, the instrumented desktop build passed with debug
+symbols and incremental compilation disabled. Four native cases covered
+page layout, utility navigation and an M4 snapshot with generated files,
+including restore comparison. The layout review exposed an extended Windows
+path prefix in Overview. Applied the Settings display formatter and added a
+regression assertion. All 106 focused frontend and four Windows cases passed
+again after the fix. Rebuilt the ordinary frontend and passed release preflight.
+Vite warned about large chunks. Changed desktop script syntax, Prettier,
+local documentation links and `git diff --check` passed.
+These tests give no phone or real-library recovery evidence.
+Native macOS, mobile devices, the full suites and both-platform CI remain pending.
+
+## 2026-12-23 — Protect read-only libraries and add Import to Photos
+
+Requested read-only enforcement across utilities and an easy import path for
+folders, URLs, servers and devices. [Import research](IMPORT_SOURCES.md)
+compares documented workflows. [ADR 0105](decisions/ADR-0105-read-only-import.md)
+records the access decisions. Updated the spec, guide, acceptance criteria,
+release status, indexes and mobile handoff.
+
+The core library service and destination checks now coordinate root changes,
+exports and write scopes using native directory identities. Catalog mode
+changes retire invalid import preferences. Copy, sync, snapshots, restore and
+key export check protected destinations. The service refuses overlapping
+app data, including legacy registrations. Updated the Rust IPC contract,
+generated bindings and Tauri browser handoff. Added PhotoImport to initial
+setup and LibraryHeader, a locked read-only review in RootSetup and settings
+guards against stale choices. Added unit and Windows desktop regression cases.
+
+Manual Import indexes a reviewed folder in place. Web downloads use the
+external browser after confirmation. Mounted folders must pass existing
+native checks. No provider access, direct device transfer, network support
+expansion or production execution gates changed.
+
+On Windows, the initial core library run passed 551 tests with 14 ignored.
+A simultaneous rebuild hit a Windows linker lock on the running test binary.
+Retried in a separate debug profile. A new regression test initially used a
+noncanonical temporary path. Correcting the test to use the native canonical
+parent kept the production identity check intact. After the additional
+write-scope and legacy startup checks, 87 focused core tests passed with 12
+ignored. The Windows library and backup comparison integration targets passed
+10 tests with one ignored. The library flow target ran zero tests on Windows.
+
+The full frontend check passed formatting, lint, typecheck, 820 Vitest cases
+and 17 release-policy tests. The instrumented Windows build and four native
+cases passed across utilities-scans, page-chrome and m4-application. They
+included a generated picker selection, read-only registration and source
+audit, desktop layouts at two widths and a generated snapshot/restore.
+Rebuilt the ordinary frontend and passed release preflight. Vite warned about
+large chunks.
+
+Rust formatting and Clippy for the default core and feature-enabled workspace,
+the generated binding check, two native URL validation/cancellation unit tests,
+local Markdown links and `git diff --check` passed. No real library or live URL,
+phone, network share or provider was used. The browser success path used a
+mock. macOS, physical devices, complete native suites and both-platform CI
+remain pending. Keep the preservation gates closed. The next mobile step
+remains B2b protocol and security review.

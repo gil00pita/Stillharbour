@@ -24,6 +24,9 @@ export function ImportDestinationSettings({
       ? 'Saving an import destination is unavailable in this session'
       : null;
   const [choice, setChoice] = useState(current);
+  const blocked = Boolean(
+    choice && !roots.some((root) => root.id === choice && root.mode === 'managed'),
+  );
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -35,7 +38,7 @@ export function ImportDestinationSettings({
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!catalogId || !onSave || pending) return;
+    if (!catalogId || !onSave || pending || blocked || !dirty) return;
     setPending(true);
     setError(null);
     setSaved(false);
@@ -140,10 +143,11 @@ export function ImportDestinationSettings({
             {unavailableReason}
           </Text>
         )}
-        <Button type="submit" disabled={!catalogId || !onSave || pending || !dirty}>
+        {blocked && <Text role="status">Choose a managed library or clear the destination.</Text>}
+        <Button type="submit" disabled={!catalogId || !onSave || pending || !dirty || blocked}>
           {pending ? 'Saving import destination…' : 'Save import destination'}
         </Button>
-        {saved && (
+        {saved && !blocked && (
           <Text role="status">
             Import destination saved for this catalog. Folder grants and existing plans are
             unchanged.

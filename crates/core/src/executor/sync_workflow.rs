@@ -775,6 +775,7 @@ impl SyncWorkflow {
             ),
         ])?;
         let result = (|| -> Result<()> {
+            crate::library::protect_read_only_roots(&library.catalog, &lease)?;
             self.validate_binding(library, binding)?;
             self.capacity(binding)?;
             preparation::validate_parents(&dst, &binding.parents)?;

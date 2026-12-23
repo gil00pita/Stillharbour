@@ -59,7 +59,8 @@ async function reviewBackupComparison(evidence, existingPicker) {
   const picker = existingPicker ?? (await browser.tauri.mock('foundation_request'));
   try {
     await picker.mockReturnValue({ kind: 'directory', data: destination });
-    await $('button[aria-label="Sync"]').click();
+    await $('button[aria-label="Backup & Sync"]').click();
+    await $('button=Folder Sync').click();
     await $('.backup-workspace').waitForDisplayed();
     assert.equal(await $('button=Review append plan').isEnabled(), false);
     await $('button=Choose destination').click();
@@ -161,7 +162,8 @@ async function reviewBackupComparison(evidence, existingPicker) {
     await $('section[aria-label="Entry details"]').scrollIntoView();
     await browser.saveScreenshot(`.context/screenshots/m4a-${process.platform}-entry-details.png`);
     await $('button[aria-label="Photos"]').click();
-    await $('button[aria-label="Sync"]').click();
+    await $('button[aria-label="Backup & Sync"]').click();
+    await $('button=Folder Sync').click();
     // Returning starts a real background comparison. It becomes the next
     // baseline; a subsequent manual scan must not pretend it never happened.
     let refreshed;

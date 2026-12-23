@@ -4,6 +4,15 @@ Stillharbour is in development. The default application enables browsing,
 catalog organization, reviewed new metadata exports and read-only analysis.
 It does not enable original-file mutation or production backup/recovery execution.
 
+Backup & Sync includes a Devices information tab. The [mobile receipt
+experiment](MOBILE_BACKUP_PLAN.md) runs only in Rust tests. No pairing,
+mobile app, network receiver or background upload is available.
+
+[Photos import](IMPORT_SOURCES.md) indexes a reviewed folder in place. The
+other source choices guide local selection or browser download. Direct
+server, phone and provider transfers remain unavailable. Network roots and
+non-NTFS Windows media have no new support claim.
+
 The [video compatibility experiment](decisions/ADR-0103-video-compatibility.md)
 is limited to generated Windows fixtures. The ordinary viewer checks source
 availability on playback failure. FFmpeg, HDR conversion and temporary MP4

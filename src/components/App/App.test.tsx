@@ -108,6 +108,33 @@ async function ready() {
   );
 }
 describe('native library onboarding', () => {
+  it('imports in place as read only even with managed defaults, only after review', async () => {
+    vi.mocked(pickDirectory).mockResolvedValueOnce({
+      id: 'picked-folder',
+      displayPath: '/generated/Holiday',
+      identityAvailable: true,
+    });
+    render(<App />);
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Folder' }));
+    expect(await screen.findByText('Review import')).toBeVisible();
+    const mode = screen.getByRole('switch', { name: 'Read only' });
+    expect(mode).toBeChecked();
+    expect(mode).toBeDisabled();
+    expect(library).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Start scanning' }));
+    await waitFor(() =>
+      expect(library).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'save_and_scan',
+          selection_id: 'picked-folder',
+          mode: 'referenced',
+          label: 'Holiday',
+        }),
+      ),
+    );
+  });
   it('shows a native failure and retries without presenting a working library', async () => {
     vi.mocked(getStatus).mockRejectedValueOnce(new Error('Desktop connection unavailable.'));
     render(<App />);
@@ -443,3 +470,11 @@ it.each(['map', 'album'] as const)(
     );
   },
 );
+
+it('offers one Backup & Sync utility and opens the overview', async () => {
+  registerLibraryForNavigation([]);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Backup & Sync' }));
+  expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^(Sync|Backup)$/ })).not.toBeInTheDocument();
+});

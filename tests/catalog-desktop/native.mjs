@@ -91,8 +91,9 @@ export function auditIdentity(value) {
   for (const field of ['volume', 'file', 'links']) assert.match(value[field], /^\d+$/);
 }
 export async function openBackup(profileId = null) {
-  await $('button[aria-label="Backup"]').waitForDisplayed();
-  await $('button[aria-label="Backup"]').click();
+  await $('button[aria-label="Backup & Sync"]').waitForDisplayed();
+  await $('button[aria-label="Backup & Sync"]').click();
+  await $('button=Backups').click();
   await $('.backup-workspace select').waitForEnabled();
   if (profileId) {
     await browser.execute((id) => {
@@ -174,7 +175,7 @@ export async function prepareCatalog({
   assert.ok((await stopped.getText()).includes('not confirmed active'));
   assert.ok((await stopped.getText()).includes('Close and reopen Stillharbour'));
   assert.equal(await $('.backup-workspace').isExisting(), false);
-  assert.equal(await $('button[aria-label="Backup"]').isExisting(), false);
+  assert.equal(await $('button[aria-label="Backup & Sync"]').isExisting(), false);
   const admission = await browser.tauri.execute(async ({ core }) => {
     try {
       await core.invoke('library_request', { request: { kind: 'status' } });

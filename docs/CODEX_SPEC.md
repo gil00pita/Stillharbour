@@ -29,6 +29,22 @@ Stillharbour logo and product illustrations keep their original artwork.
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
 | Jobs and Settings       | Content-sized tabs with a bottom border and an active count badge on Current Jobs, job controls, thumbnail generation by library, library settings, cache maintenance and saved preferences |
 
+**Photos → Import** and the empty library header offer Folder, Camera or
+device, Server or NAS and Web URL. [Import sources](IMPORT_SOURCES.md)
+describes the supported paths. An explicit HTTPS handoff requires native
+confirmation. Every choice ends with a native folder selection and a reviewed
+read-only scan. No automatic copy, browser download detection, network login
+or device pairing occurs.
+
+Utilities must leave a read-only library and every descendant unchanged.
+Catalog edits, checks, reviews and reads for a separate approved output may
+continue. No creation, deletion, moves, metadata writes or replacement
+within the root are permitted. An output cannot contain a read-only library
+either. Registration and relinking exclude application data and its ancestors.
+A permission change requires the same verified folder and no overlapping
+writer. Switching to Read only clears the preferred import destination for
+that root. Stored plans must still satisfy the current grants.
+
 The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field
 is not filled with invented metadata or production sample data.
@@ -200,6 +216,16 @@ During gallery scrolling, look up cached previews for visible photos only.
 Once settled, request one display tier per photo, including bounded overscan.
 Keep a smaller cached image visible until the larger one loads. Reuse older
 cached tiers when available and keep offline and failure states explicit.
+
+Backup & Sync is one utility with five tabs. Overview shows catalog locations
+and availability. Use the same Windows display paths as Settings and keep
+the original native identities. Selecting Devices explains why mobile backup
+is unavailable. Neither view opens a profile, starts a comparison or listens
+for connections. Activate Folder Sync explicitly to load comparisons and
+their usual read-only refresh. Backups opens snapshot setup and history.
+Restore reuses the profile and catalog recovery workflow without new profile,
+backup review or scheduling controls. Keep each workflow's existing capability
+checks, approvals and catalog-switch stop. No phone receiver ships.
 
 Integrity explains changed checksums, offline files and unchecked results
 separately. Backup distinguishes transfer, repository checks and verified

@@ -285,15 +285,21 @@ pub fn set_availability(catalog: &Catalog, id: String, state: String) -> Result<
         Ok(())
     })
 }
-pub fn update_mode(catalog: &Catalog, id: String, mode: RootMode) -> Result<()> {
+pub fn update_mode(catalog: &Catalog, root: RootRecord, mode: RootMode) -> Result<()> {
     catalog.call(move |db| {
-        if db.execute(
-            "UPDATE roots SET mode=? WHERE id=?",
-            params![mode_name(mode), id],
+        let tx = db.transaction()?;
+        if tx.execute(
+            "UPDATE roots SET mode=? WHERE id=? AND mode=? AND native_path=? AND device=? AND inode=? AND volume=?",
+            params![mode_name(mode), root.view.id, mode_name(root.view.mode), native::encode_path(&root.path), root.identity.volume.to_string(), root.identity.file.to_string(), root.volume],
         )? != 1
         {
-            return Err(invalid("Unknown library root."));
+            return Err(invalid("Library identity or permissions changed. Review the folder again."));
         }
+        if mode == RootMode::Referenced {
+            tx.execute("UPDATE import_destination_preference SET root_id=NULL WHERE root_id=?", [&root.view.id])?;
+        }
+        bump(&tx)?;
+        tx.commit()?;
         Ok(())
     })
 }

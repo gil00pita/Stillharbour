@@ -71,10 +71,12 @@ function Evidence({
 }
 
 export function SnapshotWorkflow({
+  restoreOnly = false,
   status,
   catalogId,
   onActivityChange,
 }: {
+  restoreOnly?: boolean;
   status: LibraryStatus;
   catalogId?: string | null;
   onActivityChange: (active: boolean) => void;
@@ -180,7 +182,12 @@ export function SnapshotWorkflow({
         '@media (max-width: 760px)': { paddingInline: '16px' },
       }}
     >
-      {!loading && !error && !profiles.length ? (
+      {restoreOnly ? (
+        <UtilityWelcome
+          title="Restore a saved version"
+          description="Choose a snapshot profile to review a restore to a new location. Switching catalogs is a separate step."
+        />
+      ) : !loading && !error && !profiles.length ? (
         <UtilityWelcome
           title="Set up your first backup profile"
           description="Choose what to back up from your base library and where to store it. Backups and restores need separate approval."
@@ -195,10 +202,20 @@ export function SnapshotWorkflow({
         password. To check that you can recover your files, restore a copy and verify it against the
         original.
       </Text>
-      <Text>
-        Removing a source leaves earlier snapshots in place. For a copy you can browse directly, use
-        Sync.
-      </Text>
+      {restoreOnly ? (
+        !loading &&
+        !error &&
+        !profiles.length && (
+          <Text role="status">
+            No snapshot profiles are saved in this catalog. Check Backups for profile setup.
+          </Text>
+        )
+      ) : (
+        <Text>
+          Removing a source leaves earlier snapshots in place. To compare ordinary folders, use
+          Folder Sync.
+        </Text>
+      )}
       {capabilityError && (
         <Text
           className="error"
@@ -312,16 +329,18 @@ export function SnapshotWorkflow({
             </label>
           </Field.Root>
         )}
-        <Button
-          className={!profiles.length && !showSetup ? 'primary' : undefined}
-          disabled={locked || loading}
-          onClick={() => {
-            setSelectedId('');
-            setShowSetup(true);
-          }}
-        >
-          New snapshot profile
-        </Button>
+        {!restoreOnly && (
+          <Button
+            className={!profiles.length && !showSetup ? 'primary' : undefined}
+            disabled={locked || loading}
+            onClick={() => {
+              setSelectedId('');
+              setShowSetup(true);
+            }}
+          >
+            New snapshot profile
+          </Button>
+        )}
         <Button
           disabled={locked}
           onClick={() => {
@@ -399,6 +418,7 @@ export function SnapshotWorkflow({
       )}
       {selected && (
         <SnapshotProfileWorkspace
+          restoreOnly={restoreOnly}
           key={JSON.stringify([selected.id, sourceBinding])}
           profile={selected}
           status={status}
@@ -447,6 +467,7 @@ export function SnapshotWorkflow({
 }
 
 function SnapshotProfileWorkspace({
+  restoreOnly,
   profile,
   status,
   capabilities,
@@ -455,6 +476,7 @@ function SnapshotProfileWorkspace({
   onProfileUpdated,
   onRefreshProfiles,
 }: {
+  restoreOnly: boolean;
   profile: SnapshotProfile;
   status: LibraryStatus;
   capabilities: SnapshotCapabilities | null;
@@ -822,20 +844,22 @@ function SnapshotProfileWorkspace({
             ? 'Reauthorize repository parent…'
             : 'Refresh profile authorization'}
         </Button>
-        <Button
-          disabled={busy || Boolean(running)}
-          onClick={() =>
-            void action(async () => {
-              const value = await snapshotRequest(
-                { kind: 'backup_review', profile_id: profile.id },
-                'review',
-              );
-              if (alive.current) showReview(value, 'backup');
-            })
-          }
-        >
-          Review backup scope
-        </Button>
+        {!restoreOnly && (
+          <Button
+            disabled={busy || Boolean(running)}
+            onClick={() =>
+              void action(async () => {
+                const value = await snapshotRequest(
+                  { kind: 'backup_review', profile_id: profile.id },
+                  'review',
+                );
+                if (alive.current) showReview(value, 'backup');
+              })
+            }
+          >
+            Review backup scope
+          </Button>
+        )}
         <Button
           disabled={busy || checkingHistory}
           onClick={() => {
@@ -1535,52 +1559,58 @@ function SnapshotProfileWorkspace({
           </List.Item>
         ))}
       </List.Root>
-      <SnapshotSchedulePanel
-        key={
-          review?.action === 'backup'
-            ? `schedule:${review.id}:${review.digest}`
-            : 'no-backup-review'
-        }
-        review={review?.action === 'backup' ? review : null}
-        capabilities={capabilities}
-        busy={busy}
-        running={Boolean(running)}
-        schedule={schedule}
-        onSave={(minutes, enabled, catchUp) =>
-          void action(async () => {
-            if (!review || review.action !== 'backup') return;
-            const value = await snapshotRequest(
-              {
-                kind: 'schedule_save',
-                profile_id: profile.id,
-                review_id: review.id,
-                digest: review.digest,
-                interval_minutes: minutes,
-                timezone: 'UTC',
-                enabled,
-                catch_up: catchUp,
-              },
-              'schedule',
-            );
-            if (!value || value.profileId !== profile.id || value.approvedDigest !== review.digest)
-              throw new Error(
-                'Schedule does not match the reviewed manifest. Refresh the profile.',
+      {!restoreOnly && (
+        <SnapshotSchedulePanel
+          key={
+            review?.action === 'backup'
+              ? `schedule:${review.id}:${review.digest}`
+              : 'no-backup-review'
+          }
+          review={review?.action === 'backup' ? review : null}
+          capabilities={capabilities}
+          busy={busy}
+          running={Boolean(running)}
+          schedule={schedule}
+          onSave={(minutes, enabled, catchUp) =>
+            void action(async () => {
+              if (!review || review.action !== 'backup') return;
+              const value = await snapshotRequest(
+                {
+                  kind: 'schedule_save',
+                  profile_id: profile.id,
+                  review_id: review.id,
+                  digest: review.digest,
+                  interval_minutes: minutes,
+                  timezone: 'UTC',
+                  enabled,
+                  catch_up: catchUp,
+                },
+                'schedule',
               );
-            if (alive.current) setSchedule(value);
-          })
-        }
-        onDisable={() =>
-          void action(async () => {
-            const value = await snapshotRequest(
-              { kind: 'schedule_disable', profile_id: profile.id },
-              'schedule',
-            );
-            if (value && value.profileId !== profile.id)
-              throw new Error('Disabled schedule identity changed. Refresh the profile.');
-            if (alive.current) setSchedule(value);
-          })
-        }
-      />
+              if (
+                !value ||
+                value.profileId !== profile.id ||
+                value.approvedDigest !== review.digest
+              )
+                throw new Error(
+                  'Schedule does not match the reviewed manifest. Refresh the profile.',
+                );
+              if (alive.current) setSchedule(value);
+            })
+          }
+          onDisable={() =>
+            void action(async () => {
+              const value = await snapshotRequest(
+                { kind: 'schedule_disable', profile_id: profile.id },
+                'schedule',
+              );
+              if (value && value.profileId !== profile.id)
+                throw new Error('Disabled schedule identity changed. Refresh the profile.');
+              if (alive.current) setSchedule(value);
+            })
+          }
+        />
+      )}
     </chakra.section>
   );
 }

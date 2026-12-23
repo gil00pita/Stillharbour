@@ -552,6 +552,21 @@ impl Library {
 
     pub fn new(catalog: Arc<Catalog>, mut options: LibraryOptions) -> Result<Arc<Self>> {
         options.data_directory = options.data_directory.canonicalize()?;
+        // Older catalogs could register a parent of the app directory. Refuse
+        // to run cache, worker or recovery utilities inside such a library.
+        let data = filesystem::DirectoryChain::open(&options.data_directory)?;
+        if store::roots(&catalog)?.iter().any(|root| {
+            options.data_directory.starts_with(&root.path)
+                || root.path.starts_with(&options.data_directory)
+                || data.identities().iter().any(|ancestor| {
+                    ancestor.volume == root.identity.volume && ancestor.file == root.identity.file
+                })
+        }) {
+            return Err(invalid(
+                "A library overlaps Stillharbour's application data. Resolve the overlap before running library utilities.",
+            ));
+        }
+        drop(data);
         fs::create_dir_all(options.data_directory.join("thumbnails"))?;
         fs::create_dir_all(&options.workers.working_directory)?;
         let recovery = store::recover_jobs(&catalog)?;
@@ -735,15 +750,7 @@ impl Library {
             ));
         }
         let path = path.canonicalize()?;
-        let managed_identity =
-            filesystem::identity(&native::open_root(&self.options.data_directory, None)?)?;
-        if path.starts_with(&self.options.data_directory)
-            || ancestor_identity_matches(&path, &managed_identity)
-        {
-            return Err(invalid(
-                "Application-managed catalog and cache folders cannot be library roots.",
-            ));
-        }
+        let _scope = self.admit_library_location(&path, &identity, &volume)?;
         if path.components().any(|c| {
             c.as_os_str()
                 .to_string_lossy()
@@ -754,7 +761,6 @@ impl Library {
                 "Export originals from Apple Photos before selecting an ordinary folder.",
             ));
         }
-        self.check_overlap(&path, &identity, None)?;
         let label = if label.trim().is_empty() {
             path.file_name()
                 .unwrap_or_default()
@@ -767,6 +773,7 @@ impl Library {
         // partly registered root and an ambiguous Save result.
         let permit = self.scan_gate.try_start()?;
         self.ensure_work_admission()?;
+        self.check_overlap(&path, &identity, None)?;
         let id = store::add_root(
             &self.catalog,
             path,
@@ -777,6 +784,47 @@ impl Library {
             filter.clone(),
         )?;
         self.start_with_permit(id, filter, permit)
+    }
+
+    // Keep a read lease through the catalog change. A running utility with
+    // write access to this folder, a parent or a child must finish first.
+    fn admit_library_location(
+        &self,
+        path: &Path,
+        identity: &FileIdentity,
+        volume: &str,
+    ) -> Result<(
+        std::sync::MutexGuard<'_, ()>,
+        crate::jobs::operation_locks::Lease,
+    )> {
+        use crate::jobs::operation_locks::{Access, Registry, Scope};
+        // Catalog and metadata exports check every root under this same gate.
+        // Do not let a picked output become a library after that check.
+        let destinations = self.destination_gate.try_lock().map_err(|_| {
+            AppError::new(
+                ErrorCode::Busy,
+                "A destination is in use. Try again after it finishes.",
+            )
+        })?;
+        let chain = filesystem::DirectoryChain::open(path)?;
+        if chain.identity().volume != identity.volume
+            || chain.identity().file != identity.file
+            || native::volume_token(chain.leaf())? != volume
+        {
+            return Err(AppError::new(
+                ErrorCode::Conflict,
+                "The library folder changed. Choose it again.",
+            ));
+        }
+        if chain.overlaps(&filesystem::DirectoryChain::open(
+            &self.options.data_directory,
+        )?) {
+            return Err(invalid(
+                "Choose a library separate from Stillharbour's catalog and cache folders, including their parents.",
+            ));
+        }
+        let lease = Registry::shared().try_acquire(vec![Scope::new(chain, Access::Read)])?;
+        Ok((destinations, lease))
     }
 
     fn check_overlap(
@@ -1225,16 +1273,7 @@ impl Library {
             ));
         }
         let canonical = path.canonicalize()?;
-        let managed_identity =
-            filesystem::identity(&native::open_root(&self.options.data_directory, None)?)?;
-        if canonical.starts_with(&self.options.data_directory)
-            || ancestor_identity_matches(&canonical, &managed_identity)
-        {
-            return Err(invalid(
-                "An application-managed folder cannot be linked as a library.",
-            ));
-        }
-        self.check_overlap(&canonical, &identity, Some(&id))?;
+        let _scope = self.admit_library_location(&canonical, &identity, &volume)?;
         let samples = store::sample_assets(&self.catalog, id.clone())?;
         if samples.is_empty() && (volume != root.volume || identity.file != root.identity.file) {
             return Err(AppError::new(
@@ -1253,6 +1292,7 @@ impl Library {
         }
         let permit = self.scan_gate.try_start()?;
         self.ensure_work_admission()?;
+        self.check_overlap(&canonical, &identity, Some(&id))?;
         self.stop_library_jobs(&id)?;
         if self.snapshots.root_busy(&id)? {
             return Err(AppError::new(
@@ -1325,7 +1365,12 @@ impl Library {
         store::add_tags(&self.catalog, selection, tags)
     }
     pub fn update_mode(&self, id: String, mode: RootMode) -> Result<()> {
-        store::update_mode(&self.catalog, id, mode)
+        let root = store::root(&self.catalog, id)?;
+        if root.view.mode == mode {
+            return Ok(());
+        }
+        let _scope = self.admit_library_location(&root.path, &root.identity, &root.volume)?;
+        store::update_mode(&self.catalog, root, mode)
     }
     pub fn job_details(&self, id: String) -> Result<JobDetail> {
         Ok(JobDetail {

@@ -262,14 +262,14 @@ export type ThumbnailSize = "compact" | "comfortable" | "large";
 export type GridFit = "contain" | "cover";
 export type SortOrder = "capture" | "name" | "size" | "added" | "modified";
 export type PhotoWheelAction = "zoom" | "scroll";
-export type FoundationRequest = { "kind": "status", } | { "kind": "pick_directory", } | { "kind": "get_preferences", } | { "kind": "save_preferences", preferences: AppPreferences, };
+export type FoundationRequest = { "kind": "status", } | { "kind": "pick_directory", } | { "kind": "open_import_link", url: string, } | { "kind": "get_preferences", } | { "kind": "save_preferences", preferences: AppPreferences, };
 export type FoundationStatus = { name: string, version: string, milestone: string, sqliteVersion: string, catalogId: string, catalogSchema: number, originalMutationsEnabled: boolean, };
 export type DirectorySelection = { id: string,
 /**
  * Display only. Native PathBuf and identity stay in the backend.
  */
 displayPath: string, identityAvailable: boolean, };
-export type FoundationResponse = { "kind": "status", "data": FoundationStatus } | { "kind": "directory", "data": DirectorySelection | null } | { "kind": "preferences", "data": AppPreferences };
+export type FoundationResponse = { "kind": "status", "data": FoundationStatus } | { "kind": "directory", "data": DirectorySelection | null } | { "kind": "import_link_opened", "data": boolean } | { "kind": "preferences", "data": AppPreferences };
 export type RootMode = "referenced" | "managed";
 export type ScanFilter = { version: number, includeGlobs: Array<string>, excludeGlobs: Array<string>, excludedFolders: Array<string>, extensions: Array<string>, includeHiddenFiles: boolean, includeHiddenFolders: boolean, minBytes: string | null, maxBytes: string | null, fromDate: string | null, throughDate: string | null, };
 export type LibraryRoot = { preparingPreviews?: boolean, id: string, label: string, displayPath: string, mode: RootMode, isBase: boolean, availability: string, filter: ScanFilter, lastScan: string | null, fileCount: number, };

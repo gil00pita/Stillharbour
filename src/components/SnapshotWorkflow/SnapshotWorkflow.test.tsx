@@ -1115,3 +1115,30 @@ it.each(['pending', 'failed'] as const)(
     expect(screen.getByRole('combobox', { name: 'Snapshot profile' })).toHaveValue('');
   },
 );
+
+it('offers restore review without a new backup or schedule in the Restore tab', async () => {
+  render(<SnapshotWorkflow restoreOnly status={status} onActivityChange={vi.fn()} />);
+  await selectProfile();
+  expect(screen.getByRole('button', { name: /Review restore to new output/ })).toBeVisible();
+  expect(
+    screen.queryByRole('button', {
+      name: /New snapshot profile|Review backup scope|Save schedule/,
+    }),
+  ).not.toBeInTheDocument();
+  expect(pickDirectory).not.toHaveBeenCalled();
+});
+
+it('distinguishes an empty restore profile list from a failed read', async () => {
+  const fallback = handler;
+  handler = async (input) =>
+    input.kind === 'profiles' ? { kind: 'profiles', data: [] } : fallback(input);
+  render(<SnapshotWorkflow restoreOnly status={status} onActivityChange={vi.fn()} />);
+  expect(await screen.findByText(/No snapshot profiles are saved/)).toBeVisible();
+  handler = async (input) => {
+    if (input.kind === 'profiles') throw new Error('Read failed');
+    return fallback(input);
+  };
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh snapshot profiles' }));
+  expect(await screen.findByText(/Read failed/)).toBeVisible();
+  expect(screen.queryByText(/No snapshot profiles are saved/)).not.toBeInTheDocument();
+});

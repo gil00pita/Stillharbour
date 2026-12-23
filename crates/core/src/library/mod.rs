@@ -10,6 +10,7 @@ mod changes;
 pub(crate) mod copy_manifest;
 mod copy_workflow;
 mod destination;
+pub(crate) use destination::protect_read_only_roots;
 #[cfg(feature = "fixture-probes")]
 pub mod destination_fixture;
 mod directory;

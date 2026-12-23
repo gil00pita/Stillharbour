@@ -9,6 +9,7 @@ mod catalog_admission;
 mod catalog_startup;
 #[cfg(feature = "desktop-test")]
 mod catalog_test_session;
+mod import_link;
 mod native_credentials;
 mod open_folder;
 mod playback;
@@ -204,6 +205,25 @@ async fn foundation_request(
         ));
     }
     match request {
+        FoundationRequest::OpenImportLink { url } => {
+            let picker = state.picker.clone();
+            let cancel = state.credential_cancel.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _catalog_admission = catalog_admission;
+                let _picker = picker.try_lock().map_err(|_| AppError::new(ErrorCode::Busy, "A native dialog is already open."))?;
+                if cancel.load(Ordering::Acquire) {
+                    return Err(AppError::new(ErrorCode::Busy, "Stillharbour is closing."));
+                }
+                let opened = import_link::open(&url, |target| {
+                    app.dialog().message(format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}"))
+                        .title("Stillharbour — review import link")
+                        .parent(&window)
+                        .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Open browser".into(), "Cancel".into()))
+                        .blocking_show() && !cancel.load(Ordering::Acquire)
+                })?;
+                Ok(FoundationResponse::ImportLinkOpened(opened))
+            }).await.map_err(|_| AppError::new(ErrorCode::WorkerFailed, "Import link review stopped."))?
+        }
         FoundationRequest::GetPreferences {} => {
             let preferences = state.preferences.clone();
             let library = state.library.clone();

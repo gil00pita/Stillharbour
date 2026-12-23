@@ -109,8 +109,9 @@ describe('M4 application snapshot lifecycle — generated native fixtures', () =
     assert.deepEqual(await snapshot({ kind: 'jobs', profile_id: profile.id }, 'jobs'), []);
 
     await browser.refresh();
-    await $('button[aria-label="Backup"]').waitForDisplayed();
-    await $('button[aria-label="Backup"]').click();
+    await $('button[aria-label="Backup & Sync"]').waitForDisplayed();
+    await $('button[aria-label="Backup & Sync"]').click();
+    await $('button=Backups').click();
     await $('.backup-workspace select').waitForEnabled();
     // The embedded driver's option click does not perform a native select change.
     // Exercise the same DOM change event as the existing foundation native suite.

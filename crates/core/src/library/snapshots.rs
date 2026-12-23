@@ -150,6 +150,9 @@ pub struct NativeSnapshotCredentialTarget {
     pub label: String,
 }
 pub struct SnapshotKeyExportSource {
+    // Keep the chosen directory disjoint from newly registered libraries
+    // throughout the native approval dialog and publication.
+    _lease: crate::jobs::operation_locks::Lease,
     pub secret: Secret,
     pub selection: NativeSnapshotSelection,
     pub label: String,
@@ -2536,7 +2539,13 @@ impl Library {
         profile_id: &str,
         selection: NativeSnapshotSelection,
     ) -> Result<SnapshotKeyExportSource> {
+        use crate::jobs::operation_locks::{Access, Registry, Scope};
         let p = self.snapshots.profile(profile_id)?;
+        let lease = Registry::shared().try_acquire(vec![Scope::new(
+            DirectoryChain::open(&selection.path)?,
+            Access::Write,
+        )])?;
+        super::protect_read_only_roots(&self.catalog, &lease)?;
         self.snapshots.validate_selection(self, &selection)?;
         let chosen = DirectoryChain::open(&selection.path)?;
         for view in self.snapshots.profiles()? {
@@ -2552,6 +2561,7 @@ impl Library {
             &p.repository_credential_ref,
         )?;
         Ok(SnapshotKeyExportSource {
+            _lease: lease,
             secret,
             selection,
             label: p.view.label,
@@ -3857,6 +3867,7 @@ impl SnapshotWorkflow {
             ));
         }
         let lease = Registry::shared().try_acquire(scopes)?;
+        super::protect_read_only_roots(&self.catalog, &lease)?;
         let job_id = uuid::Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         let mut state = self
@@ -5163,6 +5174,7 @@ impl SnapshotWorkflow {
             DirectoryChain::open(&repository_root.path()?)?,
             Access::Write,
         )])?;
+        super::protect_read_only_roots(&self.catalog, &_lease)?;
         let job_id = uuid::Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         {

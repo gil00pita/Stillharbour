@@ -5203,6 +5203,43 @@ mod tests {
         assert!(fixture.preserved().unwrap());
     }
     #[test]
+    fn external_copy_destination_registered_read_only_after_review_cannot_receive_writes() {
+        use crate::jobs::operation_locks::Access;
+        use crate::library::{
+            model::{RootMode, ScanFilter},
+            native, store,
+        };
+        let fixture = Fixture::new().unwrap();
+        let catalog = &fixture.library.catalog;
+        let reviewed = crate::executor::sources::Snapshot::build(
+            catalog,
+            fixture.owner.clone(),
+            fixture.manifest.clone(),
+        )
+        .unwrap();
+        let output = fixture.destination.canonicalize().unwrap();
+        let handle = native::open_root(&output, None).unwrap();
+        store::add_root(
+            catalog,
+            output,
+            crate::filesystem::identity(&handle).unwrap(),
+            native::volume_token(&handle).unwrap(),
+            "New read-only library".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+        drop(reviewed.open_scope(catalog, Access::Read).unwrap());
+        let error = reviewed.open_scope(catalog, Access::Write).err().unwrap();
+        assert!(
+            error.message.contains("read-only library"),
+            "{}",
+            error.message
+        );
+        assert!(fixture.preserved().unwrap());
+    }
+
+    #[test]
     fn approved_copy_rechecks_revoked_root_grant_at_admission_and_before_publication() {
         use crate::executor::approval::Approvals;
         use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

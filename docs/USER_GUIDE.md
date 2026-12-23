@@ -5,6 +5,28 @@ Your originals stay in place. A catalog, thumbnail or inspection report is not a
 backup of the photographs. Read [format support](FORMAT_SUPPORT.md) and
 [release status](RELEASE_STATUS.md) for the build's limits.
 
+## Import from Photos
+
+Select **Import** in Photos or on the empty library screen. In a narrow
+window, look for the down arrow over a tray.
+
+- **Folder** opens the folder picker immediately.
+- **Camera or device** lets you choose a mounted folder such as DCIM.
+  For a phone or unsupported card, first transfer the photos to a new local
+  folder using your computer's photo importer. Keep the originals.
+- **Server or NAS** lets you choose a mounted folder where supported.
+  On Windows, copy to a dedicated local NTFS folder first.
+- **Web URL** lets you paste an HTTPS link. Check the address in the native
+  prompt before opening it. Download and extract photos outside your libraries,
+  then select **Choose downloaded folder**. You can skip opening a link if
+  you already have the files.
+
+Review the proposed name, location and scan filters. Select **Save & Start
+scanning** to add the folder as a **Read only** library. The files stay in
+place. Unplugging or erasing a card can make the originals unavailable.
+Import creates no backup. If the folder is already inside a library, rescan
+that library instead. See [Import sources](IMPORT_SOURCES.md) for details.
+
 ## Add a photo folder
 
 Select **Choose a folder**, review its name and scan settings, then select
@@ -12,11 +34,18 @@ Select **Choose a folder**, review its name and scan settings, then select
 Selection authorizes the reviewed scan, not moving or deleting originals.
 Use generated disposable folders for development tests.
 
-New folders default to **Managed**. **Read only** saves a referenced root. Both
+The ordinary **Add folder** flow defaults to **Managed**. **Read only** saves a referenced root. Both
 modes read originals in the default build; Managed is not a blanket write grant.
 Settings lets you add folders, change scan scope or reconnect a moved folder
 through native identity checks. A different disk at the same path is not
 automatically trusted.
+
+**Read only** protects the entire folder tree from changes by Stillharbour
+utilities. You can still run scans, review duplicates and edit the catalog.
+To change a library to read-only, connect its drive and finish any active
+writes first. The change also clears that library as a preferred import
+destination. This setting cannot control other applications or the browser.
+Keep Stillharbour's catalog and cache outside the folders you add.
 
 In **Settings**, click a saved path such as `E:\2011` under **Library locations**
 or **Scan settings** to open the folder in File Explorer on Windows or Finder
@@ -300,7 +329,7 @@ choose **No usable location** in Filters.
 
 ## Inspect and compare
 
-**Duplicates**, **Integrity**, **Storage** and **Sync** start with setup and retain
+**Duplicates**, **Integrity**, **Storage** and **Folder Sync** start with setup and retain
 earlier reports. Reopening a scanned utility can run a read-only background check;
 it does not continuously monitor every original or start a copy/backup operation.
 History keeps the selected earlier report visible. Offline roots need reconnecting
@@ -309,9 +338,14 @@ before new inspections.
 In **Duplicates**, choose a **Match mode** to set up your first scan. After
 a scan, use **Scan settings** in the header to change your choices.
 
-Integrity and Storage open directly to the first scan controls. In Sync,
-choose a destination for a new comparison. **Saved comparison** appears
-when a profile is available. In Backup, choose **New snapshot profile** to
+Integrity and Storage open directly to the first scan controls.
+Open **Backup & Sync** in Utilities to see the availability of library
+locations. An online location alone tells you nothing about which files have
+backups. **Devices** explains why phone pairing is unavailable in this build.
+Opening Overview or Devices starts no scan or transfer.
+
+In **Folder Sync**, choose a destination for a new comparison. **Saved comparison** appears
+when a profile is available. In **Backups**, choose **New snapshot profile** to
 get started. Local catalog recovery remains available separately when eligible.
 
 Duplicates distinguishes exact bytes, property candidates and its declared
@@ -355,20 +389,22 @@ the legend labels logical sizes. If drive usage is unavailable, the bar shows
 only logical file sizes. Hard links, clones, sparse files and snapshots mean
 these values cannot predict how much space deletion would release.
 
-Sync compares the bound base library and a separately chosen destination.
+Folder Sync compares the bound base library and a separately chosen destination.
 Quick equality is unverified; full-byte comparison has stronger evidence.
 Destination-only files are retained. Saved profiles preserve their native
 bindings; historical paths grant no new access. Comparison creates no backup.
 
 ## Review a backup or interrupted transfer
 
-**Backup** stores encrypted versions. Keep the repository password separately.
+Under **Backup & Sync**, use **Backups** for encrypted snapshot profiles and
+**Restore** to review saved versions or a retained catalog. Snapshot and
+restore execution remain disabled in the default build. Keep the repository password separately.
 An upload alone cannot tell you whether you can restore a file. Check a
 restored copy against the original. **Inspect existing snapshot** checks an
 interrupted backup without starting it again. Leave the ID blank to use the
 job’s recorded snapshot, or enter the full 64-character ID to identify one.
 
-In **Sync**, use **Inspect recovery** to review an interrupted copy before
+In **Folder Sync**, use **Inspect recovery** to review an interrupted copy before
 continuing. A backup of an existing destination file alone cannot authorize
 replacement. The exact version and its required metadata must be recoverable
 independently.
@@ -481,7 +517,7 @@ within the open catalog and clear on reload. Durable catalog templates are separ
 Saved custom folder rules are preview-only in selected-photo planning.
 
 **Simulate plan** revalidates the preview and simulates completion. It changes no
-files and starts no backup or Sync job. Selected-photo template and destination
+files and starts no backup or Folder Sync job. Selected-photo template and destination
 reviews, saved drafts and JSON/CSV review exports also grant no execution authority.
 Actual copy, rename, move and restructure execution remain disabled.
 

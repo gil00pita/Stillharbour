@@ -134,7 +134,7 @@ it('unmounts normal app and backup requests before preparation and retains instr
       throw new Error('Unexpected normal request');
     });
     render(<App />);
-    render(<SyncScreen status={status} navigationControl={null} jobsControl={null} />);
+    render(<SyncScreen status={status} />);
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();

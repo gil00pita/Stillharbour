@@ -12,6 +12,53 @@ mod targets;
 fn same(left: &FileIdentity, right: &FileIdentity) -> bool {
     left.volume == right.volume && left.file == right.file
 }
+
+/// A saved external destination can become a library between review and
+/// execution. Recheck after admission, while registration and mode changes
+/// on overlapping directories are excluded by the same process-wide registry.
+pub(crate) fn protect_read_only_roots(
+    catalog: &crate::catalog::Catalog,
+    lease: &crate::jobs::operation_locks::Lease,
+) -> Result<()> {
+    if lease.write_directories().next().is_none() {
+        return Ok(());
+    }
+    for root in store::roots(catalog)? {
+        if root.view.mode != super::model::RootMode::Referenced {
+            continue;
+        }
+        let conflict = || {
+            AppError::new(
+                ErrorCode::Conflict,
+                "The output must be separate from every read-only library. Reconnect any unavailable folders and review the destination again.",
+            )
+        };
+        let chain = match DirectoryChain::open(&root.path) {
+            Ok(chain) => chain,
+            Err(_)
+                if lease.write_directories().all(|output| {
+                    output
+                        .identities()
+                        .iter()
+                        .all(|id| id.volume != root.identity.volume)
+                }) =>
+            {
+                continue;
+            }
+            Err(_) => return Err(conflict()),
+        };
+        if !same(chain.identity(), &root.identity)
+            || native::volume_token(chain.leaf())? != root.volume
+            || lease
+                .write_directories()
+                .any(|output| output.overlaps(&chain))
+        {
+            return Err(conflict());
+        }
+    }
+    Ok(())
+}
+
 fn directory_chain(path: &Path) -> Result<DirectoryChain> {
     if path.components().any(|component| {
         component

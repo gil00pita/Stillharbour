@@ -100,7 +100,7 @@ export function ScanSettingsGroup({
             </chakra.label>
           </Field.Root>
           <RootSetup
-            key={`${root.id}:${version}`}
+            key={`${root.id}:${root.mode}:${version}`}
             embedded
             root={root}
             busy={busy || saving}

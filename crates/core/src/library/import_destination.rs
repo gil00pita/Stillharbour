@@ -18,7 +18,7 @@ fn load_db(db: &Connection) -> Result<ImportDestinationPreference> {
         |row| row.get(0),
     )?;
     let root_id: Option<String> = db.query_row(
-        "SELECT root_id FROM import_destination_preference WHERE singleton=1",
+        "SELECT r.id FROM import_destination_preference p LEFT JOIN roots r ON r.id=p.root_id AND r.mode='managed' WHERE p.singleton=1",
         [],
         |row| row.get(0),
     )?;
