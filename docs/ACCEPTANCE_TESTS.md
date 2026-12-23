@@ -69,6 +69,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   original, its descendants, the original parent, an unrelated snapshot and
   a replacement at the old path. Run the generated native snapshot recovery
   cases with the pinned helpers on Windows and macOS.
+  After a repository parent becomes read-only, reject repository checks
+  and recovery scopes before any helper can create a lock. Changing a legacy
+  referenced root to Managed must leave a hidden destination preference unset.
   Keep the existing preservation, crash recovery and native release gates.
 
 - In [Backup & Sync](../src/components/BackupScreen/BackupScreen.test.tsx),

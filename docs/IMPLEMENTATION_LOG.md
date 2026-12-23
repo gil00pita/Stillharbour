@@ -2239,3 +2239,20 @@ Clippy, Prettier and whitespace checks passed. At 4e23214 the Windows
 foundation and both transport jobs passed on GitHub. The local Windows
 People, utilities and page chrome suites, production build and preflight
 also passed at that revision. The revised macOS test needs a hosted runner.
+
+## 2026-12-23 — Close remaining read-only gaps from PR 45 review
+
+Fixed the repository inspection and stale preference findings. Reconciliation,
+retained recovery, exact-version verification and catalog restore now share a
+write lease that rechecks the open catalog before helpers run. Standalone
+configuration reads also take a lease because restic can write a lock. A
+matching historical source may still be confirmed missing during recovery.
+The mode change transaction clears the affected destination hint in either
+direction, including preferences hidden by older catalogs. Added regression
+cases in snapshot and metadata export tests. Updated the spec, ADR 0106 and
+acceptance criteria.
+
+On Windows, 15 focused tests passed, followed by both native snapshot
+application recovery cases run explicitly. Rust formatting, default and
+feature-enabled Clippy, Prettier and whitespace checks passed. Catalog and
+process-exit recovery checks and both-platform CI remain separate gates.

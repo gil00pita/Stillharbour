@@ -44,7 +44,9 @@ within the root are permitted. An output cannot contain a read-only library
 either. Registration and relinking exclude application data and its ancestors.
 A permission change requires the same verified folder and no overlapping
 writer. Switching to Read only clears the preferred import destination for
-that root. Stored plans must still satisfy the current grants.
+that root. Switching back to Managed cannot revive a stale preference.
+Stored plans and repository checks that may create lock files must still
+satisfy the current grants.
 
 In the experimental snapshot workflow, an approved restore to a separate
 new folder can proceed when the original folder is confirmed missing on the

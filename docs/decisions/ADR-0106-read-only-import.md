@@ -33,6 +33,15 @@ below the retained original identity, including a moved folder. Reject
 outputs above the recorded location too. Normal writes keep the stricter
 requirement to reconnect an unavailable root on the output volume.
 
+Treat local repository inspection as a write because even
+[restic's configuration read](https://github.com/restic/restic/blob/v0.19.1/cmd/restic/cmd_cat.go#L71)
+can create a lock. Recheck the catalog under the lease before reconciliation,
+retained-file verification and catalog recovery. Standalone repository
+identity checks take their own lease, including when reauthorizing a saved
+profile for a missing original. This requires the same native separation
+checks and a matching source in the profile. A new grant cannot reactivate
+an import preference hidden by an older catalog.
+
 The renderer can submit a user-entered HTTPS URL through a typed command.
 Rust rejects ambiguous targets and embedded credentials, displays the
 canonical URL for native confirmation and sends it to the platform browser.

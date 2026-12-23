@@ -202,6 +202,15 @@ struct RootBinding {
     binding: Binding,
     label: String,
 }
+impl RootBinding {
+    fn matches_current(&self, current: &store::RootRecord) -> bool {
+        self.id == current.view.id
+            && self.binding.identity.volume == current.identity.volume
+            && self.binding.identity.file == current.identity.file
+            && self.binding.volume == current.volume
+            && self.binding.path == native::encode_path(&current.path)
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProfileRecord {
@@ -255,14 +264,9 @@ struct Manifest {
 }
 impl Manifest {
     fn protects_original(&self, current: &store::RootRecord) -> bool {
-        self.roots.iter().any(|version| {
-            let source = &version.root;
-            source.id == current.view.id
-                && source.binding.identity.volume == current.identity.volume
-                && source.binding.identity.file == current.identity.file
-                && source.binding.volume == current.volume
-                && source.binding.path == native::encode_path(&current.path)
-        })
+        self.roots
+            .iter()
+            .any(|version| version.root.matches_current(current))
     }
 
     fn reviewed_digest(&self) -> Result<String> {
@@ -1004,11 +1008,7 @@ impl SnapshotWorkflow {
     fn registered_scope(&self, p: &ProfileRecord) -> Result<()> {
         for binding in &p.roots {
             let registered = store::root(&self.catalog, binding.id.clone())?;
-            if native::encode_path(&registered.path) != binding.binding.path
-                || registered.identity.volume != binding.binding.identity.volume
-                || registered.identity.file != binding.binding.identity.file
-                || registered.volume != binding.binding.volume
-            {
+            if !binding.matches_current(&registered) {
                 return Err(conflict(
                     "A snapshot source root was removed, relinked or changed identity. Create a fresh explicitly authorized profile.",
                 ));
@@ -1681,6 +1681,68 @@ mod application_tests {
                 .enabled
         );
     }
+    #[test]
+    fn saved_repository_parent_imported_read_only_blocks_recovery_before_helpers() {
+        let f = Fixture::new();
+        let workflow = &f.library.snapshots;
+        let p = f.profile_without_vault();
+        let key = p.view.id.clone();
+        let json = encode(&p).unwrap();
+        f.library
+            .catalog
+            .call(move |db| {
+                db.execute(
+                    "INSERT INTO backup_snapshot_profiles VALUES(?1,?2)",
+                    params![key, json],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let repository = f
+            .backup
+            .join(repo_leaf(&p.view.catalog_id, &p.namespace_id));
+        std::fs::create_dir(&repository).unwrap();
+        let selected = Fixture::selection(&repository);
+        let binding = RepositoryBinding {
+            namespace_id: p.namespace_id.clone(),
+            local: Some(
+                Binding::capture(selected.path, selected.identity, selected.volume).unwrap(),
+            ),
+            repository_id: Some("1".repeat(64)),
+        };
+        let scope = |path: &Path| Scope::new(DirectoryChain::open(path).unwrap(), Access::Write);
+        drop(workflow.recovery_lease(vec![scope(&f.backup)]).unwrap());
+        let parent = Fixture::selection(&f.backup);
+        store::add_root(
+            &f.library.catalog,
+            parent.path,
+            parent.identity,
+            parent.volume,
+            "Imported repository parent".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+        let saved = workflow.profile(&p.view.id).unwrap();
+        // Reconciliation, retained-file verification and catalog restore
+        // respectively lease the parent, the repository, or multiple scopes.
+        for scopes in [
+            vec![scope(&f.backup)],
+            vec![scope(&repository)],
+            vec![scope(&workflow.data.path().unwrap()), scope(&f.backup)],
+        ] {
+            let error = workflow.recovery_lease(scopes).err().unwrap();
+            assert_eq!(error.code, ErrorCode::Conflict);
+            assert!(error.message.contains("read-only library"));
+        }
+        let error = workflow
+            .read_repository_id(&saved, &binding, None, &AtomicBool::new(false))
+            .unwrap_err();
+        assert!(error.message.contains("read-only library"));
+        assert_eq!(std::fs::read_dir(repository).unwrap().count(), 0);
+        assert!(workflow.idle().unwrap());
+    }
+
     #[test]
     fn missing_original_only_allows_disjoint_restore_of_the_same_snapshot_source() {
         let f = Fixture::new();
@@ -3593,6 +3655,14 @@ impl SnapshotWorkflow {
             env,
         })
     }
+    // Repository inspection can create lock files. Check the current catalog
+    // after admission and keep the lease alive through the helper invocation.
+    fn recovery_lease(&self, scopes: Vec<Scope>) -> Result<crate::jobs::operation_locks::Lease> {
+        let lease = Registry::shared().try_acquire(scopes)?;
+        super::protect_read_only_roots(&self.catalog, &lease)?;
+        Ok(lease)
+    }
+
     fn read_repository_id(
         &self,
         p: &ProfileRecord,
@@ -3600,6 +3670,24 @@ impl SnapshotWorkflow {
         work: Option<&Root>,
         cancel: &AtomicBool,
     ) -> Result<String> {
+        // Running jobs already hold the repository lease. Standalone profile
+        // authorization, credential recovery and restore reviews do not.
+        let _lease = if work.is_none()
+            && let Some(parent) = &p.local
+        {
+            parent.open()?;
+            let lease = Registry::shared().try_acquire(vec![Scope::new(
+                DirectoryChain::open(&parent.path()?)?,
+                Access::Write,
+            )])?;
+            super::destination::check_write_directories(&self.catalog, &lease, |root| {
+                binding.repository_id.is_some()
+                    && p.roots.iter().any(|source| source.matches_current(root))
+            })?;
+            Some(lease)
+        } else {
+            None
+        };
         let context = self.context(p, binding, work, cancel)?;
         let bytes = context.run(&["cat", "config"], cancel)?;
         let value: serde_json::Value = serde_json::from_slice(&bytes)
@@ -5223,11 +5311,10 @@ impl SnapshotWorkflow {
         }
         scope.sort_by(|a, b| (&a.1, &a.5).cmp(&(&b.1, &b.5)));
         let scope_digest = digest(&scope)?;
-        let _lease = Registry::shared().try_acquire(vec![Scope::new(
+        let _lease = self.recovery_lease(vec![Scope::new(
             DirectoryChain::open(&repository_root.path()?)?,
             Access::Write,
         )])?;
-        super::protect_read_only_roots(&self.catalog, &_lease)?;
         let job_id = uuid::Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         {

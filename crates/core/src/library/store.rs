@@ -295,9 +295,9 @@ pub fn update_mode(catalog: &Catalog, root: RootRecord, mode: RootMode) -> Resul
         {
             return Err(invalid("Library identity or permissions changed. Review the folder again."));
         }
-        if mode == RootMode::Referenced {
-            tx.execute("UPDATE import_destination_preference SET root_id=NULL WHERE root_id=?", [&root.view.id])?;
-        }
+        // A legacy catalog may still have a hidden preference for a referenced
+        // root. Neither direction of a grant change can revive an old choice.
+        tx.execute("UPDATE import_destination_preference SET root_id=NULL WHERE root_id=?", [&root.view.id])?;
         bump(&tx)?;
         tx.commit()?;
         Ok(())

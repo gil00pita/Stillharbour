@@ -237,6 +237,33 @@ fn legacy_application_data_overlap_blocks_library_utility_startup() {
 }
 
 #[test]
+fn upgrading_a_legacy_read_only_root_cannot_revive_a_hidden_import_destination() {
+    let f = Fixture::new();
+    let catalog = &f.library.catalog;
+    let id = f.root.clone();
+    catalog
+        .call(move |db| {
+            db.execute(
+                "UPDATE import_destination_preference SET root_id=? WHERE singleton=1",
+                [id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let hint = || {
+        crate::library::import_destination::load(catalog)
+            .unwrap()
+            .root_id
+    };
+    assert!(hint().is_none());
+    f.library
+        .update_mode(f.root.clone(), RootMode::Managed)
+        .unwrap();
+    assert!(hint().is_none());
+    f.audit();
+}
+
+#[test]
 fn read_only_change_excludes_writers_and_retires_the_import_hint() {
     use crate::jobs::operation_locks::{Access, Registry, Scope};
     let f = Fixture::new();
