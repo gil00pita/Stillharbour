@@ -185,6 +185,17 @@ test('patched glob/minimatch retain native-tooling pattern and CommonJS compatib
   );
 });
 
+test('WebdriverIO can parse and serialize HTML with the patched DOM adapter', async () => {
+  const webdriver = resolve('webdriverio', service);
+  const esm = await import(resolve('cheerio', webdriver));
+  const cjs = createRequire(webdriver)('cheerio');
+  for (const { load } of [esm, cjs]) {
+    const $ = load('<ul><li>One<li>Two &amp; three</ul>');
+    assert.equal($('li:eq(1)').text(), 'Two & three');
+    assert.equal($('ul').html(), '<li>One</li><li>Two &amp; three</li>');
+  }
+});
+
 test('the WebdriverIO selector consumer preserves scoped, escaped and positional queries', async () => {
   const webdriver = resolve('webdriverio', service);
   const cheerioModule = resolve('cheerio', webdriver);

@@ -2231,3 +2231,28 @@ initially triggered a notice. The corrected walkthrough passed without it.
 TypeScript, changed-file ESLint, Prettier, Git whitespace checks, production
 build and release preflight passed. Vite warned about large chunks. Native
 desktop suites and both-platform CI remain pending for this display change.
+
+## 2026-12-23 — Repair PR #42 checks
+
+Investigated [Foundation run 51371379620](https://github.com/gil00pita/Stillharbour/actions/runs/51371379620).
+Updated the npm manifests and [dependency notes](DEPENDENCIES.md) for the
+two WebdriverIO parser advisories. The private `scripts/domutils-compat`
+adapter restores the selector predicate removed by domutils 4. Added ESM
+and CommonJS coverage to the dependency tests. Anchored the app shell to
+the viewport after focus navigation moved the Sync header offscreen in
+WKWebView. Desktop tests now check the ordinary Windows drive spelling
+and verify the Storage root map after its breadcrumbs unmount. Added the
+same return journey to the StorageExplorer component test.
+
+A clean Windows install passed npm audit at the low threshold. Node 24
+with npm 11.16.0 also passed the lockfile dry run, audit and all ten
+dependency tests. All 812 frontend tests and 18 release and dependency
+checks passed. ESLint, TypeScript, production build, release preflight and
+Git whitespace checks passed. Vite warned about large chunks. Prettier
+passed after excluding one ignored local Impeccable audit report.
+Windows utility scans, Storage and library maintenance passed with
+generated fixtures. The first Foundation run lost its driver connection.
+The dedicated-port retry passed all nine Windows cases, including the
+destination path check. The 16 macOS cases were skipped on Windows.
+GitHub reported no available runner for the original macOS preservation
+job. Both platform gates remain required before merge.

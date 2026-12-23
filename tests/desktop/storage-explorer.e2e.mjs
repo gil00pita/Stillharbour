@@ -168,7 +168,10 @@ describe('Storage explorer · generated native observations', () => {
     const parent = await $('.storage-breadcrumbs').$('button=Parent folder');
     await parent.waitForEnabled();
     await parent.click();
-    await parent.waitForEnabled({ reverse: true });
+    await $('.storage-breadcrumbs').waitForExist({ reverse: true });
+    await $(
+      '.storage-map-group > button[aria-label^="Generated storage smoke:"]',
+    ).waitForDisplayed();
     const verified = await invoke('test_library_fixture', { verify: true });
     assert(verified.verifiedFiles > 20);
     await writeFile(

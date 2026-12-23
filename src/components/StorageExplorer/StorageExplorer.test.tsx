@@ -185,6 +185,11 @@ it('changes tile colours without moving rectangles and drills with keyboard-oper
   expect(screen.getByRole('button', { name: /^Trips: / })).toBeVisible();
   fireEvent.doubleClick(screen.getByRole('button', { name: /^Trips: / }));
   expect(screen.getByRole('navigation', { name: 'Storage folders' })).toHaveTextContent('Trips');
+  fireEvent.click(screen.getByRole('button', { name: 'Parent folder' }));
+  expect(screen.getByRole('button', { name: /^Trips: / })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Parent folder' }));
+  expect(screen.queryByRole('navigation', { name: 'Storage folders' })).toBeNull();
+  expect(screen.getByRole('button', { name: /^Generated library: / })).toBeVisible();
   await screen.findByRole('searchbox');
 });
 it('keeps empty files accessible, respects protection, and makes review exclusion a simulation', async () => {

@@ -147,7 +147,9 @@ function ConnectedApplication() {
     <Box
       className={`app-shell ${hasLibrary ? 'has-library' : ''} ${collapsed ? 'navigation-collapsed' : ''}`}
       css={{
-        height: '100vh',
+        // Focus changes in WKWebView must only scroll the active workspace.
+        position: 'fixed',
+        inset: '0',
         minHeight: '0',
         display: 'grid',
         '--sidebar-width': sidebarWidth,

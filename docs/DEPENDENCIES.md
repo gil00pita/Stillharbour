@@ -162,6 +162,18 @@ prefixes in disposable child processes with a ten-second timeout. This bounds a
 regression's test hang; it is not a parser throughput or release-safety claim.
 See the implementation log for fresh installation/audit/check outcomes and CI limits.
 
+## 2026-12-23 WebdriverIO parser updates
+
+The development graph pins parse5 8.1.1 and domutils 4.1.2 for
+[the parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84) and
+[the domutils advisory](https://github.com/advisories/GHSA-42h4-gpjh-8xhf).
+The private [selector adapter](../scripts/domutils-compat/index.mjs) forwards
+the patched package under its npm alias `domutils-upstream` and restores the
+`isTag` export from domhandler 5.0.3 for cheerio-select 2 and css-select 5.
+Remove the adapter when those consumers support domutils 4 directly.
+Run `npm ci`, `npm audit --audit-level=low` and `npm run test:release` to
+check the locked graph, HTML round trips and WebdriverIO selectors.
+
 ## FFmpeg fixture SDK
 
 Only the [Windows fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe) uses

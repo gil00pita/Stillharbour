@@ -10,6 +10,7 @@ import {
   zoomToMaximum,
 } from './viewer-controls.mjs';
 import { createEvidenceDirectory } from './evidence.mjs';
+import { fixtureDisplayPath } from './fixture-display-path.mjs';
 import { managedDestinationReady } from './managed-destination.mjs';
 
 // Prepare viewport/focus through the same native DOM operations used by the
@@ -2837,7 +2838,7 @@ describe('native read-only library', () => {
         );
         assert.equal(
           await $('section[aria-label="Organization destination"] > p > bdi').getText(),
-          destinationReview.data.destinationPath,
+          fixtureDisplayPath(destinationReview.data.destinationPath),
         );
         await writeFile(
           `${evidence}/windows-destination-review.json`,
