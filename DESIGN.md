@@ -1,7 +1,20 @@
 ---
 name: Stillharbour
-description: Neutral native photo workspace with the unchanged multicolour owner mark
+description: Photo workspace with blue actions, tinted surfaces and the unchanged multicolour owner mark
 colors:
+  harbour-paper: '#ffffff'
+  harbour-surface: '#f3f6fc'
+  harbour-sidebar: '#f7f9fe'
+  harbour-line: '#e0e6f0'
+  harbour-text: '#1c2331'
+  harbour-secondary: '#52627b'
+  harbour-outline: '#78879f'
+  harbour-action: '#195ed9'
+  harbour-hover: '#144db6'
+  harbour-blue: '#e9f2ff'
+  harbour-mint: '#e9f8f3'
+  harbour-lavender: '#f1efff'
+  harbour-cream: '#fff6e7'
   neutral-50: '#f8f8fa'
   neutral-100: '#f1f2f5'
   neutral-150: '#e6e8ed'
@@ -58,8 +71,9 @@ typography:
     fontFamily: '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
 rounded:
-  control: 8px
-  panel: 12px
+  control: 0.8rem
+  panel: 1.2rem
+  pill: 2rem
 spacing:
   controlY: 7px
   '1': 0.25rem
@@ -72,50 +86,50 @@ spacing:
   '8': 2rem
 components:
   button-primary:
-    backgroundColor: '{colors.neutral-800}'
-    textColor: '{colors.neutral-50}'
+    backgroundColor: '{colors.harbour-action}'
+    textColor: '{colors.harbour-paper}'
     typography: '{typography.primary}'
-    rounded: '{rounded.control}'
-    padding: 7px 0.75rem
+    rounded: '{rounded.pill}'
+    padding: 7px 1.25rem
   button-primary-hover:
-    backgroundColor: '{colors.neutral-700}'
+    backgroundColor: '{colors.harbour-hover}'
   button-secondary:
-    backgroundColor: '{colors.neutral-100}'
-    textColor: '{colors.neutral-900}'
+    backgroundColor: '{colors.harbour-surface}'
+    textColor: '{colors.harbour-text}'
     typography: '{typography.control}'
     rounded: '{rounded.control}'
     padding: 7px 0.75rem
   button-secondary-hover:
-    backgroundColor: '{colors.neutral-150}'
+    backgroundColor: '{colors.harbour-blue}'
   field:
-    backgroundColor: '{colors.neutral-100}'
-    textColor: '{colors.neutral-900}'
+    backgroundColor: '{colors.harbour-paper}'
+    textColor: '{colors.harbour-text}'
     typography: '{typography.field}'
     rounded: '{rounded.control}'
     padding: 7px 0.75rem
   navigation-current:
-    backgroundColor: '{colors.neutral-150}'
-    textColor: '{colors.neutral-900}'
+    backgroundColor: '{colors.harbour-blue}'
+    textColor: '{colors.harbour-action}'
     typography: '{typography.primary}'
     rounded: '{rounded.control}'
     padding: 8px 12px
   active-filter:
-    backgroundColor: '{colors.neutral-100}'
-    textColor: '{colors.neutral-900}'
+    backgroundColor: '{colors.harbour-surface}'
+    textColor: '{colors.harbour-text}'
     typography: '{typography.label}'
     rounded: '{rounded.control}'
     padding: 3px 7px
   settings-section:
-    backgroundColor: '{colors.neutral-50}'
-    textColor: '{colors.neutral-900}'
+    backgroundColor: '{colors.harbour-paper}'
+    textColor: '{colors.harbour-text}'
     padding: 32px 0
   selected-actions:
-    textColor: '{colors.neutral-900}'
+    textColor: '{colors.harbour-text}'
     rounded: '{rounded.panel}'
     padding: 0.75rem
   viewer-controls:
-    backgroundColor: '{colors.neutral-100}'
-    textColor: '{colors.neutral-900}'
+    backgroundColor: '{colors.harbour-surface}'
+    textColor: '{colors.harbour-text}'
     rounded: '{rounded.panel}'
     padding: 8px
 ---
@@ -126,38 +140,40 @@ components:
 
 **Creative North Star: "Photo canvas inside the native workspace"**
 
-Photographs lead. Cool neutral surfaces frame the library, and the owner's unchanged multicolour aperture identifies Stillharbour. A quiet sidebar, aligned page titles and compact controls keep the same landmarks in view as people move from browsing to review.
+Photographs lead. White and dark blue-grey surfaces frame the library, and the owner's unchanged multicolour aperture identifies Stillharbour. A quiet sidebar, aligned page titles and compact controls keep the same landmarks in view as people move from browsing to review.
 
 Give first use room for one decision. In a populated library, keep the current photo, selection scope and available actions close together. When work stops, explain what happened, what remains safe and what the person can do next.
 
 **Key Characteristics:**
 
 - Local Inter Variable with tabular numbers for counts and file details.
-- Flat workspaces with depth reserved for tools floating over content.
+- Fine borders and solid fills separate workspaces, floating tools and menus.
 - Visible distinctions between cached previews, catalog records and accessible originals.
-- Neutral selection and focus in both appearances.
+- Blue actions, selection and keyboard focus throughout the app.
 
 ## Colors
 
-Follow the system appearance until the user saves a manual choice. Use the roles in [semantic tokens](src/theme/semantic-tokens.ts) across the document, native controls and portals. The numbers below index the Cool neutral scale in [colors.ts](src/theme/colors.ts). Component examples in the frontmatter use the light appearance.
+Follow the system appearance until the user saves a manual choice. Use the roles in [semantic tokens](src/theme/semantic-tokens.ts) across the document, native controls and portals. The [Harbour colours](src/theme/colors.ts) supply both appearances. Component examples above use the light appearance.
 
-| Role                                    | Light    | Dark      |
-| --------------------------------------- | -------- | --------- |
-| Canvas and toolbar                      | 50       | 900       |
-| Panel and surface                       | 100      | 850       |
-| Sidebar                                 | 100      | 950       |
-| Input                                   | 100      | 900       |
-| Current navigation, selection and hover | 150      | 700       |
-| Main text                               | 900      | 100       |
-| Secondary text                          | 600      | 300       |
-| Muted text                              | 500      | 400       |
-| Divider                                 | 200      | 700       |
-| Control border                          | 300      | 600       |
-| Primary fill / text                     | 800 / 50 | 200 / 950 |
-| Primary hover                           | 700      | 100       |
-| Focus ring                              | 600      | 300       |
+| Role                                   | Light     | Dark      |
+| -------------------------------------- | --------- | --------- |
+| Canvas, toolbar and inputs             | `#ffffff` | `#141923` |
+| Panel and surface                      | `#f3f6fc` | `#1c2330` |
+| Sidebar                                | `#f7f9fe` | `#10151e` |
+| Divider                                | `#e0e6f0` | `#313d50` |
+| Main text                              | `#1c2331` | `#f1f5ff` |
+| Secondary and muted text               | `#52627b` | `#b4c2d9` |
+| Control border                         | `#78879f` | `#7184a3` |
+| Primary action, current page and focus | `#195ed9` | `#94baff` |
+| Primary hover                          | `#144db6` | `#bad2ff` |
+| Selection and hover                    | `#e9f2ff` | `#1b3152` |
+| Mint surface                           | `#e9f8f3` | `#183831` |
+| Lavender surface                       | `#f1efff` | `#30294c` |
+| Amber surface                          | `#fff6e7` | `#3d3022` |
 
-**The Neutral Frame Rule.** Keep primary actions and selection neutral. Reserve Prism colours for data such as category keys in Storage Explorer and colour labels on photos.
+**Shared colours.** Use blue for actions, selection and focus across every page and portal. Use soft blue, mint, amber and lavender for related choices and library roles. Keep selection markers visible. Use spacing, fills and borders without shadows.
+
+**Photo and file evidence.** Give photographs and file evidence a plain background. Preserve high contrast for controls over photographs. Reserve Prism colours for data such as storage category keys and photo labels.
 
 **The State Has Words Rule.** Pair status with a label or an accessible state. Distinguish an offline library, a missing file, a failed request and an empty result.
 
@@ -192,24 +208,19 @@ Display options owns view mode, thumbnail size and grid fit. Filter owns query s
 
 ## Elevation & Depth
 
-Use adjacent tones and single-pixel dividers for permanent surfaces. A floating tool needs enough separation to remain legible across a photograph.
-
-| Floating tool   | Shadow                         | Surface                                                                           |
-| --------------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| Batch actions   | `0 8px 24px rgb(0 0 0 / 16%)`  | Elevated canvas at 94% opacity in light appearance, elevated panel at 94% in dark |
-| Viewer controls | `0 6px 24px rgb(0 0 0 / 0.28)` | Opaque panel                                                                      |
+Use a solid surface with a fine border for batch actions, floating viewer controls, menus and dialogs. Use a two-tone outline for focus over photographs. Omit shadows throughout the app.
 
 Keep keyboard focus distinct from elevation. The shared ring is 2 px wide with a 2 px offset. Shared buttons increase the offset to 5 px. Keep focus visible inside scroll regions and restore it after closing a dialog or viewer.
 
 ## Shapes
 
-Use the control radius (8 px) on shared buttons and fields and the panel radius (12 px) on floating toolbars. Keep Settings sections flat with a divider and 32 px vertical padding in Library locations. Use the thumbnail's 5 px outer radius and 4 px image clipping to keep rows visually aligned.
+Use the control radius (0.8rem) on fields and secondary buttons, the pill radius (2rem) on primary actions and the panel radius (1.2rem) on floating toolbars and dialogs. Keep Settings sections flat with a divider. Use the thumbnail's 5 px outer radius and 4 px image clipping to keep rows visually aligned.
 
 ## Components
 
 ### Appearance and typography
 
-- **Buttons.** The [button recipe](src/components/Button/Button.recipe.ts) starts at 36 px in both dimensions. Use 7 px vertical padding and spacing token `3` horizontally. The default outline variant uses a panel fill and transparent border. Hover uses the hover surface and press uses selection. Solid buttons return to their primary fill on press. Disabled controls use 55% opacity.
+- **Buttons.** The [button recipe](src/components/Button/Button.recipe.ts) starts at 36 px in both dimensions. Use 7 px vertical padding and spacing token `3` horizontally. Solid buttons use `5` horizontally above 760 px. The default outline variant uses a panel fill and transparent border. Hover uses the hover surface and press uses selection. Solid buttons return to their primary fill on press. Disabled controls use 55% opacity.
 - **Fields and chips.** [Inputs](src/components/Input/Input.recipe.ts) share button height and padding with a visible control border. Keep a label, helper text and any error connected to the field. Active filter buttons wrap as a group. Each is at least 28 px high and at most 200 px wide, with a named removal action.
 - **Navigation.** Mark the current page with a filled row, semibold text and `aria-current`. Keep the icon's accessible name when labels collapse. Use a subtle hover fill for other destinations.
 - **Photo controls.** Centre a 28 px dark translucent mark and light glyph inside each 36 px target. Align checkbox and heart insets, stacking targets on narrow portraits. Reveal controls on hover or keyboard focus. Keep selection controls visible in explicit selection and album pickers. Fill the heart after catalog confirmation.

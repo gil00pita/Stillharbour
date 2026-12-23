@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Box, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { useEffect, useRef, useState } from 'react';
@@ -111,7 +112,7 @@ export function OrganizationCompanions({
             <List.Root unstyled>
               {review.candidates.map((candidate) => (
                 <List.Item unstyled key={candidate.assetId}>
-                  <bdi>{candidate.sourcePath}</bdi>
+                  <bdi>{folderDisplayPath(candidate.sourcePath)}</bdi>
                   <Text>
                     {candidate.filenameSidecar
                       ? 'Filename-sidecar candidate'

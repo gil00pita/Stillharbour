@@ -74,6 +74,31 @@ function setup(next: string | null = null, multiple = false) {
     </>,
   );
 }
+it('matches a prefixed Windows file to its plain root and formats every storage view', async () => {
+  const path = 'E:\\2011\\Trips\\Beach.jpg';
+  const photo = storageFile('photo', { name: 'Beach.jpg', displayPath: '\\\\?\\' + path });
+  const { container } = render(
+    <StorageExplorer
+      headerRef={createRef<HTMLDivElement>()}
+      jobId="job"
+      summary={storageSummary}
+      roots={[{ ...storageRoot, displayPath: 'E:\\2011' }]}
+      volumes={[volume]}
+      firstPage={{ jobId: 'job', rows: [photo], next: null }}
+    />,
+  );
+  const tile = container.querySelector('.storage-tile')!;
+  expect(tile.getAttribute('title')).toContain(path);
+  expect(tile.getAttribute('aria-label')).not.toContain('\\\\?\\');
+  fireEvent.doubleClick(screen.getByRole('button', { name: /^Generated library: / }));
+  expect(screen.getByRole('button', { name: /^Trips: / })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'List' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Beach.jpg' }));
+  expect(screen.getByLabelText('File inspector')).toHaveTextContent(path);
+  expect(container).not.toHaveTextContent('\\\\?\\');
+  expect(photo.displayPath).toBe('\\\\?\\' + path);
+});
+
 it('keeps physical drive totals stable through category filters and uses only the requested colour modes', async () => {
   setup();
   const overview = screen.getByRole('region', { name: 'Storage overview' });
@@ -99,7 +124,7 @@ it('keeps physical drive totals stable through category filters and uses only th
     ),
   ).toEqual(['File type', 'Age', 'Camera']);
   fireEvent.click(within(overview).getByRole('button', { name: /^Videos: / }));
-  expect(screen.getByText('1 files · 9.6 GB')).toBeVisible();
+  expect(screen.getByText('1 file · 9.6 GB')).toBeVisible();
   expect(overview).toHaveTextContent('15 GB of 20 GB used');
   expect(within(overview).getByRole('button', { name: /^Videos: / })).toHaveAttribute(
     'aria-pressed',
@@ -160,6 +185,11 @@ it('changes tile colours without moving rectangles and drills with keyboard-oper
   expect(screen.getByRole('button', { name: /^Trips: / })).toBeVisible();
   fireEvent.doubleClick(screen.getByRole('button', { name: /^Trips: / }));
   expect(screen.getByRole('navigation', { name: 'Storage folders' })).toHaveTextContent('Trips');
+  fireEvent.click(screen.getByRole('button', { name: 'Parent folder' }));
+  expect(screen.getByRole('button', { name: /^Trips: / })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Parent folder' }));
+  expect(screen.queryByRole('navigation', { name: 'Storage folders' })).toBeNull();
+  expect(screen.getByRole('button', { name: /^Generated library: / })).toBeVisible();
   await screen.findByRole('searchbox');
 });
 it('keeps empty files accessible, respects protection, and makes review exclusion a simulation', async () => {
@@ -209,9 +239,9 @@ it('combines title bar search with radio card filters and clears empty results',
   fireEvent.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
   expect(trigger).toHaveFocus();
   expect(trigger).toHaveAccessibleName('Filter (4 active)');
-  expect(screen.getByText('1 files · 9.6 GB')).toBeVisible();
+  expect(screen.getByText('1 file · 9.6 GB')).toBeVisible();
   fireEvent.change(search, { target: { value: 'Trips' } });
-  expect(screen.getByText('1 files · 9.6 GB')).toBeVisible();
+  expect(screen.getByText('1 file · 9.6 GB')).toBeVisible();
   fireEvent.change(search, { target: { value: 'absent' } });
   expect(screen.getByRole('status')).toHaveTextContent('No files match');
   fireEvent.click(screen.getByRole('button', { name: 'Clear storage filters' }));
@@ -260,6 +290,7 @@ it('discloses partial paging, loads more observations, and preserves failures as
   const bar = screen.getByRole('group', { name: 'Drive capacity by file type' });
   const before = bar.innerHTML;
   await screen.findByRole('button', { name: 'Retry camera metadata' });
+  expect(screen.getByText(/Camera metadata unavailable for 1 file\./)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Load more file observations' }));
   await waitFor(() => expect(screen.getByText('4 files · 9.6 GB')).toBeVisible());
   expect(screen.queryByText(/Filters cover loaded/)).toBeNull();

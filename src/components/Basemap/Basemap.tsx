@@ -21,6 +21,7 @@ import { previewKey, previewUrl } from '../../library/previews';
 import { normalizeViewport } from '../../map/state';
 import { Button } from '@/components/Button';
 import { colors } from '../../theme/colors';
+import { useColorMode } from '../../hooks/use-color-mode';
 import {
   SATELLITE_SOURCE,
   SATELLITE_CREDIT,
@@ -66,7 +67,8 @@ export default function Basemap({
   useEffect(() => {
     callbacks.current = { onViewport, onUnavailable };
   }, [onViewport, onUnavailable]);
-  const initial = useRef({ bounds, zoom });
+  const { appearance } = useColorMode();
+  const initial = useRef({ bounds, zoom, appearance });
   useEffect(() => {
     if (!container.current) return;
     const subscriptions: Subscription[] = [];
@@ -89,15 +91,15 @@ export default function Basemap({
               id: 'ocean',
               type: 'background',
               // MapLibre parses color literals itself, outside Chakra's CSS system.
-              paint: { 'background-color': colors.neutral[900].value },
+              paint: { 'background-color': colors.harbour.blue[initial.current.appearance].value },
             },
             {
               id: 'land',
               type: 'fill',
               source: 'land',
               paint: {
-                'fill-color': colors.neutral[700].value,
-                'fill-outline-color': colors.neutral[500].value,
+                'fill-color': colors.harbour.paper[initial.current.appearance].value,
+                'fill-outline-color': colors.harbour.outline[initial.current.appearance].value,
               },
             },
           ],
@@ -187,6 +189,13 @@ export default function Basemap({
     return dispose;
   }, []);
   useEffect(() => {
+    if (!map) return;
+    // Repaint the local geometry without replacing the map or resetting the viewport.
+    map.setPaintProperty('ocean', 'background-color', colors.harbour.blue[appearance].value);
+    map.setPaintProperty('land', 'fill-color', colors.harbour.paper[appearance].value);
+    map.setPaintProperty('land', 'fill-outline-color', colors.harbour.outline[appearance].value);
+  }, [map, appearance]);
+  useEffect(() => {
     if (!map || !placeView) return;
     const { bounds: b, zoom: maximumZoom } = placeView;
     map.fitBounds(
@@ -248,7 +257,7 @@ export default function Basemap({
           right: '12px',
           margin: '0',
           padding: '4px 8px',
-          borderRadius: '4px',
+          borderRadius: 'control',
           fontSize: 'xs',
           color: '{colors.fg}',
           background: '{colors.bg.elevated}',
@@ -269,7 +278,6 @@ export default function Basemap({
             left: '56px',
             display: 'flex',
             gap: '4px',
-            "& button[aria-pressed='true']": { background: '{colors.bg.hover}' },
           }}
           role="group"
           aria-label="Map view"
@@ -298,7 +306,7 @@ export default function Basemap({
             maxWidth: 'calc(100% - 72px)',
             margin: '0',
             padding: '6px 10px',
-            borderRadius: '4px',
+            borderRadius: 'control',
             color: '{colors.fg}',
             background: '{colors.bg.elevated}',
             fontSize: '12px',
@@ -435,7 +443,7 @@ function PhotoMarker({
           minWidth: '0',
           minHeight: '0',
           overflow: 'hidden',
-          borderRadius: '4px',
+          borderRadius: 'control',
           '& img': {
             display: 'block',
             minWidth: '0',
@@ -443,7 +451,7 @@ function PhotoMarker({
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            borderRadius: '4px',
+            borderRadius: 'control',
           },
         }}
       >
@@ -468,7 +476,7 @@ function PhotoMarker({
           right: '-8px',
           minWidth: '22px',
           padding: '2px 5px',
-          borderRadius: '10px',
+          borderRadius: 'pill',
           background: '{colors.fg}',
           color: '{colors.bg.panel}',
           fontSize: 'xs',

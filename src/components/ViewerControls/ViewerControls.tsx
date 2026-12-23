@@ -13,7 +13,7 @@ import {
   HardDrive,
   Scaling,
 } from 'lucide-react';
-import { viewerBar, viewerMenu } from './viewer-styles';
+import { viewerBar } from './viewer-styles';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Field, HStack, IconButton, Menu, Portal, Text, Button } from '@chakra-ui/react';
 import type { ReactNode, RefObject } from 'react';
@@ -268,8 +268,8 @@ function ZoomTools({
           </Button>
         </Menu.Trigger>
         <Portal>
-          <Menu.Positioner zIndex="popover">
-            <Menu.Content aria-label="Zoom levels" minW="9rem" css={viewerMenu}>
+          <Menu.Positioner>
+            <Menu.Content aria-label="Zoom levels" minW="9rem">
               <Menu.Item value="fit" onClick={() => zoom.setStep(0)}>
                 Fit to canvas
               </Menu.Item>

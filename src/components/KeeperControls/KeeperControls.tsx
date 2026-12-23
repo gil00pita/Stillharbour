@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { NativeSelect } from '@/components/NativeSelect';
@@ -116,7 +117,7 @@ export function KeeperControls({
       </Text>
       {folders.map(([id, path]) => (
         <Box key={id}>
-          <Text as="span">{path}</Text>
+          <Text as="span">{folderDisplayPath(path)}</Text>
           <label>
             <input
               type="checkbox"
@@ -157,7 +158,7 @@ export function KeeperControls({
                 setReview(null);
               }}
             />
-            {row.displayPath}
+            {folderDisplayPath(row.displayPath)}
           </label>
         ))}
       </details>
@@ -201,7 +202,7 @@ export function KeeperControls({
           <List.Root unstyled>
             {review.keepers.map((id) => (
               <List.Item unstyled key={id}>
-                Keep: {rows.find((row) => row.id === id)?.displayPath ?? id}
+                Keep: {folderDisplayPath(rows.find((row) => row.id === id)?.displayPath ?? id)}
               </List.Item>
             ))}
           </List.Root>

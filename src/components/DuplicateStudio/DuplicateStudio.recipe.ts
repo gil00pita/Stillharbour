@@ -3,7 +3,7 @@ import { defineRecipe } from '@chakra-ui/react';
 export const duplicateStudioRecipe = defineRecipe({
   base: {
     '&': {
-      marginBlock: '24px',
+      marginBlock: '5',
       minWidth: '0',
     },
     '& p': { color: 'fg.muted' },
@@ -17,8 +17,8 @@ export const duplicateStudioRecipe = defineRecipe({
       },
     '& .duplicate-summary h2': {
       margin: '0 0 8px',
-      fontSize: '24px',
-      fontWeight: '500',
+      fontSize: 'xl',
+      fontWeight: 600,
       letterSpacing: '-0.02em',
     },
     '& .duplicate-summary p': {
@@ -31,18 +31,19 @@ export const duplicateStudioRecipe = defineRecipe({
     '& .duplicate-totals': {
       display: 'grid',
       gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-      margin: '24px 0 16px',
+      marginBlock: '4',
+      fontVariantNumeric: 'tabular-nums',
       paddingBlock: '16px',
-      borderBlock: '1px solid var(--border)',
+      borderBlock: '1px solid {colors.border}',
       gap: '16px',
     },
     '& .duplicate-totals dt, & .duplicate-detail-stats dt': {
       fontSize: '12px',
-      color: 'var(--muted)',
+      color: 'fg.secondary',
     },
     '& .duplicate-totals dd': {
       margin: '4px 0 0',
-      fontSize: '22px',
+      fontSize: 'xl',
       fontWeight: '500',
     },
     '& .duplicate-totals > div:last-child dd': {
@@ -54,14 +55,26 @@ export const duplicateStudioRecipe = defineRecipe({
       lineHeight: '1.6',
       maxWidth: '72ch',
       overflowWrap: 'anywhere',
-      marginBottom: '24px',
+      marginBottom: '4',
     },
     '& .duplicate-workspace': {
       display: 'grid',
       gridTemplateColumns: 'minmax(240px, 0.8fr) minmax(0, 2fr)',
       minHeight: '440px',
       alignItems: 'start',
-      borderTop: '1px solid var(--border)',
+      borderTop: '1px solid {colors.border}',
+    },
+    '& .duplicate-workspace:not(:has(.duplicate-queue)) .duplicate-inspector': {
+      border: 0,
+      p: 0,
+      '& .duplicate-empty': {
+        display: 'grid',
+        justifyItems: 'center',
+        textAlign: 'center',
+        gap: '2',
+        py: '10',
+      },
+      '& .duplicate-empty :is(h3,p)': { m: 0 },
     },
     '& .duplicate-queue': {
       minWidth: '0',
@@ -96,7 +109,7 @@ export const duplicateStudioRecipe = defineRecipe({
       justifyContent: 'space-between',
       gap: '8px',
       fontSize: '12px',
-      color: 'var(--muted)',
+      color: 'fg.secondary',
     },
     '& .duplicate-select-all label': {
       display: 'flex',
@@ -113,7 +126,7 @@ export const duplicateStudioRecipe = defineRecipe({
       display: 'flex',
       gap: '4px',
       alignItems: 'center',
-      borderBottom: '1px solid var(--border)',
+      borderBottom: '1px solid {colors.border}',
       paddingBlock: '4px',
     },
     '& .duplicate-cluster.is-current': {
@@ -149,20 +162,20 @@ export const duplicateStudioRecipe = defineRecipe({
     },
     '& .duplicate-cluster small, & .duplicate-cluster span span': {
       fontSize: '12px',
-      color: 'var(--muted)',
+      color: 'fg.secondary',
     },
     '& .duplicate-cluster small': {
       marginTop: '4px',
     },
     '& .duplicate-cluster-number': {
-      color: 'var(--muted)',
+      color: 'fg.secondary',
       fontSize: '12px',
       paddingTop: '1px',
     },
     '& .duplicate-inspector': {
       minWidth: '0',
       padding: '24px',
-      borderLeft: '1px solid var(--border)',
+      borderLeft: '1px solid {colors.border}',
     },
     '& .duplicate-detail-head': {
       alignItems: 'flex-start',
@@ -297,7 +310,7 @@ export const duplicateStudioRecipe = defineRecipe({
       display: 'none',
     },
     '& .duplicate-image-state': {
-      color: 'var(--muted)',
+      color: 'fg.secondary',
       padding: '16px',
       fontSize: '12px',
     },
@@ -333,12 +346,12 @@ export const duplicateStudioRecipe = defineRecipe({
       color: 'var(--secondary)',
     },
     '& .duplicate-signals dd': {
-      color: 'var(--muted)',
+      color: 'fg.secondary',
       margin: '0',
       overflowWrap: 'anywhere',
     },
     '& .duplicate-member-review': {
-      borderTop: '1px solid var(--border)',
+      borderTop: '1px solid {colors.border}',
       marginTop: '24px',
       paddingTop: '8px',
     },
@@ -358,7 +371,7 @@ export const duplicateStudioRecipe = defineRecipe({
       gap: '12px',
       alignItems: 'center',
       paddingBlock: '12px',
-      borderBottom: '1px solid var(--border)',
+      borderBottom: '1px solid {colors.border}',
     },
     '& .duplicate-member-list > label > span:nth-child(2)': {
       flex: '1',
@@ -370,7 +383,7 @@ export const duplicateStudioRecipe = defineRecipe({
     },
     '& .duplicate-member-list small': {
       fontSize: '12px',
-      color: 'var(--muted)',
+      color: 'fg.secondary',
       marginTop: '4px',
     },
     '& .duplicate-member-list > label > span:last-child': {
@@ -386,8 +399,8 @@ export const duplicateStudioRecipe = defineRecipe({
       color: 'var(--secondary)',
     },
     '& .duplicate-empty': {
-      padding: '48px 12px',
-      color: 'var(--muted)',
+      padding: '4',
+      color: 'fg.secondary',
     },
     '& .duplicate-empty h3': {
       color: 'var(--secondary)',
@@ -395,8 +408,9 @@ export const duplicateStudioRecipe = defineRecipe({
       marginBottom: '8px',
     },
     '& .duplicate-empty p': {
-      fontSize: '13px',
+      fontSize: 'sm',
       maxWidth: '55ch',
+      lineHeight: 1.55,
     },
     '& .duplicate-review-dialog': {
       position: 'fixed',
@@ -408,7 +422,7 @@ export const duplicateStudioRecipe = defineRecipe({
       maxWidth: 'none',
       boxSizing: 'border-box',
       border: '0',
-      borderLeft: '1px solid var(--border)',
+      borderLeft: '1px solid {colors.border}',
       padding: '0',
       background: 'var(--surface)',
       color: 'var(--secondary)',
@@ -426,7 +440,7 @@ export const duplicateStudioRecipe = defineRecipe({
       alignItems: 'center',
       gap: '16px',
       padding: '20px 24px',
-      borderBottom: '1px solid var(--border)',
+      borderBottom: '1px solid {colors.border}',
     },
     '& .duplicate-review-dialog > header h2': {
       margin: '0',
@@ -440,7 +454,7 @@ export const duplicateStudioRecipe = defineRecipe({
       fontSize: '13px',
     },
     '& .duplicate-dialog-body p': {
-      color: 'var(--muted)',
+      color: 'fg.secondary',
     },
     '& .duplicate-dialog-body > div, & .duplicate-dialog-body > fieldset': {
       marginBlock: '20px',
@@ -456,7 +470,7 @@ export const duplicateStudioRecipe = defineRecipe({
       padding: '0',
     },
     '& .duplicate-rule-preview, & .duplicate-cleanup-confirmation': {
-      borderBlock: '1px solid var(--border)',
+      borderBlock: '1px solid {colors.border}',
       paddingBlock: '16px',
       marginTop: '20px',
     },
@@ -472,6 +486,18 @@ export const duplicateStudioRecipe = defineRecipe({
       '& .duplicate-workspace': {
         display: 'block',
       },
+      '& .duplicate-workspace:not(:has(.duplicate-queue)) .duplicate-inspector': {
+        border: 0,
+        p: 0,
+        '& .duplicate-empty': {
+          display: 'grid',
+          justifyItems: 'center',
+          textAlign: 'center',
+          gap: '2',
+          py: '10',
+        },
+        '& .duplicate-empty :is(h3,p)': { m: 0 },
+      },
       '& .duplicate-queue': {
         paddingRight: '0',
       },
@@ -481,13 +507,13 @@ export const duplicateStudioRecipe = defineRecipe({
       '& .duplicate-inspector': {
         padding: '24px 0',
         borderLeft: '0',
-        borderTop: '1px solid var(--border)',
+        borderTop: '1px solid {colors.border}',
       },
       '& .duplicate-totals': {
         gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
       },
       '& .duplicate-summary h2': {
-        fontSize: '22px',
+        fontSize: 'xl',
       },
     },
   },

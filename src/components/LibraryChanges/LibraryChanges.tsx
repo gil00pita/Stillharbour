@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { chakra } from '@chakra-ui/react';
 import { Box, List, Text } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
@@ -122,7 +123,7 @@ export function LibraryChanges({ status }: { status: LibraryStatus }) {
                 </Box>
                 {change.previousPath && (
                   <Text>
-                    <bdi>{change.previousPath}</bdi>
+                    <bdi>{folderDisplayPath(change.previousPath)}</bdi>
                   </Text>
                 )}
                 {change.path && change.path !== change.previousPath && (
@@ -141,7 +142,7 @@ export function LibraryChanges({ status }: { status: LibraryStatus }) {
                         To:{' '}
                       </Text>
                     )}
-                    <bdi>{change.path}</bdi>
+                    <bdi>{folderDisplayPath(change.path)}</bdi>
                   </Text>
                 )}
                 <chakra.time

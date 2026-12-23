@@ -4,7 +4,6 @@ import type {
   LibraryOrganizationPreview,
   LibraryRequest,
   LibraryStatus,
-  OrganizationExamplePreview,
   OrganizationPreviewQuery,
 } from '../../bindings';
 import { library } from '../../ipc';
@@ -76,7 +75,6 @@ let queryPage: (
   query: OrganizationPreviewQuery,
 ) => LibraryOrganizationPreview | Promise<LibraryOrganizationPreview>;
 let validation: LibraryOrganizationPreview | Error;
-const examples: OrganizationExamplePreview = { sampleOnly: true, rows: complete().rows };
 beforeEach(() => {
   vi.mocked(library)
     .mockReset()
@@ -87,8 +85,6 @@ beforeEach(() => {
   queryPage = (offset) => complete(offset);
   nativeData.mockReset().mockImplementation((request: LibraryRequest) => {
     switch (request.kind) {
-      case 'organization_template_examples':
-        return Promise.resolve(examples);
       case 'organization_library_start':
         return Promise.resolve(start);
       case 'organization_library_advance': {
@@ -119,18 +115,23 @@ async function review() {
   await screen.findByRole('heading', { name: 'Review your changes' });
 }
 
-it('opens on whole-library rules, working naming choices and labelled examples without selecting photos', async () => {
+it('opens directly on whole-library rules without a sample panel or automatic preview', () => {
   render(<StructureFormatter status={status} />);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Structure Formatter');
   expect(screen.queryByText('Entire library')).not.toBeInTheDocument();
   expect(screen.queryByText(/All indexed photos and videos/)).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();
+  expect(rawRule()).toBeVisible();
+  expect(screen.queryByRole('radio', { name: 'By month' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Load saved templates' })).toBeVisible();
   expect(rawRule()).toHaveValue('{capture:%Y}/{capture:%m}/{original_stem}.{ext}');
   expect(screen.getByRole('radio', { name: 'Original' })).toBeChecked();
   expect(screen.getByRole('radio', { name: 'Skip photo' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Choose photos' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Run restructure' })).toBeDisabled();
-  await screen.findByText('Example library');
+  expect(screen.queryByText('Example structure')).not.toBeInTheDocument();
+  expect(screen.queryByRole('radio', { name: 'Sample paths' })).not.toBeInTheDocument();
+  expect(requests('organization_template_examples')).toHaveLength(0);
   expect(requests('organization_library_start')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Saved plans' }));
   expect(screen.getByRole('region', { name: 'Saved organization plans' })).toBeVisible();
@@ -142,15 +143,13 @@ it('keeps filenames independent from folder categories and submits missing-date/
   fireEvent.click(screen.getByRole('radio', { name: 'By location' }));
   fireEvent.click(await screen.findByRole('radio', { name: 'Country → City' }));
   await waitFor(() => expect(rawRule()).toHaveValue('{country}/{city}/{sequence:04}.{ext}'));
-  fireEvent.click(screen.getByRole('radio', { name: 'Skip photo' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'UPPERCASE' }));
-  await waitFor(() =>
-    expect(requests('organization_template_examples').at(-1)).toEqual(
-      expect.objectContaining({
-        template: expect.objectContaining({ missingDate: 'skip', filenameStemCase: 'uppercase' }),
-      }),
-    ),
-  );
+  for (const name of ['Skip photo', 'UPPERCASE']) {
+    const choice = screen.getByRole('radio', { name });
+    fireEvent.click(choice);
+    await waitFor(() =>
+      expect(choice.closest('[data-part="item"]')).toHaveAttribute('data-state', 'checked'),
+    );
+  }
   await review();
   expect(requests('organization_library_start')).toEqual([
     expect.objectContaining({
@@ -162,7 +161,7 @@ it('keeps filenames independent from folder categories and submits missing-date/
     }),
   ]);
 });
-it('requires a single valid custom folder for missing dates in examples and review', async () => {
+it('requires a single valid custom folder for missing dates before review', async () => {
   render(<StructureFormatter status={status} />);
   fireEvent.click(screen.getByRole('radio', { name: 'Custom folder' }));
   const input = await screen.findByRole('textbox', { name: 'Folder name' });
@@ -176,9 +175,7 @@ it('requires a single valid custom folder for missing dates in examples and revi
   fireEvent.change(input, { target: { value: 'To sort' } });
   expect(input).toBeValid();
   const expected = { template: { missingDate: { custom: 'To sort' } } };
-  await waitFor(() =>
-    expect(requests('organization_template_examples').at(-1)).toMatchObject(expected),
-  );
+  expect(requests('organization_template_examples')).toHaveLength(0);
   await review();
   expect(requests('organization_library_start')[0]).toMatchObject(expected);
   expect(screen.getByText('To sort')).toBeVisible();
@@ -250,7 +247,7 @@ it('blocks stale review and invalidates the result after returning to edit rules
   expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Simulate plan' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Edit structure' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'By day' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Year → Date' }));
   await waitFor(() =>
     expect(library).toHaveBeenCalledWith({
       kind: 'organization_library_discard',
@@ -404,11 +401,9 @@ it('confirms a clearly labelled simulation with fresh native validation and no e
   expect(requests('organization_library_page')).toHaveLength(1);
   expect(
     nativeData.mock.calls.every(([request]) =>
-      [
-        'organization_template_examples',
-        'organization_library_start',
-        'organization_library_page',
-      ].includes((request as LibraryRequest).kind),
+      ['organization_library_start', 'organization_library_page'].includes(
+        (request as LibraryRequest).kind,
+      ),
     ),
   ).toBe(true);
   expect(screen.getByRole('button', { name: 'Run restructure' })).toBeDisabled();

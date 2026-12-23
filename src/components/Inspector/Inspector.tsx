@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -228,7 +229,7 @@ export function Inspector({
               <List.Root unstyled>
                 {detail.companions.map((path) => (
                   <List.Item unstyled key={path}>
-                    <bdi>{path}</bdi>
+                    <bdi>{folderDisplayPath(path)}</bdi>
                   </List.Item>
                 ))}
               </List.Root>

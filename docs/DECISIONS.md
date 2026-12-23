@@ -27,7 +27,7 @@ manual import and the confirmed browser handoff.
 | Viewer actions                  | [Checked previews](decisions/ADR-0102-viewer-actions.md) for local OCR and explicit system actions. Original files stay protected.    |
 | Bounded resources               | Supervised media/helper processes, bounded queues/admission, virtualized feeds and versioned cache policy                             |
 | Catalog organization            | Stable IDs, version checks, atomic album membership, retained tag history and consistent catalog outputs                              |
-| Presentation                    | Chakra v3 component-owned styles/recipes, semantic neutral colors, locally bundled Inter and next-themes system/manual appearance     |
+| Presentation                    | Shared Chakra v3 tokens and recipes, blue actions, tinted surfaces, no shadows, local Inter and next-themes system/manual appearance  |
 | Map privacy                     | Bundled geometry/places by default; fixed NASA overview requests only after explicit Satellite selection                              |
 | Structure review                | Whole-library bounded native previews and session presets; simulation is labelled and performs no filesystem operation                |
 | Experimental separation         | Empty default Cargo features; copy/backup workflows and fixture instrumentation require nondefault builds                             |

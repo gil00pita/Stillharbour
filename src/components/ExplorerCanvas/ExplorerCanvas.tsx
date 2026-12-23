@@ -1,4 +1,5 @@
-import { File as FileIcon, Folder } from 'lucide-react';
+import { File as FileIcon } from 'lucide-react';
+import { LibraryFolder } from '@/components/LibraryLocation';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Text, chakra, Button } from '@chakra-ui/react';
 import { useEffect, useMemo, useState, type RefObject } from 'react';
@@ -35,8 +36,14 @@ function itemStatus(item: ExplorerItem) {
           : 'Partially indexed';
   return `${fileSize(item.asset.bytes)} · ${item.media ? 'Photo / media' : 'File'}${item.asset.presence !== 'present' ? ` · ${item.asset.presence}` : ''}`;
 }
-export function FolderGlyph({ file = false }: { file?: boolean }) {
-  return <AppIcon icon={file ? FileIcon : Folder} size={42} />;
+export function FolderGlyph({
+  file = false,
+  archive = false,
+}: {
+  file?: boolean;
+  archive?: boolean;
+}) {
+  return file ? <AppIcon icon={FileIcon} size={42} /> : <LibraryFolder archive={archive} />;
 }
 export function ExplorerCanvas({
   items,
@@ -191,7 +198,7 @@ export function ExplorerCanvas({
                         padding: '8px',
                         gap: '6px',
                         border: '1px solid transparent',
-                        borderRadius: '4px',
+                        borderRadius: 'panel',
                         textAlign: 'left',
                         color: 'inherit',
                         background: 'transparent',
@@ -232,6 +239,14 @@ export function ExplorerCanvas({
                         <Text
                           as="span"
                           className="explorer-glyph"
+                          bg={
+                            entry.kind === 'root'
+                              ? entry.root.isBase
+                                ? 'accent.subtle'
+                                : 'lavender.subtle'
+                              : 'bg.panel'
+                          }
+                          borderRadius="control"
                           css={{
                             height: '132px',
                             width: '100%',
@@ -241,7 +256,10 @@ export function ExplorerCanvas({
                             color: '{colors.brand.solid}',
                           }}
                         >
-                          <FolderGlyph file={entry.kind === 'file'} />
+                          <FolderGlyph
+                            file={entry.kind === 'file'}
+                            archive={entry.kind === 'root' && !entry.root.isBase}
+                          />
                         </Text>
                       ))}
                     <Text

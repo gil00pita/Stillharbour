@@ -1,3 +1,4 @@
+import { folderDisplayPath } from '@/utils/folder-display-path';
 import {
   Ban,
   ChevronDown,
@@ -241,31 +242,11 @@ export function JobsPage({
               lazyMount
               unmountOnExit
             >
-              <Tabs.List
-                aria-label="Job history"
-                display="flex"
-                width="full"
-                p="0"
-                gap="0"
-                borderBottom="1px solid {colors.border.control}"
-              >
+              <Tabs.List aria-label="Job history">
                 <Tabs.Trigger
                   ref={currentTab}
                   value="current"
                   aria-label={activeCount > 0 ? `Current Jobs (${activeCount})` : 'Current Jobs'}
-                  display="inline-flex"
-                  alignItems="center"
-                  bg="transparent"
-                  color="fg.muted"
-                  borderRadius="0"
-                  flex="0 0 auto"
-                  justifyContent="center"
-                  gap="2"
-                  px="6"
-                  py="3"
-                  border="0"
-                  borderBottom="2px solid transparent"
-                  _selected={{ color: 'fg', borderBottomColor: 'fg' }}
                 >
                   Current Jobs
                   {activeCount > 0 && (
@@ -285,23 +266,9 @@ export function JobsPage({
                     </Badge>
                   )}
                 </Tabs.Trigger>
-                <Tabs.Trigger
-                  value="past"
-                  bg="transparent"
-                  color="fg.muted"
-                  borderRadius="0"
-                  flex="0 0 auto"
-                  justifyContent="center"
-                  px="6"
-                  py="3"
-                  border="0"
-                  borderBottom="2px solid transparent"
-                  _selected={{ color: 'fg', borderBottomColor: 'fg' }}
-                >
-                  Past Jobs
-                </Tabs.Trigger>
+                <Tabs.Trigger value="past">Past Jobs</Tabs.Trigger>
               </Tabs.List>
-              <Tabs.Content value="current" p={{ base: '4', md: '6' }}>
+              <Tabs.Content value="current">
                 {activeCount === 0 && (
                   <Text color="fg.muted" my="4">
                     No running jobs.
@@ -315,7 +282,7 @@ export function JobsPage({
                 {currentCards.map(({ card }) => card)}
                 {activeCopies.some((job) => job.action === 'copy_files') && <CopyIoControls />}
               </Tabs.Content>
-              <Tabs.Content value="past" p={{ base: '4', md: '6' }}>
+              <Tabs.Content value="past">
                 {recent.length === 0 &&
                   (!playback || preparing) &&
                   copyJobs.every(copyJobActive) &&
@@ -614,13 +581,6 @@ function ThumbnailJobAction({
           <Menu.Positioner>
             <Menu.Content
               aria-label="Choose thumbnail library"
-              bg="bg.panel"
-              color="fg"
-              borderWidth="1px"
-              borderColor="border.control"
-              borderRadius="control"
-              p="1"
-              shadow="lg"
               minW="56"
               maxH="64"
               overflowY="auto"
@@ -632,7 +592,6 @@ function ThumbnailJobAction({
                   value={root.id}
                   px="3"
                   py="2"
-                  _highlighted={{ bg: 'bg.hover' }}
                   disabled={pending || root.availability !== 'online'}
                   onSelect={() => void generate(root.id)}
                 >
@@ -647,7 +606,7 @@ function ThumbnailJobAction({
         </Portal>
       </Menu.Root>
       {error && (
-        <Text role="alert" color="fg.error" fontSize="sm" mt="2" maxW="sm" overflowWrap="anywhere">
+        <Text role="alert" color="danger.fg" fontSize="sm" mt="2" maxW="sm" overflowWrap="anywhere">
           {error}
         </Text>
       )}
@@ -841,7 +800,7 @@ function JobDetailList({
                 <Box minW="0">
                   {entry.path && (
                     <Text fontWeight="medium">
-                      <bdi>{entry.path}</bdi>
+                      <bdi>{folderDisplayPath(entry.path)}</bdi>
                     </Text>
                   )}
                   <Text color="fg.secondary">
