@@ -372,6 +372,89 @@ export function InspectionScreen({
       options.rules.readonly,
       options.rules.content,
     ].some(Boolean);
+  const progress = job && running && (
+    <chakra.section
+      className="inspection-job"
+      aria-label="Inspection job"
+      display="flex"
+      alignItems="center"
+      gap="3"
+      flexWrap="wrap"
+      pb="3"
+      mb="4"
+      borderBottomWidth="1px"
+      borderColor="border"
+    >
+      <Box flex="1 1 16rem" minW="0">
+        <Text role="status" fontWeight="medium" m="0" overflowWrap="anywhere">
+          {job.message}
+        </Text>
+        <Text fontSize="sm" m="0">
+          {job.filesObserved.toLocaleString()} observed · {job.filesChecked.toLocaleString()}{' '}
+          examined · {displayBytes(job.bytesRead)} read · {job.issues.toLocaleString()} issues
+        </Text>
+        {job.state === 'running' && (
+          <chakra.progress display="block" w="full" mt="2" aria-label="Inspection in progress" />
+        )}
+      </Box>
+      <Button disabled={busy || job.state === 'cancel_requested'} onClick={() => void stop()}>
+        {job.state === 'cancel_requested' ? 'Stopping…' : 'Cancel inspection'}
+      </Button>
+    </chakra.section>
+  );
+  const jobStatus = job && !running && (
+    <chakra.section
+      className="inspection-job"
+      css={{
+        border: '1px solid {colors.border}',
+        borderRadius: '10px',
+        padding: '16px',
+        margin: '16px 0',
+        background: '{colors.bg.panel}',
+      }}
+      aria-label="Inspection job"
+    >
+      <Heading as="h2" unstyled>
+        {job.state.replaceAll('_', ' ')}
+      </Heading>
+      <Text role="status">{job.message}</Text>
+      <Text>
+        {job.filesObserved.toLocaleString()} observed · {job.filesChecked.toLocaleString()} examined
+        · {displayBytes(job.bytesRead)} read · {job.issues.toLocaleString()} issues
+      </Text>
+      {(job.state === 'failed' || job.state === 'canceled') && (
+        <Button
+          disabled={busy || loading || rootIds.length === 0 || unavailable || invalidRules}
+          onClick={() => {
+            if (section === 'Integrity' && healthMode === 'establish_baseline') {
+              setBaselineAcknowledged(false);
+              setSetupOpen(true);
+            } else {
+              void start();
+            }
+          }}
+        >
+          {section === 'Integrity' ? 'Retry integrity check' : 'Retry inspection'}
+        </Button>
+      )}
+      {job.limited && (
+        <Text>
+          Inspection reached a bound. These results do not cover the whole selected scope.
+        </Text>
+      )}
+      <Text>
+        Retained scope: {job.input.scope.replaceAll('_', ' ')} ·{' '}
+        {job.input.rootIds
+          .map(
+            (id) =>
+              status.roots.find((root) => root.id === id)?.label ??
+              `Previously registered folder ${id.slice(0, 8)}`,
+          )
+          .join(', ')}
+        . Re-run to check current files; retained results grant no mutation approval.
+      </Text>
+    </chakra.section>
+  );
   const inspectionDetails = (
     <>
       <InspectionSetup
@@ -625,71 +708,7 @@ export function InspectionScreen({
           next={() => void nextGroups()}
         />
       )}
-      {job && (
-        <chakra.section
-          className="inspection-job"
-          css={{
-            border: '1px solid {colors.border}',
-            borderRadius: '10px',
-            padding: '16px',
-            margin: '16px 0',
-            background: '{colors.bg.panel}',
-            '& progress': { display: 'block', width: 'min(360px, 100%)', margin: '12px 0' },
-          }}
-          aria-label="Inspection job"
-        >
-          <Heading as="h2" unstyled>
-            {job.state.replaceAll('_', ' ')}
-          </Heading>
-          <Text role="status">{job.message}</Text>
-          <Text>
-            {job.filesObserved.toLocaleString()} observed · {job.filesChecked.toLocaleString()}{' '}
-            examined · {displayBytes(job.bytesRead)} read · {job.issues.toLocaleString()} issues
-          </Text>
-          {running && (
-            <>
-              <progress aria-label="Inspection in progress" />
-              <Button
-                disabled={busy || job.state === 'cancel_requested'}
-                onClick={() => void stop()}
-              >
-                Cancel inspection
-              </Button>
-            </>
-          )}
-          {!running && (job.state === 'failed' || job.state === 'canceled') && (
-            <Button
-              disabled={busy || loading || rootIds.length === 0 || unavailable || invalidRules}
-              onClick={() => {
-                if (section === 'Integrity' && healthMode === 'establish_baseline') {
-                  setBaselineAcknowledged(false);
-                  setSetupOpen(true);
-                } else {
-                  void start();
-                }
-              }}
-            >
-              {section === 'Integrity' ? 'Retry integrity check' : 'Retry inspection'}
-            </Button>
-          )}
-          {job.limited && (
-            <Text>
-              Inspection reached a bound. These results do not cover the whole selected scope.
-            </Text>
-          )}
-          <Text>
-            Retained scope: {job.input.scope.replaceAll('_', ' ')} ·{' '}
-            {job.input.rootIds
-              .map(
-                (id) =>
-                  status.roots.find((root) => root.id === id)?.label ??
-                  `Previously registered folder ${id.slice(0, 8)}`,
-              )
-              .join(', ')}
-            . Re-run to check current files; retained results grant no mutation approval.
-          </Text>
-        </chakra.section>
-      )}
+      {jobStatus}
       {report && (
         <>
           {viewedJob && <InspectionIssues key={viewedJob.id} jobId={viewedJob.id} />}
@@ -900,6 +919,7 @@ export function InspectionScreen({
           '@media (max-width: 760px)': { '&:has(.duplicate-controls)': { padding: '20px 16px' } },
         }}
       >
+        {!storageDetailsOpen && progress}
         {section === 'Storage' && notice && <Text role="status">{notice}</Text>}
         {section !== 'Duplicates' && !loading && !error && !history.length && (
           <UtilityWelcome
@@ -1005,6 +1025,7 @@ export function InspectionScreen({
                   </Text>
                 )}
                 {versionLabel}
+                {progress}
                 {inspectionDetails}
               </InspectionDialog>
             ) : (

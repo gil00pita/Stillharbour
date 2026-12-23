@@ -1,6 +1,6 @@
 import {
   Ban,
-  ChevronDown,
+  X,
   CircleAlert,
   CirclePause,
   Clock3,
@@ -12,16 +12,13 @@ import {
 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { JobCard } from '@/components/JobCard';
-import { PageHeader } from '@/components/PageHeader';
 import {
-  Badge,
+  IconButton,
   Box,
   Flex,
   Heading,
   List,
-  Menu,
   Portal,
-  Tabs,
   Text,
   VisuallyHidden,
   chakra,
@@ -42,37 +39,40 @@ import { OriginalJobProgress } from '@/components/OriginalJobProgress';
 import { OriginalHistoryReview } from '@/components/OriginalHistoryReview';
 import { InspectionJobProgress } from '@/components/InspectionJobProgress';
 
-import { activeJobCount, activeScanJob } from '../../utils/job-activity';
+import { activeJobCount, activeScanJob, currentJobOrder } from '../../utils/job-activity';
 
-function currentJobOrder(state: string) {
-  if (state === 'running') return 0;
-  if (state === 'queued') return 3;
-  if (state === 'paused') return 2;
-  return 1; // Work still reaching a pause or cancellation boundary.
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+
+function activityDay(date: Date, today: Date) {
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  return date.toDateString() === yesterday.toDateString() ? 'Yesterday' : dayFormat.format(date);
 }
 
-export function JobsPage({
+export function ActivityDrawer({
+  onClose,
   initialIssueJobId = null,
   status,
   onRefresh,
 }: {
+  onClose: () => void;
   initialIssueJobId?: string | null;
   status: LibraryStatus | null;
   onRefresh: () => Promise<void>;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const [view, setView] = useState({ tab: 'current', issueJobId: initialIssueJobId });
-  const target = status?.jobs.find((job) => job.id === view.issueJobId);
-  // A scan may finish between clicking its count and loading the details.
-  const tab = target ? (activeScanJob(target) ? 'current' : 'past') : view.tab;
-  function selectTab(tab: string) {
-    setView({ tab, issueJobId: null });
-  }
-  const currentTab = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [issueJobId, setIssueJobId] = useState(initialIssueJobId);
   const [retryId, setRetryId] = useState<string | null>(null);
   useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
     heading.current?.focus();
+    return () => element?.close();
   }, []);
   const active = status?.jobs.filter(activeScanJob) ?? [];
   const recent = status?.jobs.filter((job) => !activeScanJob(job)) ?? [];
@@ -98,7 +98,7 @@ export function JobsPage({
   }
   const playbackCard = playback && (
     <JobCard
-      key={playback.jobId}
+      key={`playback-${playback.jobId}`}
       kind="playback"
       running={preparing}
       label="Temporary playback copy"
@@ -129,19 +129,20 @@ export function JobsPage({
     <JobEntry
       key={`scan-${job.id}`}
       job={job}
-      showIssues={job.id === view.issueJobId}
-      onCloseIssues={() => selectTab(tab)}
+      showIssues={job.id === issueJobId}
+      onCloseIssues={() => setIssueJobId(null)}
       label={status?.roots.find((root) => root.id === job.rootId)?.label ?? 'Library'}
       onRefresh={onRefresh}
       onRetried={(id) => {
         setRetryId(id);
-        selectTab('current');
-        currentTab.current?.focus();
+        setIssueJobId(null);
+        if (body.current) body.current.scrollTop = 0;
+        heading.current?.focus();
       }}
     />
   );
   // Sort a new list, keeping the backend order for ties and the same card
-  // keys through queue handoffs. Past Jobs retains its original chronology.
+  // keys through queue handoffs.
   const currentCards = [
     ...(preparing ? [{ state: 'running', card: playbackCard }] : []),
     ...active.map((job) => ({ state: job.state, card: scanCard(job) })),
@@ -164,202 +165,208 @@ export function JobsPage({
         card: <OriginalJobProgress collapsible key={`original-${job.id}`} job={job} />,
       })),
   ].sort((left, right) => currentJobOrder(left.state) - currentJobOrder(right.state));
-  return (
-    <chakra.section
-      className="jobs-page"
-      css={{
-        '& h2': { fontSize: '17px', letterSpacing: '0', margin: '0' },
-        width: '100%',
-        minWidth: '0',
-        padding: '0',
-        '@media (max-width: 760px)': { padding: '0' },
-        '& p': { overflowWrap: 'anywhere' },
-        '& li': { overflowWrap: 'anywhere' },
-        '& > .help': { margin: '8px 0 0' },
-      }}
-      aria-labelledby={id}
-    >
-      <PageHeader>
-        <chakra.header
-          className="toolbar jobs-heading"
-          css={{
-            flexShrink: '0',
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            gap: '16px',
-            minHeight: '64px',
-            padding: '12px 24px',
-            borderBottom: '1px solid {colors.border}',
-            background: '{colors.bg.toolbar}',
-            '@media (max-width: 600px)': { minHeight: '64px', padding: '18px 24px' },
-            marginBottom: '24px',
-            '& h1': { margin: '0', fontSize: '24px' },
-            margin: '0',
-          }}
-        >
-          <Box>
-            <Heading as="h1" unstyled id={id} ref={heading} tabIndex={-1}>
-              Jobs
-            </Heading>
-          </Box>
-          <Box
-            className="header-actions"
-            css={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-          >
-            <ThumbnailJobAction
-              status={status}
-              onRefresh={onRefresh}
-              onStarted={() => {
-                setRetryId(null);
-                selectTab('current');
-              }}
-            />
-          </Box>
-        </chakra.header>
-      </PageHeader>
-      <Box className="jobs-content">
-        {!status ? (
-          <Text role="status" p="6">
-            Connecting to jobs…
-          </Text>
-        ) : (
-          <>
-            {view.issueJobId && !target && (
-              <Text role="status" mx="6" mt="4">
-                This job is no longer in the recent jobs list.
-              </Text>
+  const history = [
+    ...recent.map((job) => ({ startedAt: job.startedAt, card: scanCard(job) })),
+    ...copyJobs
+      .filter((job) => !copyJobActive(job))
+      .map((job) => ({
+        startedAt: job.startedAt,
+        card: (
+          <CopyJobProgress key={`copy-${job.id}`} collapsible job={job} onRefresh={onRefresh}>
+            {job.action === 'prepare_names' && !job.readyReviewId && (
+              <ReopenPreparedCopy job={job} />
             )}
-            <Tabs.Root
-              value={tab}
-              activationMode="manual"
-              onValueChange={(event) => {
-                setRetryId(null);
-                selectTab(event.value);
-              }}
-              lazyMount
-              unmountOnExit
-            >
-              <Tabs.List
-                aria-label="Job history"
-                display="flex"
-                width="full"
-                p="0"
-                gap="0"
-                borderBottom="1px solid {colors.border.control}"
-              >
-                <Tabs.Trigger
-                  ref={currentTab}
-                  value="current"
-                  aria-label={activeCount > 0 ? `Current Jobs (${activeCount})` : 'Current Jobs'}
-                  display="inline-flex"
-                  alignItems="center"
-                  bg="transparent"
-                  color="fg.muted"
-                  borderRadius="0"
-                  flex="0 0 auto"
-                  justifyContent="center"
-                  gap="2"
-                  px="6"
-                  py="3"
-                  border="0"
-                  borderBottom="2px solid transparent"
-                  _selected={{ color: 'fg', borderBottomColor: 'fg' }}
-                >
-                  Current Jobs
-                  {activeCount > 0 && (
-                    <Badge
-                      display="inline-flex"
-                      justifyContent="center"
-                      bg="brand.solid"
-                      color="brand.contrast"
-                      borderRadius="panel"
-                      minW="20px"
-                      lineHeight="control"
-                      px="1.5"
-                      fontSize="xs"
-                      fontWeight="600"
-                    >
-                      {activeCount}
-                    </Badge>
-                  )}
-                </Tabs.Trigger>
-                <Tabs.Trigger
-                  value="past"
-                  bg="transparent"
-                  color="fg.muted"
-                  borderRadius="0"
-                  flex="0 0 auto"
-                  justifyContent="center"
-                  px="6"
-                  py="3"
-                  border="0"
-                  borderBottom="2px solid transparent"
-                  _selected={{ color: 'fg', borderBottomColor: 'fg' }}
-                >
-                  Past Jobs
-                </Tabs.Trigger>
-              </Tabs.List>
-              <Tabs.Content value="current" p={{ base: '4', md: '6' }}>
-                {activeCount === 0 && (
-                  <Text color="fg.muted" my="4">
-                    No running jobs.
-                  </Text>
-                )}
-                {recent.some((job) => job.id === retryId) && (
-                  <Text role="status">
-                    The retry has finished. Open Past Jobs to see the result.
-                  </Text>
-                )}
-                {currentCards.map(({ card }) => card)}
-                {activeCopies.some((job) => job.action === 'copy_files') && <CopyIoControls />}
-              </Tabs.Content>
-              <Tabs.Content value="past" p={{ base: '4', md: '6' }}>
-                {recent.length === 0 &&
-                  (!playback || preparing) &&
-                  copyJobs.every(copyJobActive) &&
-                  inspections.every((job) =>
-                    ['queued', 'running', 'cancel_requested'].includes(job.state),
-                  ) &&
-                  originalJobs.every((job) => ['queued', 'running'].includes(job.state)) && (
-                    <Text color="fg.muted" my="4">
-                      No past jobs.
-                    </Text>
-                  )}
-                {!preparing && playbackCard}
-                {recent.map(scanCard)}
-                {copyJobs
-                  .filter((job) => !copyJobActive(job))
-                  .map((job) => (
-                    <CopyJobProgress key={job.id} collapsible job={job} onRefresh={onRefresh}>
-                      {job.action === 'prepare_names' && !job.readyReviewId && (
-                        <ReopenPreparedCopy job={job} />
-                      )}
-                      {(job.action === 'copy_files' || job.readyReviewId) && (
-                        <RetainedCopyInspection job={job} onRefresh={onRefresh} />
-                      )}
-                    </CopyJobProgress>
-                  ))}
-                {inspections
-                  .filter((job) => !['queued', 'running', 'cancel_requested'].includes(job.state))
-                  .map((job) => (
-                    <InspectionJobProgress key={job.id} job={job} onRefresh={onRefresh} />
-                  ))}
-                <LibraryChanges status={status} />
-                {originalJobs
-                  .filter((job) => !['queued', 'running'].includes(job.state))
-                  .map((job) => (
-                    <OriginalJobProgress key={job.id} job={job} collapsible>
-                      <OriginalHistoryReview job={job} />
-                    </OriginalJobProgress>
-                  ))}
-              </Tabs.Content>
-            </Tabs.Root>
-          </>
-        )}
-      </Box>
-    </chakra.section>
+            {(job.action === 'copy_files' || job.readyReviewId) && (
+              <RetainedCopyInspection job={job} onRefresh={onRefresh} />
+            )}
+          </CopyJobProgress>
+        ),
+      })),
+    ...inspections
+      .filter((job) => !['queued', 'running', 'cancel_requested'].includes(job.state))
+      .map((job) => ({
+        startedAt: job.startedAt,
+        card: (
+          <InspectionJobProgress key={`inspection-${job.id}`} job={job} onRefresh={onRefresh} />
+        ),
+      })),
+    ...originalJobs
+      .filter((job) => !['queued', 'running'].includes(job.state))
+      .map((job) => ({
+        startedAt: job.startedAt,
+        card: (
+          <OriginalJobProgress key={`original-${job.id}`} job={job} collapsible>
+            <OriginalHistoryReview job={job} />
+          </OriginalJobProgress>
+        ),
+      })),
+  ]
+    .map(({ startedAt, card }) => ({ time: Date.parse(startedAt), card }))
+    .sort(
+      (a, b) =>
+        (Number.isFinite(b.time) ? b.time : -Infinity) -
+        (Number.isFinite(a.time) ? a.time : -Infinity),
+    );
+
+  const today = new Date();
+  const timeline: ReactNode[] = [];
+  if (activeCount) {
+    timeline.push(
+      <Heading key="active" as="h2" size="sm" mb="3">
+        In progress ({activeCount})
+      </Heading>,
+    );
+    for (const { card } of currentCards) timeline.push(card);
+    if (activeCopies.some((job) => job.action === 'copy_files'))
+      timeline.push(<CopyIoControls key="io" />);
+  }
+  let lastDay = '';
+  for (const { time, card } of history) {
+    const day = Number.isFinite(time) ? activityDay(new Date(time), today) : 'Earlier';
+    if (day !== lastDay) {
+      timeline.push(
+        <Heading key={day} as="h2" size="sm" mb="3" mt={timeline.length ? '5' : '0'}>
+          {day}
+        </Heading>,
+      );
+      lastDay = day;
+    }
+    if (Number.isFinite(time))
+      timeline.push(
+        <Text key={`time-${card.key}`} fontSize="xs" color="fg.muted" mb="1">
+          Started {timeFormat.format(time)}
+        </Text>,
+      );
+    timeline.push(card);
+  }
+  if (playback && !preparing) {
+    timeline.push(
+      <Heading key="playback-heading" as="h2" size="sm" my="3">
+        Latest playback
+      </Heading>,
+      playbackCard,
+    );
+  }
+  return (
+    <Portal>
+      <chakra.dialog
+        ref={dialog}
+        className="activity-drawer"
+        aria-labelledby={id}
+        onCancel={(event) => {
+          event.preventDefault();
+          onClose();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+        onClick={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            event.clientX < event.currentTarget.getBoundingClientRect().left
+          )
+            onClose();
+        }}
+        css={{
+          position: 'fixed',
+          inset: '0 0 0 auto',
+          m: '0',
+          p: '0',
+          width: 'min(32rem, 100vw)',
+          height: '100dvh',
+          overflow: 'hidden',
+          maxHeight: 'none',
+          maxWidth: 'none',
+          border: '0',
+          borderLeft: '1px solid {colors.border}',
+          bg: 'bg.panel',
+          color: 'fg',
+          '&[open]': { display: 'flex', flexDirection: 'column' },
+          '&::backdrop': { background: 'blackAlpha.300' },
+          '& p, & li': { overflowWrap: 'anywhere' },
+          '& .activity-feed > h2': {
+            fontSize: 'md',
+            fontWeight: 'semibold',
+            letterSpacing: 'normal',
+            lineHeight: 'short',
+            mb: '3',
+          },
+          '& .job-row': {
+            px: '0',
+            pt: '1',
+            pb: '4',
+            mb: '3',
+            borderRadius: '0',
+            borderBottom: '1px solid {colors.border}',
+          },
+          '& .job-row .job-counts': { mt: '2' },
+          '& .job-row .job-progress': { mt: '2' },
+          '& .job-row .job-progress .help': { mt: '1' },
+        }}
+      >
+        <Flex
+          align="center"
+          justify="space-between"
+          px="5"
+          py="3"
+          borderBottom="1px solid {colors.border}"
+        >
+          <Heading
+            as="h1"
+            unstyled
+            fontSize="lg"
+            _focusVisible={{ outline: '2px solid {colors.brand.solid}', outlineOffset: '3px' }}
+            id={id}
+            ref={heading}
+            tabIndex={-1}
+          >
+            Activity
+          </Heading>
+          <IconButton
+            aria-label="Close activity"
+            boxSize="control"
+            bg="transparent"
+            color="fg"
+            border="0"
+            _hover={{ bg: 'bg.hover' }}
+            title="Close activity"
+            variant="ghost"
+            onClick={onClose}
+          >
+            <AppIcon icon={X} />
+          </IconButton>
+        </Flex>
+        <Box ref={body} className="activity-feed" overflowY="auto" minH="0" p="4" flex="1">
+          {!status ? (
+            <Text role="status">Connecting to activity…</Text>
+          ) : (
+            <>
+              {issueJobId && !status.jobs.some((job) => job.id === issueJobId) && (
+                <Text role="status">This task is no longer in recent activity.</Text>
+              )}
+              {retryId && (
+                <Text role="status" mb="3">
+                  {recent.some((job) => job.id === retryId)
+                    ? 'The retry has finished.'
+                    : 'Retry accepted.'}
+                </Text>
+              )}
+              {!timeline.length && (
+                <Text color="fg.muted" my="4">
+                  No recent activity.
+                </Text>
+              )}
+              {timeline}
+              <LibraryChanges status={status} />
+            </>
+          )}
+        </Box>
+      </chakra.dialog>
+    </Portal>
   );
 }
 
@@ -430,12 +437,12 @@ function JobEntry({
     try {
       const next = await libraryData({ kind: 'retry', job_id: job.id }, 'job');
       if (next.rootId !== job.rootId || (next.kind ?? 'scan') !== (job.kind ?? 'scan')) {
-        throw new Error('The retry returned a different job. Check Current Jobs before retrying.');
+        throw new Error('The retry returned a different job. Check Activity before retrying.');
       }
       try {
         await onRefresh();
       } catch (error) {
-        setActionError(`Retry accepted, but Jobs could not refresh. ${errorMessage(error)}`);
+        setActionError(`Retry accepted, but Activity could not refresh. ${errorMessage(error)}`);
         return;
       }
       onRetried(next.id);
@@ -471,7 +478,8 @@ function JobEntry({
       label={`${thumbnails ? 'Thumbnail' : 'Scan'} job for ${label}`}
       title={scanJobTitle(job)}
       timing={
-        hasProgress && (
+        hasProgress &&
+        job.message.includes('remaining') && (
           <Flex className="job-remaining" align="center" gap="1.5" color="fg.muted">
             <AppIcon icon={Clock3} size={15} />
             <Text>{job.message}</Text>
@@ -556,102 +564,6 @@ function JobEntry({
         retry={retryInDetails ? retryButton : null}
       />
     </JobCard>
-  );
-}
-
-function ThumbnailJobAction({
-  status,
-  onRefresh,
-  onStarted,
-}: {
-  status: LibraryStatus | null;
-  onRefresh: () => Promise<void>;
-  onStarted: () => void;
-}) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const roots = status?.roots ?? [];
-  async function generate(rootId: string) {
-    if (
-      inFlight.current ||
-      !roots.some((root) => root.id === rootId && root.availability === 'online')
-    )
-      return;
-    inFlight.current = true;
-    setPending(true);
-    setError(null);
-    try {
-      await library({ kind: 'generate_thumbnails', root_id: rootId });
-      await onRefresh();
-      onStarted();
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-    }
-  }
-  return (
-    <Box className="thumbnail-job-action" maxW="full">
-      <Menu.Root positioning={{ placement: 'bottom-end' }}>
-        <Menu.Trigger asChild>
-          <Button
-            type="button"
-            disabled={pending || roots.length === 0}
-            loading={pending}
-            title={
-              roots.length
-                ? 'Choose a library to generate thumbnails; originals stay read-only.'
-                : 'Add a library to generate thumbnails.'
-            }
-          >
-            Generate Thumbnails
-            <AppIcon icon={ChevronDown} size={16} />
-          </Button>
-        </Menu.Trigger>
-        <Portal>
-          <Menu.Positioner>
-            <Menu.Content
-              aria-label="Choose thumbnail library"
-              bg="bg.panel"
-              color="fg"
-              borderWidth="1px"
-              borderColor="border.control"
-              borderRadius="control"
-              p="1"
-              shadow="lg"
-              minW="56"
-              maxH="64"
-              overflowY="auto"
-              maxW="calc(100vw - 32px)"
-            >
-              {roots.map((root) => (
-                <Menu.Item
-                  key={root.id}
-                  value={root.id}
-                  px="3"
-                  py="2"
-                  _highlighted={{ bg: 'bg.hover' }}
-                  disabled={pending || root.availability !== 'online'}
-                  onSelect={() => void generate(root.id)}
-                >
-                  <Text as="span" overflowWrap="anywhere">
-                    {root.label}
-                    {root.availability !== 'online' ? ' (offline)' : ''}
-                  </Text>
-                </Menu.Item>
-              ))}
-            </Menu.Content>
-          </Menu.Positioner>
-        </Portal>
-      </Menu.Root>
-      {error && (
-        <Text role="alert" color="fg.error" fontSize="sm" mt="2" maxW="sm" overflowWrap="anywhere">
-          {error}
-        </Text>
-      )}
-    </Box>
   );
 }
 
@@ -802,7 +714,7 @@ function JobDetailList({
       ) : (
         activeScanJob(detail.job) &&
         detail.job.errors > 0 && (
-          <Text color="fg.muted">You can retry from Past Jobs once this job finishes.</Text>
+          <Text color="fg.muted">You can retry from Activity once this job finishes.</Text>
         )
       )}
       {!thumbnails && (

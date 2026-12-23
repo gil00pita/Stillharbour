@@ -2051,3 +2051,29 @@ On Windows, both keyboard cases and `npm run check:frontend` passed with
 focus, typed text, dialog dismissal and keyboard selection with normal
 and delayed frames. Prettier and `git diff --check` passed. The next gate
 is the new GitHub run on Windows and macOS.
+
+## 2026-12-23 — Replace the Jobs page with inline progress and Activity
+
+Implemented the [Activity plan](ACTIVITY_PLAN.md). App, ActivityButton and
+ActivityDrawer keep the current page mounted and show recent tasks by local
+start date. PreparationBanner expands concurrent work. Settings now hosts
+ThumbnailJobAction under Preview cache. InspectionScreen and DuplicateStudio
+keep active work above reports. SyncScreen shows one live comparison with a
+single cancel action and clears the running state on cancellation. Sync
+comparison reports remain in Sync, outside the library status count.
+Updated navigation messages in FolderExplorer, VideoPlayer, VerifiedCopyWorkflow
+and native library service and playback code. Updated component and desktop
+tests, the guide, spec, acceptance and development notes, index and video ADR.
+No new native commands, file operations or release permissions.
+
+The first frontend run caught an obsolete Storage assertion. The first Windows
+run caught a tall badge. Corrected both and reduced the drawer heading sizes.
+Passed 175 focused frontend tests, then all 45 Activity/App cases after the
+final layout changes and extra timing regression. Typecheck, lint, Rust
+formatting and five filtered core service tests passed. Isolated Windows
+Activity, library maintenance, utility scans and Storage Explorer desktop
+specs passed using generated fixtures. Checked drawer screenshots at both
+window sizes. Restored the ordinary build (Vite chunk size warning) and passed
+release preflight. Checked changed test scripts, local documentation links,
+Prettier and Git whitespace. Foundation, page chrome, live library, macOS
+formats and full current-head Windows and macOS CI remain pending before merge.

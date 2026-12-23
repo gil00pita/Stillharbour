@@ -81,6 +81,13 @@ vi.mock('../../ipc', async (original) => ({
   libraryData: vi.fn(),
 }));
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+
   vi.mocked(getPreferences).mockReset().mockResolvedValue(fixturePreferences());
   vi.mocked(getStatus).mockReset().mockResolvedValue({
     name: 'Stillharbour',
@@ -113,7 +120,7 @@ describe('native library onboarding', () => {
     render(<App />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Desktop connection unavailable.');
     expect(screen.queryByRole('button', { name: 'Choose a folder' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Jobs' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Activity' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     await ready();
   });
@@ -244,7 +251,7 @@ it('keeps failed settings explicit and retries without silently using defaults',
   await ready();
 });
 
-it('opens scan issues from the banner and returns to the same control without changing ordinary Jobs navigation', async () => {
+it('opens scan issues from the banner and returns to the same control without changing ordinary Activity navigation', async () => {
   const job: ScanJob = {
     id: 'scan-1',
     rootId: 'generated',
@@ -258,7 +265,7 @@ it('opens scan issues from the banner and returns to the same control without ch
   };
   registerLibraryForNavigation([job]);
   render(<App />);
-  const issues = await screen.findByRole('button', { name: 'View 1 scan issue in Jobs' });
+  const issues = await screen.findByRole('button', { name: 'View 1 scan issue in Activity' });
   vi.mocked(libraryData).mockResolvedValueOnce({
     job,
     entries: [
@@ -272,18 +279,20 @@ it('opens scan issues from the banner and returns to the same control without ch
   expect(screen.queryByText('Hidden file excluded')).not.toBeInTheDocument();
   expect(screen.getByRole('radio', { name: 'Issues' })).toBeChecked();
   expect(libraryData).toHaveBeenCalledWith({ kind: 'job_details', job_id: job.id }, 'job_details');
-  const jobs = screen.getByRole('button', { name: 'Jobs' });
-  fireEvent.click(jobs);
+  const jobs = screen.getByRole('button', { name: 'Activity' });
+  expect(jobs).toHaveAccessibleDescription('1 unfinished task');
+  expect(jobs.querySelector('.jobs-count')).toHaveTextContent('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
   await waitFor(() => expect(issues).toHaveFocus());
   fireEvent.click(jobs);
   expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByText('This file is empty.')).not.toBeInTheDocument();
 });
 
-it('opens a full Jobs page above Settings and returns to the retained page', async () => {
+it('opens the Activity drawer above Settings and returns to the retained page', async () => {
   render(<App />);
   await ready();
-  const jobs = screen.getByRole('button', { name: 'Jobs' });
+  const jobs = screen.getByRole('button', { name: 'Activity' });
   expect(jobs.closest('header')).toBeNull();
   expect(jobs.closest('.sidebar-footer')).not.toBeNull();
   expect(
@@ -294,18 +303,18 @@ it('opens a full Jobs page above Settings and returns to the retained page', asy
   const settingsHeading = screen.getByRole('heading', { name: 'Settings' });
   const main = screen.getByRole('main');
   main.scrollTop = 155;
-  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
-  expect(main.scrollTop).toBe(0);
-  expect(screen.getByRole('heading', { name: 'Jobs', level: 1 })).toHaveFocus();
-  expect(screen.queryByRole('dialog', { name: 'Jobs' })).not.toBeInTheDocument();
-  expect(jobs).toHaveAttribute('aria-current', 'page');
-  expect(jobs).not.toHaveAttribute('aria-haspopup');
-  expect(screen.getByText('No running jobs.')).toBeVisible();
-  expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument();
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.getByRole('heading', { name: 'Jobs' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Jobs' })).toHaveFocus());
+  fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+  expect(main.scrollTop).toBe(155);
+  expect(screen.getByRole('heading', { name: 'Activity', level: 1 })).toHaveFocus();
+  const dialog = screen.getByRole('dialog', { name: 'Activity' });
+  expect(jobs).toHaveAttribute('aria-expanded', 'true');
+  expect(jobs).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(screen.getByText('No recent activity.')).toBeVisible();
+  expect(settingsHeading).toBeVisible();
+  expect(jobs.querySelector('.jobs-count')).toBeNull();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(dialog).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Activity' })).toHaveFocus());
   expect(screen.getByRole('heading', { name: 'Settings' })).toBe(settingsHeading);
   expect(settingsHeading).toBeVisible();
   expect(main.scrollTop).toBe(155);
@@ -338,7 +347,7 @@ it('keeps the navigation toggle in the sidebar menu across collapse and page cha
   );
 });
 
-it('keeps a selected-folder draft mounted while Jobs is open and allows normal sidebar navigation', async () => {
+it('keeps a selected-folder draft mounted while Activity is open and allows normal sidebar navigation', async () => {
   vi.mocked(pickDirectory).mockResolvedValue({
     id: 'draft-folder',
     displayPath: '/generated/draft',
@@ -349,18 +358,17 @@ it('keeps a selected-folder draft mounted while Jobs is open and allows normal s
   fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
   const input = await screen.findByRole('textbox', { name: 'Library name' });
   fireEvent.change(input, { target: { value: 'Unsaved family draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
-  expect(screen.getByRole('heading', { name: 'Jobs' })).toBeVisible();
-  expect(input).not.toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+  expect(screen.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  expect(input).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
   expect(screen.getByRole('textbox', { name: 'Library name' })).toBe(input);
   expect(input).toHaveValue('Unsaved family draft');
   expect(library).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Jobs' }));
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(screen.getByRole('heading', { name: 'Settings' })).toBeVisible();
-  expect(screen.queryByRole('heading', { name: 'Jobs' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Jobs' })).not.toHaveAttribute('aria-current');
+  expect(screen.queryByRole('heading', { name: 'Activity' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Activity' })).not.toHaveAttribute('aria-current');
 });
 
 it('suppresses native context menus throughout the sidebar', async () => {

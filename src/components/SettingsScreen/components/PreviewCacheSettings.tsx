@@ -1,4 +1,6 @@
-import { Heading, Text, chakra } from '@chakra-ui/react';
+import { ThumbnailJobAction } from '@/components/ThumbnailJobAction';
+import { PreparationBanner } from '@/components/PreparationBanner';
+import { Flex, Heading, Text, chakra } from '@chakra-ui/react';
 import type { LibraryStatus } from '../../../bindings';
 import { Button } from '@/components/Button';
 import { activeScanJob } from '@/utils/job-activity';
@@ -6,10 +8,14 @@ import { activeScanJob } from '@/utils/job-activity';
 export function PreviewCacheSettings({
   status,
   busy,
+  onRefresh,
+  onShowIssues,
   onReview,
 }: {
   status: LibraryStatus | null;
   busy: boolean;
+  onRefresh: () => Promise<void>;
+  onShowIssues: (jobId: string) => void;
   onReview: (opener: HTMLButtonElement) => void;
 }) {
   const active = status?.jobs.some(activeScanJob);
@@ -41,7 +47,8 @@ export function PreviewCacheSettings({
         className="help"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
-        Clears indexed previews for all libraries. Originals and catalog notes stay unchanged.
+        Generate thumbnails for one library or clear cached previews for all libraries. Originals
+        and catalog notes stay unchanged.
       </Text>
       {active && (
         <Text color="fg.secondary" fontSize="sm" mb="3">
@@ -49,15 +56,26 @@ export function PreviewCacheSettings({
           previews.
         </Text>
       )}
-      <Button
-        type="button"
-        disabled={busy || !status || active}
-        onClick={(event) => {
-          onReview(event.currentTarget);
-        }}
-      >
-        Clear preview cache
-      </Button>
+      <Flex wrap="wrap" gap="2">
+        <ThumbnailJobAction status={status} onRefresh={onRefresh} disabled={busy} />
+        <Button
+          type="button"
+          disabled={busy || !status || active}
+          onClick={(event) => {
+            onReview(event.currentTarget);
+          }}
+        >
+          Clear preview cache
+        </Button>
+      </Flex>
+      {status && (
+        <PreparationBanner
+          status={status}
+          rootId={null}
+          onRefresh={onRefresh}
+          onShowIssues={onShowIssues}
+        />
+      )}
     </chakra.section>
   );
 }

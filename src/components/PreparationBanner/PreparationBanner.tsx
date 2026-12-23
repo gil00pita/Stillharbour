@@ -1,7 +1,7 @@
-import { Flex, Grid, IconButton, Text, chakra } from '@chakra-ui/react';
-import { CircleAlert, Pause, Play, Square } from 'lucide-react';
+import { Box, Flex, Grid, IconButton, Text, chakra } from '@chakra-ui/react';
+import { ChevronDown, ChevronUp, CircleAlert, Pause, Play, Square } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
-import { activeScanJob } from '../../utils/job-activity';
+import { activeScanJob, currentJobOrder } from '../../utils/job-activity';
 import { Button } from '@/components/Button';
 import { useState } from 'react';
 import type { LibraryRoot, LibraryStatus, ScanJob } from '../../bindings';
@@ -20,49 +20,66 @@ export function PreparationBanner({
   onRefresh: () => Promise<void>;
   onShowIssues: (jobId: string) => void;
 }) {
-  const roots = status.roots.filter(
-    (root) =>
-      (!rootId || root.id === rootId) &&
-      (root.preparingPreviews ||
-        status.jobs.some((job) => job.rootId === root.id && activeScanJob(job))),
+  const [expanded, setExpanded] = useState(false);
+  const roots = status.roots.filter((root) => !rootId || root.id === rootId);
+  const items: { root: LibraryRoot; job: ScanJob | undefined }[] = [];
+  for (const root of roots) {
+    const jobs = status.jobs.filter((job) => job.rootId === root.id && activeScanJob(job));
+    for (const job of jobs) items.push({ root, job });
+    if (!jobs.length && root.preparingPreviews) items.push({ root, job: undefined });
+  }
+  if (!items.length) return null;
+  items.sort(
+    (a, b) =>
+      currentJobOrder(a.job?.state ?? 'paused') - currentJobOrder(b.job?.state ?? 'paused') ||
+      Number(a.job?.kind === 'thumbnails') - Number(b.job?.kind === 'thumbnails'),
   );
-  const jobs = status.jobs.filter(
-    (job) => roots.some((root) => root.id === job.rootId) && activeScanJob(job),
-  );
-  const job =
-    jobs.find((job) => job.kind !== 'thumbnails') ??
-    jobs.find((job) => job.state === 'running') ??
-    jobs[0];
-  const root = roots.find((root) => root.id === job?.rootId) ?? roots[0];
-  if (!root) return null;
   return (
-    <PreparationStatus
-      key={`${root.id}:${job?.id ?? 'paused'}`}
-      root={root}
-      job={job}
-      otherRoots={roots.length - 1}
-      pausedMessage={
-        status.jobs.find(
-          (item) => item.rootId === root.id && item.kind === 'thumbnails' && !activeScanJob(item),
-        )?.message
-      }
-      onRefresh={onRefresh}
-      onShowIssues={onShowIssues}
-    />
+    <Box flexShrink="0" maxH="min(40vh, 20rem)" overflowY="auto">
+      {(expanded ? items : items.slice(0, 1)).map(({ root, job }) => (
+        <PreparationStatus
+          key={`${root.id}:${job?.id ?? 'paused'}`}
+          root={root}
+          job={job}
+          showLabel={roots.length > 1}
+          pausedMessage={
+            !job
+              ? status.jobs.find((item) => item.rootId === root.id && item.kind === 'thumbnails')
+                  ?.message
+              : undefined
+          }
+          onRefresh={onRefresh}
+          onShowIssues={onShowIssues}
+        />
+      ))}
+      {items.length > 1 && (
+        <Button
+          size="xs"
+          variant="ghost"
+          ms="2"
+          my="1"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <AppIcon icon={expanded ? ChevronUp : ChevronDown} size={14} />
+          {expanded ? 'Show less' : `Show all ${items.length} tasks`}
+        </Button>
+      )}
+    </Box>
   );
 }
 
 function PreparationStatus({
   root,
   job,
-  otherRoots,
+  showLabel,
   pausedMessage,
   onRefresh,
   onShowIssues,
 }: {
   root: LibraryRoot;
   job: ScanJob | undefined;
-  otherRoots: number;
+  showLabel: boolean;
   pausedMessage: string | undefined;
   onRefresh: () => Promise<void>;
   onShowIssues: (jobId: string) => void;
@@ -74,10 +91,10 @@ function PreparationStatus({
   const stopping = job?.state === 'cancel_requested' || pending === 'cancel';
   const disabled = pending !== null || pausing || stopping;
   const pauseLabel = pausing ? 'Pausing…' : thumbnails ? 'Pause previews' : 'Pause scan';
-  const stopLabel = stopping ? 'Stopping…' : 'Stop scan';
+  const stopLabel = stopping ? 'Stopping…' : thumbnails ? 'Cancel thumbnails' : 'Stop scan';
   const issueLabel =
     job &&
-    `View ${job.errors.toLocaleString()} ${thumbnails ? 'thumbnail' : 'scan'} ${job.errors === 1 ? 'issue' : 'issues'} in Jobs`;
+    `View ${job.errors.toLocaleString()} ${thumbnails ? 'thumbnail' : 'scan'} ${job.errors === 1 ? 'issue' : 'issues'} in Activity`;
   async function act(kind: 'pause' | 'resume' | 'cancel') {
     if (disabled) return;
     setPending(kind);
@@ -113,11 +130,22 @@ function PreparationStatus({
         '& .job-progress': { margin: '0' },
       }}
       aria-label="Library preparation"
-      title={`${root.label}${otherRoots > 0 ? ` · ${otherRoots} more folders in Jobs` : ''}`}
+      title={root.label}
     >
+      {showLabel && (
+        <Text fontWeight="medium" truncate>
+          {root.label}
+        </Text>
+      )}
       <Grid
         className="preparation-row"
-        templateColumns="auto minmax(2rem, 1fr) auto"
+        templateColumns="minmax(0, auto) minmax(2rem, 1fr) auto"
+        css={{
+          '@media (max-width: 600px)': {
+            gridTemplateColumns: 'minmax(0, 1fr) auto',
+            '& .job-progress': { gridColumn: '1 / -1', gridRow: '2' },
+          },
+        }}
         gap="3"
         alignItems="center"
       >
@@ -126,13 +154,17 @@ function PreparationStatus({
           className="preparation-summary"
           css={{ fontSize: '13px', color: '{colors.fg.secondary}' }}
         >
-          {job?.state === 'paused'
-            ? 'Preparation paused'
-            : !job
-              ? 'Preview preparation paused'
-              : thumbnails
-                ? `${thumbnails.processed.toLocaleString()} previews processed`
-                : `${job.discovered.toLocaleString()} files scanned`}
+          {job?.state === 'queued'
+            ? thumbnails
+              ? 'Previews queued'
+              : 'Scan queued'
+            : job?.state === 'paused'
+              ? 'Preparation paused'
+              : !job
+                ? 'Preview preparation paused'
+                : thumbnails
+                  ? `${thumbnails.processed.toLocaleString()} previews processed`
+                  : `${job.discovered.toLocaleString()} files scanned`}
         </Text>
         {job ? <ScanJobProgress job={job} label={root.label} compact /> : <Text as="span" />}
         <Flex className="preparation-actions" gap="2" align="center">
@@ -162,43 +194,50 @@ function PreparationStatus({
               {job ? 'Resume job' : 'Resume previews'}
             </Button>
           ) : (
-            <>
-              {(!thumbnails || !stopping) && (
-                <IconButton
-                  type="button"
-                  aria-label={pauseLabel}
-                  title={pauseLabel}
-                  boxSize="control"
-                  disabled={disabled}
-                  loading={pausing}
-                  onClick={() => void act('pause')}
-                >
-                  <AppIcon icon={Pause} filled size={16} />
-                </IconButton>
-              )}
-              {(!thumbnails || stopping) && (
-                <IconButton
-                  type="button"
-                  aria-label={stopLabel}
-                  title={stopLabel}
-                  boxSize="control"
-                  disabled={disabled}
-                  loading={stopping}
-                  onClick={() => void act('cancel')}
-                >
-                  <AppIcon icon={Square} filled size={15} />
-                </IconButton>
-              )}
-            </>
+            !stopping && (
+              <IconButton
+                type="button"
+                aria-label={pauseLabel}
+                title={pauseLabel}
+                boxSize="control"
+                disabled={disabled}
+                loading={pausing}
+                onClick={() => void act('pause')}
+              >
+                <AppIcon icon={Pause} filled size={16} />
+              </IconButton>
+            )
+          )}
+          {job && (
+            <IconButton
+              type="button"
+              aria-label={stopLabel}
+              title={stopLabel}
+              boxSize="control"
+              disabled={disabled}
+              loading={stopping}
+              onClick={() => void act('cancel')}
+            >
+              <AppIcon icon={Square} filled size={15} />
+            </IconButton>
           )}
         </Flex>
       </Grid>
-      {thumbnails && thumbnails.processed > 0 && thumbnails.percentage !== undefined && (
+      {job?.state === 'running' && !thumbnails && job.totalFiles && job.totalFiles > 0 ? (
         <Text className="preparation-detail">
-          {thumbnails.percentage}% complete
-          {job?.message.includes('remaining') ? ` · ${job.message}` : ''}
+          {job.processedFiles?.toLocaleString() ?? '0'} of {job.totalFiles.toLocaleString()}{' '}
+          processed · {job.message}
         </Text>
-      )}
+      ) : null}
+      {job?.state === 'running' &&
+        thumbnails &&
+        thumbnails.processed > 0 &&
+        thumbnails.percentage !== undefined && (
+          <Text className="preparation-detail">
+            {thumbnails.percentage}% complete
+            {job?.message.includes('remaining') ? ` · ${job.message}` : ''}
+          </Text>
+        )}
       {!job && pausedMessage && <Text className="preparation-detail">{pausedMessage}</Text>}
       {error && <Text role="alert">{error}</Text>}
     </chakra.section>

@@ -40,6 +40,8 @@ function setup(
       onRelink={onRelink}
       onAddFolder={onAddFolder}
       initialRootId={null}
+      onRefresh={vi.fn()}
+      onShowIssues={vi.fn()}
       onRescan={onRescan}
       onMaintenance={vi.fn(async () => {})}
       locationBusy={false}
@@ -386,4 +388,35 @@ it('returns focus after cancel even when animation frames are suspended', async 
   });
   await waitFor(() => expect(opener).toHaveFocus());
   vi.unstubAllGlobals();
+});
+
+it('shows active library work alongside preview actions and opens the matching issues', () => {
+  const onShowIssues = vi.fn();
+  setup(undefined, {
+    onShowIssues,
+    status: {
+      ...status,
+      roots: [{ ...status.roots[0]!, availability: 'online' }],
+      jobs: [
+        {
+          id: 'thumbs',
+          kind: 'thumbnails',
+          rootId: 'root',
+          state: 'running',
+          discovered: 10,
+          indexed: 2,
+          skipped: 1,
+          errors: 1,
+          message: 'Preparing previews',
+          startedAt: '2026-12-10',
+        },
+      ],
+    },
+  });
+  const cache = within(screen.getByRole('region', { name: 'Preview cache' }));
+  expect(cache.getByRole('button', { name: 'Clear preview cache' })).toBeDisabled();
+  expect(cache.getByRole('button', { name: 'Generate Thumbnails' })).toBeVisible();
+  expect(cache.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+  fireEvent.click(cache.getByRole('button', { name: 'View 1 thumbnail issue in Activity' }));
+  expect(onShowIssues).toHaveBeenCalledWith('thumbs');
 });

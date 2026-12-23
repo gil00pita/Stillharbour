@@ -11,12 +11,12 @@ async function activateWithFocus(selector) {
   }, selector);
 }
 async function back() {
-  await activateWithFocus('button[aria-label="Jobs"][aria-current="page"]');
-  await browser.waitUntil(async () => $('button[aria-label="Jobs"]').isFocused());
+  await activateWithFocus('button[aria-label="Close activity"]');
+  await browser.waitUntil(async () => $('button[aria-label="Activity"]').isFocused());
 }
 
-describe('Jobs page — generated native fixture', () => {
-  it('opens a full page before registration and retains gallery state, counts and native history', async function () {
+describe('Activity drawer — generated native fixture', () => {
+  it('opens a drawer before registration and retains gallery state, counts and native history', async function () {
     this.timeout(90000);
     await $('.welcome button.primary').waitForEnabled();
     assert.equal(await browser.getTitle(), '[Testing] Stillharbour');
@@ -26,15 +26,15 @@ describe('Jobs page — generated native fixture', () => {
       ),
       '[Testing] Stillharbour',
     );
-    await activateWithFocus('button[aria-label="Jobs"]');
-    await $('.jobs-page').waitForDisplayed();
-    await browser.waitUntil(async () => $('.jobs-page h1').isFocused());
-    assert.equal(await $('.jobs-page h1').getText(), 'Jobs');
+    await activateWithFocus('button[aria-label="Activity"]');
+    await $('.activity-drawer').waitForDisplayed();
+    await browser.waitUntil(async () => $('.activity-drawer h1').isFocused());
+    assert.equal(await $('.activity-drawer h1').getText(), 'Activity');
     assert.equal(await $('button[aria-label="Back from Jobs"]').isExisting(), false);
-    assert.equal(await $('button=Generate Thumbnails').isEnabled(), false);
+    assert.equal(await $('button=Generate Thumbnails').isExisting(), false);
     await browser.keys('Escape');
-    assert.equal(await $('.jobs-page').isDisplayed(), true);
-    await back();
+    await $('.activity-drawer').waitForExist({ reverse: true });
+    await browser.waitUntil(async () => $('button[aria-label="Activity"]').isFocused());
     await $('.welcome').waitForDisplayed();
 
     const selection = await browser.tauri.execute(async ({ core }) =>
@@ -62,19 +62,19 @@ describe('Jobs page — generated native fixture', () => {
         ),
       };
     });
-    await $('button[aria-label="Jobs"]').click();
-    await $('.jobs-page').waitForDisplayed();
-    assert.equal(await $('button[aria-label="Jobs"]').getAttribute('aria-current'), 'page');
-    assert.equal(await $('button[aria-label="Jobs"]').getAttribute('aria-haspopup'), null);
+    await $('button[aria-label="Activity"]').click();
+    await $('.activity-drawer').waitForDisplayed();
+    assert.equal(await $('button[aria-label="Activity"]').getAttribute('aria-expanded'), 'true');
+    assert.equal(await $('button[aria-label="Activity"]').getAttribute('aria-haspopup'), 'dialog');
     assert.equal(
       await browser.execute(() => {
-        const page = document.querySelector('.jobs-page');
+        const page = document.querySelector('.activity-drawer');
         const workspace = document.querySelector('.workspace-page');
         return (
-          Boolean(page.closest('main')) &&
-          !page.closest('dialog') &&
-          workspace.hidden &&
-          workspace.inert
+          page.matches('dialog[open]') &&
+          !workspace.hidden &&
+          !workspace.inert &&
+          workspace.getBoundingClientRect().height > 0
         );
       }),
       true,
@@ -95,21 +95,16 @@ describe('Jobs page — generated native fixture', () => {
     );
     await browser.waitUntil(async () =>
       browser.execute(() => {
-        const button = document.querySelector('button[aria-label="Jobs"]');
+        const button = document.querySelector('button[aria-label="Activity"]');
         return (
           document.getElementById(button.getAttribute('aria-describedby')).textContent ===
-          '0 running jobs'
+          '0 unfinished tasks'
         );
       }),
     );
-    assert.equal(
-      await $('.jobs-page [role="tab"][aria-selected="true"]').getText(),
-      'Current Jobs',
-    );
-    await $('.jobs-page button[data-value="past"]').click();
-    await $('.jobs-page [role="tabpanel"][data-state="open"]').waitForDisplayed();
-    await $('.jobs-page .job-row[data-job-kind="scan"]').waitForDisplayed();
-    await (await $('.jobs-page .job-row[data-job-kind="scan"]')).$('button=Details').click();
+    assert.equal(await $('.activity-drawer [role="tab"]').isExisting(), false);
+    await $('.activity-drawer .job-row[data-job-kind="scan"]').waitForDisplayed();
+    await (await $('.activity-drawer .job-row[data-job-kind="scan"]')).$('button=Details').click();
     await $('.job-details').waitForDisplayed();
     const filter = (value) => `.job-details input[type="radio"][value="${value}"]`;
     await $('.job-details .segmented-control').waitForDisplayed();
@@ -127,7 +122,19 @@ describe('Jobs page — generated native fixture', () => {
     ]) {
       await browser.setWindowSize(width, height);
       assert.equal(
-        await browser.execute(() => document.documentElement.scrollWidth <= innerWidth),
+        await browser.execute(() => {
+          const drawer = document.querySelector('.activity-drawer');
+          const feed = drawer.querySelector('.activity-feed');
+          const title = drawer.querySelector('h1');
+          const group = feed.querySelector('h2');
+          return (
+            document.documentElement.scrollWidth <= innerWidth &&
+            feed.scrollWidth <= feed.clientWidth &&
+            drawer.scrollHeight <= drawer.clientHeight &&
+            parseFloat(getComputedStyle(title).fontSize) >
+              parseFloat(getComputedStyle(group).fontSize)
+          );
+        }),
         true,
       );
       await browser.saveScreenshot(`.context/screenshots/jobs-page-${label}.png`);
@@ -153,11 +160,7 @@ describe('Jobs page — generated native fixture', () => {
     });
     await browser.saveScreenshot('.context/screenshots/jobs-page-issues.png');
     await $('.job-details').$('button=Retry scan').click();
-    await browser.waitUntil(
-      async () =>
-        (await $('.jobs-page button[data-value="current"]').getAttribute('aria-selected')) ===
-        'true',
-    );
+    await browser.waitUntil(async () => $('.activity-drawer h1').isFocused());
     await browser.waitUntil(
       () =>
         browser.tauri.execute(async ({ core }, previous) => {
@@ -175,66 +178,16 @@ describe('Jobs page — generated native fixture', () => {
     // Discovery can finish before the UI observes its thumbnail handoff.
     await browser.waitUntil(() =>
       browser.execute(() => {
-        const jobs = document.querySelector('button[aria-label="Jobs"]');
+        const jobs = document.querySelector('button[aria-label="Activity"]');
         return (
           document
-            .querySelector('.jobs-page [role="status"]')
+            .querySelector('.activity-drawer [role="status"]')
             ?.textContent.includes('The retry has finished') &&
           document.getElementById(jobs.getAttribute('aria-describedby')).textContent ===
-            '0 running jobs'
+            '0 unfinished tasks'
         );
       }),
     );
-    await $('.jobs-page button[data-value="past"]').click();
-    await $('.jobs-page [role="tabpanel"][data-state="open"]').waitForDisplayed();
-    const previousIds = await browser.tauri.execute(async ({ core }) => {
-      const reply = await core.invoke('library_request', { request: { kind: 'status' } });
-      return reply.data.jobs.map((job) => job.id);
-    });
-    await activateWithFocus('button[data-scope="menu"][data-part="trigger"]');
-    await $('[role="menu"]').waitForDisplayed();
-    await browser.waitUntil(async () =>
-      browser.execute(() => document.activeElement?.getAttribute('role') === 'menu'),
-    );
-    await browser.keys('ArrowDown');
-    await $('[role="menuitem"][data-highlighted]').waitForDisplayed();
-    assert.equal(await $('[role="menuitem"][data-highlighted]').getText(), 'Generated Jobs page');
-    await browser.saveScreenshot('.context/screenshots/jobs-thumbnail-menu.png');
-    await browser.keys('Enter');
-    await browser.waitUntil(async () =>
-      $('.jobs-page button[data-value="current"]')
-        .getAttribute('aria-selected')
-        .then((value) => value === 'true'),
-    );
-    await browser.waitUntil(async () =>
-      browser.tauri.execute(async ({ core }, previousIds) => {
-        const reply = await core.invoke('library_request', { request: { kind: 'status' } });
-        return reply.data.jobs.some(
-          (job) => job.kind === 'thumbnails' && !previousIds.includes(job.id),
-        );
-      }, previousIds),
-    );
-    // The job can finish between driver calls. Compare the tab and sidebar
-    // in a single render, including the empty state on faster machines.
-    assert.equal(
-      await browser.execute(() => {
-        const count = document.querySelector('.jobs-trigger .jobs-count')?.textContent;
-        const tab = document.querySelector('.jobs-page [role="tab"][data-value="current"]');
-        if (!count) return tab.textContent === 'Current Jobs';
-        const badge = tab.querySelector('span');
-        if (badge?.textContent !== count) return false;
-        const style = getComputedStyle(badge);
-        const rect = badge.getBoundingClientRect();
-        return (
-          tab.getAttribute('aria-label') === `Current Jobs (${count})` &&
-          parseFloat(style.borderRadius) >= rect.height / 2 &&
-          rect.width >= rect.height &&
-          rect.height > 0
-        );
-      }),
-      true,
-    );
-    await browser.saveScreenshot('.context/screenshots/jobs-current.png');
     await back();
     await $('.asset-viewport').waitForDisplayed();
     await browser.waitUntil(async () =>
@@ -251,6 +204,50 @@ describe('Jobs page — generated native fixture', () => {
       ),
       before.selected,
     );
+    await $('button[aria-label="Settings"]').click();
+    await $('.thumbnail-job-action button').waitForEnabled();
+    const previousIds = await browser.tauri.execute(async ({ core }) => {
+      const reply = await core.invoke('library_request', { request: { kind: 'status' } });
+      return reply.data.jobs.map((job) => job.id);
+    });
+    await activateWithFocus('.thumbnail-job-action button');
+    await $('[role="menu"]').waitForDisplayed();
+    await browser.waitUntil(async () =>
+      browser.execute(() => document.activeElement?.getAttribute('role') === 'menu'),
+    );
+    await browser.keys('ArrowDown');
+    await $('[role="menuitem"][data-highlighted]').waitForDisplayed();
+    assert.equal(await $('[role="menuitem"][data-highlighted]').getText(), 'Generated Jobs page');
+    await browser.saveScreenshot('.context/screenshots/jobs-thumbnail-menu.png');
+    await browser.keys('Enter');
+    await $('[role="menu"]').waitForDisplayed({ reverse: true });
+    await browser.waitUntil(async () =>
+      browser.tauri.execute(async ({ core }, previousIds) => {
+        const reply = await core.invoke('library_request', { request: { kind: 'status' } });
+        return reply.data.jobs.some(
+          (job) => job.kind === 'thumbnails' && !previousIds.includes(job.id),
+        );
+      }, previousIds),
+    );
+    await $('button[aria-label="Activity"]').click();
+    await $('.activity-drawer').waitForDisplayed();
+    // A thumbnail job can finish between driver calls. Compare one DOM snapshot.
+    assert.equal(
+      await browser.execute(() => {
+        const badge = document.querySelector('.jobs-trigger .jobs-count');
+        const heading = document.querySelector('.activity-feed h2')?.textContent;
+        if (!badge) return !heading?.startsWith('In progress');
+        const rect = badge.getBoundingClientRect();
+        return (
+          heading === `In progress (${badge.textContent})` &&
+          rect.height > 0 &&
+          rect.width >= rect.height
+        );
+      }),
+      true,
+    );
+    await browser.saveScreenshot('.context/screenshots/activity-after-generation.png');
+    await back();
     const verified = await browser.tauri.execute(async ({ core }) =>
       core.invoke('test_library_fixture', { verify: true }),
     );

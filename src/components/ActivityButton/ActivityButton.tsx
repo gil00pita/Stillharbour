@@ -1,4 +1,4 @@
-import { BriefcaseBusiness } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Text } from '@chakra-ui/react';
 import { useId, type Ref } from 'react';
@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import type { LibraryStatus } from '../../bindings';
 import { activeJobCount } from '../../utils/job-activity';
 
-export function JobsButton({
+export function ActivityButton({
   status,
   current,
   onOpen,
@@ -33,18 +33,19 @@ export function JobsButton({
           justifyContent: 'center',
           minWidth: 'var(--control-height)',
           minHeight: 'var(--control-height)',
-          "&[aria-current='page']": { background: '{colors.brand.selected}' },
+          "&[aria-expanded='true']": { background: '{colors.brand.selected}' },
         }}
-        aria-label="Jobs"
+        aria-label="Activity"
         disabled={!status}
-        title={status ? 'Jobs' : 'Jobs are available after connecting to the library'}
-        aria-current={current ? 'page' : undefined}
+        title={status ? 'Activity' : 'Activity is available after connecting to the library'}
+        aria-haspopup="dialog"
+        aria-expanded={current}
         aria-describedby={id}
         onClick={onOpen}
       >
-        <AppIcon icon={BriefcaseBusiness} />
+        <AppIcon icon={Activity} />
         <Text as="span" className="nav-label">
-          Jobs
+          Activity
         </Text>
         {count > 0 && (
           <Text
@@ -55,7 +56,9 @@ export function JobsButton({
               top: '-6px',
               right: '-6px',
               minWidth: '18px',
-              padding: '1px 4px',
+              paddingInline: '4px',
+              lineHeight: '18px',
+              flexShrink: 0,
               borderRadius: '12px',
               background: '{colors.brand.solid}',
               color: '{colors.brand.contrast}',
@@ -82,7 +85,9 @@ export function JobsButton({
         }}
         role="status"
       >
-        {status ? `${count} running ${count === 1 ? 'job' : 'jobs'}` : 'Connecting to jobs'}
+        {status
+          ? `${count} unfinished ${count === 1 ? 'task' : 'tasks'}`
+          : 'Connecting to activity'}
       </Text>
     </>
   );

@@ -78,7 +78,7 @@ impl Library {
             if job.state == Preparing {
                 return Ok(status(
                     Unsupported,
-                    "Another playback copy is being prepared. Check Jobs for progress.",
+                    "Another playback copy is being prepared. Check Activity for progress.",
                 ));
             }
         }

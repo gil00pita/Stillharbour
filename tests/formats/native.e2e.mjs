@@ -38,23 +38,26 @@ describe('native common-format previews — generated sources only', () => {
       } finally {
         await picker.mockRestore();
       }
-      await $('.asset-viewport').waitForDisplayed();
-      await $('input[aria-label="Search filenames, dates or places"]').setValue('Native HEIC');
-      await browser.waitUntil(
-        async () =>
-          browser.execute(
-            () =>
-              document.querySelectorAll('.asset-open').length === 1 &&
-              document
-                .querySelector('.asset-open')
-                ?.getAttribute('aria-label')
-                ?.includes('Native HEIC') &&
-              [...document.querySelectorAll('.asset img')].some(
-                (image) => image.complete && image.naturalWidth > 0,
-              ),
-          ),
-        { timeout: 45000 },
-      );
+      async function findNativePhoto() {
+        await $('.asset-viewport').waitForDisplayed();
+        await $('input[aria-label="Search filenames, dates or places"]').setValue('Native HEIC');
+        await browser.waitUntil(
+          async () =>
+            browser.execute(
+              () =>
+                document.querySelectorAll('.asset-open').length === 1 &&
+                document
+                  .querySelector('.asset-open')
+                  ?.getAttribute('aria-label')
+                  ?.includes('Native HEIC') &&
+                [...document.querySelectorAll('.asset img')].some(
+                  (image) => image.complete && image.naturalWidth > 0,
+                ),
+            ),
+          { timeout: 45000 },
+        );
+      }
+      await findNativePhoto();
       assert.equal((await $$('.asset-open')).length, 1);
       try {
         await browser.waitUntil(
@@ -103,8 +106,10 @@ describe('native common-format previews — generated sources only', () => {
         core.invoke('library_request', { request: { kind: 'status' } }),
       );
       const previousIds = beforeJobs.data.jobs.map((job) => job.id);
-      await $('button[aria-label="Jobs"]').click();
-      await $('button=Generate thumbnails').click();
+      await $('button[aria-label="Settings"]').click();
+      await $('button=Generate Thumbnails').click();
+      await $('[role="menuitem"]').waitForDisplayed();
+      await $('[role="menuitem"]').click();
       await browser.waitUntil(
         async () => {
           const status = await browser.tauri.execute(async ({ core }) =>
@@ -119,8 +124,8 @@ describe('native common-format previews — generated sources only', () => {
         },
         { timeout: 45000, timeoutMsg: 'Separate native thumbnail backfill job did not finish' },
       );
-      await browser.keys('Escape');
-
+      await $('button[aria-label="Photos"]').click();
+      await findNativePhoto();
       await browser.saveScreenshot('.context/screenshots/native-heic-original-gallery.png');
       await $('.asset-open').click();
       await $('.photo-viewer[open]').waitForDisplayed();

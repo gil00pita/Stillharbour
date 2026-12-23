@@ -225,7 +225,7 @@ export function DuplicateStudio({
                     : rows.length
                       ? 'Try another search or filter. Search covers the observed file names loaded on this page.'
                       : inspecting
-                        ? 'Comparing the selected folders. Progress and cancellation are available in Jobs; originals stay unchanged.'
+                        ? 'Comparing the selected folders. Originals stay unchanged.'
                         : job
                           ? 'No matching groups are retained in this inspection. Incomplete and unavailable scope remains unknown.'
                           : 'Choose folders and a matching method above. Your originals stay in place.'}

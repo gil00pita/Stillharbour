@@ -358,7 +358,6 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         'Sync',
         'Structure Formatter',
         'Settings',
-        'Jobs',
       ]) {
         await $(`button[aria-label="${label}"]`).click();
         await browser.waitUntil(async () =>
@@ -395,7 +394,19 @@ describe('Page chrome and explicit photo selection — generated native fixture'
           await browser.saveScreenshot(`.context/chrome-selection/albums-${width}.png`);
         }
       }
-      await $('button[aria-label="Jobs"][aria-current="page"]').click();
+      await $('button[aria-label="Activity"]').click();
+      await $('dialog.activity-drawer[open]').waitForDisplayed();
+      assert.equal(
+        await browser.execute(() => {
+          const drawer = document.querySelector('.activity-drawer');
+          return (
+            drawer.getBoundingClientRect().right <= innerWidth &&
+            drawer.scrollWidth <= drawer.clientWidth
+          );
+        }),
+        true,
+      );
+      await $('button[aria-label="Close activity"]').click();
     }
     const audit = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: true }),

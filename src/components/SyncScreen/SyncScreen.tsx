@@ -263,8 +263,10 @@ function BackupWorkspace({
       generation.current += 1;
     };
   }, []);
-  const running = backgroundRun?.state === 'comparing' || run?.state === 'comparing';
-  const runId = backgroundRun?.id ?? run?.id;
+  const comparing =
+    backgroundRun?.state === 'comparing' ? backgroundRun : run?.state === 'comparing' ? run : null;
+  const running = Boolean(comparing);
+  const runId = comparing?.id;
   const profileId = profile?.id;
   useEffect(() => {
     onActivityChange(busy || running);
@@ -308,7 +310,7 @@ function BackupWorkspace({
         if (retired || token !== generation.current) return;
         if (jobs.kind !== 'jobs')
           throw new Error(
-            'Safe-copy activity could not be checked. Scan again after reviewing Jobs.',
+            'Safe-copy activity could not be checked. Scan again after reviewing Activity.',
           );
         if (
           jobs.data.some((job) =>
@@ -381,7 +383,11 @@ function BackupWorkspace({
               ? 'The latest scan is incomplete. Review its outcome in history; previous results remain available.'
               : 'Latest scan finished. Earlier versions remain available in history.',
           );
-          if (!pinnedHistory.current && !['failed', 'canceled'].includes(next.state)) {
+          // Retire the live placeholder even on failure. Keep a different, pinned report intact.
+          if (
+            !pinnedHistory.current &&
+            (run?.id === next.id || !['failed', 'canceled'].includes(next.state))
+          ) {
             setRun(next);
             setHistorical(false);
             setPage(null);
@@ -401,7 +407,7 @@ function BackupWorkspace({
       retired = true;
       clearTimeout(timer);
     };
-  }, [runId, running, base?.id, profileId]);
+  }, [runId, running, base?.id, profileId, run?.id]);
 
   useEffect(() => {
     if (!run || run.state === 'comparing' || run.state === 'failed' || run.state === 'canceled')
@@ -553,13 +559,48 @@ function BackupWorkspace({
         )}
         {profileControls}
         {notice && <Text role="status">{notice}</Text>}
-        {backgroundRun && (
-          <chakra.section aria-label="Background comparison">
-            <Text role="status">{backgroundRun.message}</Text>
-            <progress aria-label="Background comparison in progress" />
+        {comparing && (
+          <chakra.section
+            aria-label="Background comparison"
+            display="flex"
+            gap="3"
+            alignItems="center"
+            flexWrap="wrap"
+            py="3"
+            borderBottomWidth="1px"
+            borderColor="border"
+          >
+            <Box flex="1 1 15rem">
+              <Text role="status" m="0">
+                {comparing.message}
+              </Text>
+              <Text color="fg.muted" fontSize="sm" m="0">
+                {comparing.entries.toLocaleString()} {comparing.entries === 1 ? 'entry' : 'entries'}{' '}
+                observed · {comparing.bytesRead} content bytes read
+              </Text>
+              <chakra.progress
+                display="block"
+                w="full"
+                mt="2"
+                aria-label="Background comparison in progress"
+              />
+            </Box>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void action(async () => {
+                  await libraryData(
+                    { kind: 'backup_compare_cancel', run_id: comparing.id },
+                    'backup_comparison',
+                  );
+                })
+              }
+            >
+              Cancel comparison
+            </Button>
           </chakra.section>
         )}
-        {run && (
+        {run && run.state !== 'comparing' && (
           <Text>
             Showing scan from {formatScanDate(run.startedAt)}
             {historical ? ' · Historical version; scan again before reviewing a transfer.' : ''}
@@ -851,47 +892,15 @@ function BackupWorkspace({
                   if (result.sourceRootId !== base.id || result.profileId !== profileId)
                     throw new Error('The base library changed. Reopen Sync and compare again.');
                   setRun(result);
-                  setBackgroundRun(result);
+                  setBackgroundRun(result.state === 'comparing' ? result : null);
                   setSetupOpen(false);
                 })
               }
             >
               Compare
             </Button>
-            {running && (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void action(async () => {
-                    const current = backgroundRun ?? run;
-                    if (!current) return;
-                    await libraryData(
-                      { kind: 'backup_compare_cancel', run_id: current.id },
-                      'backup_comparison',
-                    );
-                  })
-                }
-              >
-                Cancel comparison
-              </Button>
-            )}
           </Box>
         </details>
-        {running && run && (
-          <Button
-            disabled={busy}
-            onClick={() =>
-              void action(async () => {
-                await libraryData(
-                  { kind: 'backup_compare_cancel', run_id: backgroundRun?.id ?? run.id },
-                  'backup_comparison',
-                );
-              })
-            }
-          >
-            Stop background scan
-          </Button>
-        )}
         <Text>
           Comparison is not a backup or an approval. Preparation, copying and recovery each require
           a separate action review.
@@ -934,7 +943,7 @@ function BackupWorkspace({
             {error}
           </Text>
         )}
-        {run && (
+        {run && run.state !== 'comparing' && (
           <chakra.section aria-label="Comparison review">
             <Heading as="h3" unstyled>
               {run.state.replaceAll('_', ' ')}
@@ -1002,7 +1011,7 @@ function BackupWorkspace({
                 </List.Root>
               </details>
             )}
-            {run.state !== 'comparing' && run.state !== 'failed' && run.state !== 'canceled' && (
+            {run.state !== 'failed' && run.state !== 'canceled' && (
               <Field.Root asChild unstyled>
                 <label>
                   <Field.Label asChild unstyled>

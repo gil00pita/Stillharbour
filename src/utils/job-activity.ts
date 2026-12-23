@@ -18,3 +18,10 @@ export function activeJobCount(status: LibraryStatus | null): number {
     ).length
   );
 }
+
+export function currentJobOrder(state: string) {
+  if (state === 'running') return 0;
+  if (state === 'queued') return 3;
+  if (state === 'paused') return 2;
+  return 1; // Waiting for a pause or cancellation boundary.
+}
