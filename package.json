@@ -62,7 +62,9 @@
     "glob": "14.0.9",
     "minimatch": "11.0.13",
     "@puppeteer/browsers": "3.3.2",
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "parse5": "8.1.1",
+    "domutils@^3.0.0": "file:./scripts/domutils-compat"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

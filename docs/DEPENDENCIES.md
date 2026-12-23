@@ -164,6 +164,22 @@ escaped and positional selectors, raw rule-delimiter refusal and deep parser
 round trips. Compatible cross-spawn/ws security updates are locked transitively.
 See the implementation log for fresh outcomes and remaining advisory warnings.
 
+## 2026-12-23 WebdriverIO parser dependencies
+
+The test tooling pins parse5 8.1.1 for Cheerio and both parser adapters.
+For callers requesting domutils 3, a private
+[compatibility module](../scripts/domutils-compat/index.js) re-exports
+domutils 4.1.2 and the `isTag` predicate from Cheerio's domhandler 5.0.3.
+Cheerio's selector engine still uses that removed re-export. The application
+does not import this module. Keep its package file with the root lockfile
+when running `npm ci`. Remove the adapter when upstream supports the new API.
+
+Run `npm audit --audit-level=low`, `npm ls domutils parse5 --all` and
+`npm run test:release`. The dependency checks exercise selectors, traversal
+and serialization through WebdriverIO's actual Cheerio dependency. See the
+[parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84) and
+[domutils advisory](https://github.com/advisories/GHSA-42h4-gpjh-8xhf).
+
 ## 2026-12-16 semver advisory remediation
 
 Refresh only the three transitive semver lock entries for

@@ -2095,3 +2095,18 @@ All 85 affected Vitest cases, lint, the instrumented build, Rust formatting
 and whitespace checks passed. Synthetic drawings cannot establish accuracy
 on personal photos. The required npm audit flagged the existing WebdriverIO
 parser dependencies. Address those separately before cross-platform CI.
+
+## 2026-12-23 — Restore the required npm audit for the People PR
+
+Pinned parse5 8.1.1 and domutils 4.1.2 in the npm graph. The direct
+domutils upgrade broke selector traversal. Added a private test-tooling
+adapter under scripts/domutils-compat to supply the removed isTag export,
+expanded dependency-policy tests and documented the pins. No audit rule
+or workflow changed.
+
+An isolated npm 11.16.0 clean install, dependency resolution and audit
+passed with zero reported vulnerabilities. All 18 policy tests, focused
+ESLint, Prettier, whitespace and the Windows People desktop scenario
+passed. The ordinary production build and preflight passed after the
+desktop test. Vite warned about chunk size. Both platform workflows
+remain required on the PR.
