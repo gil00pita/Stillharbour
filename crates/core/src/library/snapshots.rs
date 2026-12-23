@@ -254,6 +254,17 @@ struct Manifest {
     catalog_bytes: u64,
 }
 impl Manifest {
+    fn protects_original(&self, current: &store::RootRecord) -> bool {
+        self.roots.iter().any(|version| {
+            let source = &version.root;
+            source.id == current.view.id
+                && source.binding.identity.volume == current.identity.volume
+                && source.binding.identity.file == current.identity.file
+                && source.binding.volume == current.volume
+                && source.binding.path == native::encode_path(&current.path)
+        })
+    }
+
     fn reviewed_digest(&self) -> Result<String> {
         let mut stable = self.clone();
         stable.catalog_digest = None;
@@ -1670,6 +1681,44 @@ mod application_tests {
                 .enabled
         );
     }
+    #[test]
+    fn missing_original_only_allows_disjoint_restore_of_the_same_snapshot_source() {
+        let f = Fixture::new();
+        let manifest = f
+            .library
+            .snapshots
+            .inventory(&f.profile_without_vault(), &AtomicBool::new(false))
+            .unwrap();
+        let moved = f.source.with_file_name("moved-original");
+        std::fs::rename(&f.source, &moved).unwrap();
+        let check = |path: &Path, snapshot: &Manifest| {
+            let lease = Registry::shared()
+                .try_acquire(vec![Scope::new(
+                    DirectoryChain::open(path).unwrap(),
+                    Access::Write,
+                )])
+                .unwrap();
+            assert!(super::super::protect_read_only_roots(&f.library.catalog, &lease).is_err());
+            super::super::destination::check_write_directories(&f.library.catalog, &lease, |root| {
+                snapshot.protects_original(root)
+            })
+        };
+        check(&f.output, &manifest).unwrap();
+        let mut unrelated = manifest.clone();
+        unrelated.roots[0].root.id = uuid::Uuid::new_v4().to_string();
+        assert!(check(&f.output, &unrelated).is_err());
+        assert!(check(&moved, &manifest).is_err());
+        assert!(check(&moved.join("hidden-source"), &manifest).is_err());
+        assert!(check(f.source.parent().unwrap(), &manifest).is_err());
+        std::fs::create_dir(&f.source).unwrap();
+        assert!(check(&f.output, &manifest).is_err());
+        assert_eq!(
+            std::fs::read(moved.join("original.txt")).unwrap(),
+            b"generated preserved original"
+        );
+        assert_eq!(std::fs::read_dir(&f.output).unwrap().count(), 0);
+    }
+
     #[test]
     fn malformed_restore_mapping_and_overlapping_native_output_fail_closed() {
         let f = Fixture::new();
@@ -3867,7 +3916,11 @@ impl SnapshotWorkflow {
             ));
         }
         let lease = Registry::shared().try_acquire(scopes)?;
-        super::protect_read_only_roots(&self.catalog, &lease)?;
+        super::destination::check_write_directories(&self.catalog, &lease, |root| {
+            action == "restore"
+                && review.restore.is_some()
+                && review.manifest.protects_original(root)
+        })?;
         let job_id = uuid::Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         let mut state = self

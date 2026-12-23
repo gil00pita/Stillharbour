@@ -20,6 +20,14 @@ pub(crate) fn protect_read_only_roots(
     catalog: &crate::catalog::Catalog,
     lease: &crate::jobs::operation_locks::Lease,
 ) -> Result<()> {
+    check_write_directories(catalog, lease, |_| false)
+}
+
+pub(super) fn check_write_directories(
+    catalog: &crate::catalog::Catalog,
+    lease: &crate::jobs::operation_locks::Lease,
+    restoring: impl Fn(&store::RootRecord) -> bool,
+) -> Result<()> {
     if lease.write_directories().next().is_none() {
         return Ok(());
     }
@@ -45,6 +53,7 @@ pub(crate) fn protect_read_only_roots(
             {
                 continue;
             }
+            Err(_) if restoring(&root) && missing_source_is_separate(&root, lease)? => continue,
             Err(_) => return Err(conflict()),
         };
         if !same(chain.identity(), &root.identity)
@@ -57,6 +66,46 @@ pub(crate) fn protect_read_only_roots(
         }
     }
     Ok(())
+}
+
+// A restore can be needed precisely because the original folder is gone.
+// Require a readable native parent and a confirmed missing entry. A moved
+// original is still protected by its retained identity in each write chain.
+fn missing_source_is_separate(
+    root: &store::RootRecord,
+    lease: &crate::jobs::operation_locks::Lease,
+) -> Result<bool> {
+    let (Some(path), Some(name)) = (root.path.parent(), root.path.file_name()) else {
+        return Ok(false);
+    };
+    let parent = DirectoryChain::open(path)?;
+    if native::volume_token(parent.leaf())? != root.volume
+        || lease.write_directories().any(|output| {
+            output
+                .identities()
+                .iter()
+                .any(|id| same(id, &root.identity))
+                || parent
+                    .identities()
+                    .iter()
+                    .any(|id| same(id, output.identity()))
+        })
+    {
+        return Ok(false);
+    }
+    #[cfg(windows)]
+    {
+        Ok(crate::filesystem::windows::destination_entry(parent.leaf(), name)?.is_none())
+    }
+    #[cfg(unix)]
+    {
+        use rustix::fs::{AtFlags, statat};
+        match statat(parent.leaf(), name, AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(_) => Ok(false),
+            Err(rustix::io::Errno::NOENT) => Ok(true),
+            Err(error) => Err(std::io::Error::from(error).into()),
+        }
+    }
 }
 
 fn directory_chain(path: &Path) -> Result<DirectoryChain> {

@@ -25,6 +25,14 @@ repositories. Reject unprovable same-volume separation. A mode change compares
 the stored grant and identity in the catalog transaction and removes a
 downgraded preferred destination. Keep application data separate from roots.
 
+An approved restore can recover from a missing original on the same volume.
+Match the snapshot's root ID, native path, object identity and volume to the
+catalog. Open the original's parent and confirm that the entry is absent.
+Reject inaccessible parents, occupants at the old path and writes at or
+below the retained original identity, including a moved folder. Reject
+outputs above the recorded location too. Normal writes keep the stricter
+requirement to reconnect an unavailable root on the output volume.
+
 The renderer can submit a user-entered HTTPS URL through a typed command.
 Rust rejects ambiguous targets and embedded credentials, displays the
 canonical URL for native confirmation and sends it to the platform browser.

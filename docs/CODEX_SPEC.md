@@ -46,6 +46,13 @@ A permission change requires the same verified folder and no overlapping
 writer. Switching to Read only clears the preferred import destination for
 that root. Stored plans must still satisfy the current grants.
 
+In the experimental snapshot workflow, an approved restore to a separate
+new folder can proceed when the original folder is confirmed missing on the
+same volume. Require the current catalog and historical snapshot to identify
+the same source. A replacement or an inaccessible parent blocks this recovery.
+The [read-only decision](decisions/ADR-0106-read-only-import.md) records the
+native checks. Production restore remains gated.
+
 The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field
 is not filled with invented metadata or production sample data.

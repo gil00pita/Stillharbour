@@ -60,6 +60,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   including after a later upgrade. Reject stale form submissions and
   [saved external copy destinations](../crates/core/src/executor/catalog_journal.rs)
   that became read-only after review. Audit originals and destination-only files.
+  Verify that an approved historical snapshot can restore to a separate new
+  folder when the original is missing on the same volume. Reject the moved
+  original, its descendants, the original parent, an unrelated snapshot and
+  a replacement at the old path. Run the generated native snapshot recovery
+  cases with the pinned helpers on Windows and macOS.
   Keep the existing preservation, crash recovery and native release gates.
 
 - In [Backup & Sync](../src/components/BackupScreen/BackupScreen.test.tsx),

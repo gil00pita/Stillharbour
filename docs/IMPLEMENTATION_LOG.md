@@ -2201,3 +2201,24 @@ parser pins unchanged. A clean npm install, low-threshold audit with zero
 reported vulnerabilities, all ten dependency-policy tests and staged
 whitespace checks passed. Git reports no unresolved files. The snapshot
 recovery failure on Windows and macOS needs a separate fix.
+
+## 2026-12-23 — Restore a missing read-only source safely on PR 45
+
+The Windows and macOS preservation jobs both failed when a generated source
+was moved offline before historical restore. The new guard required opening
+that missing source even for an approved restore to a separate directory.
+
+Updated library destination and snapshot admission. The same-volume recovery
+case requires the exact source binding from the reviewed manifest, a verified
+parent on the original volume, a native lookup proving absence and separate
+write chains. A moved original remains protected by identity. Other utility
+writes keep their existing checks. Added a regression test and updated the
+spec, acceptance criteria and ADR 0106.
+
+On Windows, all six focused protection tests and both ignored native
+application recovery tests passed when run explicitly with the pinned
+helpers, including the failing historical restore. The merged frontend passed
+formatting, lint, typecheck, 827 Vitest cases and 18 policy tests. Binding
+drift and whitespace checks passed. No workflow or preservation gate changed.
+The earlier macOS cancellations reported hosted runner capacity limits.
+Fresh cross-platform CI remains required.
