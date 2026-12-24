@@ -154,7 +154,7 @@ impl SnapshotWorkflow {
         }
         historical_scope.sort_by(|a, b| (&a.1, &a.5).cmp(&(&b.1, &b.5)));
         let scope_digest = digest(&historical_scope)?;
-        let _lease = Registry::shared().try_acquire(vec![Scope::new(
+        let _lease = self.recovery_lease(vec![Scope::new(
             DirectoryChain::open(&repository_root.path()?)?,
             Access::Write,
         )])?;

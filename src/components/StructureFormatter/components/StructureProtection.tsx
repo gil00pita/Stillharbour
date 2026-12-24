@@ -10,9 +10,10 @@ import { library } from '../../../ipc';
 const messages: Record<OrganizationProtectionBlocker, string> = {
   backup_active: 'Wait for the active backup, restore or recovery verification to finish.',
   sync_active: 'Wait for the active sync or folder comparison to finish.',
-  backup_recovery_required: 'Review unfinished backup jobs and retained partial outputs in Backup.',
-  sync_recovery_required: 'Finish or resolve paused and interrupted jobs in Sync.',
-  backup_scheduled: 'Turn off enabled backup schedules in Backup before restructuring.',
+  backup_recovery_required:
+    'Review unfinished backup jobs and retained partial outputs in Backups.',
+  sync_recovery_required: 'Finish or resolve paused and interrupted jobs in Folder Sync.',
+  backup_scheduled: 'Turn off enabled backup schedules in Backups before restructuring.',
 };
 
 export function StructureProtection() {

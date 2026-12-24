@@ -1,14 +1,48 @@
 import { expect, it, vi } from 'vitest';
-import { render, screen } from '../../test/render';
+import { fireEvent, render, screen } from '../../test/render';
 import { BackupScreen } from '@/components/BackupScreen';
 import type { LibraryStatus } from '../../bindings';
+
 vi.mock('@/components/SnapshotWorkflow', () => ({
-  SnapshotWorkflow: () => <section aria-label="Versioned backup workflow" />,
+  SnapshotWorkflow: ({ restoreOnly, catalogId }: { restoreOnly: boolean; catalogId: string }) => (
+    <section aria-label={restoreOnly ? 'Recovery workflow' : 'Snapshot workflow'}>
+      {catalogId}
+    </section>
+  ),
 }));
-it('opens versioned backup directly, without comparison or a mode switch', () => {
-  render(<BackupScreen status={{ roots: [], jobs: [] } as unknown as LibraryStatus} />);
-  expect(screen.getByRole('heading', { level: 1, name: 'Backup' })).toBeVisible();
-  expect(screen.getByRole('region', { name: 'Versioned backup workflow' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Safe copy' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument();
+vi.mock('@/components/SyncScreen', () => ({
+  SyncScreen: () => <section aria-label="Comparison workflow" />,
+}));
+
+const status = {
+  roots: [{ id: '1', label: 'Family', availability: 'offline', displayPath: '\\\\?\\D:\\Family' }],
+  jobs: [],
+} as unknown as LibraryStatus;
+
+it('opens a passive overview and explains unavailable pairing without starting any workflow', async () => {
+  render(<BackupScreen status={status} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Backup & Sync' })).toBeVisible();
+  expect(await screen.findByText('Family')).toBeVisible();
+  expect(screen.getByText('D:\\Family')).toBeVisible();
+  expect(screen.getByText('offline')).toBeVisible();
+  expect(screen.queryByRole('region', { hidden: true })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Devices' }));
+  expect(await screen.findByText('Mobile backup is unavailable')).toBeVisible();
+  expect(screen.queryByRole('region', { hidden: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /pair|add device/i })).not.toBeInTheDocument();
+});
+
+it('opens only the selected workflow and moves focus from an overview shortcut to its tab', async () => {
+  render(<BackupScreen status={status} catalogId="fixture" />);
+  fireEvent.click(await screen.findByRole('button', { name: /Folder Sync/ }));
+  expect(await screen.findByRole('region', { name: 'Comparison workflow' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Folder Sync' })).toHaveFocus();
+  for (const [tab, name] of [
+    ['Backups', 'Snapshot workflow'],
+    ['Restore', 'Recovery workflow'],
+  ] as const) {
+    fireEvent.click(screen.getByRole('tab', { name: tab }));
+    expect(await screen.findByRole('region', { name })).toHaveTextContent('fixture');
+    expect(screen.getAllByRole('region', { hidden: true })).toHaveLength(1);
+  }
 });

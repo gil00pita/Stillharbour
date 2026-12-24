@@ -123,7 +123,7 @@ beforeEach(() => {
     });
 });
 function open(value = status) {
-  return render(<SyncScreen status={value} navigationControl={null} jobsControl={null} />);
+  return render(<SyncScreen status={value} />);
 }
 async function compare() {
   fireEvent.click(screen.getByRole('button', { name: 'Choose destination' }));
@@ -195,11 +195,7 @@ it('keeps a reopened profile on its bound root when the base changes and blocks 
   });
   const other = { ...status.roots[0]!, id: 'new-base', label: 'New base', isBase: true };
   view.rerender(
-    <SyncScreen
-      status={{ ...status, roots: [{ ...status.roots[0]!, isBase: false }, other] }}
-      navigationControl={null}
-      jobsControl={null}
-    />,
+    <SyncScreen status={{ ...status, roots: [{ ...status.roots[0]!, isBase: false }, other] }} />,
   );
   expect(screen.getByText('Family')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
@@ -210,13 +206,7 @@ it('keeps a reopened profile on its bound root when the base changes and blocks 
     ),
   );
   expect(pickDirectory).not.toHaveBeenCalled();
-  view.rerender(
-    <SyncScreen
-      status={{ ...status, roots: [other] }}
-      navigationControl={null}
-      jobsControl={null}
-    />,
-  );
+  view.rerender(<SyncScreen status={{ ...status, roots: [other] }} />);
   expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled();
   expect(screen.getByText(/not an empty library/)).toBeVisible();
 });
@@ -368,8 +358,6 @@ it.each(['identity', 'path', 'availability'])(
             },
           ],
         }}
-        navigationControl={null}
-        jobsControl={null}
       />,
     );
     finish(report());

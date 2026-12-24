@@ -14,7 +14,12 @@ closed; implemented experimental code is not an enabled production capability.
 | [Release status](RELEASE_STATUS.md)               | Distribution limits and outstanding acceptance gates                 |
 | [Preservation contract](PRESERVATION_CONTRACT.md) | Binding source-file and recovery rules                               |
 
+See [Import sources](IMPORT_SOURCES.md) for folder, camera, server and web workflows.
+
 ## Work on the application
+
+The [Backup & Sync plan](MOBILE_BACKUP_PLAN.md) tracks desktop integration,
+mobile backup experiments and the next safe restart point.
 
 | Document                                                     | Purpose                                                         |
 | ------------------------------------------------------------ | --------------------------------------------------------------- |

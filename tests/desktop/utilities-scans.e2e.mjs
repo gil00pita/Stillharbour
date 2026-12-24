@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
+import { assertPhotoToolbarActions } from './photo-toolbar.mjs';
 
 async function checkReportNavigation(settings, results) {
   for (const [button, target] of [
@@ -51,11 +52,29 @@ describe('Utility scan lifecycle', () => {
       window.__wdio_mocks__ ??= {};
       window.__wdio_mocks__.foundation_request = () => ({ kind: 'directory', data: selection });
     }, selection);
-    await $('.welcome button.primary').click();
+    await $('button[aria-label="Import"]').click();
+    await $('button[aria-label="Folder"]').waitForDisplayed();
+    await $('button[aria-label="Folder"]').click();
     await $('.selected-folder').waitForDisplayed();
+    await $('h2=Review import').waitForDisplayed();
+    const readOnly = $('.mode-field input');
+    assert.equal(await readOnly.isEnabled(), false);
+    assert.equal(await readOnly.isSelected(), true);
     await $('.root-setup input[required]').setValue('Generated utility lifecycle');
     await $('button=Save & Start scanning').click();
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
+    assert.equal((await native({ kind: 'status' })).roots[0].mode, 'referenced');
+    await $('button[aria-label="Import"]').waitForEnabled();
+    await assertPhotoToolbarActions();
+    await $('button[aria-label="Import"]').click();
+    await $('button[aria-label="Camera or device"]').waitForDisplayed();
+    await $('button[aria-label="Server or NAS"]').waitForDisplayed();
+    await browser.saveScreenshot('.context/import-sources.png');
+    await $('button[aria-label="Web URL"]').click();
+    await $('button=Choose downloaded folder').waitForDisplayed();
+    await browser.saveScreenshot('.context/import-link.png');
+    await $('[role="dialog"]').$('button=Cancel').click();
+    await $('[role="dialog"]').waitForDisplayed({ reverse: true });
 
     for (const [section, kind, start] of [
       ['Duplicates', 'duplicates', 'Find duplicates'],
@@ -151,7 +170,8 @@ describe('Utility scan lifecycle', () => {
       );
     }
 
-    await $('button[aria-label="Backup"]').click();
+    await $('button[aria-label="Backup & Sync"]').click();
+    await $('button=Backups').click();
     await $('button=New snapshot profile').waitForEnabled();
     await $('button=New snapshot profile').click();
     await browser.waitUntil(() =>
@@ -162,7 +182,7 @@ describe('Utility scan lifecycle', () => {
     await $('button=Close new profile').click();
     await browser.waitUntil(() => $('button=New snapshot profile').isFocused());
 
-    await $('button[aria-label="Sync"]').click();
+    await $('button=Folder Sync').click();
     await $('section[aria-label="Comparison settings"]').waitForDisplayed();
     const destination = await invoke('test_performance', {
       action: 'backup_destination_fixture',
@@ -201,7 +221,19 @@ describe('Utility scan lifecycle', () => {
     assert.equal(saved.reviewPlan, null);
     assert.equal(saved.capabilities.executionAvailable, false);
     await $('button[aria-label="Photos"]').click();
-    await $('button[aria-label="Sync"]').click();
+    await $('button[aria-label="Backup & Sync"]').click();
+    await $('h2=Library locations').waitForDisplayed();
+    assert.equal(await $('.backup-workspace').isExisting(), false);
+    await $('button=Devices').click();
+    await $('h2=Mobile backup is unavailable').waitForDisplayed();
+    await $('button=Restore').click();
+    await $('[aria-label="Latest retained catalog"]').waitForDisplayed();
+    assert.equal(await $('button=New snapshot profile').isExisting(), false);
+    assert.deepEqual(
+      (await native({ kind: 'backup_comparison_history' })).map((run) => run.id),
+      [saved.id],
+    );
+    await $('button=Folder Sync').click();
     await browser.waitUntil(
       async () => (await native({ kind: 'backup_comparison_history' })).length === 2,
       { timeout: 45000 },

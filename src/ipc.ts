@@ -40,6 +40,12 @@ export async function getStatus(): Promise<FoundationStatus> {
   return response.data;
 }
 
+export async function openImportLink(url: string): Promise<boolean> {
+  const response = await request({ kind: 'open_import_link', url });
+  if (response.kind !== 'import_link_opened') throw new Error('Unexpected link review response.');
+  return response.data;
+}
+
 export async function pickDirectory(): Promise<DirectorySelection | null> {
   const response = await request({ kind: 'pick_directory' });
   if (response.kind !== 'directory') throw new Error('Unexpected picker response. Try again.');

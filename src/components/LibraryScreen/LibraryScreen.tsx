@@ -3,7 +3,7 @@ import { mapFilterLabel } from '@/utils/map-filter-label';
 import { PhotoAlbumActions } from '@/components/PhotoAlbumActions';
 import { Button } from '@/components/Button';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import type { AssetSummary, AssetQuery, LibraryStatus } from '../../bindings';
+import type { AssetSummary, AssetQuery, DirectorySelection, LibraryStatus } from '../../bindings';
 import { FilterPanel, type GalleryDisplay } from '@/components/FilterPanel';
 import { DisplayPanel } from '@/components/DisplayPanel';
 import type { PhotoViewportHandle } from '@/components/AssetBrowser';
@@ -24,6 +24,7 @@ import { type ViewMode, type Section } from '../../library/model';
 
 export type { Section } from '../../library/model';
 export function LibraryScreen({
+  onImport,
   albumControls,
   initialQuery,
   initialSelectedId,
@@ -40,6 +41,7 @@ export function LibraryScreen({
   onSettings,
 }: {
   albumControls?: ReactNode;
+  onImport?: (selection: DirectorySelection) => void;
   initialQuery?: AssetQuery | undefined;
   initialSelectedId?: string | null | undefined;
   onReturnToMap?: (() => void) | undefined;
@@ -108,6 +110,7 @@ export function LibraryScreen({
   }
   const header = (
     <LibraryHeader
+      onImport={onImport}
       jobsControl={jobsControl}
       navigationControl={navigationControl}
       section={section}

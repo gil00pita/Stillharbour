@@ -12,6 +12,8 @@ pub mod helper_guard;
 pub(crate) mod helper_policy;
 pub(crate) mod helper_retry;
 pub mod helpers;
+#[cfg(test)]
+mod mobile_receipt;
 pub(crate) mod names;
 pub(crate) mod native_metadata;
 #[cfg(target_os = "macos")]

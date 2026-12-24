@@ -7,6 +7,9 @@ use ts_rs::TS;
 pub enum FoundationRequest {
     Status {},
     PickDirectory {},
+    OpenImportLink {
+        url: String,
+    },
     GetPreferences {},
     SavePreferences {
         preferences: Box<crate::preferences::AppPreferences>,
@@ -39,6 +42,7 @@ pub struct DirectorySelection {
 pub enum FoundationResponse {
     Status(FoundationStatus),
     Directory(Option<DirectorySelection>),
+    ImportLinkOpened(bool),
     Preferences(crate::preferences::AppPreferences),
 }
 

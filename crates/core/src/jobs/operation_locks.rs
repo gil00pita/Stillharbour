@@ -118,6 +118,13 @@ impl Registry {
     }
 }
 impl Lease {
+    pub(crate) fn write_directories(&self) -> impl Iterator<Item = &DirectoryChain> {
+        self._scopes
+            .iter()
+            .filter(|scope| scope.access == Access::Write)
+            .map(|scope| &scope.directory)
+    }
+
     #[cfg(any(
         test,
         feature = "fixture-probes",

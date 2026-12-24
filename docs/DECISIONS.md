@@ -13,6 +13,10 @@ playback and seeking in the large viewer.
 discovery, the isolated FFmpeg evaluation and the remaining compatibility plan.
 [ADR 0104](decisions/ADR-0104-people.md) covers temporary local face
 grouping and confirmed photo name tags.
+[ADR 0105](decisions/ADR-0105-mobile-backup.md) separates the shared desktop
+workspace and test-only receipt experiment from proposed phone pairing.
+[ADR 0106](decisions/ADR-0106-read-only-import.md) covers library protection,
+manual import and the confirmed browser handoff.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

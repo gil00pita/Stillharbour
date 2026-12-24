@@ -2332,3 +2332,193 @@ resolution, all 19 release and dependency tests and the generated bindings
 check passed. All 819 frontend tests, lint, TypeScript and whitespace checks
 passed. Prettier passed excluding the same ignored audit report. The merged
 desktop scenarios and both platform gates remain pending.
+
+## 2026-12-23 — Start the restart-safe Backup & Sync plan
+
+Saved the [implementation handoff](MOBILE_BACKUP_PLAN.md) and [ADR 0105](decisions/ADR-0105-mobile-backup.md).
+App, BackupScreen, SyncScreen, SnapshotWorkflow and Structure guidance now use
+one workspace. Overview reports catalog locations. Devices explains the closed
+gate. Folder Sync loads comparisons on activation. Restore reuses existing
+recovery checks. Updated component tests, native navigation cases, the guide,
+spec, acceptance criteria, indexes and release status.
+
+Added a test-only receipt experiment under `crates/core/src/backup`. Generated
+bytes and progress share a disposable SQLite transaction. No live schema,
+network receiver, phone access or production execution change. The next step
+is B2b protocol and security review before pairing.
+
+On Windows, 106 focused Vitest cases, typecheck, lint, three receipt tests,
+Rust formatting and core Clippy (library and tests with warnings denied)
+passed. Chrome with simulated locations covered manual tab activation and
+layout at 660×560 light and 1180×780 dark. After fetching and verifying the
+missing pinned helpers, the instrumented desktop build passed with debug
+symbols and incremental compilation disabled. Four native cases covered
+page layout, utility navigation and an M4 snapshot with generated files,
+including restore comparison. The layout review exposed an extended Windows
+path prefix in Overview. Applied the Settings display formatter and added a
+regression assertion. All 106 focused frontend and four Windows cases passed
+again after the fix. Rebuilt the ordinary frontend and passed release preflight.
+Vite warned about large chunks. Changed desktop script syntax, Prettier,
+local documentation links and `git diff --check` passed.
+These tests give no phone or real-library recovery evidence.
+Native macOS, mobile devices, the full suites and both-platform CI remain pending.
+
+## 2026-12-23 — Protect read-only libraries and add Import to Photos
+
+Requested read-only enforcement across utilities and an easy import path for
+folders, URLs, servers and devices. [Import research](IMPORT_SOURCES.md)
+compares documented workflows. [ADR 0106](decisions/ADR-0106-read-only-import.md)
+records the access decisions. Updated the spec, guide, acceptance criteria,
+release status, indexes and mobile handoff.
+
+The core library service and destination checks now coordinate root changes,
+exports and write scopes using native directory identities. Catalog mode
+changes retire invalid import preferences. Copy, sync, snapshots, restore and
+key export check protected destinations. The service refuses overlapping
+app data, including legacy registrations. Updated the Rust IPC contract,
+generated bindings and Tauri browser handoff. Added PhotoImport to initial
+setup and LibraryHeader, a locked read-only review in RootSetup and settings
+guards against stale choices. Added unit and Windows desktop regression cases.
+
+Manual Import indexes a reviewed folder in place. Web downloads use the
+external browser after confirmation. Mounted folders must pass existing
+native checks. No provider access, direct device transfer, network support
+expansion or production execution gates changed.
+
+On Windows, the initial core library run passed 551 tests with 14 ignored.
+A simultaneous rebuild hit a Windows linker lock on the running test binary.
+Retried in a separate debug profile. A new regression test initially used a
+noncanonical temporary path. Correcting the test to use the native canonical
+parent kept the production identity check intact. After the additional
+write-scope and legacy startup checks, 87 focused core tests passed with 12
+ignored. The Windows library and backup comparison integration targets passed
+10 tests with one ignored. The library flow target ran zero tests on Windows.
+
+The full frontend check passed formatting, lint, typecheck, 820 Vitest cases
+and 17 release-policy tests. The instrumented Windows build and four native
+cases passed across utilities-scans, page-chrome and m4-application. They
+included a generated picker selection, read-only registration and source
+audit, desktop layouts at two widths and a generated snapshot/restore.
+Rebuilt the ordinary frontend and passed release preflight. Vite warned about
+large chunks.
+
+Rust formatting and Clippy for the default core and feature-enabled workspace,
+the generated binding check, two native URL validation/cancellation unit tests,
+local Markdown links and `git diff --check` passed. No real library or live URL,
+phone, network share or provider was used. The browser success path used a
+mock. macOS, physical devices, complete native suites and both-platform CI
+remain pending. Keep the preservation gates closed. The next mobile step
+remains B2b protocol and security review.
+
+## 2026-12-23 — Merge the latest main into PR 45
+
+Merged the People changes from 622a910. Resolved App navigation and kept both
+sets of documentation and implementation history. People retains ADR 0104.
+Renumbered the proposed mobile workflow and read-only import decisions to
+0105 and 0106 and updated the handoff and indexes.
+
+The initial direct parser upgrade cleared the audit but broke WebdriverIO
+selector traversal. Kept main's tested domutils compatibility adapter and
+parser pins unchanged. A clean npm install, low-threshold audit with zero
+reported vulnerabilities, all ten dependency-policy tests and staged
+whitespace checks passed. Git reports no unresolved files. The snapshot
+recovery failure on Windows and macOS needs a separate fix.
+
+## 2026-12-23 — Restore a missing read-only source safely on PR 45
+
+The Windows and macOS preservation jobs both failed when a generated source
+was moved offline before historical restore. The new guard required opening
+that missing source even for an approved restore to a separate directory.
+
+Updated library destination and snapshot admission. The same-volume recovery
+case requires the exact source binding from the reviewed manifest, a verified
+parent on the original volume, a native lookup proving absence and separate
+write chains. A moved original remains protected by identity. Other utility
+writes keep their existing checks. Added a regression test and updated the
+spec, acceptance criteria and ADR 0106.
+
+On Windows, all six focused protection tests and both ignored native
+application recovery tests passed when run explicitly with the pinned
+helpers, including the failing historical restore. The merged frontend passed
+formatting, lint, typecheck, 827 Vitest cases and 18 policy tests. Binding
+drift and whitespace checks passed. No workflow or preservation gate changed.
+The earlier macOS cancellations reported hosted runner capacity limits.
+Fresh cross-platform CI remains required.
+
+## 2026-12-23 — Check both directions of app-data overlap on PR 45
+
+The macOS workspace job at 4e23214 passed its core unit tests but the
+library flow test still expected a parent of the application data directory
+to register. Moved that case into a shared fixture for library_flow and
+windows_library. Check the native paths and available case aliases, require
+rejection before a root or job exists and verify that a separate sibling
+scans only its photo. Compare the original and cache bytes afterwards.
+Updated the acceptance criteria. Production code and CI gates are unchanged.
+
+The feature-enabled Windows library target passed 12 tests, including the
+new shared case, with two manual timing probes ignored. Rustfmt, focused
+Clippy, Prettier and whitespace checks passed. At 4e23214 the Windows
+foundation and both transport jobs passed on GitHub. The local Windows
+People, utilities and page chrome suites, production build and preflight
+also passed at that revision. The revised macOS test needs a hosted runner.
+
+## 2026-12-23 — Close remaining read-only gaps from PR 45 review
+
+Fixed the repository inspection and stale preference findings. Reconciliation,
+retained recovery, exact-version verification and catalog restore now share a
+write lease that rechecks the open catalog before helpers run. Standalone
+configuration reads also take a lease because restic can write a lock. A
+matching historical source may still be confirmed missing during recovery.
+The mode change transaction clears the affected destination hint in either
+direction, including preferences hidden by older catalogs. Added regression
+cases in snapshot and metadata export tests. Updated the spec, ADR 0106 and
+acceptance criteria.
+
+On Windows, 15 focused tests passed, followed by both native snapshot
+application recovery cases run explicitly. Rust formatting, default and
+feature-enabled Clippy, Prettier and whitespace checks passed. Catalog and
+process-exit recovery checks and both-platform CI remain separate gates.
+
+## 2026-12-23 — Fix the Photos toolbar check on PR 45
+
+After GitHub canceled macOS jobs for lack of runners, a retry exposed an
+outdated three-button expectation in the native Foundation suite. Shared the
+exact toolbar order check in `tests/desktop/photo-toolbar.mjs` between
+`foundation.e2e.mjs` and `utilities-scans.e2e.mjs`. Both now require Import
+before Display options, Filter and Select. Updated the acceptance criteria.
+Application behavior and workflow requirements are unchanged.
+
+A fresh Windows desktop test build and the generated utility scan passed,
+as did 29 focused frontend tests, syntax checks, ESLint, Prettier and
+`git diff --check`. The macOS side-panel test and full CI on both platforms
+remain to be verified on the updated commit.
+
+## 2026-12-23 — Merge the Utilities redesign into PR 45
+
+Merged main through `1d3af26` at the owner's request. Resolved seven conflicts
+in App, SyncScreen, SnapshotWorkflow, the utility scan scenario, acceptance
+criteria, the guide and this log. The shared Utilities list keeps People and
+one Backup & Sync entry. Folder Sync retains section navigation and history.
+Backups keeps the new profile focus behavior. Restore omits profile creation,
+backup review and scheduling. The native test covers these tabs alongside the
+read-only Photos import. Updated the specification and kept both log histories.
+
+On Windows, all 830 frontend tests and 19 release and dependency checks
+passed. TypeScript, lint, Prettier, whitespace checks, desktop and production
+builds and release preflight passed. Vite warned about large chunks. Seven
+generated desktop suites passed covering utility scans, page chrome, appearance,
+control consistency, M4 application, viewer controls and the map. Both target
+platform CI runs are required on the merge commit.
+
+## 2026-12-23 — Wait for the filtered page request in PR 45 CI
+
+The Windows quality job on `1a638a0` observed the filter callback before
+the asset feed effect had issued its request. The rapid typing test in
+`FilterPanel.test.tsx` now excludes the initial page load and waits for
+exactly one page query for `jpg`. It still requires one change and an open
+panel. Updated the acceptance criteria. Application timing is unchanged.
+
+All 42 FilterPanel, asset feed and library controller tests passed on
+Windows. The affected case passed three additional runs. TypeScript,
+focused ESLint, Prettier and whitespace checks passed. The previous full
+frontend run predates this test change. Both platform CI runs remain required.
