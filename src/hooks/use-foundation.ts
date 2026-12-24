@@ -11,7 +11,9 @@ import { errorMessage, getStatus, library, libraryData, pickDirectory } from '..
 export function useFoundation() {
   const [foundation, setFoundation] = useState<FoundationStatus | null>(null);
   const [status, setStatus] = useState<LibraryStatus | null>(null);
-  const [selected, setSelected] = useState<DirectorySelection | null>(null);
+  const [selected, setSelected] = useState<(DirectorySelection & { importReadOnly?: true }) | null>(
+    null,
+  );
   const [settingsId, setSettingsId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -97,7 +99,13 @@ export function useFoundation() {
     setBusy(true);
     setError(null);
     try {
-      await library({ kind: 'save_and_scan', selection_id: selected.id, label, mode, filter });
+      await library({
+        kind: 'save_and_scan',
+        selection_id: selected.id,
+        label,
+        mode: selected.importReadOnly ? 'referenced' : mode,
+        filter,
+      });
       await refresh();
       setSelected(null);
       setSettingsId(null);

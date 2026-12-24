@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   HardDrive,
   HardDriveDownload,
-  ArrowRightLeft,
   FolderTree,
   Settings,
   LayoutGrid,
@@ -22,6 +21,7 @@ import {
 import { AppIcon } from '@/components/AppIcon';
 import { LibraryFolder } from '@/components/LibraryLocation';
 import { PageHeader } from '@/components/PageHeader';
+import { PhotoImport } from '@/components/PhotoImport';
 import { metadata } from '../../metadata/ipc';
 import { AlbumsPage } from '@/components/AlbumsPage';
 import { AlbumEditor } from '@/components/AlbumEditor';
@@ -49,7 +49,6 @@ import { RootSetup } from '@/components/RootSetup';
 import logo from '../../../assets/branding/stillharbour-logo.svg';
 import { libraryData } from '../../ipc';
 import { BackupScreen } from '@/components/BackupScreen';
-import { SyncScreen } from '@/components/SyncScreen';
 import { StructureFormatter } from '@/components/StructureFormatter';
 import { People } from '@/components/People';
 import { useCatalogSwitchState } from '../../backup/catalogSwitchState';
@@ -62,8 +61,7 @@ type AppSection =
   | Section
   | 'Settings'
   | InspectionSection
-  | 'Backup'
-  | 'Sync'
+  | 'Backup & Sync'
   | 'Structure Formatter'
   | 'Map'
   | 'People';
@@ -73,8 +71,7 @@ const utilities = [
   'Duplicates',
   'Integrity',
   'Storage',
-  'Backup',
-  'Sync',
+  'Backup & Sync',
 ] as const satisfies readonly AppSection[];
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
@@ -213,11 +210,23 @@ function ConnectedApplication() {
         >
           {configuring && (
             <SetupHeader
+              importControl={
+                !hasLibrary &&
+                !selected &&
+                foundation &&
+                preferences &&
+                section === 'Photos' && (
+                  <PhotoImport
+                    disabled={busy}
+                    onSelected={(selection) => setSelected({ ...selection, importReadOnly: true })}
+                  />
+                )
+              }
               hasLibrary={hasLibrary && Boolean(preferences)}
               section={section}
               busy={busy}
               jobsControl={jobsControl}
-              onChoose={() => void chooseFolder()}
+              onChoose={selected?.importReadOnly ? undefined : () => void chooseFolder()}
             />
           )}
 
@@ -308,8 +317,7 @@ const navigationIcons = {
   People: UsersRound,
   Integrity: ShieldCheck,
   Storage: HardDrive,
-  Backup: HardDriveDownload,
-  Sync: ArrowRightLeft,
+  'Backup & Sync': HardDriveDownload,
   'Structure Formatter': FolderTree,
   Settings,
 } satisfies Record<AppSection | 'Map' | 'Utilities', LucideIcon>;
@@ -654,7 +662,7 @@ function LibraryOnboarding({
   onError,
 }: {
   hasLibrary: boolean;
-  selected: DirectorySelection | null;
+  selected: (DirectorySelection & { importReadOnly?: true }) | null;
   root: LibraryRoot | undefined;
   busy: boolean;
   disabled: boolean;
@@ -686,6 +694,7 @@ function LibraryOnboarding({
       {(selected || root) && (
         <RootSetup
           key={root?.id ?? selected?.id}
+          importReadOnly={Boolean(selected?.importReadOnly)}
           defaults={defaults}
           selected={selected ?? undefined}
           root={root}
@@ -700,6 +709,7 @@ function LibraryOnboarding({
 }
 
 function SetupHeader({
+  importControl,
   jobsControl,
   hasLibrary,
   section,
@@ -708,9 +718,10 @@ function SetupHeader({
 }: {
   hasLibrary: boolean;
   section: AppSection;
+  importControl: ReactNode;
   jobsControl: ReactNode;
   busy: boolean;
-  onChoose: () => void;
+  onChoose: (() => void) | undefined;
 }) {
   return (
     <PageHeader>
@@ -739,7 +750,8 @@ function SetupHeader({
               : 'Your library'}
         </Heading>
         <Box className="header-actions" css={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {hasLibrary && (
+          {importControl}
+          {hasLibrary && onChoose && (
             <Button onClick={onChoose} disabled={busy}>
               Add folder
             </Button>
@@ -897,19 +909,9 @@ function WorkspaceContent({
         catalogId={foundation?.catalogId ?? null}
       />
     ) : null;
-  if (section === 'Sync')
-    return status ? (
-      <SyncScreen
-        key={foundation?.catalogId ?? 'catalog'}
-        status={status}
-        navigationControl={null}
-        jobsControl={jobsControl}
-      />
-    ) : null;
-  if (section === 'Backup')
+  if (section === 'Backup & Sync')
     return status ? (
       <BackupScreen
-        navigationControl={null}
         key={foundation?.catalogId ?? 'catalog'}
         status={status}
         catalogId={foundation?.catalogId ?? null}
@@ -963,6 +965,10 @@ function WorkspaceContent({
     status && (
       <>
         <LibraryScreen
+          onImport={(selection) => {
+            setSelected({ ...selection, importReadOnly: true });
+            setSettingsId(null);
+          }}
           onShowIssues={onShowIssues}
           key={album?.id ?? libraryLaunch?.generation ?? 'library'}
           initialQuery={album?.query ?? libraryLaunch?.query}

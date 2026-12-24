@@ -12,6 +12,102 @@ mod targets;
 fn same(left: &FileIdentity, right: &FileIdentity) -> bool {
     left.volume == right.volume && left.file == right.file
 }
+
+/// A saved external destination can become a library between review and
+/// execution. Recheck after admission, while registration and mode changes
+/// on overlapping directories are excluded by the same process-wide registry.
+pub(crate) fn protect_read_only_roots(
+    catalog: &crate::catalog::Catalog,
+    lease: &crate::jobs::operation_locks::Lease,
+) -> Result<()> {
+    check_write_directories(catalog, lease, |_| false)
+}
+
+pub(super) fn check_write_directories(
+    catalog: &crate::catalog::Catalog,
+    lease: &crate::jobs::operation_locks::Lease,
+    restoring: impl Fn(&store::RootRecord) -> bool,
+) -> Result<()> {
+    if lease.write_directories().next().is_none() {
+        return Ok(());
+    }
+    for root in store::roots(catalog)? {
+        if root.view.mode != super::model::RootMode::Referenced {
+            continue;
+        }
+        let conflict = || {
+            AppError::new(
+                ErrorCode::Conflict,
+                "The output must be separate from every read-only library. Reconnect any unavailable folders and review the destination again.",
+            )
+        };
+        let chain = match DirectoryChain::open(&root.path) {
+            Ok(chain) => chain,
+            Err(_)
+                if lease.write_directories().all(|output| {
+                    output
+                        .identities()
+                        .iter()
+                        .all(|id| id.volume != root.identity.volume)
+                }) =>
+            {
+                continue;
+            }
+            Err(_) if restoring(&root) && missing_source_is_separate(&root, lease)? => continue,
+            Err(_) => return Err(conflict()),
+        };
+        if !same(chain.identity(), &root.identity)
+            || native::volume_token(chain.leaf())? != root.volume
+            || lease
+                .write_directories()
+                .any(|output| output.overlaps(&chain))
+        {
+            return Err(conflict());
+        }
+    }
+    Ok(())
+}
+
+// A restore can be needed precisely because the original folder is gone.
+// Require a readable native parent and a confirmed missing entry. A moved
+// original is still protected by its retained identity in each write chain.
+fn missing_source_is_separate(
+    root: &store::RootRecord,
+    lease: &crate::jobs::operation_locks::Lease,
+) -> Result<bool> {
+    let (Some(path), Some(name)) = (root.path.parent(), root.path.file_name()) else {
+        return Ok(false);
+    };
+    let parent = DirectoryChain::open(path)?;
+    if native::volume_token(parent.leaf())? != root.volume
+        || lease.write_directories().any(|output| {
+            output
+                .identities()
+                .iter()
+                .any(|id| same(id, &root.identity))
+                || parent
+                    .identities()
+                    .iter()
+                    .any(|id| same(id, output.identity()))
+        })
+    {
+        return Ok(false);
+    }
+    #[cfg(windows)]
+    {
+        Ok(crate::filesystem::windows::destination_entry(parent.leaf(), name)?.is_none())
+    }
+    #[cfg(unix)]
+    {
+        use rustix::fs::{AtFlags, statat};
+        match statat(parent.leaf(), name, AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(_) => Ok(false),
+            Err(rustix::io::Errno::NOENT) => Ok(true),
+            Err(error) => Err(std::io::Error::from(error).into()),
+        }
+    }
+}
+
 fn directory_chain(path: &Path) -> Result<DirectoryChain> {
     if path.components().any(|component| {
         component

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { SettingsScreen } from '@/components/SettingsScreen';
+import { ImportDestinationSettings } from '@/components/ImportDestinationSettings';
 import { fixturePreferences } from '../../library/__tests__/fixtures';
 import * as ipc from '../../ipc';
 import type { LibraryStatus } from '../../bindings';
@@ -51,6 +52,25 @@ function setup(
   );
   return { onSave, onRelink, onAddFolder, onRescan };
 }
+it('blocks a pending destination if the library becomes read-only before submission', () => {
+  const onSave = vi.fn();
+  const props = { catalogId: 'current-catalog', preference: null, onSave };
+  const { rerender } = render(
+    <ImportDestinationSettings
+      {...props}
+      roots={[{ ...status.roots[0]!, mode: 'managed', availability: 'online' }]}
+    />,
+  );
+  const select = screen.getByRole('combobox', { name: 'Preferred import destination' });
+  fireEvent.change(select, { target: { value: 'root' } });
+  const save = screen.getByRole('button', { name: 'Save import destination' });
+  expect(save).toBeEnabled();
+  rerender(<ImportDestinationSettings {...props} roots={status.roots} />);
+  expect(save).toBeDisabled();
+  fireEvent.submit(select.closest('form')!);
+  expect(onSave).not.toHaveBeenCalled();
+});
+
 it('saves and clears a catalog-scoped import hint without changing the browsing default or grants', async () => {
   const managed = {
     ...status.roots[0]!,

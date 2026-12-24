@@ -11,6 +11,7 @@ import { folderDisplayPath } from '../../utils/folder-display-path';
 import { LibraryFolderLink } from '@/components/LibraryFolderLink';
 
 export function RootSetup({
+  importReadOnly = false,
   selected,
   root,
   busy,
@@ -22,6 +23,7 @@ export function RootSetup({
   scanRunning = false,
 }: {
   selected?: DirectorySelection | undefined;
+  importReadOnly?: boolean;
   root?: LibraryRoot | undefined;
   busy: boolean;
   onSave: (label: string, mode: RootMode, filter: ScanFilter) => Promise<void>;
@@ -31,8 +33,16 @@ export function RootSetup({
   embedded?: boolean;
   scanRunning?: boolean;
 }) {
-  const [label, setLabel] = useState(root?.label ?? 'Photo library');
-  const [mode, setMode] = useState<RootMode>(root?.mode ?? defaults?.rootMode ?? 'managed');
+  const name = importReadOnly ? selected?.displayPath.split(/[\\/]/).filter(Boolean).at(-1) : null;
+  const [label, setLabel] = useState(
+    root?.label ??
+      (name && !/\p{Cc}/u.test(name) && new TextEncoder().encode(name).length <= 128
+        ? name
+        : 'Photo library'),
+  );
+  const [mode, setMode] = useState<RootMode>(
+    importReadOnly ? 'referenced' : (root?.mode ?? defaults?.rootMode ?? 'managed'),
+  );
   const labelInput = useRef<HTMLInputElement>(null);
   const focusedSelection = useRef<string | undefined>(undefined);
   const selectionId = selected?.id;
@@ -81,7 +91,7 @@ export function RootSetup({
       <Box className="folder-information" css={{ minWidth: '0', flex: '1' }}>
         {!embedded && (
           <Heading as="h2" unstyled fontSize="md" fontWeight="600">
-            {root ? 'Scan settings' : 'Selected folder'}
+            {root ? 'Scan settings' : importReadOnly ? 'Review import' : 'Selected folder'}
           </Heading>
         )}
         {root && !selected ? (
@@ -149,7 +159,7 @@ export function RootSetup({
           <Switch
             label="Read only"
             checked={mode === 'referenced'}
-            disabled={busy}
+            disabled={busy || importReadOnly}
             onChange={(readOnly) => setMode(readOnly ? 'referenced' : 'managed')}
           />
         </Box>
@@ -159,7 +169,7 @@ export function RootSetup({
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
         {mode === 'referenced'
-          ? 'Originals stay in this folder. Scanning only reads them.'
+          ? 'Stillharbour can scan this folder and save catalog edits. Utilities cannot add, change or remove files or folders here.'
           : 'Managed permission is saved for future approved operations. This version only reads originals.'}
       </Text>
       {identityUnavailable && (

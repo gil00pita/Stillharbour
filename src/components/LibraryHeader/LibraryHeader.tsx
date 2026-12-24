@@ -3,11 +3,13 @@ import { AppIcon } from '@/components/AppIcon';
 import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
 import { FilterButton } from '@/components/FilterButton';
 import { PageHeader } from '@/components/PageHeader';
+import { PhotoImport } from '@/components/PhotoImport';
 import type { ReactNode, RefObject } from 'react';
 import type { Section } from '../../library/model';
 import { PlaceSearch } from '@/components/PlaceSearch';
-import type { PlaceSummary } from '../../bindings';
+import type { DirectorySelection, PlaceSummary } from '../../bindings';
 export function LibraryHeader({
+  onImport,
   jobsControl,
   navigationControl,
   section,
@@ -28,6 +30,7 @@ export function LibraryHeader({
   displayOpen = false,
 }: {
   jobsControl?: ReactNode;
+  onImport?: ((selection: DirectorySelection) => void) | undefined;
   navigationControl?: ReactNode;
   section: Section;
   total?: number | undefined;
@@ -114,6 +117,9 @@ export function LibraryHeader({
           filterScope={mapScope}
         />
         <Box className="header-actions" css={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {section === 'Photos' && onImport && (
+            <PhotoImport disabled={busy || selecting} onSelected={onImport} />
+          )}
           {onDisplay && (
             <IconButton
               aria-label="Display options"

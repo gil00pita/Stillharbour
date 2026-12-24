@@ -123,7 +123,7 @@ beforeEach(() => {
     });
 });
 function open(value = status) {
-  return render(<SyncScreen status={value} navigationControl={null} jobsControl={null} />);
+  return render(<SyncScreen status={value} />);
 }
 async function compare() {
   fireEvent.click(screen.getByRole('button', { name: 'Choose destination' }));
@@ -195,11 +195,7 @@ it('keeps a reopened profile on its bound root when the base changes and blocks 
   });
   const other = { ...status.roots[0]!, id: 'new-base', label: 'New base', isBase: true };
   view.rerender(
-    <SyncScreen
-      status={{ ...status, roots: [{ ...status.roots[0]!, isBase: false }, other] }}
-      navigationControl={null}
-      jobsControl={null}
-    />,
+    <SyncScreen status={{ ...status, roots: [{ ...status.roots[0]!, isBase: false }, other] }} />,
   );
   expect(screen.getByText('Family')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
@@ -210,13 +206,7 @@ it('keeps a reopened profile on its bound root when the base changes and blocks 
     ),
   );
   expect(pickDirectory).not.toHaveBeenCalled();
-  view.rerender(
-    <SyncScreen
-      status={{ ...status, roots: [other] }}
-      navigationControl={null}
-      jobsControl={null}
-    />,
-  );
+  view.rerender(<SyncScreen status={{ ...status, roots: [other] }} />);
   expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled();
   expect(screen.getByText(/not an empty library/)).toBeVisible();
 });
@@ -325,6 +315,8 @@ it('reopens and cancels the active backend run without starting another job', as
   const progress = screen.getByRole('region', { name: 'Background comparison' });
   expect(progress).toContainElement(cancel);
   expect(progress).toHaveTextContent('1 entry observed');
+  fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+  expect(progress.closest('section[tabindex="-1"]')).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'Stop background scan' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled();
   fireEvent.click(cancel);
@@ -372,8 +364,6 @@ it.each(['identity', 'path', 'availability'])(
             },
           ],
         }}
-        navigationControl={null}
-        jobsControl={null}
       />,
     );
     finish(report());

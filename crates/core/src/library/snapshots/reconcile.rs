@@ -65,7 +65,7 @@ impl SnapshotWorkflow {
                 Access::Read,
             )]
         };
-        let lease = Registry::shared().try_acquire(scopes)?;
+        let lease = self.recovery_lease(scopes)?;
         let cancel = Arc::new(AtomicBool::new(false));
         let mut job=JobRecord{verified_output:None,metadata_verified:false,private_scope:original.private_scope,review_id:uuid::Uuid::new_v4().to_string(),view:SnapshotJob{id:uuid::Uuid::new_v4().to_string(),profile_id:profile_id.into(),action:"reconcile".into(),state:"queued".into(),phase:"cold_inspection".into(),files:original.view.files,bytes:original.view.bytes.clone(),snapshot_id:None,message:"Inspect existing job-tagged snapshots and compare a fresh restore; no backup is replayed.".into(),started_at:now(),finished_at:None,included:false,structural_checked:false,data_read_verified:false,restored_compared:false,source_retained:true,independent_recovery_verified:false},profile,manifest:original.manifest.clone(),work:None,restore:None,subfolder:None};
         let reply = job.view.clone();

@@ -377,7 +377,9 @@ impl Snapshot {
             Scope::new(destination, destination_access),
         ];
         scopes.extend(additional);
-        Registry::shared().try_acquire(scopes)
+        let lease = Registry::shared().try_acquire(scopes)?;
+        crate::library::protect_read_only_roots(catalog, &lease)?;
+        Ok(lease)
     }
     pub(super) fn validate(&self, db: &Connection) -> Result<()> {
         self.validate_for(db, true)

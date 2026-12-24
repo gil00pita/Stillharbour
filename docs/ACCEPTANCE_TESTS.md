@@ -43,12 +43,63 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## Scope of a pass
 
+- In [Photos import](../src/components/PhotoImport/PhotoImport.test.tsx), verify
+  all four choices, focus return, picker cancellation and retry. A canceled or
+  invalid link cannot launch a browser. Verify HTTPS normalization, refusal of
+  credentials, unsafe schemes and ambiguous targets in the
+  [native handler](../src-tauri/src/import_link.rs). A browser launch alone
+  cannot add a library. Verify the read-only review overrides Managed defaults,
+  and the import action appears only in Photos and initial setup. On Windows
+  and macOS, the native [utility lifecycle](../tests/desktop/utilities-scans.e2e.mjs)
+  saves a referenced root while retaining read-only inspections. Check the
+  [Photos toolbar](../tests/desktop/photo-toolbar.mjs) after the scan for
+  Import, Display options, Filter and Select in that order.
+- Use generated directories to check [read-only protection](../crates/core/src/library/metadata_export/tests.rs).
+  Refuse output at, below or above a protected root, including one target among
+  multiple destinations. Refuse app-data ancestors on registration and relink.
+  On Windows and macOS, the [shared overlap test](../crates/core/tests/common/library_overlap.rs)
+  checks both directions of overlap and available case aliases before any
+  root or job is created. A separate sibling must scan only the original and
+  leave both original and cache bytes intact.
+  Refuse concurrent registration during export and mode changes under an
+  overlapping writer. A successful downgrade clears the preferred destination,
+  including after a later upgrade. Reject stale form submissions and
+  [saved external copy destinations](../crates/core/src/executor/catalog_journal.rs)
+  that became read-only after review. Audit originals and destination-only files.
+  Verify that an approved historical snapshot can restore to a separate new
+  folder when the original is missing on the same volume. Reject the moved
+  original, its descendants, the original parent, an unrelated snapshot and
+  a replacement at the old path. Run the generated native snapshot recovery
+  cases with the pinned helpers on Windows and macOS.
+  After a repository parent becomes read-only, reject repository checks
+  and recovery scopes before any helper can create a lock. Changing a legacy
+  referenced root to Managed must leave a hidden destination preference unset.
+  Keep the existing preservation, crash recovery and native release gates.
+
+- In [Backup & Sync](../src/components/BackupScreen/BackupScreen.test.tsx),
+  verify one sidebar entry, a passive Overview with offline locations retained,
+  ordinary Windows drive paths and a Devices explanation with no pairing action.
+  Move focus through tabs
+  with arrows and activate with Enter. Only Folder Sync loads comparison
+  history. Verify saved comparisons and recovery remain reachable. Backups
+  retains setup. Restore distinguishes load failure from no profiles, permits
+  review of existing versions and omits new backup and schedule controls.
+  A stopped catalog must block every tab.
+- Run `cargo test --locked -p stillharbour-core --lib backup::mobile_receipt`
+  against the [isolated experiment](../crates/core/src/backup/mobile_receipt.rs).
+  Check reopen, lost acknowledgements, invalid ranges, changed scope, staging
+  mismatch and transaction abort. A passing database test gives no native
+  file publication, process crash, network, phone or restore evidence.
+
 - In the [Photos toolbar](../src/components/LibraryHeader/LibraryHeader.test.tsx),
   verify the funnel opens Filter and the button announces the active count.
   Check the formatted total beside Photos against the applied search and
   filters, including zero. Omit the count on an initial query failure and
   keep it out of the filter panel. With Filters open, verify the total and
   visible thumbnails update together. Coalesce rapid typing and slider edits.
+  After the initial page loads, type `j`, `jp` and `jpg` in quick succession.
+  Wait for the page request and verify one filter change and one query for
+  `jpg`, with the panel still open.
   In the [Filters sidebar](../src/components/FilterSidebar/FilterSidebar.test.tsx),
   verify the X and Escape keep valid changes. Check that photo filters omit
   Apply, Library availability and Select all results. Keep the separate
@@ -104,7 +155,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   a tag draft, then save and check that the draft clears. Check Catalog with
   no existing collections or categories and with saved entries. Its Export
   shortcut must focus the review area without choosing a folder or writing.
-  Inspect all seven Utilities, including People, in both appearances at 660×560 and 1180×780.
+  Inspect all six Utilities, including People and Backup & Sync, in both
+  appearances at 660×560 and 1180×780. Include first-use Integrity, Storage,
+  Folder Sync and Backups setup.
   Check blue actions, tinted folder choices, readable focus and visible
   selections independent of colour. Verify no shadows on folder choices,
   option groups, actions or the template drag preview. Check the light and
@@ -143,14 +196,14 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   at 12 px or larger. Compare photos with long names and confirm the full
   names are available on hover and each library status stays visible.
   Check that Map separates offline details from Satellite privacy. Read the
-  Backup and Sync guidance at both widths. Prose should wrap near 72ch or
+  Backup & Sync guidance at both widths. Prose should wrap near 72ch or
   sooner, with paths and evidence tables free to use the remaining width.
 
 - Check that changed checksums do not imply damage, offline findings suggest
   reconnecting and an empty attention filter does not certify unchecked files.
   Distinguish a failed profile load from first use, snapshot inspection from a
   retry and a new restore location from an active catalog. Show restart advice
-  only after preparation returns or cannot be confirmed. Verify that Sync
+  only after preparation returns or cannot be confirmed. Verify that Folder Sync
   explains destination-only retention and the independent recovery requirement.
   Check Map guidance for stale results, missing coordinates and NASA disclosure.
 
@@ -206,16 +259,16 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   starting a scan. Check the sticky action at 660×560 and 1180×780. Verify
   all four Integrity modes are visible together. Keep baseline acknowledgement
   and manual review limits visible when applicable.
-  In Duplicates, Integrity and Sync, use **Scan settings** and **Results** to
+  In Duplicates, Integrity and Folder Sync, use **Scan settings** and **Results** to
   move focus both ways without starting a job or clearing a draft. Check the
   current section after keyboard activation and manual scrolling. Verify that
-  Integrity and Sync show each file with its labelled evidence at 660×560
+  Integrity and Folder Sync show each file with its labelled evidence at 660×560
   without horizontal scrolling. Check short reports, empty and filtered
   groups, incomplete coverage and history.
   Storage starts with inline measurement settings. In results, check
   **Scan settings**, full-width map before selection and the inspector
-  after selection. Backup must focus the new profile name and return focus
-  on close. Check that Sync shows the budget before comparison and that
+  after selection. Backups must focus the new profile name and return focus
+  on close. Check that Folder Sync shows the budget before comparison and that
   saving a comparison profile remains optional.
 - [Folders](../src/components/FolderExplorer/FolderExplorer.test.tsx) must show
   the filtered library count, clear a search in place and expose paging when
@@ -478,8 +531,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - Expand multiple tasks in Photos. Verify the live issue shortcut and supported
   pause, resume and cancellation actions by ID. Check the Settings banner
   alongside preview controls. In Storage, keep one live inspection above a
-  retained report or inside the open measurement dialog. Verify Sync has
-  one current comparison and one cancel action, including on cancellation.
+  retained report or inside the open measurement dialog. Reopen Folder Sync
+  during a comparison and select **Results**. Focus moves to the live
+  comparison with a single cancel action. Cancel it and verify the live
+  controls disappear.
 
 - In [Settings](../src/components/SettingsScreen/SettingsScreen.test.tsx),
   check that both links for a saved library display its readable path and

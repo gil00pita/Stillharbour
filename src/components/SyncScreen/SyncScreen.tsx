@@ -6,7 +6,6 @@ import { UtilityGroup } from '@/components/UtilityGroup';
 import { LibraryFolder } from '@/components/LibraryLocation';
 import { ArrowRight, ArrowDown } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
-import { PageHeader } from '@/components/PageHeader';
 import { Field, Box, Heading, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -56,26 +55,12 @@ const summaryKeys = {
   blocked: 'blocked',
 } as const;
 
-export function SyncScreen(props: {
-  status: LibraryStatus;
-  catalogId?: string | null;
-  navigationControl: ReactNode;
-  jobsControl: ReactNode;
-}) {
+export function SyncScreen(props: { status: LibraryStatus; catalogId?: string | null }) {
   const stopped = useCatalogSwitchState();
   return stopped ? <CatalogSwitchStopped state={stopped} /> : <SyncScreenContent {...props} />;
 }
 
-function SyncScreenContent({
-  status,
-  navigationControl,
-  jobsControl,
-}: {
-  status: LibraryStatus;
-  catalogId?: string | null;
-  navigationControl: ReactNode;
-  jobsControl: ReactNode;
-}) {
+function SyncScreenContent({ status }: { status: LibraryStatus; catalogId?: string | null }) {
   const [profiles, setProfiles] = useState<SyncProfile[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [rebindFrom, setRebindFrom] = useState<SyncProfile | undefined>();
@@ -214,8 +199,6 @@ function SyncScreenContent({
           )}
         </chakra.section>
       }
-      navigationControl={navigationControl}
-      jobsControl={jobsControl}
     />
   );
 }
@@ -229,8 +212,6 @@ function BackupWorkspace({
   profileControls,
   onProfileSaved,
   onActivityChange,
-  navigationControl,
-  jobsControl,
 }: {
   savedRuns: ComparisonRun[];
   rebindFrom: SyncProfile | undefined;
@@ -240,8 +221,6 @@ function BackupWorkspace({
   profileControls: ReactNode;
   onProfileSaved: (profile: SyncProfile) => void;
   onActivityChange: (busy: boolean) => void;
-  navigationControl: ReactNode;
-  jobsControl: ReactNode;
 }) {
   const [destination, setDestination] = useState<DirectorySelection | null>(null);
   const [mode, setMode] = useState<CompareMode>('verified');
@@ -467,65 +446,48 @@ function BackupWorkspace({
   }
 
   const totals = run?.summary;
+  const comparisons = history.filter(
+    (item) => item.sourceRootId === base?.id && item.profileId === profileId,
+  );
   return (
     <>
-      <PageHeader>
-        <chakra.header
-          className="toolbar"
-          css={{
-            flexShrink: '0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '16px',
-            minHeight: '64px',
-            padding: '12px 24px',
-            borderBottom: '1px solid {colors.border}',
-            background: '{colors.bg.toolbar}',
-            '@media (max-width: 600px)': { minHeight: '64px', padding: '18px 24px' },
-          }}
+      {(comparing || run || comparisons.length > 0) && (
+        <Box
+          display="flex"
+          justifyContent="flex-end"
+          alignItems="center"
+          gap="2"
+          px="4"
+          py="2"
+          flexShrink="0"
         >
-          {navigationControl}
-          <Heading as="h1" unstyled>
-            Sync
-          </Heading>
-          <Box
-            className="header-actions"
-            css={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-          >
-            {(comparing || run) && <UtilityNavigation settings={settings} results={results} />}
-            {history.some(
-              (item) => item.sourceRootId === base?.id && item.profileId === profileId,
-            ) && (
-              <UtilityHistory
-                versions={history
-                  .filter((item) => item.sourceRootId === base?.id && item.profileId === profileId)
-                  .map((item) => ({
-                    id: item.id,
-                    date: item.startedAt,
-                    state: item.state,
-                    label: `${item.mode === 'verified' ? 'Verified' : 'Quick'} comparison · ${item.entries} entries`,
-                  }))}
-                selectedId={run?.id}
-                disabled={transferBusy}
-                onSelect={(id) => {
-                  const version = history.find((item) => item.id === id);
-                  if (version) {
-                    pinnedHistory.current = true;
-                    setRun(version);
-                    requestAnimationFrame(() => focusUtilitySection(results.current));
-                    setHistorical(true);
-                    setPage(null);
-                    setSelected(null);
-                    setOffset(0);
-                  }
-                }}
-              />
-            )}
-            {jobsControl}
-          </Box>
-        </chakra.header>
-      </PageHeader>
+          {(comparing || run) && <UtilityNavigation settings={settings} results={results} />}
+          {comparisons.length > 0 && (
+            <UtilityHistory
+              versions={comparisons.map((item) => ({
+                id: item.id,
+                date: item.startedAt,
+                state: item.state,
+                label: `${item.mode === 'verified' ? 'Verified' : 'Quick'} comparison · ${item.entries} entries`,
+              }))}
+              selectedId={run?.id}
+              disabled={transferBusy}
+              onSelect={(id) => {
+                const version = comparisons.find((item) => item.id === id);
+                if (version) {
+                  pinnedHistory.current = true;
+                  setRun(version);
+                  requestAnimationFrame(() => focusUtilitySection(results.current));
+                  setHistorical(true);
+                  setPage(null);
+                  setSelected(null);
+                  setOffset(0);
+                }
+              }}
+            />
+          )}
+        </Box>
+      )}
       <Box
         className="backup-workspace"
         css={{
@@ -769,7 +731,9 @@ function BackupWorkspace({
                     );
                     if (!alive.current || token !== generation.current) return;
                     if (result.sourceRootId !== base.id || result.profileId !== profileId)
-                      throw new Error('The base library changed. Reopen Sync and compare again.');
+                      throw new Error(
+                        'The base library changed. Reopen Folder Sync and compare again.',
+                      );
                     setRun(result);
                     setBackgroundRun(result.state === 'comparing' ? result : null);
                     requestAnimationFrame(() => focusUtilitySection(results.current));

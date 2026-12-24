@@ -22,7 +22,7 @@ impl Fixture {
             .prefix("stillharbour-m5-export-")
             .tempdir()
             .unwrap();
-        let root_path = owned.path().join("source");
+        let root_path = owned.path().canonicalize().unwrap().join("source");
         let data = owned.path().join("data");
         let output = owned.path().join("output");
         for folder in [&root_path, &data, &output] {
@@ -119,6 +119,190 @@ impl Fixture {
         );
     }
 }
+#[test]
+fn read_only_library_rejects_nested_utility_outputs_and_app_data_ancestors() {
+    let f = Fixture::new();
+    let parent = f.owned.path().canonicalize().unwrap();
+    let source = parent.join("source");
+    let nested = source.join("nested");
+    std::fs::create_dir(&nested).unwrap();
+    for folder in [&source, &nested] {
+        let handle = native::open_root(folder, None).unwrap();
+        let selection = (
+            filesystem::identity(&handle).unwrap(),
+            native::volume_token(&handle).unwrap(),
+        );
+        for kind in [MetadataExportKind::Xmp, MetadataExportKind::Catalog] {
+            let xmp = kind == MetadataExportKind::Xmp;
+            assert!(
+                f.library
+                    .metadata_export_preview(
+                        kind,
+                        xmp.then(|| AssetSelection::Ids {
+                            ids: vec![f.asset.clone()]
+                        }),
+                        if xmp { 1 } else { 0 },
+                        "generated-selection".into(),
+                        folder.clone(),
+                        selection.clone()
+                    )
+                    .is_err()
+            );
+        }
+    }
+    // Include a sibling in a multi-output lease to catch checking only the first target.
+    use crate::jobs::operation_locks::{Access, Registry, Scope};
+    for protected in [&source, &nested, &parent] {
+        let lease = Registry::shared()
+            .try_acquire(vec![
+                Scope::new(
+                    DirectoryChain::open(&parent.join("output")).unwrap(),
+                    Access::Write,
+                ),
+                Scope::new(DirectoryChain::open(protected).unwrap(), Access::Write),
+            ])
+            .unwrap();
+        assert!(crate::library::protect_read_only_roots(&f.library.catalog, &lease).is_err());
+    }
+    let gate = f.library.destination_gate.lock().unwrap();
+    assert_eq!(
+        f.library
+            .register(
+                f.output.clone(),
+                None,
+                "Concurrent registration".into(),
+                RootMode::Referenced,
+                ScanFilter::default(),
+            )
+            .unwrap_err()
+            .code,
+        ErrorCode::Busy
+    );
+    drop(gate);
+    let registration = f.library.register(
+        parent.clone(),
+        None,
+        "Parent".into(),
+        RootMode::Referenced,
+        ScanFilter::default(),
+    );
+    assert!(
+        registration
+            .unwrap_err()
+            .message
+            .contains("catalog and cache")
+    );
+    assert!(
+        f.library
+            .relink(f.root.clone(), parent, None)
+            .unwrap_err()
+            .message
+            .contains("catalog and cache")
+    );
+    assert_eq!(std::fs::read_dir(nested).unwrap().count(), 0);
+    assert_eq!(std::fs::read_dir(source).unwrap().count(), 3);
+    f.audit();
+}
+
+#[test]
+fn legacy_application_data_overlap_blocks_library_utility_startup() {
+    for ancestor in [true, false] {
+        let f = Fixture::new();
+        let options = f.library.options.clone();
+        let path = if ancestor {
+            options.data_directory.parent().unwrap().to_path_buf()
+        } else {
+            options.data_directory.join("thumbnails")
+        };
+        let handle = native::open_root(&path, None).unwrap();
+        let catalog = f.library.catalog.clone();
+        store::add_root(
+            &catalog,
+            path,
+            filesystem::identity(&handle).unwrap(),
+            native::volume_token(&handle).unwrap(),
+            "Legacy read-only location".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+        let error = Library::new(catalog, options).err().unwrap();
+        assert!(
+            error
+                .message
+                .contains("overlaps Stillharbour's application data")
+        );
+        f.audit();
+    }
+}
+
+#[test]
+fn upgrading_a_legacy_read_only_root_cannot_revive_a_hidden_import_destination() {
+    let f = Fixture::new();
+    let catalog = &f.library.catalog;
+    let id = f.root.clone();
+    catalog
+        .call(move |db| {
+            db.execute(
+                "UPDATE import_destination_preference SET root_id=? WHERE singleton=1",
+                [id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let hint = || {
+        crate::library::import_destination::load(catalog)
+            .unwrap()
+            .root_id
+    };
+    assert!(hint().is_none());
+    f.library
+        .update_mode(f.root.clone(), RootMode::Managed)
+        .unwrap();
+    assert!(hint().is_none());
+    f.audit();
+}
+
+#[test]
+fn read_only_change_excludes_writers_and_retires_the_import_hint() {
+    use crate::jobs::operation_locks::{Access, Registry, Scope};
+    let f = Fixture::new();
+    let catalog = f.library.catalog.summary().unwrap().id;
+    let root = || store::root(&f.library.catalog, f.root.clone()).unwrap();
+    let change = |mode| f.library.update_mode(f.root.clone(), mode);
+    change(RootMode::Managed).unwrap();
+    f.library
+        .set_import_destination(catalog.clone(), Some(f.root.clone()))
+        .unwrap();
+    let writer = Registry::shared()
+        .try_acquire(vec![Scope::new(
+            DirectoryChain::open(&root().path).unwrap(),
+            Access::Write,
+        )])
+        .unwrap();
+    assert_eq!(
+        change(RootMode::Referenced).unwrap_err().code,
+        ErrorCode::Busy
+    );
+    assert_eq!(root().view.mode, RootMode::Managed);
+    drop(writer);
+    change(RootMode::Referenced).unwrap();
+    assert_eq!(root().view.mode, RootMode::Referenced);
+    assert!(
+        f.library
+            .set_import_destination(catalog, Some(f.root.clone()))
+            .is_err()
+    );
+    change(RootMode::Managed).unwrap();
+    assert!(
+        crate::library::import_destination::load(&f.library.catalog)
+            .unwrap()
+            .root_id
+            .is_none()
+    );
+    f.audit();
+}
+
 #[test]
 fn portable_catalog_reopens_independently_with_organization_but_without_runtime_authority_or_secret_artifacts()
  {

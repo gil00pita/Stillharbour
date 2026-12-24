@@ -150,6 +150,9 @@ pub struct NativeSnapshotCredentialTarget {
     pub label: String,
 }
 pub struct SnapshotKeyExportSource {
+    // Keep the chosen directory disjoint from newly registered libraries
+    // throughout the native approval dialog and publication.
+    _lease: crate::jobs::operation_locks::Lease,
     pub secret: Secret,
     pub selection: NativeSnapshotSelection,
     pub label: String,
@@ -198,6 +201,15 @@ struct RootBinding {
     id: String,
     binding: Binding,
     label: String,
+}
+impl RootBinding {
+    fn matches_current(&self, current: &store::RootRecord) -> bool {
+        self.id == current.view.id
+            && self.binding.identity.volume == current.identity.volume
+            && self.binding.identity.file == current.identity.file
+            && self.binding.volume == current.volume
+            && self.binding.path == native::encode_path(&current.path)
+    }
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -251,6 +263,12 @@ struct Manifest {
     catalog_bytes: u64,
 }
 impl Manifest {
+    fn protects_original(&self, current: &store::RootRecord) -> bool {
+        self.roots
+            .iter()
+            .any(|version| version.root.matches_current(current))
+    }
+
     fn reviewed_digest(&self) -> Result<String> {
         let mut stable = self.clone();
         stable.catalog_digest = None;
@@ -990,11 +1008,7 @@ impl SnapshotWorkflow {
     fn registered_scope(&self, p: &ProfileRecord) -> Result<()> {
         for binding in &p.roots {
             let registered = store::root(&self.catalog, binding.id.clone())?;
-            if native::encode_path(&registered.path) != binding.binding.path
-                || registered.identity.volume != binding.binding.identity.volume
-                || registered.identity.file != binding.binding.identity.file
-                || registered.volume != binding.binding.volume
-            {
+            if !binding.matches_current(&registered) {
                 return Err(conflict(
                     "A snapshot source root was removed, relinked or changed identity. Create a fresh explicitly authorized profile.",
                 ));
@@ -1667,6 +1681,106 @@ mod application_tests {
                 .enabled
         );
     }
+    #[test]
+    fn saved_repository_parent_imported_read_only_blocks_recovery_before_helpers() {
+        let f = Fixture::new();
+        let workflow = &f.library.snapshots;
+        let p = f.profile_without_vault();
+        let key = p.view.id.clone();
+        let json = encode(&p).unwrap();
+        f.library
+            .catalog
+            .call(move |db| {
+                db.execute(
+                    "INSERT INTO backup_snapshot_profiles VALUES(?1,?2)",
+                    params![key, json],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        let repository = f
+            .backup
+            .join(repo_leaf(&p.view.catalog_id, &p.namespace_id));
+        std::fs::create_dir(&repository).unwrap();
+        let selected = Fixture::selection(&repository);
+        let binding = RepositoryBinding {
+            namespace_id: p.namespace_id.clone(),
+            local: Some(
+                Binding::capture(selected.path, selected.identity, selected.volume).unwrap(),
+            ),
+            repository_id: Some("1".repeat(64)),
+        };
+        let scope = |path: &Path| Scope::new(DirectoryChain::open(path).unwrap(), Access::Write);
+        drop(workflow.recovery_lease(vec![scope(&f.backup)]).unwrap());
+        let parent = Fixture::selection(&f.backup);
+        store::add_root(
+            &f.library.catalog,
+            parent.path,
+            parent.identity,
+            parent.volume,
+            "Imported repository parent".into(),
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )
+        .unwrap();
+        let saved = workflow.profile(&p.view.id).unwrap();
+        // Reconciliation, retained-file verification and catalog restore
+        // respectively lease the parent, the repository, or multiple scopes.
+        for scopes in [
+            vec![scope(&f.backup)],
+            vec![scope(&repository)],
+            vec![scope(&workflow.data.path().unwrap()), scope(&f.backup)],
+        ] {
+            let error = workflow.recovery_lease(scopes).err().unwrap();
+            assert_eq!(error.code, ErrorCode::Conflict);
+            assert!(error.message.contains("read-only library"));
+        }
+        let error = workflow
+            .read_repository_id(&saved, &binding, None, &AtomicBool::new(false))
+            .unwrap_err();
+        assert!(error.message.contains("read-only library"));
+        assert_eq!(std::fs::read_dir(repository).unwrap().count(), 0);
+        assert!(workflow.idle().unwrap());
+    }
+
+    #[test]
+    fn missing_original_only_allows_disjoint_restore_of_the_same_snapshot_source() {
+        let f = Fixture::new();
+        let manifest = f
+            .library
+            .snapshots
+            .inventory(&f.profile_without_vault(), &AtomicBool::new(false))
+            .unwrap();
+        let moved = f.source.with_file_name("moved-original");
+        std::fs::rename(&f.source, &moved).unwrap();
+        let check = |path: &Path, snapshot: &Manifest| {
+            let lease = Registry::shared()
+                .try_acquire(vec![Scope::new(
+                    DirectoryChain::open(path).unwrap(),
+                    Access::Write,
+                )])
+                .unwrap();
+            assert!(super::super::protect_read_only_roots(&f.library.catalog, &lease).is_err());
+            super::super::destination::check_write_directories(&f.library.catalog, &lease, |root| {
+                snapshot.protects_original(root)
+            })
+        };
+        check(&f.output, &manifest).unwrap();
+        let mut unrelated = manifest.clone();
+        unrelated.roots[0].root.id = uuid::Uuid::new_v4().to_string();
+        assert!(check(&f.output, &unrelated).is_err());
+        assert!(check(&moved, &manifest).is_err());
+        assert!(check(&moved.join("hidden-source"), &manifest).is_err());
+        assert!(check(f.source.parent().unwrap(), &manifest).is_err());
+        std::fs::create_dir(&f.source).unwrap();
+        assert!(check(&f.output, &manifest).is_err());
+        assert_eq!(
+            std::fs::read(moved.join("original.txt")).unwrap(),
+            b"generated preserved original"
+        );
+        assert_eq!(std::fs::read_dir(&f.output).unwrap().count(), 0);
+    }
+
     #[test]
     fn malformed_restore_mapping_and_overlapping_native_output_fail_closed() {
         let f = Fixture::new();
@@ -2536,7 +2650,13 @@ impl Library {
         profile_id: &str,
         selection: NativeSnapshotSelection,
     ) -> Result<SnapshotKeyExportSource> {
+        use crate::jobs::operation_locks::{Access, Registry, Scope};
         let p = self.snapshots.profile(profile_id)?;
+        let lease = Registry::shared().try_acquire(vec![Scope::new(
+            DirectoryChain::open(&selection.path)?,
+            Access::Write,
+        )])?;
+        super::protect_read_only_roots(&self.catalog, &lease)?;
         self.snapshots.validate_selection(self, &selection)?;
         let chosen = DirectoryChain::open(&selection.path)?;
         for view in self.snapshots.profiles()? {
@@ -2552,6 +2672,7 @@ impl Library {
             &p.repository_credential_ref,
         )?;
         Ok(SnapshotKeyExportSource {
+            _lease: lease,
             secret,
             selection,
             label: p.view.label,
@@ -3534,6 +3655,14 @@ impl SnapshotWorkflow {
             env,
         })
     }
+    // Repository inspection can create lock files. Check the current catalog
+    // after admission and keep the lease alive through the helper invocation.
+    fn recovery_lease(&self, scopes: Vec<Scope>) -> Result<crate::jobs::operation_locks::Lease> {
+        let lease = Registry::shared().try_acquire(scopes)?;
+        super::protect_read_only_roots(&self.catalog, &lease)?;
+        Ok(lease)
+    }
+
     fn read_repository_id(
         &self,
         p: &ProfileRecord,
@@ -3541,6 +3670,24 @@ impl SnapshotWorkflow {
         work: Option<&Root>,
         cancel: &AtomicBool,
     ) -> Result<String> {
+        // Running jobs already hold the repository lease. Standalone profile
+        // authorization, credential recovery and restore reviews do not.
+        let _lease = if work.is_none()
+            && let Some(parent) = &p.local
+        {
+            parent.open()?;
+            let lease = Registry::shared().try_acquire(vec![Scope::new(
+                DirectoryChain::open(&parent.path()?)?,
+                Access::Write,
+            )])?;
+            super::destination::check_write_directories(&self.catalog, &lease, |root| {
+                binding.repository_id.is_some()
+                    && p.roots.iter().any(|source| source.matches_current(root))
+            })?;
+            Some(lease)
+        } else {
+            None
+        };
         let context = self.context(p, binding, work, cancel)?;
         let bytes = context.run(&["cat", "config"], cancel)?;
         let value: serde_json::Value = serde_json::from_slice(&bytes)
@@ -3857,6 +4004,11 @@ impl SnapshotWorkflow {
             ));
         }
         let lease = Registry::shared().try_acquire(scopes)?;
+        super::destination::check_write_directories(&self.catalog, &lease, |root| {
+            action == "restore"
+                && review.restore.is_some()
+                && review.manifest.protects_original(root)
+        })?;
         let job_id = uuid::Uuid::new_v4().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         let mut state = self
@@ -5159,7 +5311,7 @@ impl SnapshotWorkflow {
         }
         scope.sort_by(|a, b| (&a.1, &a.5).cmp(&(&b.1, &b.5)));
         let scope_digest = digest(&scope)?;
-        let _lease = Registry::shared().try_acquire(vec![Scope::new(
+        let _lease = self.recovery_lease(vec![Scope::new(
             DirectoryChain::open(&repository_root.path()?)?,
             Access::Write,
         )])?;

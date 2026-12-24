@@ -9,7 +9,7 @@
 2. Make the task controllable where it starts. Expand multiple scans and previews
    in Photos and Settings. Place Generate Thumbnails under Settings → Preview cache.
    Keep inspection progress above results, including while reading an older report.
-   Keep a single live comparison and cancel action in Sync. Preserve gated workflow controls.
+   Keep a single live comparison and cancel action in Folder Sync. Preserve gated workflow controls.
 3. Check keyboard dismissal, focus return, narrow windows, concurrent work, job
    completion during issue review, failed refreshes and retry identities. Update
    the component and generated desktop scenarios, guide and acceptance criteria.
@@ -18,6 +18,6 @@
 
 Use existing native status, history bounds and commands. A badge counts unfinished
 work reported by library status, including queued and paused work. Workflows with
-their own reports, such as Sync comparisons, keep those reports locally. Activity
+their own reports, such as Folder Sync comparisons, keep those reports locally. Activity
 shows recent tasks only. Do not enable new operations.
 See the [implementation log](IMPLEMENTATION_LOG.md) for validation and pending gates.

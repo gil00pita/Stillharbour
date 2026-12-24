@@ -30,6 +30,31 @@ Stillharbour logo and product illustrations keep their original artwork.
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                 |
 | Activity and Settings   | Inline progress, a sidebar count and an Activity drawer with controls and recent history, thumbnail generation by library, settings and cache maintenance                                |
 
+**Photos → Import** and the empty library header offer Folder, Camera or
+device, Server or NAS and Web URL. [Import sources](IMPORT_SOURCES.md)
+describes the supported paths. An explicit HTTPS handoff requires native
+confirmation. Every choice ends with a native folder selection and a reviewed
+read-only scan. No automatic copy, browser download detection, network login
+or device pairing occurs.
+
+Utilities must leave a read-only library and every descendant unchanged.
+Catalog edits, checks, reviews and reads for a separate approved output may
+continue. No creation, deletion, moves, metadata writes or replacement
+within the root are permitted. An output cannot contain a read-only library
+either. Registration and relinking exclude application data and its ancestors.
+A permission change requires the same verified folder and no overlapping
+writer. Switching to Read only clears the preferred import destination for
+that root. Switching back to Managed cannot revive a stale preference.
+Stored plans and repository checks that may create lock files must still
+satisfy the current grants.
+
+In the experimental snapshot workflow, an approved restore to a separate
+new folder can proceed when the original folder is confirmed missing on the
+same volume. Require the current catalog and historical snapshot to identify
+the same source. A replacement or an inaccessible parent blocks this recovery.
+The [read-only decision](decisions/ADR-0106-read-only-import.md) records the
+native checks. Production restore remains gated.
+
 The [user guide](USER_GUIDE.md) describes these workflows. Platform and decoder
 limits are in [Format support](FORMAT_SUPPORT.md). A missing or unsupported field
 is not filled with invented metadata or production sample data.
@@ -62,9 +87,10 @@ online library picker.
 
 In Duplicates, Integrity and Storage, show the active inspection above the
 report, including when an earlier report is selected. While Storage measurement
-is open, keep its controls inside the dialog. Sync shows a single comparison
-status and cancel action, separate from any retained report. Comparison history
-stays in Sync. The drawer covers the bounded records returned by library status.
+is open, keep its controls inside the dialog. Folder Sync shows a single
+comparison status and cancel action, separate from any retained report.
+Comparison history stays in the Folder Sync tab of Backup & Sync. The
+drawer covers the bounded records returned by library status.
 
 Show current and past jobs as individually expandable cards. Keep status,
 progress, counts and available estimates visible when collapsed. Details
@@ -217,9 +243,19 @@ Once settled, request one display tier per photo, including bounded overscan.
 Keep a smaller cached image visible until the larger one loads. Reuse older
 cached tiers when available and keep offline and failure states explicit.
 
+Backup & Sync is one utility with five tabs. Overview shows catalog locations
+and availability. Use the same Windows display paths as Settings and keep
+the original native identities. Selecting Devices explains why mobile backup
+is unavailable. Neither view opens a profile, starts a comparison or listens
+for connections. Activate Folder Sync explicitly to load comparisons and
+their usual read-only refresh. Backups opens snapshot setup and history.
+Restore reuses the profile and catalog recovery workflow without new profile,
+backup review or scheduling controls. Keep each workflow's existing capability
+checks, approvals and catalog-switch stop. No phone receiver ships.
+
 Integrity explains changed checksums, offline files and unchecked results
-separately. Backup distinguishes transfer, repository checks and verified
-restores. Sync identifies the copy direction and protects destination-only
+separately. The Backups tab distinguishes transfer, repository checks and verified
+restores. Folder Sync identifies the copy direction and protects destination-only
 files. Map distinguishes saved locations from current access and discloses
 which areas Satellite sends to NASA. During catalog switch preparation, tell
 users to wait. Show restart instructions after a prepared or unconfirmed result.
@@ -256,8 +292,8 @@ bulk selection for multiple libraries and show the selected count. Integrity
 shows all four checks together. The scan action stays in view during setup.
 Keep blocking reasons, incomplete coverage, manual review requirements and
 baseline acknowledgement visible. Offer history once there are reports.
-Sync places source and destination together, separates comparison from optional
-profile saving and keeps its I/O budget visible. Backup keeps profile controls
+Folder Sync places source and destination together, separates comparison from optional
+profile saving and keeps its I/O budget visible. The Backups tab groups profile controls
 together, with separate catalog recovery, credential guidance and transfer limits.
 
 Keep compact badges, counts and filmstrip labels at least 12 px at default
@@ -373,9 +409,9 @@ writer retains its existing platform restrictions.
 
 Duplicates uses labelled radio groups for scope, match mode and content
 algorithm. Hard-link exclusion stays visible. Property rules appear for
-property matching. In Duplicates, Integrity and Sync, Scan settings and Results
+property matching. In Duplicates, Integrity and Folder Sync, Scan settings and Results
 move focus between the setup and report without resetting choices. Indicate
-the current section as the user scrolls. At narrow widths, Integrity, Sync and
+the current section as the user scrolls. At narrow widths, Integrity, Folder Sync and
 Structure Formatter keep each file and its labelled report fields together.
 Storage shows measurement settings inline on first use. A visible **Scan settings**
 button reopens them from the report at either width. The map uses the full

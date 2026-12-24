@@ -141,7 +141,7 @@ impl SnapshotWorkflow {
                 Access::Write,
             ));
         }
-        let _lease = Registry::shared().try_acquire(scopes)?;
+        let _lease = self.recovery_lease(scopes)?;
         let snapshot = job
             .view
             .snapshot_id

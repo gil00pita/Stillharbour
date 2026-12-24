@@ -354,8 +354,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         'Duplicates',
         'Integrity',
         'Storage',
-        'Backup',
-        'Sync',
+        'Backup & Sync',
         'Structure Formatter',
         'Settings',
       ]) {
@@ -371,6 +370,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
             label,
           ),
         );
+        assert.equal(await $('button[aria-label="Import"]').isDisplayed(), label === 'Photos');
         headers.push(await measureHeader(`${label} ${width}`));
         await browser.saveScreenshot(
           `.context/ui-redesign/${label.replaceAll(/[^a-zA-Z]/g, '-').toLowerCase()}-${width}.png`,
