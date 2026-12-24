@@ -375,7 +375,7 @@ check the message beside it.
   acknowledgement.
 - For **Storage**, select **Measure storage** to open the map.
 
-Open **Backup & Sync** in Utilities to see the availability of library
+Open **Backup** in Utilities to see the availability of library
 locations. An online location alone tells you nothing about which files have
 backups. **Devices** explains why phone pairing is unavailable in this build.
 Opening Overview or Devices starts no scan or transfer.
@@ -388,7 +388,7 @@ In Storage, use **Scan settings** to review or change a measurement.
 In **Folder Sync**, choose a destination, check the comparison method and select
 **Compare**. Saving the folder pair as a profile is optional. **Saved comparison**
 appears when a profile is available. The shared **Application I/O budget**
-is below the comparison controls. In **Backups**, choose **New snapshot profile**
+is below the comparison controls. Select **Custom** to enter a byte limit, then choose **Apply shared budget**. In **Backups**, choose **New snapshot profile**
 to go to the profile name. Local catalog recovery remains available separately
 when eligible.
 
@@ -440,7 +440,7 @@ bindings; historical paths grant no new access. Comparison creates no backup.
 
 ## Review a backup or interrupted transfer
 
-Under **Backup & Sync**, use **Backups** for encrypted snapshot profiles and
+Under **Backup**, use **Backups** for encrypted snapshot profiles and
 **Restore** to review saved versions or a retained catalog. Snapshot and
 restore execution remain disabled in the default build. Keep the repository password separately.
 An upload alone cannot tell you whether you can restore a file. Check a
@@ -461,8 +461,7 @@ app to check the switch.
 ## Follow activity and find previous tasks
 
 You can follow and cancel an inspection directly in Duplicates, Integrity
-or Storage, even while viewing an older report. In **Backup & Sync** →
-**Folder Sync**, use **Cancel comparison** beside the live progress. Find
+or Storage, even while viewing an older report. In **Folder Sync**, use **Cancel comparison** beside the live progress. Find
 earlier reports in the tool’s **Scan history**.
 
 Open **Activity** at the bottom of the sidebar to check work across the

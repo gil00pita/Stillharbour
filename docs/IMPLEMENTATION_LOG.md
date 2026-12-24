@@ -2652,3 +2652,17 @@ All 45 focused tests passed. The Windows Activity fixture passed four
 consecutive runs, including the final window-size change. Syntax, ESLint,
 Prettier and whitespace checks passed. No application or CI configuration
 changed. Both platforms require CI on this commit.
+
+## 2026-12-24 — Utilities navigation and horizontal controls
+
+Split App and BackupScreen navigation into Backup with Restore, Folder Sync
+and Devices. Retained the passive Backup overview and pairing limits.
+Removed Structure Formatter's wide vertical layout. SyncScreen, SyncWorkflow
+and KeeperControls show short fixed choices inline. Custom holds its selection
+at preset rates. Updated component and desktop tests, guide, spec, acceptance
+criteria, mobile plan and release status. No backend changes.
+
+TypeScript, focused ESLint, Prettier and whitespace checks passed. All 112
+focused tests passed after correcting the comparison interaction test. The
+26 formatter and preset tests passed again after the narrow label adjustment.
+Native layout checks and full Windows and macOS CI remain pending before merge.

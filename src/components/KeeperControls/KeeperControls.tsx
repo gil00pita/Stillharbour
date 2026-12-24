@@ -1,7 +1,7 @@
 import { folderDisplayPath } from '@/utils/folder-display-path';
-import { Field, Box, List, Text, chakra } from '@chakra-ui/react';
+import { Box, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
-import { NativeSelect } from '@/components/NativeSelect';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { useEffect, useRef, useState } from 'react';
 import type { InspectionFinding, KeeperOrder, KeeperReview } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
@@ -90,26 +90,22 @@ export function KeeperControls({
   return (
     <chakra.fieldset disabled={busy}>
       <chakra.legend>Backend keeper review</chakra.legend>
-      <Field.Root asChild unstyled>
-        <label>
-          <Field.Label asChild unstyled>
-            <span>Filesystem date policy </span>
-          </Field.Label>
-          <NativeSelect
-            value={order}
-            onChange={(event) => {
-              setOrder(event.target.value as KeeperOrder);
-              setReview(null);
-            }}
-          >
-            <option value="manual">Manual keep choices</option>
-            <option value="oldest_modified">Keep oldest modified</option>
-            <option value="newest_modified">Keep newest modified</option>
-            <option value="oldest_created">Keep oldest created/birth</option>
-            <option value="newest_created">Keep newest created/birth</option>
-          </NativeSelect>
-        </label>
-      </Field.Root>
+      <SegmentedControl<KeeperOrder>
+        label="Filesystem date policy"
+        value={order}
+        disabled={busy}
+        choices={[
+          { value: 'manual', label: 'Manual' },
+          { value: 'oldest_modified', label: 'Oldest modified' },
+          { value: 'newest_modified', label: 'Newest modified' },
+          { value: 'oldest_created', label: 'Oldest created/birth' },
+          { value: 'newest_created', label: 'Newest created/birth' },
+        ]}
+        onChange={(next) => {
+          setOrder(next);
+          setReview(null);
+        }}
+      />
       <Text>
         Explicit keep choices and protected folders take priority. Preferred folders follow the
         order selected. Unknown dates require review; date ties use stable IDs. Changes take effect

@@ -217,6 +217,7 @@ describe('Structure Formatter — entire generated library', () => {
           bounds.width > 0 &&
           bounds.height > 0 &&
           choices.length === 5 &&
+          choices.every((choice) => choice.offsetTop === choices[0].offsetTop) &&
           choices.every((choice) => {
             const rect = choice.getBoundingClientRect();
             return (

@@ -170,7 +170,7 @@ describe('Utility scan lifecycle', () => {
       );
     }
 
-    await $('button[aria-label="Backup & Sync"]').click();
+    await $('button[aria-label="Backup"]').click();
     await $('button=Backups').click();
     await $('button=New snapshot profile').waitForEnabled();
     await $('button=New snapshot profile').click();
@@ -182,7 +182,7 @@ describe('Utility scan lifecycle', () => {
     await $('button=Close new profile').click();
     await browser.waitUntil(() => $('button=New snapshot profile').isFocused());
 
-    await $('button=Folder Sync').click();
+    await $('button[aria-label="Folder Sync"]').click();
     await $('section[aria-label="Comparison settings"]').waitForDisplayed();
     const destination = await invoke('test_performance', {
       action: 'backup_destination_fixture',
@@ -221,11 +221,12 @@ describe('Utility scan lifecycle', () => {
     assert.equal(saved.reviewPlan, null);
     assert.equal(saved.capabilities.executionAvailable, false);
     await $('button[aria-label="Photos"]').click();
-    await $('button[aria-label="Backup & Sync"]').click();
+    await $('button[aria-label="Backup"]').click();
     await $('h2=Library locations').waitForDisplayed();
     assert.equal(await $('.backup-workspace').isExisting(), false);
-    await $('button=Devices').click();
+    await $('button[aria-label="Devices"]').click();
     await $('h2=Mobile backup is unavailable').waitForDisplayed();
+    await $('button[aria-label="Backup"]').click();
     await $('button=Restore').click();
     await $('[aria-label="Latest retained catalog"]').waitForDisplayed();
     assert.equal(await $('button=New snapshot profile').isExisting(), false);
@@ -233,7 +234,7 @@ describe('Utility scan lifecycle', () => {
       (await native({ kind: 'backup_comparison_history' })).map((run) => run.id),
       [saved.id],
     );
-    await $('button=Folder Sync').click();
+    await $('button[aria-label="Folder Sync"]').click();
     await browser.waitUntil(
       async () => (await native({ kind: 'backup_comparison_history' })).length === 2,
       { timeout: 45000 },

@@ -488,10 +488,12 @@ it.each(['map', 'album'] as const)(
   },
 );
 
-it('offers one Backup & Sync utility and opens the overview', async () => {
+it('opens separate backup, sync and device utilities', async () => {
   registerLibraryForNavigation([]);
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Backup & Sync' }));
+  expect(await screen.findByRole('button', { name: 'Folder Sync' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
+  expect(await screen.findByText('Mobile backup is unavailable')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Backup' }));
   expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
-  expect(screen.queryByRole('button', { name: /^(Sync|Backup)$/ })).not.toBeInTheDocument();
 });

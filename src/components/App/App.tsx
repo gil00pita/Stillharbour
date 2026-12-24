@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   HardDrive,
   HardDriveDownload,
+  ArrowRightLeft,
+  Smartphone,
   FolderTree,
   Settings,
   LayoutGrid,
@@ -61,7 +63,9 @@ type AppSection =
   | Section
   | 'Settings'
   | InspectionSection
-  | 'Backup & Sync'
+  | 'Backup'
+  | 'Folder Sync'
+  | 'Devices'
   | 'Structure Formatter'
   | 'Map'
   | 'People';
@@ -71,7 +75,9 @@ const utilities = [
   'Duplicates',
   'Integrity',
   'Storage',
-  'Backup & Sync',
+  'Backup',
+  'Folder Sync',
+  'Devices',
 ] as const satisfies readonly AppSection[];
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
@@ -317,7 +323,9 @@ const navigationIcons = {
   People: UsersRound,
   Integrity: ShieldCheck,
   Storage: HardDrive,
-  'Backup & Sync': HardDriveDownload,
+  Backup: HardDriveDownload,
+  'Folder Sync': ArrowRightLeft,
+  Devices: Smartphone,
   'Structure Formatter': FolderTree,
   Settings,
 } satisfies Record<AppSection | 'Map' | 'Utilities', LucideIcon>;
@@ -909,10 +917,11 @@ function WorkspaceContent({
         catalogId={foundation?.catalogId ?? null}
       />
     ) : null;
-  if (section === 'Backup & Sync')
+  if (section === 'Backup' || section === 'Folder Sync' || section === 'Devices')
     return status ? (
       <BackupScreen
-        key={foundation?.catalogId ?? 'catalog'}
+        page={section}
+        key={section + (foundation?.catalogId ?? 'catalog')}
         status={status}
         catalogId={foundation?.catalogId ?? null}
         jobsControl={jobsControl}

@@ -76,8 +76,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   referenced root to Managed must leave a hidden destination preference unset.
   Keep the existing preservation, crash recovery and native release gates.
 
-- In [Backup & Sync](../src/components/BackupScreen/BackupScreen.test.tsx),
-  verify one sidebar entry, a passive Overview with offline locations retained,
+- In [Backup](../src/components/BackupScreen/BackupScreen.test.tsx),
+  verify separate Backup, Folder Sync and Devices entries, a passive Overview with offline locations retained,
   ordinary Windows drive paths and a Devices explanation with no pairing action.
   Move focus through tabs
   with arrows and activate with Enter. Only Folder Sync loads comparison
@@ -155,9 +155,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   a tag draft, then save and check that the draft clears. Check Catalog with
   no existing collections or categories and with saved entries. Its Export
   shortcut must focus the review area without choosing a folder or writing.
-  Inspect all six Utilities, including People and Backup & Sync, in both
+  Inspect all eight Utilities, including People, Backup, Folder Sync and Devices, in both
   appearances at 660×560 and 1180×780. Include first-use Integrity, Storage,
   Folder Sync and Backups setup.
+  Switch between presets and Custom without moving the five layout choices
+  off their horizontal row. Check inline keeper policy, comparison method and
+  budget choices. Custom must stay selected when the current limit matches a preset.
   Check blue actions, tinted folder choices, readable focus and visible
   selections independent of colour. Verify no shadows on folder choices,
   option groups, actions or the template drag preview. Check the light and
@@ -196,7 +199,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   at 12 px or larger. Compare photos with long names and confirm the full
   names are available on hover and each library status stays visible.
   Check that Map separates offline details from Satellite privacy. Read the
-  Backup & Sync guidance at both widths. Prose should wrap near 72ch or
+  Backup and Folder Sync guidance at both widths. Prose should wrap near 72ch or
   sooner, with paths and evidence tables free to use the remaining width.
 
 - Check that changed checksums do not imply damage, offline findings suggest

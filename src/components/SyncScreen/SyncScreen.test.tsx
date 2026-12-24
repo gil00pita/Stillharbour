@@ -245,11 +245,10 @@ it('retires the previous review after changing comparison policy', async () => {
   expect(screen.getByRole('region', { name: 'Comparison review' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Scan settings' }));
   expect(screen.getByRole('region', { name: 'Comparison settings' })).toHaveFocus();
-  expect(screen.getByRole('combobox', { name: 'Budget preset' })).toBeVisible();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Comparison method' }), {
-    target: { value: 'quick' },
-  });
-  expect(screen.queryByText('different content')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Custom'));
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked());
+  fireEvent.click(screen.getByText(/Quick · Skip/));
+  await waitFor(() => expect(screen.queryByText('different content')).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
   await waitFor(() =>
     expect(libraryData).toHaveBeenCalledWith(

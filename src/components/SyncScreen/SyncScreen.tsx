@@ -1,3 +1,4 @@
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { folderDisplayPath } from '@/utils/folder-display-path';
 import { UtilityNavigation } from '@/components/UtilityNavigation';
 import { UtilityTable, CompactColumn } from '@/components/UtilityTable';
@@ -501,7 +502,7 @@ function BackupWorkspace({
           '& .backup-operation > p': { maxWidth: '66ch', lineHeight: 1.55, color: 'fg.secondary' },
           '& .comparison-rows .backup-controls': {
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'end',
             gap: '4',
             px: '5',
             py: '4',
@@ -692,24 +693,21 @@ function BackupWorkspace({
           </Heading>
           <UtilityGroup className="comparison-rows" mb="2">
             <Box className="backup-controls">
-              <Field.Root asChild unstyled>
-                <label>
-                  <Field.Label asChild unstyled>
-                    <span>Comparison method</span>
-                  </Field.Label>
-                  <NativeSelect
-                    value={mode}
-                    disabled={busy || running}
-                    onChange={(event) => {
-                      retire();
-                      setMode(event.target.value as CompareMode);
-                    }}
-                  >
-                    <option value="verified">Verified · Compare file contents</option>
-                    <option value="quick">Quick · Skip file contents</option>
-                  </NativeSelect>
-                </label>
-              </Field.Root>
+              <Box flex="1 1 24rem" minW="0">
+                <SegmentedControl
+                  label="Comparison method"
+                  value={mode}
+                  disabled={busy || running}
+                  choices={[
+                    { value: 'verified', label: 'Verified · Compare file contents' },
+                    { value: 'quick', label: 'Quick · Skip file contents' },
+                  ]}
+                  onChange={(next) => {
+                    retire();
+                    setMode(next);
+                  }}
+                />
+              </Box>
               <Button
                 className="primary"
                 disabled={

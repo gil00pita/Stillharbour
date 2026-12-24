@@ -29,8 +29,8 @@ It provides no pairing, upload receipt or evidence for B2b.
 
 ## Checkpoints
 
-- [x] **B1. Desktop workspace.** Replace both utility entries with Backup & Sync.
-      Start on Overview with real catalog availability. Provide Devices, Folder Sync,
+- [x] **B1. Desktop workspace.** Provide separate Backup, Folder Sync and Devices entries.
+      Start Backup on Overview with real catalog availability. Provide Devices, Folder Sync,
       Backups and Restore. Keep pairing unavailable with a reason. Load workflows
       only on deliberate navigation. Preserve saved comparisons, review, Jobs,
       catalog switch stops and recovery. Check keyboard use, narrow layouts,

@@ -89,7 +89,7 @@ In Duplicates, Integrity and Storage, show the active inspection above the
 report, including when an earlier report is selected. While Storage measurement
 is open, keep its controls inside the dialog. Folder Sync shows a single
 comparison status and cancel action, separate from any retained report.
-Comparison history stays in the Folder Sync tab of Backup & Sync. The
+Comparison history stays in Folder Sync. The
 drawer covers the bounded records returned by library status.
 
 Show current and past jobs as individually expandable cards. Keep status,
@@ -243,12 +243,15 @@ Once settled, request one display tier per photo, including bounded overscan.
 Keep a smaller cached image visible until the larger one loads. Reuse older
 cached tiers when available and keep offline and failure states explicit.
 
-Backup & Sync is one utility with five tabs. Overview shows catalog locations
-and availability. Use the same Windows display paths as Settings and keep
-the original native identities. Selecting Devices explains why mobile backup
-is unavailable. Neither view opens a profile, starts a comparison or listens
-for connections. Activate Folder Sync explicitly to load comparisons and
-their usual read-only refresh. Backups opens snapshot setup and history.
+Backup, Folder Sync and Devices open separately from Utilities. Backup
+opens on Overview with catalog locations and availability. Use the same
+Windows display paths as Settings and keep the original native identities.
+Devices explains why mobile backup is unavailable. Neither view opens a
+profile, starts a comparison or listens for connections. Only Folder Sync
+loads comparisons and their usual read-only refresh. The Backups tab opens
+snapshot setup and history. Keep the Structure Formatter layout menu
+horizontal across presets and Custom. Show fixed settings with fewer than
+six choices inline. Lists of saved records and folders can vary in length.
 Restore reuses the profile and catalog recovery workflow without new profile,
 backup review or scheduling controls. Keep each workflow's existing capability
 checks, approvals and catalog-switch stop. No phone receiver ships.

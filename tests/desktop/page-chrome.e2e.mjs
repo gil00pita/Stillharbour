@@ -354,7 +354,9 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         'Duplicates',
         'Integrity',
         'Storage',
-        'Backup & Sync',
+        'Backup',
+        'Folder Sync',
+        'Devices',
         'Structure Formatter',
         'Settings',
       ]) {

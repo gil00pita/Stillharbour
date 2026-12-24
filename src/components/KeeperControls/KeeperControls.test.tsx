@@ -60,6 +60,7 @@ it('sends protected folder and explicit keep IDs to the backend and renders bloc
       onKeep={vi.fn()}
     />,
   );
+  expect(screen.getByRole('radio', { name: 'Manual' })).toBeChecked();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Protect this folder' }));
   fireEvent.click(screen.getByRole('button', { name: 'Retain backend keeper review' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Fresh complete bytes required');
