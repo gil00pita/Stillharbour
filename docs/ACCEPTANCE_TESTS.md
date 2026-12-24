@@ -527,6 +527,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   modal drawer over the mounted workspace, Escape, focus return, scan detail
   filters, keyboard library selection from Settings, actual thumbnail-job
   creation, both window widths, preserved gallery state and the generated-source audit.
+  Wait for the initial scan, previews and full gallery before selecting one
+  photo and scrolling. After a retry and a round trip through the narrow
+  layout, verify the exact selected ID and nonzero scroll offset at the
+  original window size.
 
 - Expand multiple tasks in Photos. Verify the live issue shortcut and supported
   pause, resume and cancellation actions by ID. Check the Settings banner

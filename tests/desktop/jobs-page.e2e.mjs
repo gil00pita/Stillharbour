@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
+import { photoControlsReady } from './photo-controls-ready.mjs';
 
 async function activateWithFocus(selector) {
   // Match native pointer order; the embedded click adapter focuses after dispatch.
@@ -37,6 +38,8 @@ describe('Activity drawer — generated native fixture', () => {
     await browser.waitUntil(async () => $('button[aria-label="Activity"]').isFocused());
     await $('.welcome').waitForDisplayed();
 
+    // Use the same outer window bounds before and after the narrow layout check.
+    await browser.setWindowSize(1180, 780);
     const selection = await browser.tauri.execute(async ({ core }) =>
       core.invoke('test_library_fixture', { verify: false, jobIssues: true }),
     );
@@ -49,6 +52,24 @@ describe('Activity drawer — generated native fixture', () => {
     await $('.root-setup input[required]').setValue('Generated Jobs page');
     await $('button=Save & Start scanning').click();
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
+    // A partial first page can reorder as discovery finishes. Measure the
+    // drawer round trip from the complete feed, including the oversized file.
+    await browser.waitUntil(
+      async () => {
+        const status = await browser.tauri.execute(({ core }) =>
+          core.invoke('library_request', { request: { kind: 'status' } }),
+        );
+        const gallery = await browser.execute(() => ({
+          count: Number(document.querySelector('.collection-main')?.dataset.feedCount ?? 0),
+          preparing: Boolean(document.querySelector('.preparation-banner')),
+        }));
+        return photoControlsReady(status.data, gallery);
+      },
+      {
+        timeout: 45000,
+        timeoutMsg: 'The initial Activity fixture did not finish loading in Photos.',
+      },
+    );
     await $('button[aria-label="Select"]').click();
     await $('.asset-check', { strict: false }).waitForEnabled();
     await activateWithFocus('.asset-check');
@@ -62,6 +83,8 @@ describe('Activity drawer — generated native fixture', () => {
         ),
       };
     });
+    assert.ok(before.top > 0, 'The gallery must be scrolled before opening Activity.');
+    assert.equal(before.selected.length, 1);
     await $('button[aria-label="Activity"]').click();
     await $('.activity-drawer').waitForDisplayed();
     assert.equal(await $('button[aria-label="Activity"]').getAttribute('aria-expanded'), 'true');
@@ -78,20 +101,6 @@ describe('Activity drawer — generated native fixture', () => {
         );
       }),
       true,
-    );
-    await browser.waitUntil(async () =>
-      browser.tauri.execute(async ({ core }) => {
-        const status = await core.invoke('library_request', { request: { kind: 'status' } });
-        return (
-          status.data.jobs.length > 0 &&
-          status.data.jobs.every(
-            (job) =>
-              !['queued', 'running', 'cancel_requested', 'pause_requested', 'paused'].includes(
-                job.state,
-              ),
-          )
-        );
-      }),
     );
     await browser.waitUntil(async () =>
       browser.execute(() => {

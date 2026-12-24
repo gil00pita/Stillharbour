@@ -2636,3 +2636,19 @@ Foundation passed on an isolated rerun after a generated cache cleanup
 conflict. Page chrome timed out waiting for native pointer hover even
 after reactivating the test window. The hover assertion remains in place.
 Both platforms require fresh CI on the new merge.
+
+## 2026-12-24 — Stabilize the Activity scroll check on PR #43
+
+The Windows desktop run on `90c7d13` passed 24 suites, including page
+chrome and foundation. Activity timed out restoring the scroll offset.
+The screenshot showed that the first selected photo had moved to second
+place during initial discovery. In `tests/desktop/jobs-page.e2e.mjs`, wait
+for the generated scan, previews and complete feed with the shared Photos
+readiness check before measuring. Use matching window bounds and require
+one selection and a positive offset. Keep the exact post-retry checks for
+the selected ID and offset. Updated the acceptance criteria.
+
+All 45 focused tests passed. The Windows Activity fixture passed four
+consecutive runs, including the final window-size change. Syntax, ESLint,
+Prettier and whitespace checks passed. No application or CI configuration
+changed. Both platforms require CI on this commit.
