@@ -93,7 +93,7 @@ export function Review({
   }
   return (
     <Stack gap="4">
-      <Heading as="h2" size="lg" overflowWrap="anywhere">
+      <Heading as="h2" fontSize="lg" overflowWrap="anywhere">
         {group.name ?? 'Check these matches'}
       </Heading>
       {!group.name && (
@@ -128,14 +128,13 @@ export function Review({
             )}
             {suggestions.collection.items.length > 0 && (
               <Flex wrap="wrap" gap="2" align="center" mt="2">
-                <Text textStyle="sm" color="fg.muted">
+                <Text fontSize="sm" color="fg.muted">
                   Existing tags
                 </Text>
                 {suggestions.collection.items.map((tag) => (
                   <Button
                     type="button"
                     key={tag.label}
-                    size="xs"
                     maxW="full"
                     disabled={saving}
                     onClick={() => setName(tag.label)}
@@ -146,7 +145,7 @@ export function Review({
               </Flex>
             )}
             {error && (
-              <Text role="alert" color="fg.error" mt="2">
+              <Text role="alert" color="danger.fg" mt="2">
                 {error}
               </Text>
             )}
@@ -157,7 +156,6 @@ export function Review({
         <Text>{group.name ? photoCount(count) : `${count} of ${group.faces.length} selected`}</Text>
         {!group.name && (
           <Button
-            size="sm"
             disabled={saving}
             onClick={() =>
               setExcluded(excluded.size ? new Set() : new Set(group.faces.map((f) => f.id)))
@@ -166,9 +164,7 @@ export function Review({
             {excluded.size ? 'Select all' : 'Clear selection'}
           </Button>
         )}
-        <Button size="sm" onClick={() => setPhotos(!photos)}>
-          {photos ? 'Show faces' : 'Show photos'}
-        </Button>
+        <Button onClick={() => setPhotos(!photos)}>{photos ? 'Show faces' : 'Show photos'}</Button>
       </Flex>
       <PagedGallery
         items={group.faces}
@@ -208,7 +204,7 @@ export function Review({
                   </Flex>
                 )}
               </Box>
-              <Text textStyle="sm" mt="1" truncate title={face.name}>
+              <Text fontSize="sm" mt="1" truncate title={face.name}>
                 <bdi>{face.name}</bdi>
               </Text>
             </>

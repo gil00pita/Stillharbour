@@ -7,7 +7,7 @@ const dialog = '.maintenance-review[role="dialog"]';
 const remove = 'button[aria-label="Remove library Generated review"]';
 const confirm = 'button=Remove library and its previews';
 
-describe('Jobs and Settings with generated photos', () => {
+describe('Activity and Settings with generated photos', () => {
   it('expands a live job and removes only the reviewed library and cached previews', async function () {
     this.timeout(100000);
     const fixture = await browser.tauri.execute(({ core }) =>
@@ -41,12 +41,12 @@ describe('Jobs and Settings with generated photos', () => {
           (job) => job.kind === 'thumbnails' && job.discovered > 0 && job.state === 'running',
         ),
       );
-      await $('button[aria-label="Jobs"]').click();
-      const card = await $('.jobs-page .job-row[data-job-kind="thumbnails"]');
+      await $('button[aria-label="Activity"]').click();
+      const card = await $('.activity-drawer .job-row[data-job-kind="thumbnails"]');
       await card.waitForDisplayed();
       await card.$('h3=Preparing thumbnails').waitForDisplayed();
       await card.$('[role="progressbar"]').waitForDisplayed();
-      const activity = '.jobs-page [data-job-kind="thumbnails"] h3 .job-activity';
+      const activity = '.activity-drawer [data-job-kind="thumbnails"] h3 .job-activity';
       const readDots = () =>
         browser.execute((selector) => {
           const dots = document.querySelector(selector);
@@ -93,6 +93,7 @@ describe('Jobs and Settings with generated photos', () => {
       );
       await card.$('button=Hide details').click();
       assert.equal(await card.$('button=Cancel thumbnails').isExisting(), false);
+      await $('button[aria-label="Close activity"]').click();
     } finally {
       await browser.tauri.execute(({ core }) =>
         core.invoke('test_performance', { action: 'initial_previews_release', rows: null }),
@@ -105,6 +106,10 @@ describe('Jobs and Settings with generated photos', () => {
         ),
       { timeout: 45000 },
     );
+    // Close Photos before adding the second library. Visible tiles can request
+    // additional preview sizes even after the background job has finished.
+    await $('button[aria-label="Settings"]').click();
+    await $(remove).waitForEnabled();
     const other = await browser.tauri.execute(({ core }) =>
       core.invoke('test_performance', { action: 'import_comparison_fixture', rows: null }),
     );
@@ -128,7 +133,6 @@ describe('Jobs and Settings with generated photos', () => {
       ).data.cachedPreviews;
     const retainedCount = await otherPreviews();
     assert.ok(retainedCount > 0);
-    await $('button[aria-label="Settings"]').click();
     await $(remove).waitForEnabled();
     const original = (await native({ kind: 'status' })).data.roots.find(
       (root) => root.label === 'Generated review',

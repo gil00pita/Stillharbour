@@ -1577,10 +1577,7 @@ async function reviewEquivalentDraft(original, destination, evidence, audit) {
     },
   });
   assert.notEqual(saved.data.plan.id, original.id);
-  for (const selector of [
-    'button[aria-label="Jobs"][aria-current="page"]',
-    'button=Close saved plans',
-  ]) {
+  for (const selector of ['button[aria-label="Close activity"]', 'button=Close saved plans']) {
     const buttons = await $$(selector);
     if (buttons.length) await buttons[0].click();
   }
@@ -1709,7 +1706,7 @@ async function pauseResumePreparation(receipt) {
   await writeFile(receipt, JSON.stringify({ before: job, paused, stillPaused, resumed }));
 }
 async function expandPastCopyJobs() {
-  const cards = '.jobs-page .job-row[data-job-kind="copy"]';
+  const cards = '.activity-drawer .job-row[data-job-kind="copy"]';
   await browser.waitUntil(async () => (await $$(cards)).length >= 2);
   for (const card of await $$(cards)) {
     await card.$('button=Details').scrollIntoView();
@@ -1720,7 +1717,7 @@ async function pauseResumeJob(receipt) {
   const before = (await native({ kind: 'status' })).data;
   const job = before.jobs.find((job) => job.kind === 'thumbnails' && job.state === 'running');
   assert.ok(job, 'Held thumbnail job must be running');
-  await $('button[aria-label="Jobs"]').click();
+  await $('button[aria-label="Activity"]').click();
   const row = await $('.job-row[data-job-kind="thumbnails"]');
   assert.equal(await row.$('button=Pause').isExisting(), false);
   await row.$('button=Details').click();
@@ -1742,7 +1739,7 @@ async function pauseResumeJob(receipt) {
   );
   const resumed = (await native({ kind: 'job_details', job_id: job.id })).data.job;
   assert.equal(resumed.id, job.id);
-  await $('button[aria-label="Jobs"][aria-current="page"]').click();
+  await $('button[aria-label="Close activity"]').click();
   await writeFile(receipt, JSON.stringify({ before: job, paused, resumed }));
 }
 async function reviewRemovalStopsJobs(receipt) {
@@ -3136,15 +3133,15 @@ describe('native read-only library', () => {
         await $('button=Close saved plans').click();
         const completedCopy = copyJobs.find((job) => job.state === 'completed_verified');
         await native({ kind: 'organization_copy_discard', review_id: completedCopy.reviewId });
-        await $('button[aria-label="Jobs"]').click();
-        await $('.jobs-page button[data-value="past"]').click();
+        await $('button[aria-label="Activity"]').click();
         await expandPastCopyJobs();
         await browser.waitUntil(
           async () =>
-            (await $$('.jobs-page section[aria-label="Retained copy inspection"]')).length === 2,
+            (await $$('.activity-drawer section[aria-label="Retained copy inspection"]')).length ===
+            2,
         );
         const retainedInspections = await $$(
-          '.jobs-page section[aria-label="Retained copy inspection"]',
+          '.activity-drawer section[aria-label="Retained copy inspection"]',
         );
         await retainedInspections[0].$('button').scrollIntoView();
         await retainedInspections[0].$('button').click();
@@ -3171,7 +3168,7 @@ describe('native read-only library', () => {
         await $('h4=Continuation review').waitForDisplayed();
         assert.equal(await $('button=Approve verification and continuation').isEnabled(), false);
         const continuationAck = await $(
-          '.jobs-page section[aria-label="Reviewed copy continuation"] input[type="checkbox"]',
+          '.activity-drawer section[aria-label="Reviewed copy continuation"] input[type="checkbox"]',
         );
         await continuationAck.scrollIntoView();
         await continuationAck.click();
@@ -3198,7 +3195,9 @@ describe('native read-only library', () => {
             return (
               continuationJobs.filter((job) => job.state === 'completed_verified').length === 2 &&
               (
-                await $('.jobs-page section[aria-label="Reviewed copy continuation"]').getText()
+                await $(
+                  '.activity-drawer section[aria-label="Reviewed copy continuation"]',
+                ).getText()
               ).includes('All outputs freshly byte-verified.')
             );
           },
@@ -3224,7 +3223,7 @@ describe('native read-only library', () => {
           JSON.stringify(continuationJobs),
         );
         await browser.saveScreenshot('.context/screenshots/m2-reviewed-continuation.png');
-        await $('button[aria-label="Jobs"][aria-current="page"]').click();
+        await $('button[aria-label="Close activity"]').click();
         await reviewEquivalentDraft(plan.data.plan, copySelection, evidence, outputAudit);
       } catch (error) {
         await browser.saveScreenshot('.context/screenshots/windows-library-failure.png');
@@ -3606,29 +3605,27 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       );
       await browser.waitUntil(async () =>
         browser.execute(() => {
-          const trigger = document.querySelector('button[aria-label="Jobs"]');
+          const trigger = document.querySelector('button[aria-label="Activity"]');
           const id = trigger?.getAttribute('aria-describedby');
-          return id && document.getElementById(id)?.textContent === '0 running jobs';
+          return id && document.getElementById(id)?.textContent === '0 unfinished tasks';
         }),
       );
     }
-    await $('button[aria-label="Jobs"]').waitForDisplayed();
-    await $('button[aria-label="Jobs"]').click();
+    await $('button[aria-label="Activity"]').waitForDisplayed();
+    await $('button[aria-label="Activity"]').click();
     let observedProgress;
     await browser.waitUntil(
       async () => {
         // Read one DOM snapshot: the scan may finish between driver requests.
         observedProgress = await browser.execute(() => {
           const bar = document.querySelector(
-            '.jobs-page .job-row[data-job-kind="scan"] .job-progress [role="progressbar"]',
+            '.activity-drawer .job-row[data-job-kind="scan"] .job-progress [role="progressbar"]',
           );
           if (bar && bar.getBoundingClientRect().height > 0)
             return {
               value: bar.getAttribute('aria-valuenow'),
               text: bar.getAttribute('aria-valuetext'),
             };
-          // A scan can finish between opening Jobs and reading its progress.
-          document.querySelector('.jobs-page [role="tab"][aria-selected="false"]')?.click();
           return null;
         });
         return Boolean(observedProgress);
@@ -3643,21 +3640,20 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       assert.deepEqual(observedProgress, { value: '100', text: 'Scan complete' });
     observations.progressAtOpen = observedProgress;
     assert.equal(
-      await $('.sidebar-footer button[aria-label="Jobs"]').getAttribute('aria-current'),
-      'page',
+      await $('.sidebar-footer button[aria-label="Activity"]').getAttribute('aria-expanded'),
+      'true',
     );
-    assert.equal(await $('.jobs-page h1').getText(), 'Jobs');
-    assert.equal(await $('button[aria-label="Jobs"]').getAttribute('aria-haspopup'), null);
+    assert.equal(await $('.activity-drawer h1').getText(), 'Activity');
+    assert.equal(await $('button[aria-label="Activity"]').getAttribute('aria-haspopup'), 'dialog');
     assert.equal(
       await browser.execute(() => {
-        const page = document.querySelector('.jobs-page');
-        const main = document.querySelector('main');
+        const page = document.querySelector('.activity-drawer');
         const workspace = document.querySelector('.workspace-page');
         return (
-          page.closest('main') === main &&
-          !page.closest('dialog') &&
-          workspace.hidden &&
-          workspace.inert
+          page.matches('dialog[open]') &&
+          !workspace.hidden &&
+          !workspace.inert &&
+          workspace.getBoundingClientRect().height > 0
         );
       }),
       true,
@@ -3670,7 +3666,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     );
     await browser.saveScreenshot('.context/screenshots/jobs-page-after-save-minimum.png');
     await browser.setWindowSize(1180, 780);
-    await $('button[aria-label="Jobs"][aria-current="page"]').click();
+    await $('button[aria-label="Close activity"]').click();
     const scanObservedAt = Date.now();
     let partial = false;
     await browser.waitUntil(
@@ -4401,7 +4397,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await browser.saveScreenshot('.context/screenshots/gallery-scroll-fixed.png');
   });
 
-  it('keeps Jobs, Settings and the navigation toggle in the sidebar footer in both states', async () => {
+  it('keeps Activity, Settings and the navigation toggle in the sidebar footer in both states', async () => {
     for (const [width, height, label] of [
       [1180, 780, 'desktop'],
       [660, 560, 'minimum'],
@@ -4415,7 +4411,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         const layout = await browser.execute(() => {
           const sidebar = document.querySelector('.sidebar').getBoundingClientRect();
           const footer = document.querySelector('.sidebar-footer').getBoundingClientRect();
-          const jobs = document.querySelector('.sidebar-footer button[aria-label="Jobs"]');
+          const jobs = document.querySelector('.sidebar-footer button[aria-label="Activity"]');
           const settings = document.querySelector('.sidebar-footer button[aria-label="Settings"]');
           const navigation = document.querySelector('.sidebar > nav');
           const toggle = document.querySelector('button.sidebar-toggle');
@@ -4439,10 +4435,10 @@ describeMac('macOS M1 library — generated native fixtures', () => {
             jobsAboveSettings:
               Boolean(jobs) &&
               jobs.getBoundingClientRect().bottom <= settings.getBoundingClientRect().top &&
-              !document.querySelector('header button[aria-label="Jobs"]'),
+              !document.querySelector('header button[aria-label="Activity"]'),
             primaryContainsActions: Boolean(
               document.querySelector(
-                '.sidebar > nav button[aria-label="Jobs"],.sidebar > nav button[aria-label="Settings"]',
+                '.sidebar > nav button[aria-label="Activity"],.sidebar > nav button[aria-label="Settings"]',
               ),
             ),
             footerTop: footer.top,
@@ -4503,11 +4499,11 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         );
       }
     }
-    await $('button[aria-label="Jobs"]').click();
-    await $('.jobs-page').waitForDisplayed();
-    await $('button[aria-label="Jobs"][aria-current="page"]').click();
-    await browser.waitUntil(async () => $('button[aria-label="Jobs"]').isFocused());
-    assert.equal(await $('button[aria-label="Jobs"]').isFocused(), true);
+    await $('button[aria-label="Activity"]').click();
+    await $('.activity-drawer').waitForDisplayed();
+    await $('button[aria-label="Close activity"]').click();
+    await browser.waitUntil(async () => $('button[aria-label="Activity"]').isFocused());
+    assert.equal(await $('button[aria-label="Activity"]').isFocused(), true);
     await $('button[aria-label="Settings"]').click();
     await $('.settings-page').waitForDisplayed();
     await browser.execute(
@@ -4972,14 +4968,14 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       await browser.saveScreenshot('.context/screenshots/macos-m2-verified-copy.png');
       await $('button=Close saved plans').click();
       await native({ kind: 'organization_copy_discard', review_id: completed.reviewId });
-      await $('button[aria-label="Jobs"]').click();
-      await $('.jobs-page button[data-value="past"]').click();
+      await $('button[aria-label="Activity"]').click();
       await expandPastCopyJobs();
       await browser.waitUntil(
         async () =>
-          (await $$('.jobs-page section[aria-label="Retained copy inspection"]')).length === 2,
+          (await $$('.activity-drawer section[aria-label="Retained copy inspection"]')).length ===
+          2,
       );
-      const retained = await $$('.jobs-page section[aria-label="Retained copy inspection"]');
+      const retained = await $$('.activity-drawer section[aria-label="Retained copy inspection"]');
       await retained[0].$('button').scrollIntoView();
       await retained[0].$('button').click();
       await browser.waitUntil(async () =>
@@ -4992,7 +4988,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       await $('h4=Continuation review').waitForDisplayed();
       assert.equal(await $('button=Approve verification and continuation').isEnabled(), false);
       const resumeAck = await $(
-        '.jobs-page section[aria-label="Reviewed copy continuation"] input[type="checkbox"]',
+        '.activity-drawer section[aria-label="Reviewed copy continuation"] input[type="checkbox"]',
       );
       await resumeAck.scrollIntoView();
       await resumeAck.click();
@@ -5010,7 +5006,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
           return (
             continued.filter((job) => job.state === 'completed_verified').length === 2 &&
             (
-              await $('.jobs-page section[aria-label="Reviewed copy continuation"]').getText()
+              await $('.activity-drawer section[aria-label="Reviewed copy continuation"]').getText()
             ).includes('All outputs freshly byte-verified.')
           );
         },
@@ -5032,7 +5028,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
         JSON.stringify(audit),
       );
       await browser.saveScreenshot('.context/screenshots/macos-m2-reviewed-continuation.png');
-      await $('button[aria-label="Jobs"][aria-current="page"]').click();
+      await $('button[aria-label="Close activity"]').click();
       await reviewEquivalentDraft(saved.data.plan, destination, evidence, audit);
     } catch (error) {
       await browser.saveScreenshot('.context/screenshots/macos-m2-workflow-failure.png');
@@ -5051,7 +5047,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       for (const selector of [
         'button=Close companion inventory',
         'button=Close saved plans',
-        'button[aria-label="Jobs"][aria-current="page"]',
+        'button[aria-label="Close activity"]',
       ]) {
         const buttons = await $$(selector);
         if (buttons.length) await buttons[0].click();
@@ -5400,8 +5396,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       opening.id,
     );
     console.info('Native viewer restored gallery scroll and focus');
-    await $('button[aria-label="Jobs"]').click();
-    await $('.jobs-page button[data-value="past"]').click();
+    await $('button[aria-label="Activity"]').click();
     await $('.job-row[data-job-kind="scan"]').waitForDisplayed();
     const finalJob = (await native({ kind: 'status' })).data.jobs.find(
       (job) => job.kind !== 'thumbnails',
@@ -5424,7 +5419,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await (await $('.job-row[data-job-kind="scan"]')).$('button=Details').click();
     await $('.job-details').waitForDisplayed();
     await browser.saveScreenshot('.context/screenshots/jobs-page-recent-desktop.png');
-    await $('button[aria-label="Jobs"][aria-current="page"]').click();
+    await $('button[aria-label="Close activity"]').click();
     await $('.asset', { strict: false }).waitForDisplayed();
     assert.equal(
       await browser.execute(() => document.querySelector('.asset-viewport').scrollTop),
@@ -6273,7 +6268,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     } catch (error) {
       const focus = await browser.execute(() => ({
         reviewOpen: Boolean(document.querySelector('.maintenance-review')),
-        jobsOpen: Boolean(document.querySelector('.jobs-page')),
+        jobsOpen: Boolean(document.querySelector('.activity-drawer')),
         openerFocused:
           document.activeElement?.matches('button[aria-label^="Remove library "]') ?? false,
         focusInReview: Boolean(document.activeElement?.closest('.maintenance-review')),

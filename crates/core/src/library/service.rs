@@ -432,7 +432,7 @@ impl Library {
                 Err(error) => {
                     return Err(AppError::new(
                         ErrorCode::Busy,
-                        "Finish or cancel the active scan in Jobs, then review this action again.",
+                        "Finish or cancel the active scan in Activity, then review this action again.",
                     )
                     .caused_by(error));
                 }
@@ -1082,11 +1082,11 @@ impl Library {
             "queued" | "running" | "cancel_requested" | "pause_requested" | "paused"
         ) {
             return Err(invalid(
-                "This job is still active. Refresh Jobs and try again.",
+                "This job is still active. Check Activity and try again.",
             ));
         }
         // A completed worker may have left between rendering and this request.
-        // Retain its outcome and let the caller refresh into Past Jobs.
+        // Retain its outcome and let the caller refresh the activity history.
         Ok(())
     }
     fn reconcile_job_owners(&self) -> Result<()> {

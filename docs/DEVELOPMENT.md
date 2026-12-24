@@ -150,7 +150,7 @@ frontend build and run release preflight after desktop testing.
 ```sh
 cargo test --locked -p stillharbour-core --features fixture-probes --lib -- media:: playback::
 cargo test --locked -p stillharbour --bin stillharbour -- playback::
-npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoPlayer src/components/JobsPage src/library/media-details.test.tsx
+npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoPlayer src/components/ActivityDrawer src/library/media-details.test.tsx
 cargo test --locked -p stillharbour-core --features fixture-probes --test media_process --test windows_library
 cargo build --locked -p stillharbour-core --bin stillharbour-media-worker
 npm run desktop:test:build
@@ -262,11 +262,12 @@ One case holds animation frames so the input must handle Escape before
 the popup registers its document listener. Run both cases with
 `npm test -- src/components/FilterPanel/FilterPanel.test.tsx -t "dismisses .*suggestions before"`.
 
-Jobs uses manual-activation tabs: arrow keys move focus and Enter/Space selects a
-tab. The thumbnail menu uses its normal keyboard selection path; focus the trigger
-before ArrowDown and wait for the highlighted library before Enter. Opening the
-menu must not submit a job. Activate the selected Jobs sidebar entry to return to
-the preserved workspace; native tests no longer use a Back from Jobs selector.
+Activity opens a native modal drawer. Check Escape and close-button dismissal,
+focus return and preservation of the visible workspace. Exercise the thumbnail
+menu under Settings → Preview cache. Focus the trigger before ArrowDown and
+wait for the highlighted library before Enter. Opening the menu must not
+submit a task. Run the focused tests with
+`npm test -- src/components/ActivityDrawer src/components/ThumbnailJobAction src/components/App/App.test.tsx`.
 
 After closing a popover that restores focus, assert its closed state and wait for
 its dialog to disappear before reusing the trigger. Click an already-focused
@@ -317,10 +318,16 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
   Keep the fixture separate from real libraries. The matcher runs in the
   WebView worker with the bundled weights.
-- The Jobs spec requests `jobIssues: true` from `test_library_fixture`.
+- The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default
   fixture, so those samples alone cannot guarantee a retryable scan issue.
+- In library maintenance, open Settings before registering the comparison
+  library. Otherwise visible tiles in Photos can add preview sizes after the
+  initial job finishes and change the retained cache count during review.
+- In viewer controls, wait for the generated jobs and gallery to agree, then
+  filter to one named photo. Check that same tile after resizing and rotating.
+  The virtualized gallery can unmount an arbitrary first-loaded tile.
 - In Structure Formatter, wait for the selected radio to receive focus in a
   rendered group before sending an arrow key. Focus can remain on the
   custom folder input after editing its value. Check the resulting

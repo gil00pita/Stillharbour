@@ -175,8 +175,8 @@ does not import this module. Keep its package file with the root lockfile
 when running `npm ci`. Remove the adapter when upstream supports the new API.
 
 Run `npm audit --audit-level=low`, `npm ls domutils parse5 --all` and
-`npm run test:release`. The dependency checks exercise selectors, traversal
-and serialization through WebdriverIO's actual Cheerio dependency. See the
+`npm run test:release`. The dependency checks exercise selectors, traversal,
+streamed Unicode HTML and serialization through WebdriverIO's Cheerio dependency. See the
 [parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84) and
 [domutils advisory](https://github.com/advisories/GHSA-42h4-gpjh-8xhf).
 

@@ -35,6 +35,9 @@ mobile backup experiments and the next safe restart point.
 
 ## Interface references
 
+The [Activity plan](ACTIVITY_PLAN.md) covers inline progress, recent history
+and the checks for replacing the Jobs page.
+
 The [product summary](../PRODUCT.md) describes the workspace and its users.
 The [design guide](../DESIGN.md) maps theme tokens to desktop layouts,
 controls and interaction states. Refresh its [live panel data](../.impeccable/design.json)

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '../../test/rend
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { JobDetailEntry, LibraryStatus, ScanJob } from '../../bindings';
 import { library, libraryData } from '../../ipc';
-import { JobsPage } from '@/components/JobsPage';
+import { ActivityDrawer } from '@/components/ActivityDrawer';
 import { defaultFilter } from '../../library/model';
 
 vi.mock('../../ipc', async (original) => ({
@@ -30,7 +30,16 @@ const status: LibraryStatus = {
   previewAvailable: true,
 };
 const refresh = vi.fn<() => Promise<void>>();
+const closeDrawer = vi.fn();
 beforeEach(() => {
+  closeDrawer.mockClear();
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -44,9 +53,9 @@ beforeEach(() => {
   refresh.mockReset().mockResolvedValue();
 });
 function open() {
-  return screen.getByRole('region', { name: 'Jobs' });
+  return screen.getByRole('dialog', { name: 'Activity' });
 }
-it('counts temporary playback preparation, cancels by job ID and moves errors to Past Jobs', async () => {
+it('counts temporary playback preparation, cancels by job ID and moves errors to Activity', async () => {
   const playbackJob = {
     jobId: 'job-1',
     assetId: 'asset',
@@ -56,9 +65,13 @@ it('counts temporary playback preparation, cancels by job ID and moves errors to
     message: 'Preparing a temporary playback copy…',
   };
   const { rerender } = render(
-    <JobsPage status={{ ...status, jobs: [], playbackJob }} onRefresh={refresh} />,
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [], playbackJob }}
+      onRefresh={refresh}
+    />,
   );
-  expect(screen.getByRole('tab', { name: 'Current Jobs (1)' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'In progress (1)' })).toBeVisible();
   const row = within(screen.getByRole('region', { name: 'Temporary playback copy' }));
   fireEvent.click(row.getByRole('button', { name: 'Details' }));
   fireEvent.click(row.getByRole('button', { name: 'Cancel preparation' }));
@@ -68,7 +81,8 @@ it('counts temporary playback preparation, cancels by job ID and moves errors to
     'playback',
   );
   rerender(
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       status={{
         ...status,
         jobs: [],
@@ -81,9 +95,8 @@ it('counts temporary playback preparation, cancels by job ID and moves errors to
       onRefresh={refresh}
     />,
   );
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
   expect(await screen.findByText('Playback preparation timed out.')).toBeVisible();
-  expect(screen.queryByText('No past jobs.')).toBeNull();
+  expect(screen.getByText('Latest playback')).toBeVisible();
 });
 it('keeps progress visible on the collapsed card and the controls expanded through a pause', async () => {
   const root = {
@@ -99,7 +112,11 @@ it('keeps progress visible on the collapsed card and the controls expanded throu
   };
   const scan = { ...job, totalFiles: 40, processedFiles: 12, message: 'About 2 minutes remaining' };
   const page = (item: ScanJob) => (
-    <JobsPage status={{ ...status, roots: [root], jobs: [item] }} onRefresh={refresh} />
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, roots: [root], jobs: [item] }}
+      onRefresh={refresh}
+    />
   );
   const { rerender } = render(page(scan));
   const row = within(screen.getByRole('region', { name: 'Scan job for Photo library' }));
@@ -151,7 +168,9 @@ it('puts the running first scan above queued thumbnails and keeps their expanded
     message: 'Waiting for discovery to finish',
   };
   const scan = { ...job, totalFiles: 40, processedFiles: 12, message: 'About 2 minutes remaining' };
-  const view = (jobs: ScanJob[]) => <JobsPage status={{ ...status, jobs }} onRefresh={refresh} />;
+  const view = (jobs: ScanJob[]) => (
+    <ActivityDrawer onClose={closeDrawer} status={{ ...status, jobs }} onRefresh={refresh} />
+  );
   const { rerender } = render(view([queued, scan]));
   const cards = () => within(open()).getAllByRole('region', { name: /job for Library/ });
   const [first, second] = cards();
@@ -169,7 +188,7 @@ it('puts the running first scan above queued thumbnails and keeps their expanded
   );
   expect(waiting.getByRole('progressbar').querySelector('.job-progress-fill')).toBeNull();
   expect(waiting.queryByRole('list', { name: 'Job counts' })).not.toBeInTheDocument();
-  expect(screen.getByRole('tab', { name: 'Current Jobs (2)' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'In progress (2)' })).toBeVisible();
   fireEvent.click(waiting.getByRole('button', { name: 'Details' }));
   expect(await waiting.findByText('Waiting for discovery to finish')).toBeVisible();
 
@@ -185,7 +204,7 @@ it('puts the running first scan above queued thumbnails and keeps their expanded
       },
     ]),
   );
-  expect(cards()).toEqual([second]);
+  expect(cards()).toEqual([second, first]);
   expect(second!.querySelector('.job-activity')).toBeInTheDocument();
   expect(waiting.getByRole('button', { name: 'Hide details' })).toHaveAttribute(
     'aria-expanded',
@@ -199,13 +218,14 @@ it('puts the running first scan above queued thumbnails and keeps their expanded
     '0 unavailable',
   ]);
   expect(waiting.getByRole('heading', { name: 'Preparing thumbnails' })).toBeVisible();
-  expect(screen.getByRole('tab', { name: 'Current Jobs (1)' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'In progress (1)' })).toBeVisible();
   await waitFor(() => expect(libraryData).toHaveBeenCalledTimes(2));
 });
 
 it('shows only one set of activity dots while counting thumbnails and removes them on pause or stop requests', () => {
   const page = (state: string) => (
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       status={{ ...status, jobs: [{ ...job, kind: 'thumbnails', state, discovered: 0 }] }}
       onRefresh={refresh}
     />
@@ -225,7 +245,13 @@ it('keeps thumbnail timing and labels the progress with the library', () => {
     kind: 'thumbnails' as const,
     message: 'About 5 hours and 55 minutes remaining',
   };
-  render(<JobsPage status={{ ...status, jobs: [thumbnails] }} onRefresh={refresh} />);
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [thumbnails] }}
+      onRefresh={refresh}
+    />,
+  );
   expect(screen.getByRole('heading', { name: 'Preparing thumbnails' })).toBeVisible();
   expect(screen.getByRole('progressbar')).toHaveAccessibleDescription(
     'Library 15 of 40 processed 37%',
@@ -235,7 +261,8 @@ it('keeps thumbnail timing and labels the progress with the library', () => {
 
 it('includes durable generated organization jobs without exposing a replay control', async () => {
   render(
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       status={{
         ...status,
         jobs: [],
@@ -259,7 +286,6 @@ it('includes durable generated organization jobs without exposing a replay contr
     />,
   );
   const panel = open();
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
   expect(
     await within(panel).findByText('Undo organization · Generated fixture'),
   ).toBeInTheDocument();
@@ -272,7 +298,8 @@ it('includes durable generated organization jobs without exposing a replay contr
 
 it('lists every active job with truthful counts and stopping state; keeps history secondary', async () => {
   render(
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       status={{
         ...status,
         jobs: [
@@ -284,9 +311,7 @@ it('lists every active job with truthful counts and stopping state; keeps histor
       onRefresh={refresh}
     />,
   );
-  const current = screen.getByRole('tab', { name: 'Current Jobs (2)' });
-  expect(within(current).getByText('2')).toBeVisible();
-  expect(screen.queryByText('2 running jobs')).not.toBeInTheDocument();
+  expect(screen.getByText('In progress (2)')).toBeVisible();
   const panel = open();
   expect(
     within(panel)
@@ -297,7 +322,7 @@ it('lists every active job with truthful counts and stopping state; keeps histor
   fireEvent.click(within(panel).getAllByRole('button', { name: 'Details' })[1]!);
   expect(within(panel).getByRole('button', { name: 'Stopping…' })).toBeDisabled();
   const summaries = within(panel).getAllByRole('list', { name: 'Job counts' });
-  expect(summaries).toHaveLength(2);
+  expect(summaries).toHaveLength(3);
   for (const summary of summaries) {
     expect(
       within(summary)
@@ -305,47 +330,39 @@ it('lists every active job with truthful counts and stopping state; keeps histor
         .map((item) => item.textContent),
     ).toEqual(['40 found', '12 indexed', '1 skipped', '2 issues']);
   }
-  expect(within(panel).queryByText('Scan complete')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
-  expect(await within(panel).findByRole('heading', { name: 'Scan complete' })).toBeVisible();
-  expect(panel.querySelector('.job-activity')).toBeNull();
-  expect(within(panel).getByRole('progressbar')).toHaveAccessibleDescription('Library');
-  expect(within(current).getByText('2')).toBeVisible();
+  expect(within(panel).getByRole('heading', { name: 'Scan complete' })).toBeVisible();
+  expect(panel.querySelectorAll('.job-activity')).toHaveLength(1);
+  expect(within(panel).getAllByRole('progressbar')[2]).toHaveAccessibleDescription('Library');
 });
-it('distinguishes connecting from no jobs, and moves completed work to history without navigation', () => {
-  const { rerender } = render(<JobsPage status={null} onRefresh={refresh} />);
+it('distinguishes connecting from empty and moves completed work to history without navigation', () => {
+  const { rerender } = render(
+    <ActivityDrawer onClose={closeDrawer} status={null} onRefresh={refresh} />,
+  );
   const panel = open();
-  expect(within(panel).getByText('Connecting to jobs…')).toBeVisible();
-  rerender(<JobsPage status={status} onRefresh={refresh} />);
-  const current = within(panel).getByRole('tab', { name: 'Current Jobs (1)' });
-  expect(within(current).getByText('1')).toBeVisible();
-  expect(within(panel).queryByText('1 running job')).not.toBeInTheDocument();
+  expect(within(panel).getByText('Connecting to activity…')).toBeVisible();
+  rerender(<ActivityDrawer onClose={closeDrawer} status={status} onRefresh={refresh} />);
+  expect(within(panel).getByText('In progress (1)')).toBeVisible();
   expect(within(panel).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
   rerender(
-    <JobsPage status={{ ...status, jobs: [{ ...job, state: 'completed' }] }} onRefresh={refresh} />,
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [{ ...job, state: 'completed' }] }}
+      onRefresh={refresh}
+    />,
   );
-  expect(within(panel).getByText('No running jobs.')).toBeVisible();
-  expect(current).toHaveAccessibleName('Current Jobs');
-  expect(current).toHaveTextContent(/^Current Jobs$/);
-  expect(screen.getByRole('heading', { name: 'Jobs' })).toBeVisible();
+  expect(screen.queryByText(/In progress/)).toBeNull();
+  expect(screen.getByText('Scan complete')).toBeVisible();
+  expect(open()).toBe(panel);
 });
-it('focuses its heading and stays open on Escape or outside interaction without a Back button', () => {
-  render(
-    <>
-      <JobsPage status={status} onRefresh={refresh} />
-      <button>Other navigation</button>
-    </>,
-  );
-  expect(screen.getByRole('heading', { name: 'Jobs' })).toHaveFocus();
-  fireEvent.keyDown(document, { key: 'Escape' });
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Other navigation' }));
-  expect(screen.getByRole('region', { name: 'Jobs' })).toBeVisible();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Back from Jobs' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Generate Thumbnails' })).toBeDisabled();
+it('focuses the drawer heading and dismisses from a nested control with Escape', () => {
+  render(<ActivityDrawer onClose={closeDrawer} status={status} onRefresh={refresh} />);
+  expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Details' }), { key: 'Escape' });
+  expect(closeDrawer).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: 'Generate Thumbnails' })).toBeNull();
 });
 it('cancels by validated job identity, refreshes status and exposes native failures without fake success', async () => {
-  render(<JobsPage status={status} onRefresh={refresh} />);
+  render(<ActivityDrawer onClose={closeDrawer} status={status} onRefresh={refresh} />);
   open();
   vi.mocked(library).mockRejectedValueOnce(new Error('Scan could not be stopped. Try again.'));
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
@@ -358,7 +375,7 @@ it('cancels by validated job identity, refreshes status and exposes native failu
 });
 it('loads issue details lazily, renders them as text and handles failure', async () => {
   vi.mocked(libraryData).mockRejectedValueOnce(new Error('Details unavailable.'));
-  render(<JobsPage status={status} onRefresh={refresh} />);
+  render(<ActivityDrawer onClose={closeDrawer} status={status} onRefresh={refresh} />);
   open();
   expect(libraryData).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
@@ -389,8 +406,13 @@ it.each(['running', 'partial'])(
   async (state) => {
     const scan = { ...job, state };
     vi.mocked(libraryData).mockResolvedValue({ job: scan, entries: mixedDetails });
-    render(<JobsPage status={{ ...status, jobs: [scan] }} onRefresh={refresh} />);
-    if (state === 'partial') fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+    render(
+      <ActivityDrawer
+        onClose={closeDrawer}
+        status={{ ...status, jobs: [scan] }}
+        onRefresh={refresh}
+      />,
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
     const group = within(await screen.findByRole('radiogroup', { name: 'Filter details' }));
     expect(group.getByRole('radio', { name: 'All' })).toBeChecked();
@@ -413,14 +435,15 @@ it.each(['running', 'partial'])(
   },
 );
 
-it('opens only the requested issues, follows completion and releases the shortcut on tab change', async () => {
+it('opens only the requested issues, follows completion and releases the shortcut on collapse', async () => {
   const other = { ...job, id: 'other' };
   const finished = { ...job, state: 'partial' };
   vi.mocked(libraryData)
     .mockResolvedValueOnce({ job, entries: mixedDetails })
     .mockResolvedValueOnce({ job: finished, entries: mixedDetails });
   const view = (target: ScanJob) => (
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       initialIssueJobId={target.id}
       status={{ ...status, jobs: [other, target] }}
       onRefresh={refresh}
@@ -429,10 +452,7 @@ it('opens only the requested issues, follows completion and releases the shortcu
   const { rerender } = render(view(job));
   expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
   await waitFor(() => expect(screen.getByRole('radio', { name: 'Issues' })).toHaveFocus());
-  expect(screen.getByRole('tab', { name: 'Current Jobs (2)' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  expect(screen.getByText('In progress (2)')).toBeVisible();
   expect(screen.queryByText('Issue.jpg')).not.toBeInTheDocument();
   expect(screen.getByText('Skipped.jpg')).toBeVisible();
   expect(screen.getByText('Cloud.jpg')).toBeVisible();
@@ -442,43 +462,26 @@ it('opens only the requested issues, follows completion and releases the shortcu
   );
   rerender(view(finished));
   expect(await screen.findByRole('button', { name: 'Retry scan' })).toBeVisible();
-  await waitFor(() =>
-    expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true'),
-  );
+  expect(screen.getByText('In progress (1)')).toBeVisible();
   expect(await screen.findByRole('radio', { name: 'Issues' })).toBeChecked();
-  const pastDetails = screen.getByRole('group', { name: 'Job details' });
-  const current = screen.getByRole('tab', { name: 'Current Jobs (1)' });
-  fireEvent.click(current);
-  // The incoming panel can mount before the outgoing panel finishes exiting.
-  await waitFor(() => {
-    expect(current).toHaveAttribute('aria-selected', 'true');
-    expect(pastDetails).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Details' })).toBeVisible();
-    expect(screen.queryByRole('group', { name: 'Job details' })).not.toBeInTheDocument();
-  });
-
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
-  const past = await screen.findByRole('tabpanel', { name: 'Past Jobs' });
-  expect(within(past).getByRole('button', { name: 'Details' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Hide details' }));
+  expect(screen.queryByRole('group', { name: 'Job details' })).toBeNull();
   expect(libraryData).toHaveBeenCalledTimes(2);
   expect(library).not.toHaveBeenCalled();
 });
 
-it('opens thumbnail issues that finished before Jobs mounted without showing scan filters', async () => {
+it('opens thumbnail issues that finished before Activity mounted without showing scan filters', async () => {
   const thumbnail = { ...job, kind: 'thumbnails', state: 'partial' } as const;
   vi.mocked(libraryData).mockResolvedValue({ job: thumbnail, entries: [mixedDetails[1]!] });
   render(
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       initialIssueJobId={thumbnail.id}
       status={{ ...status, jobs: [thumbnail] }}
       onRefresh={refresh}
     />,
   );
   expect(await screen.findByText('Cannot read file')).toBeVisible();
-  expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('group', { name: 'Job details' })).toHaveFocus());
 });
@@ -488,7 +491,13 @@ it('keeps filters independent when two jobs are expanded', async () => {
   vi.mocked(libraryData)
     .mockResolvedValueOnce({ job, entries: mixedDetails })
     .mockResolvedValueOnce({ job: other, entries: mixedDetails });
-  render(<JobsPage status={{ ...status, jobs: [job, other] }} onRefresh={refresh} />);
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [job, other] }}
+      onRefresh={refresh}
+    />,
+  );
   for (const button of screen.getAllByRole('button', { name: 'Details' })) fireEvent.click(button);
   await waitFor(() => expect(screen.getAllByRole('radiogroup')).toHaveLength(2));
   const groups = screen.getAllByRole('radiogroup', { name: 'Filter details' });
@@ -506,12 +515,20 @@ it('keeps the selected filter on refresh and distinguishes empty results from th
   vi.mocked(libraryData)
     .mockResolvedValueOnce({ job, entries })
     .mockResolvedValueOnce({ job, entries: mixedDetails });
-  const { rerender } = render(<JobsPage status={status} onRefresh={refresh} />);
+  const { rerender } = render(
+    <ActivityDrawer onClose={closeDrawer} status={status} onRefresh={refresh} />,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   fireEvent.click(await screen.findByRole('radio', { name: 'Issues' }));
   expect(await screen.findByText('No issues in the saved details.')).toBeVisible();
   expect(screen.getByText(/Only the first 200 entries/)).toBeVisible();
-  rerender(<JobsPage status={{ ...status, jobs: [{ ...job, errors: 3 }] }} onRefresh={refresh} />);
+  rerender(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [{ ...job, errors: 3 }] }}
+      onRefresh={refresh}
+    />,
+  );
   expect(await screen.findByText('2 of 3 entries')).toBeVisible();
   expect(screen.getByRole('radio', { name: 'Issues' })).toBeChecked();
   expect(screen.queryByText('Issue.jpg')).not.toBeInTheDocument();
@@ -520,12 +537,18 @@ it('keeps the selected filter on refresh and distinguishes empty results from th
 it('does not present cached thumbnails as skipped files', async () => {
   const thumbnails = { ...job, kind: 'thumbnails' } as const;
   vi.mocked(libraryData).mockResolvedValueOnce({ job: thumbnails, entries: [] });
-  render(<JobsPage status={{ ...status, jobs: [thumbnails] }} onRefresh={refresh} />);
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [thumbnails] }}
+      onRefresh={refresh}
+    />,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   expect(await screen.findByText('No issues in the saved details.')).toBeVisible();
   expect(screen.queryByRole('radio', { name: 'Skipped' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
-  expect(screen.getByText(/retry from Past Jobs/)).toBeVisible();
+  expect(screen.getByText(/retry from Activity/)).toBeVisible();
 });
 
 it.each(['scan', 'thumbnails'] as const)(
@@ -546,9 +569,12 @@ it.each(['scan', 'thumbnails'] as const)(
           }),
       );
     const { rerender } = render(
-      <JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />,
+      <ActivityDrawer
+        onClose={closeDrawer}
+        status={{ ...status, jobs: [original] }}
+        onRefresh={refresh}
+      />,
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
     const details = within(screen.getByRole('group', { name: 'Job details' }));
     if (kind === 'scan') fireEvent.click(await details.findByRole('radio', { name: 'Issues' }));
@@ -563,11 +589,10 @@ it.each(['scan', 'thumbnails'] as const)(
     expect(refresh).not.toHaveBeenCalled();
     await act(async () => accept(next));
     expect(refresh).toHaveBeenCalledOnce();
-    const current = screen.getByRole('tab', { name: 'Current Jobs' });
-    await waitFor(() => expect(current).toHaveAttribute('aria-selected', 'true'));
-    expect(current).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus());
     rerender(
-      <JobsPage
+      <ActivityDrawer
+        onClose={closeDrawer}
         status={{ ...status, jobs: [{ ...next, state: 'completed' }, original] }}
         onRefresh={refresh}
       />,
@@ -582,8 +607,13 @@ it('keeps issue details open and allows another retry after native refusal', asy
     .mockResolvedValueOnce({ job: original, entries: mixedDetails })
     .mockRejectedValueOnce(new Error('Reconnect the library.'))
     .mockResolvedValueOnce({ ...job, id: 'retry' });
-  render(<JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [original] }}
+      onRefresh={refresh}
+    />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
   fireEvent.click(await screen.findByRole('radio', { name: 'Issues' }));
   fireEvent.click(screen.getByRole('button', { name: 'Retry scan' }));
@@ -600,13 +630,18 @@ it('distinguishes an accepted retry from a failed status refresh', async () => {
     .mockResolvedValueOnce({ job: original, entries: mixedDetails })
     .mockResolvedValueOnce({ ...job, id: 'retry' });
   refresh.mockRejectedValueOnce(new Error('Catalog is busy.'));
-  render(<JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [original] }}
+      onRefresh={refresh}
+    />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
   const details = within(screen.getByRole('group', { name: 'Job details' }));
   fireEvent.click(await details.findByRole('button', { name: 'Retry scan' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Retry accepted, but Jobs could not refresh. Catalog is busy.',
+    'Retry accepted, but Activity could not refresh. Catalog is busy.',
   );
   expect(libraryData).toHaveBeenCalledTimes(2);
 });
@@ -617,8 +652,13 @@ it('keeps a full rescan available outside details when every entry was intention
     job: original,
     entries: [{ kind: 'skipped', path: '.hidden.png', message: 'Hidden file excluded' }],
   });
-  render(<JobsPage status={{ ...status, jobs: [original] }} onRefresh={refresh} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [original] }}
+      onRefresh={refresh}
+    />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
   const details = within(screen.getByRole('group', { name: 'Job details' }));
   expect(await details.findByText('.hidden.png')).toBeVisible();
@@ -626,40 +666,13 @@ it('keeps a full rescan available outside details when every entry was intention
   expect(screen.getByRole('button', { name: 'Retry scan' })).toBeEnabled();
 });
 
-it('starts a separate thumbnail job for a selected saved library and exposes thumbnail cancellation', async () => {
+it('exposes thumbnail cancellation in expanded details', async () => {
   render(
-    <JobsPage
-      status={{
-        ...status,
-        roots: [
-          {
-            id: 'fixture-root',
-            label: 'Generated library',
-            displayPath: '/generated',
-            mode: 'referenced',
-            isBase: true,
-            availability: 'online',
-            filter: defaultFilter,
-            lastScan: null,
-            fileCount: 40,
-          },
-        ],
-        jobs: [{ ...job, kind: 'thumbnails', state: 'queued' }],
-      }}
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [{ ...job, kind: 'thumbnails', state: 'queued' }] }}
       onRefresh={refresh}
     />,
-  );
-  open();
-  act(() => screen.getByRole('button', { name: 'Generate Thumbnails' }).focus());
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Generate Thumbnails' }), {
-    key: 'ArrowDown',
-  });
-  expect(library).not.toHaveBeenCalled();
-  const item = await screen.findByRole('menuitem', { name: 'Generated library' });
-  await waitFor(() => expect(item).toHaveAttribute('data-highlighted'));
-  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Enter' });
-  await waitFor(() =>
-    expect(library).toHaveBeenCalledWith({ kind: 'generate_thumbnails', root_id: 'fixture-root' }),
   );
   expect(screen.queryByRole('button', { name: 'Cancel thumbnails' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
@@ -692,7 +705,8 @@ it('shows and cancels a durable inspection outside its results screen', async ()
     throw new Error('Unexpected request');
   });
   render(
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       status={{
         ...status,
         jobs: [],
@@ -735,23 +749,32 @@ it('shows and cancels a durable inspection outside its results screen', async ()
 });
 
 it('pauses and resumes the same job and retries terminal work by native identity', async () => {
-  const { rerender } = render(<JobsPage status={status} onRefresh={refresh} />);
+  const { rerender } = render(
+    <ActivityDrawer onClose={closeDrawer} status={status} onRefresh={refresh} />,
+  );
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'pause', job_id: job.id }));
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   rerender(
-    <JobsPage status={{ ...status, jobs: [{ ...job, state: 'paused' }] }} onRefresh={refresh} />,
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [{ ...job, state: 'paused' }] }}
+      onRefresh={refresh}
+    />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
   await waitFor(() => expect(library).toHaveBeenCalledWith({ kind: 'resume', job_id: job.id }));
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
   rerender(
-    <JobsPage status={{ ...status, jobs: [{ ...job, state: 'partial' }] }} onRefresh={refresh} />,
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{ ...status, jobs: [{ ...job, state: 'partial' }] }}
+      onRefresh={refresh}
+    />,
   );
-  fireEvent.click(screen.getByRole('tab', { name: 'Past Jobs' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  expect(screen.getByRole('button', { name: 'Hide details' })).toBeVisible();
   vi.mocked(libraryData).mockResolvedValueOnce({ ...job, id: 'new-scan' });
   fireEvent.click(await screen.findByRole('button', { name: 'Retry scan' }));
   await waitFor(() =>
@@ -759,83 +782,53 @@ it('pauses and resumes the same job and retries terminal work by native identity
   );
 });
 
-it('shows empty history and supports keyboard tab focus with explicit activation', async () => {
-  render(<JobsPage status={{ ...status, jobs: [] }} onRefresh={refresh} />);
-  const current = screen.getByRole('tab', { name: 'Current Jobs' });
-  expect(current).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByText('No running jobs.')).toBeVisible();
-  act(() => current.focus());
-  fireEvent.keyDown(current, { key: 'ArrowRight' });
-  const past = screen.getByRole('tab', { name: 'Past Jobs' });
-  await waitFor(() => expect(past).toHaveFocus());
-  expect(current).toHaveAttribute('aria-selected', 'true');
-  fireEvent.click(past, { detail: 0 });
-  expect(await screen.findByText('No past jobs.')).toBeVisible();
-  expect(screen.getByRole('tab', { name: 'Past Jobs' })).toHaveAttribute('aria-selected', 'true');
+it('shows empty history without tabs or an empty active section', () => {
+  render(
+    <ActivityDrawer onClose={closeDrawer} status={{ ...status, jobs: [] }} onRefresh={refresh} />,
+  );
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.queryByText(/In progress/)).toBeNull();
+  expect(screen.getByText('No recent activity.')).toBeVisible();
   expect(library).not.toHaveBeenCalled();
 });
 
-it('chooses the requested library, excludes offline actions, blocks duplicate starts and retains native errors', async () => {
-  const root = {
-    id: 'first',
-    label: 'First library',
-    displayPath: '/generated/first',
-    mode: 'referenced' as const,
-    isBase: true,
-    availability: 'online' as const,
-    filter: defaultFilter,
-    lastScan: null,
-    fileCount: 1,
-  };
-  let rejectStart: (error: Error) => void = () => {
-    throw new Error('No pending request');
-  };
-  vi.mocked(library).mockImplementationOnce(
-    () =>
-      new Promise((_resolve, reject) => {
-        rejectStart = reject;
-      }),
-  );
+it('groups by local start date with newest first and handles unknown dates', () => {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const done = { ...job, state: 'completed' };
   render(
-    <JobsPage
+    <ActivityDrawer
+      onClose={closeDrawer}
       status={{
         ...status,
-        roots: [
-          root,
-          { ...root, id: 'offline', label: 'Offline library', availability: 'offline' },
-          { ...root, id: 'second', label: 'Second library' },
+        jobs: [
+          { ...done, id: 'unknown', startedAt: 'unknown' },
+          { ...done, id: 'old', startedAt: yesterday.toISOString() },
+          { ...done, id: 'new', startedAt: today.toISOString() },
         ],
       }}
       onRefresh={refresh}
     />,
   );
-  const trigger = screen.getByRole('button', { name: 'Generate Thumbnails' });
-  act(() => trigger.focus());
-  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-  const offline = await screen.findByRole('menuitem', { name: 'Offline library (offline)' });
-  expect(offline).toHaveAttribute('aria-disabled', 'true');
-  expect(library).not.toHaveBeenCalled();
-  const menu = screen.getByRole('menu');
-  await waitFor(() =>
-    expect(screen.getByRole('menuitem', { name: 'First library' })).toHaveAttribute(
-      'data-highlighted',
-    ),
+  expect(screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)).toEqual([
+    'Today',
+    'Yesterday',
+    'Earlier',
+  ]);
+  expect(screen.getAllByText(/^Started /)).toHaveLength(2);
+});
+
+it('does not repeat the task as an estimate before timing is available', () => {
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      status={{
+        ...status,
+        jobs: [{ ...job, kind: 'thumbnails', message: 'Preparing thumbnails' }],
+      }}
+      onRefresh={refresh}
+    />,
   );
-  fireEvent.keyDown(menu, { key: 'End' });
-  const selected = screen.getByRole('menuitem', { name: 'Second library' });
-  await waitFor(() => expect(selected).toHaveAttribute('data-highlighted'));
-  fireEvent.keyDown(menu, { key: 'Enter' });
-  await waitFor(() =>
-    expect(library).toHaveBeenCalledExactlyOnceWith({
-      kind: 'generate_thumbnails',
-      root_id: 'second',
-    }),
-  );
-  expect(trigger).toBeDisabled();
-  fireEvent.click(trigger);
-  expect(library).toHaveBeenCalledTimes(1);
-  act(() => rejectStart(new Error('Library is no longer accessible.')));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Library is no longer accessible.');
-  expect(refresh).not.toHaveBeenCalled();
-  expect(trigger).toBeEnabled();
+  expect(screen.getAllByText('Preparing thumbnails')).toHaveLength(1);
 });

@@ -219,6 +219,22 @@ test('the WebdriverIO selector consumer preserves scoped, escaped and positional
   assert.equal($('#scope').find('li.photo').length, 2);
 });
 
+test('WebdriverIO parses streamed Unicode HTML and selects nested text in document order', async () => {
+  const webdriver = resolve('webdriverio', service);
+  const { stringStream } = await import(resolve('cheerio', webdriver));
+  const $ = await new Promise((accept, reject) => {
+    const stream = stringStream({}, (error, document) => {
+      if (error) reject(error);
+      else accept(document);
+    });
+    stream.write('<ul><li>Coast <b>🌊</b></li>');
+    stream.end('<li>Woods &amp; hills</li></ul>');
+  });
+  assert.equal($('ul').find('li:contains(Coast)').text(), 'Coast 🌊');
+  assert.equal($('li:last-child, li:first-child').text(), 'Coast 🌊Woods & hills');
+  assert.equal($('li').last().html(), 'Woods &amp; hills');
+});
+
 test('WebdriverIO can traverse and serialize Cheerio trees with the patched parser dependencies', async () => {
   const webdriver = resolve('webdriverio', service);
   const cheerio = resolve('cheerio', webdriver);

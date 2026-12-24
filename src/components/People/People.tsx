@@ -103,14 +103,14 @@ export function People({
       </PageHeader>
       <Box flex="1" minH="0" overflowY="auto" p="6" key={selected ? 'review' : 'groups'}>
         {error && (
-          <Text role="alert" mb="4" color="fg.error">
+          <Text role="alert" mb="4" color="danger.fg">
             {error}
           </Text>
         )}
         {progress ? (
           <Stack role="status" gap="3" align="center" mt="16">
-            <Spinner size="lg" />
-            <Heading size="lg">
+            <Spinner boxSize="control" />
+            <Heading fontSize="lg">
               {progress === 'loading' ? 'Loading the local face matcher…' : 'Looking for faces…'}
             </Heading>
             {progress !== 'loading' && (
@@ -125,7 +125,7 @@ export function People({
         ) : !results ? (
           <Stack maxW="md" mx="auto" pt="10" gap="5" align="start">
             <AppIcon icon={ScanFace} size={42} />
-            <Heading as="h2" size="xl">
+            <Heading as="h2" fontSize="xl">
               Find people in your photos
             </Heading>
             <Text>
@@ -150,7 +150,7 @@ export function People({
             <Button className="primary" onClick={() => void start(null)}>
               Scan photos
             </Button>
-            <Text textStyle="sm" color="fg.muted">
+            <Text fontSize="sm" color="fg.muted">
               Runs on this device using photo previews. Videos are skipped. Leaving People clears
               face groups. Only tags you save stay in the catalog. Originals are unchanged.
             </Text>
@@ -188,7 +188,7 @@ function GroupGallery({
 }) {
   return (
     <Stack gap="4">
-      <Heading as="h2" size="lg">
+      <Heading as="h2" fontSize="lg">
         {results.groups.length
           ? `${results.groups.length} face ${results.groups.length === 1 ? 'group' : 'groups'}`
           : results.progress.scanned
@@ -252,7 +252,7 @@ function GroupGallery({
                     `Group ${i + 1}`
                   )}
                 </Text>
-                <Text textStyle="sm" color="fg.muted">
+                <Text fontSize="sm" color="fg.muted">
                   {photoCount(group.faces.length)}
                 </Text>
               </chakra.button>

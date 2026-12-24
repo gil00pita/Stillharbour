@@ -54,7 +54,7 @@ export function VideoPlayer({
         } else setMode('idle');
       } catch {
         if (!disposed) {
-          setProblem('Can’t play this video. Try again or check Jobs.');
+          setProblem('Can’t play this video. Try again or check Activity.');
           setMode('idle');
         }
       }

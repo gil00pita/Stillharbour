@@ -27,7 +27,7 @@ import { AlbumsPage } from '@/components/AlbumsPage';
 import { AlbumEditor } from '@/components/AlbumEditor';
 import type { AlbumSummary, CatalogCollection } from '../../bindings';
 import { Button } from '@/components/Button';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useFoundation } from '@/hooks/use-foundation';
 import { usePreferences } from '@/hooks/use-preferences';
 import { SettingsScreen } from '@/components/SettingsScreen';
@@ -40,8 +40,8 @@ import type {
 } from '../../bindings';
 import { MapScreen } from '@/components/MapScreen';
 import { initialMapState, type MapBrowseState } from '../../map/state';
-import { JobsButton } from '@/components/JobsButton';
-import { JobsPage } from '@/components/JobsPage';
+import { ActivityButton } from '@/components/ActivityButton';
+import { ActivityDrawer } from '@/components/ActivityDrawer';
 import { LibraryScreen, type Section } from '@/components/LibraryScreen';
 import { FolderExplorer } from '@/components/FolderExplorer';
 import { InspectionScreen, type InspectionSection } from '@/components/InspectionScreen';
@@ -97,45 +97,23 @@ function ConnectedApplication() {
   const settings = usePreferences();
   const preferences = settings.preferences;
   const [section, setSection] = useState<AppSection>('Photos');
-  const [jobsView, setJobsView] = useState<{ issueJobId: string | null } | null>(null);
-  const jobsOpen = jobsView !== null;
-  const jobsButton = useRef<HTMLButtonElement>(null);
-  const returnFromJobs = useRef<HTMLButtonElement | null>(null);
-  const main = useRef<HTMLElement>(null);
-  const workspaceScroll = useRef<{ element: HTMLElement; top: number; left: number }[]>([]);
-  useLayoutEffect(() => {
-    if (main.current) main.current.scrollTop = 0;
-    if (!jobsOpen)
-      for (const position of workspaceScroll.current) {
-        if (!position.element.isConnected) continue;
-        position.element.scrollTop = position.top;
-        position.element.scrollLeft = position.left;
-      }
-  }, [jobsOpen]);
-  useEffect(() => {
-    if (jobsOpen || !returnFromJobs.current) return;
-    const origin = returnFromJobs.current;
-    returnFromJobs.current = null;
-    // The issue button disappears when its job finishes.
-    const timer = setTimeout(() => {
-      const target = origin.isConnected && !origin.disabled ? origin : jobsButton.current;
+  const [activity, setActivity] = useState<{ issueJobId: string | null } | null>(null);
+  const activityButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  function openActivity(issueJobId: string | null = null) {
+    opener.current =
+      issueJobId && document.activeElement instanceof HTMLButtonElement
+        ? document.activeElement
+        : activityButton.current;
+    setActivity({ issueJobId });
+  }
+  function closeActivity() {
+    setActivity(null);
+    const origin = opener.current;
+    setTimeout(() => {
+      const target = origin?.isConnected && !origin.disabled ? origin : activityButton.current;
       target?.focus({ preventScroll: true });
     }, 0);
-    return () => clearTimeout(timer);
-  }, [jobsOpen]);
-
-  function openJobs(issueJobId: string | null = null) {
-    returnFromJobs.current =
-      issueJobId &&
-      document.activeElement instanceof HTMLButtonElement &&
-      main.current?.contains(document.activeElement)
-        ? document.activeElement
-        : jobsButton.current;
-    if (main.current)
-      workspaceScroll.current = [main.current, ...main.current.querySelectorAll<HTMLElement>('*')]
-        .filter((element) => element.scrollTop !== 0 || element.scrollLeft !== 0)
-        .map((element) => ({ element, top: element.scrollTop, left: element.scrollLeft }));
-    setJobsView({ issueJobId });
   }
 
   const [mapState, setMapState] = useState(initialMapState);
@@ -162,7 +140,7 @@ function ConnectedApplication() {
         '--sidebar-width': sidebarWidth,
         gridTemplateColumns: 'var(--sidebar-width) minmax(0, 1fr)',
         gridTemplateRows: 'minmax(0, 1fr)',
-        '&.has-library main:not(.setup-page, .settings-main, .jobs-main)': { overflow: 'hidden' },
+        '&.has-library main:not(.setup-page, .settings-main)': { overflow: 'hidden' },
         '&.navigation-collapsed': {
           '--collapsed-navigation-padding': '12px',
           '& .brand': { justifyContent: 'center', padding: '0' },
@@ -189,13 +167,12 @@ function ConnectedApplication() {
       }}
     >
       <Sidebar
-        jobsOpen={jobsOpen}
         jobsControl={
-          <JobsButton
+          <ActivityButton
             status={status}
-            current={jobsOpen}
-            buttonRef={jobsButton}
-            onOpen={() => (jobsOpen ? setJobsView(null) : openJobs())}
+            current={Boolean(activity)}
+            buttonRef={activityButton}
+            onOpen={() => openActivity()}
           />
         }
         hasLibrary={hasLibrary}
@@ -204,9 +181,6 @@ function ConnectedApplication() {
         collapsed={collapsed}
         onToggleNavigation={() => setNavigationOverride(!collapsed)}
         onNavigate={(item) => {
-          returnFromJobs.current = null;
-          workspaceScroll.current = [];
-          setJobsView(null);
           setLibraryLaunch(null);
           setSection(item);
           setSelected(null);
@@ -214,16 +188,9 @@ function ConnectedApplication() {
         }}
       />
       <chakra.main
-        ref={main}
         id="library"
         className={
-          jobsOpen
-            ? 'jobs-main'
-            : configuring
-              ? 'setup-page'
-              : section === 'Settings'
-                ? 'settings-main'
-                : undefined
+          configuring ? 'setup-page' : section === 'Settings' ? 'settings-main' : undefined
         }
       >
         <ErrorToast
@@ -239,10 +206,7 @@ function ConnectedApplication() {
             flex: '1',
             minWidth: '0',
             minHeight: '0',
-            '&[hidden]': { display: 'none' },
           }}
-          hidden={jobsOpen}
-          inert={jobsOpen}
         >
           {configuring && (
             <SetupHeader
@@ -268,7 +232,7 @@ function ConnectedApplication() {
 
           <NotesDraftScope key={foundation?.catalogId ?? 'connecting'}>
             <WorkspaceContent
-              onShowIssues={openJobs}
+              onShowIssues={openActivity}
               mapState={mapState}
               onMapState={setMapState}
               libraryLaunch={libraryLaunch}
@@ -293,8 +257,13 @@ function ConnectedApplication() {
             />
           </NotesDraftScope>
         </Box>
-        {jobsView && (
-          <JobsPage status={status} onRefresh={refresh} initialIssueJobId={jobsView.issueJobId} />
+        {activity && (
+          <ActivityDrawer
+            status={status}
+            onRefresh={refresh}
+            initialIssueJobId={activity.issueJobId}
+            onClose={closeActivity}
+          />
         )}
         <Text
           className="screen-reader-status"
@@ -365,9 +334,7 @@ function Sidebar({
   collapsed,
   onToggleNavigation,
   jobsControl,
-  jobsOpen,
 }: {
-  jobsOpen: boolean;
   jobsControl: ReactNode;
   hasLibrary: boolean;
   version: string | undefined;
@@ -517,7 +484,7 @@ function Sidebar({
                   key={item}
                   aria-label={item === 'Tags' ? 'Albums / Tags' : item}
                   title={collapsed ? (item === 'Tags' ? 'Albums / Tags' : item) : undefined}
-                  aria-current={!jobsOpen && section === item ? 'page' : undefined}
+                  aria-current={section === item ? 'page' : undefined}
                   onClick={() => {
                     onNavigate(item);
                   }}
@@ -531,7 +498,7 @@ function Sidebar({
               <Button
                 aria-label="Map"
                 title={collapsed ? 'Map' : undefined}
-                aria-current={!jobsOpen && section === 'Map' ? 'page' : undefined}
+                aria-current={section === 'Map' ? 'page' : undefined}
                 onClick={() => onNavigate('Map')}
               >
                 <NavigationIcon section="Map" />
@@ -566,7 +533,7 @@ function Sidebar({
                   key={item}
                   aria-label={item}
                   title={item}
-                  aria-current={!jobsOpen && section === item ? 'page' : undefined}
+                  aria-current={section === item ? 'page' : undefined}
                   onClick={() => onNavigate(item)}
                 >
                   <NavigationIcon section={item} />
@@ -582,7 +549,7 @@ function Sidebar({
             aria-label="Library"
             title={collapsed ? 'Library' : undefined}
             onClick={() => onNavigate('Photos')}
-            aria-current={!jobsOpen && section === 'Photos' ? 'page' : undefined}
+            aria-current={section === 'Photos' ? 'page' : undefined}
           >
             <AppIcon icon={LayoutGrid} />
             <Text as="span" className="nav-label">
@@ -613,7 +580,7 @@ function Sidebar({
               key={item}
               aria-label={item}
               title={item}
-              aria-current={!jobsOpen && section === item ? 'page' : undefined}
+              aria-current={section === item ? 'page' : undefined}
               onClick={() => onNavigate(item)}
             >
               <NavigationIcon section={item} />
@@ -921,6 +888,8 @@ function WorkspaceContent({
         onAddFolder={() => void chooseFolder()}
         onRelink={chooseFolder}
         initialRootId={settingsId}
+        onRefresh={refresh}
+        onShowIssues={onShowIssues}
         onRescan={rescan}
         onMaintenance={async () => {
           await refresh();

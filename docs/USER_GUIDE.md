@@ -59,13 +59,12 @@ keep their saved extensions. Add any missing extensions in **Settings → Scan
 settings** and rescan. For example, `mov` includes both `.mov` and `.MOV` files.
 Scan filters do not establish complete backup coverage.
 
-Follow discovery and preview preparation in the progress banner and **Jobs**.
-While a scan runs, use the two bars to pause it or the square to stop it.
-When an alert icon and count appear beside those buttons, select the count
-to open that job in **Jobs** with **Issues** selected. For thumbnails the
-count opens the unavailable previews. If the job finishes while you are
-reading, its details move to **Past Jobs**. Select **Jobs** in the sidebar
-again to return to your photos.
+Follow scans and preview preparation in the banner on Photos or in
+**Settings → Preview cache**. Select **Show all** when several tasks are
+underway. Use Pause, Resume or the square stop button on the task you want.
+Select the alert count to open the matching issues over your page. Scan issues
+exclude ordinary skips. For thumbnails, you’ll see unavailable previews.
+If the task finishes while you’re reading, the details stay open.
 
 Discovery can have no known total. Pause, resume, cancellation and retry use
 the actual job state. Offline roots retain earlier observations and available
@@ -122,7 +121,7 @@ visible while a sharper version loads. Scrolling uses cached images.
 Missing previews load when you stop.
 Older, smaller thumbnails can still appear when the original is offline.
 To prepare larger thumbnails for an existing library in advance, connect
-the drive and choose **Jobs → Generate Thumbnails**. You can keep your
+the drive and choose **Settings → Preview cache → Generate Thumbnails**. You can keep your
 current cache.
 
 The number beside **Photos** counts photos and videos matching the current
@@ -459,17 +458,26 @@ Keep Stillharbour open during preparation. After preparation succeeds or
 Stillharbour reports it could not confirm the result, close and reopen the
 app to check the switch.
 
-## Follow and start jobs
+## Follow activity and find previous tasks
 
-Open **Jobs** from the sidebar. The tabs sit directly below the header, sized
-to their labels, with a bottom border and no outer padding or introductory copy.
-The **Current Jobs** tab shows a badge with the number of active jobs,
-including queued, paused and stopping jobs. The badge stays visible while
-you review **Past Jobs** and disappears when there are no active jobs.
-**Past Jobs** shows recent outcomes, retry controls and recovery reviews.
+You can follow and cancel an inspection directly in Duplicates, Integrity
+or Storage, even while viewing an older report. In **Backup & Sync** →
+**Folder Sync**, use **Cancel comparison** beside the live progress. Find
+earlier reports in the tool’s **Scan history**.
+
+Open **Activity** at the bottom of the sidebar to check work across the
+library without leaving your page. Its badge counts running, queued, paused
+and stopping tasks reported by the library. The badge disappears at zero.
+Folder Sync comparisons have their own history and do not contribute to the badge.
+
+The drawer lists unfinished work first. Recent outcomes follow, grouped by
+the day each task started, newest first. Open **Details** for saved issues,
+supported retries and recovery reviews. **Library changes** shows observed
+changes after the first completed scan. Press Escape, click outside the
+drawer or use **Close activity** to return to your work.
 
 If a scan or thumbnail worker is no longer available, the next status refresh
-moves its job to **Past Jobs** as interrupted. Saved counts, issues and previews
+moves its job to **Activity** as interrupted. Saved counts, issues and previews
 remain available. Open **Details** there to retry. Canceling a job that has just
 finished keeps its recorded outcome and refreshes the list.
 
@@ -523,22 +531,17 @@ For access errors, check the folder permissions and the connection to the
 drive before you retry.
 
 Older jobs may say the reason was never recorded. Retry the job and check
-the new entry in **Past Jobs** for details. The original job stays in history.
+the new entry in **Activity** for details. The original job stays in history.
 
-If a finished job has issues, open **Past Jobs → Details** and select
+If a finished job has issues, open **Activity → Details** and select
 **Retry scan** or **Retry thumbnails**. The detail filters only change what
 you see. A retry checks the whole library with its current settings and
-reuses unchanged metadata or cached previews. After the retry starts,
-**Current Jobs** opens. Check **Past Jobs** for the result when it finishes.
+reuses unchanged metadata or cached previews. After a successful refresh,
+Activity returns to the top and shows the new task or its result.
 
-Choose **Generate Thumbnails** in the Jobs header, then choose an online registered
-library to start its background thumbnail job. Opening the menu starts nothing;
-unavailable libraries are disabled, and failures stay visible. Thumbnail generation
-leaves originals read-only. A confirmed start returns the view to Current Jobs.
-
-There is no Back button on this page. Click **Jobs** in the sidebar again to return
-to the previous screen with its scroll and selection retained, or choose another
-sidebar destination to navigate normally.
+Choose **Settings → Preview cache → Generate Thumbnails**, then select
+an online library. Opening the menu starts nothing. Unavailable libraries
+are disabled. Check progress in Settings or Photos. Originals stay read-only.
 
 ## Preview folder structures
 
@@ -587,7 +590,7 @@ packets block export. Changed sources or destinations require a new preview.
 
 If the workspace cannot connect at startup, **Reconnect** retries the catalog
 connection and any failed settings load. If only settings failed, use **Retry
-settings**. Jobs becomes available once the library status has loaded.
+settings**. Activity becomes available once the library status has loaded.
 
 Other global errors appear at the bottom of the workspace and remain until
 dismissed or cleared. Notifications never replay an operation automatically. If completion could not

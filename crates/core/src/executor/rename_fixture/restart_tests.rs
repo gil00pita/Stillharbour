@@ -1,10 +1,7 @@
 //! Real child exits using the same typed recovery decoder as native reopening.
 //! Only the parent owns cleanup; no renderer path or approval is imported.
 use super::*;
-use std::{
-    path::{Path, PathBuf},
-    time::{Duration, Instant},
-};
+use std::path::{Path, PathBuf};
 const PHASES: [&str; 6] = [
     "before_staging",
     "after_staging",
@@ -145,28 +142,23 @@ fn generated_catalog_process_exit_reopens_cold_without_approval_or_blind_native_
                 Run::Child(_) => panic!("Expected constructor-owned cleanup"),
             };
             drop(session);
-            let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "executor::rename_fixture::session::restart_tests::generated_catalog_exit_child", "--nocapture"])
-                .env("STILLHARBOUR_GENERATED_CATALOG_ROOT", &path).env("STILLHARBOUR_GENERATED_CATALOG_TOKEN", &token)
-                .env("STILLHARBOUR_GENERATED_CATALOG_EXIT", phase)
-                .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
-            let deadline = Instant::now() + Duration::from_secs(45);
-            while child.try_wait().unwrap().is_none() {
-                if Instant::now() >= deadline {
-                    child.kill().unwrap();
-                    child.wait().unwrap();
-                    panic!("Owned generated catalog child exceeded 45 seconds");
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            let result = child.wait_with_output().unwrap();
-            assert_eq!(
-                result.status.code(),
-                Some(81),
-                "reverse={reverse}, phase={phase}: {} {}",
-                String::from_utf8_lossy(&result.stdout),
-                String::from_utf8_lossy(&result.stderr)
+            // Allow for concurrent disk-heavy fixture tests on hosted runners.
+            // Drain diagnostics throughout the wait, including on timeout.
+            let case = format!("generated catalog reverse={reverse}, phase={phase}");
+            let (status, output, errors) = crate::test_process::run_child(
+                std::process::Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "--exact",
+                        "executor::rename_fixture::session::restart_tests::generated_catalog_exit_child",
+                        "--nocapture",
+                    ])
+                    .env("STILLHARBOUR_GENERATED_CATALOG_ROOT", &path)
+                    .env("STILLHARBOUR_GENERATED_CATALOG_TOKEN", &token)
+                    .env("STILLHARBOUR_GENERATED_CATALOG_EXIT", phase),
+                &case,
+                90,
             );
+            assert_eq!(status.code(), Some(81), "{case}: {output} {errors}");
             let mut recovered = reopen(&path, &token);
             let journal = recovered.fixture.journal(&recovered.active).unwrap();
             assert_eq!(

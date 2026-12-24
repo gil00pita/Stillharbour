@@ -108,10 +108,10 @@ can open AAC to inspect ADTS. It keeps display rotation and omits source
 metadata dictionaries, attachments and chapters. Rust reopens the result
 in memory, verifies the video sample and duration, and publishes the bytes
 only on success. The distinct `compatibility-mp4-v1` route checks asset,
-revision, policy and current original access on each seek. Jobs reports
+revision, policy and current original access on each seek. Activity reports
 the current or latest result for this session. Canceling signals the
 worker and prevents publication. Closing the viewer releases the media
-element while preparation remains cancelable in Jobs.
+element while preparation remains cancelable in Activity.
 
 The [generated tests](../../crates/core/tests/ffmpeg_probe/playback.rs)
 compare compressed audio and video packet hashes for a remux. They also

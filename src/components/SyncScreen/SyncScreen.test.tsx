@@ -312,6 +312,12 @@ it('reopens and cancels the active backend run without starting another job', as
   );
   open();
   const cancel = await screen.findByRole('button', { name: 'Cancel comparison' });
+  const progress = screen.getByRole('region', { name: 'Background comparison' });
+  expect(progress).toContainElement(cancel);
+  expect(progress).toHaveTextContent('1 entry observed');
+  fireEvent.click(screen.getByRole('button', { name: 'Results' }));
+  expect(progress.closest('section[tabindex="-1"]')).toHaveFocus();
+  expect(screen.queryByRole('button', { name: 'Stop background scan' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Compare' })).toBeDisabled();
   fireEvent.click(cancel);
   await waitFor(() =>
@@ -571,4 +577,21 @@ it('enables newly mounted comparison controls after an asynchronous profile save
       'backup_comparison',
     ),
   );
+});
+
+it('keeps one live comparison summary and retires it on cancellation', async () => {
+  const original = vi.mocked(libraryData).getMockImplementation()!;
+  vi.mocked(libraryData).mockImplementation(async (request, kind) => {
+    if (request.kind === 'backup_compare_start')
+      return { ...report('comparing'), message: 'Reading current files' };
+    if (request.kind === 'backup_comparison')
+      return { ...report('canceled'), message: 'Comparison stopped' };
+    return original(request, kind);
+  });
+  open();
+  await compare();
+  expect(await screen.findByText('Reading current files')).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Comparison review' })).toBeNull();
+  expect(await screen.findByText('Comparison stopped')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Cancel comparison' })).toBeNull();
 });

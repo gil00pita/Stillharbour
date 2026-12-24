@@ -556,7 +556,7 @@ function FolderStatus({
           }}
         >
           This folder is no longer at this location. Go Up to see current folders; its changes
-          remain in Jobs.
+          remain in Activity.
         </Text>
       )}
       {page?.directory.state === 'retained' && (

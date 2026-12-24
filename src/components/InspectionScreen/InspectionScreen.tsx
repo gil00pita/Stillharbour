@@ -443,6 +443,36 @@ export function InspectionScreen({
         </span>
       </Box>
     ));
+  const progress = job && running && (
+    <chakra.section
+      className="inspection-job"
+      aria-label="Inspection job"
+      display="flex"
+      alignItems="center"
+      gap="3"
+      flexWrap="wrap"
+      pb="3"
+      mb="4"
+      borderBottomWidth="1px"
+      borderColor="border"
+    >
+      <Box flex="1 1 16rem" minW="0">
+        <Text role="status" fontWeight="medium" m="0" overflowWrap="anywhere">
+          {job.message}
+        </Text>
+        <Text fontSize="sm" m="0">
+          {job.filesObserved.toLocaleString()} observed · {job.filesChecked.toLocaleString()}{' '}
+          examined · {displayBytes(job.bytesRead)} read · {job.issues.toLocaleString()} issues
+        </Text>
+        {job.state === 'running' && (
+          <chakra.progress display="block" w="full" mt="2" aria-label="Inspection in progress" />
+        )}
+      </Box>
+      <Button disabled={busy || job.state === 'cancel_requested'} onClick={() => void stop()}>
+        {job.state === 'cancel_requested' ? 'Stopping…' : 'Cancel inspection'}
+      </Button>
+    </chakra.section>
+  );
   const inspectionDetails = (
     <>
       <Box
@@ -863,9 +893,10 @@ export function InspectionScreen({
             '& > p': { my: '2', lineHeight: 1.55, maxWidth: 'none', fontSize: 'sm' },
           }}
         >
+          {progress}
           {section !== 'Storage' && versionLabel}
 
-          {job && !completedReport && (
+          {job && !running && !completedReport && (
             <chakra.section
               className="inspection-job"
               css={{
@@ -877,7 +908,6 @@ export function InspectionScreen({
                 '& > h2': { m: 0, fontSize: 'md', fontWeight: 600, textTransform: 'capitalize' },
                 '& > p': { mt: '2', mb: 0, fontSize: 'sm', lineHeight: 1.55, maxWidth: '68ch' },
                 '& > button': { mt: '3' },
-                '& progress': { display: 'block', width: 'min(360px, 100%)', margin: '12px 0' },
               }}
               aria-label="Inspection job"
             >
@@ -889,18 +919,7 @@ export function InspectionScreen({
                 {job.filesObserved.toLocaleString()} observed · {job.filesChecked.toLocaleString()}{' '}
                 examined · {displayBytes(job.bytesRead)} read · {job.issues.toLocaleString()} issues
               </Text>
-              {running && (
-                <>
-                  <progress aria-label="Inspection in progress" />
-                  <Button
-                    disabled={busy || job.state === 'cancel_requested'}
-                    onClick={() => void stop()}
-                  >
-                    Cancel inspection
-                  </Button>
-                </>
-              )}
-              {!running && (job.state === 'failed' || job.state === 'canceled') && (
+              {(job.state === 'failed' || job.state === 'canceled') && (
                 <Button
                   disabled={busy || loading || rootIds.length === 0 || unavailable || invalidRules}
                   onClick={() => {
@@ -1232,6 +1251,7 @@ export function InspectionScreen({
             ) : (
               !viewedJob && inspectionDetails
             )}
+            {viewedJob && !storageDetailsOpen && progress}
             {viewedJob && report?.storage && files && (
               <StorageExplorer
                 key={viewedJob.id}

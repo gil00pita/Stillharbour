@@ -31,6 +31,8 @@ type SettingsScreenProps = {
   onAddFolder: () => void;
   onRelink: (id: string) => Promise<void>;
   initialRootId: string | null;
+  onRefresh: () => Promise<void>;
+  onShowIssues: (jobId: string) => void;
   onRescan: (
     id: string,
     mode: AppPreferences['rootMode'],
@@ -52,6 +54,8 @@ export function SettingsScreen({
   onAddFolder,
   onRelink,
   initialRootId,
+  onRefresh,
+  onShowIssues,
   onRescan,
   locationBusy,
   onMaintenance,
@@ -131,6 +135,8 @@ export function SettingsScreen({
           }}
         />
         <PreviewCacheSettings
+          onRefresh={onRefresh}
+          onShowIssues={onShowIssues}
           status={status}
           busy={formsBusy}
           onReview={(opener) => {

@@ -137,7 +137,7 @@ export function OriginalPhoto({
           title="Original viewing supports static JPEG, PNG and WebP, plus HEIC/HEIF on compatible macOS webviews, up to 32 MiB and 32 megapixels. Offline originals must be reconnected."
         >
           Original unavailable · preview only
-          <Button variant="outline" size="xs" fontSize="sm" type="button" onClick={retryOriginal}>
+          <Button variant="outline" fontSize="sm" type="button" onClick={retryOriginal}>
             Retry original
           </Button>
         </Text>

@@ -136,6 +136,6 @@ it('distinguishes an active inspection from a successful empty result', () => {
     />,
   );
   expect(screen.getByRole('heading', { name: 'Finding duplicate clusters…' })).toBeVisible();
-  expect(screen.getByText(/Track or cancel the scan in Jobs/)).toBeVisible();
+  expect(screen.getByText(/Comparing the selected folders/)).toBeVisible();
   expect(screen.queryByText('No duplicate groups found')).not.toBeInTheDocument();
 });

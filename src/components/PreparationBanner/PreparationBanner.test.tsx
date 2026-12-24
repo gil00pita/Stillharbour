@@ -88,12 +88,18 @@ it('places a live issue count before icon-only pause and stop, and opens the dis
       onRefresh={refresh}
     />,
   );
-  const issues = screen.getByRole('button', { name: 'View 47 scan issues in Jobs' });
+  const issues = screen.getByRole('button', { name: 'View 47 scan issues in Activity' });
   const pause = screen.getByRole('button', { name: 'Pause scan' });
   const stop = screen.getByRole('button', { name: 'Stop scan' });
-  expect(screen.getAllByRole('button')).toEqual([issues, pause, stop]);
+  expect(screen.getAllByRole('button').slice(0, 3)).toEqual([issues, pause, stop]);
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 2 tasks' }));
+  expect(screen.getByRole('button', { name: 'Cancel thumbnails' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'View 9 thumbnail issues in Activity' }));
+  expect(showIssues).toHaveBeenCalledWith(previews.id);
+  fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+  expect(screen.queryByRole('button', { name: 'Cancel thumbnails' })).not.toBeInTheDocument();
   expect(issues).toHaveTextContent(/^47$/);
-  expect(screen.queryByText(/Details in Jobs/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Details in Activity/)).not.toBeInTheDocument();
   for (const control of [pause, stop]) {
     expect(control.textContent).toBe('');
     expect(control).toHaveAttribute('title', control.getAttribute('aria-label'));
@@ -110,7 +116,7 @@ it('places a live issue count before icon-only pause and stop, and opens the dis
       onRefresh={refresh}
     />,
   );
-  expect(screen.queryByRole('button', { name: /issues in Jobs/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /issues in Activity/ })).not.toBeInTheDocument();
 });
 
 it('shows actual processed previews after inventory, including unavailable outcomes', () => {
@@ -134,7 +140,7 @@ it('shows actual processed previews after inventory, including unavailable outco
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   expect(screen.getByText('40 previews processed')).toBeVisible();
   expect(screen.getByText('40% complete · About 1 hour and 1 minute remaining')).toBeVisible();
-  const issues = screen.getByRole('button', { name: 'View 5 thumbnail issues in Jobs' });
+  const issues = screen.getByRole('button', { name: 'View 5 thumbnail issues in Activity' });
   expect(issues).toHaveTextContent('5');
   fireEvent.click(issues);
   expect(showIssues).toHaveBeenCalledWith(job.id);
@@ -165,7 +171,7 @@ it('keeps queued inventory indeterminate and stop requests disabled until confir
       onRefresh={refresh}
     />,
   );
-  expect(screen.getByText('20 previews processed')).toBeVisible();
+  expect(screen.getByText('Previews queued')).toBeVisible();
   expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
   rerender(
     <PreparationBanner

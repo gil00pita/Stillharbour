@@ -96,7 +96,7 @@ export function ViewerImage({
         </Heading>
         <Text>{error}</Text>
         <Text>The original has not been changed.</Text>
-        <Button variant="outline" size="sm" justifySelf="center" type="button" onClick={retry}>
+        <Button variant="outline" justifySelf="center" type="button" onClick={retry}>
           Retry preview
         </Button>
       </Box>
@@ -194,7 +194,7 @@ export function ViewerImage({
           >
             Smaller cached preview ·{' '}
             {failed.has(VIEWER_EDGE) ? 'Higher detail could not be loaded.' : error}{' '}
-            <Button variant="outline" size="xs" fontSize="sm" type="button" onClick={retry}>
+            <Button variant="outline" fontSize="sm" type="button" onClick={retry}>
               Retry higher detail
             </Button>
           </Text>

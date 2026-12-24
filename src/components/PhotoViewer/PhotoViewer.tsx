@@ -503,14 +503,13 @@ export function PhotoViewer({
         {actions.textOpen && (
           <Box as="aside" className="inspector" aria-label="Recognized text" overflowY="auto">
             <HStack justify="space-between" mb="3">
-              <Heading as="h3" size="sm">
+              <Heading as="h3" fontSize="sm">
                 Recognized text
               </Heading>
               <IconButton
                 aria-label="Close recognized text"
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={closeText}
               >
                 <AppIcon icon={X} />

@@ -465,7 +465,9 @@ function CopyWorkflowSession({
         value.planId !== manifest.planId ||
         value.action !== review.action
       )
-        throw new Error('The queued job belongs to another review. Check Jobs before retrying.');
+        throw new Error(
+          'The queued job belongs to another review. Check Activity before retrying.',
+        );
       if (epoch.current !== token) {
         if (importPlan)
           void library({ kind: 'organization_copy_cancel', job_id: value.id }).catch(() => {});

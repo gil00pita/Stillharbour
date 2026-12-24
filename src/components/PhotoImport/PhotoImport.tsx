@@ -106,7 +106,6 @@ export function PhotoImport({
       open={open}
       lazyMount
       unmountOnExit
-      placement="center"
       onOpenChange={({ open }) => {
         if (!busy) {
           reset();

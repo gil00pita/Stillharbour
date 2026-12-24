@@ -93,10 +93,8 @@ it('starts a native job with selected IDs and explicit scope, then waits for nat
     'inspection_job',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Cancel inspection' }));
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Cancel inspection' })).toBeDisabled(),
-  );
-  expect(screen.getByRole('heading', { name: 'cancel requested' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled());
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 it('selects libraries together without starting a scan and distinguishes indexed counts', async () => {
   const root = status.roots[0]!;
@@ -500,7 +498,9 @@ it('places Storage search and filters in the title bar and keeps retained contro
   );
   expect(screen.queryByText('Storage measurement settings')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Retained inspection')).not.toBeInTheDocument();
-  expect(screen.queryByRole('region', { name: 'Inspection job' })).not.toBeInTheDocument();
+  const inline = screen.getByRole('region', { name: 'Inspection job' });
+  expect(within(inline).getByRole('button', { name: 'Cancel inspection' })).toBeEnabled();
+  expect(inline.compareDocumentPosition(explorer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByText(/Inventory:/)).not.toBeInTheDocument();
   const opener = screen.getByRole('button', { name: 'Scan settings' });
   fireEvent.click(opener);
@@ -509,6 +509,8 @@ it('places Storage search and filters in the title bar and keeps retained contro
   expect(within(dialog).getByText('Storage measurement settings')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Scan history' })).toBeInTheDocument();
   expect(within(dialog).getByText('Reading generated scope')).toBeVisible();
+  expect(screen.getAllByRole('button', { name: 'Cancel inspection' })).toHaveLength(1);
+  expect(inline).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByText('Scan details'));
   expect(within(dialog).getByText(/Inventory:/)).toHaveTextContent('3 incomplete directories');
   fireEvent.click(within(dialog).getByRole('button', { name: 'View issues' }));

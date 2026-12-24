@@ -248,7 +248,7 @@ export function DuplicateStudio({
                   : rows.length
                     ? 'Try a different search or filter.'
                     : inspecting
-                      ? 'Track or cancel the scan in Jobs.'
+                      ? 'Comparing the selected folders. Originals stay unchanged.'
                       : job
                         ? 'Only checked files are included.'
                         : 'Choose folders and a matching method above. Your originals stay in place.'}

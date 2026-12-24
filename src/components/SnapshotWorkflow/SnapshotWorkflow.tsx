@@ -219,7 +219,7 @@ export function SnapshotWorkflow({
     >
       {restoreOnly && (
         <Box>
-          <Heading as="h2" size="lg">
+          <Heading as="h2" fontSize="lg">
             Restore a saved version
           </Heading>
           <Text color="fg.secondary" fontSize="sm">

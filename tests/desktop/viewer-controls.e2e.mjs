@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { browser, $ } from '@wdio/globals';
+import { native } from './m5-metadata-helpers.mjs';
+import { photoControlsReady } from './photo-controls-ready.mjs';
 import {
   assertViewerCanvasFocus,
   assertViewerControlsBar,
@@ -8,6 +10,8 @@ import {
 
 const toastSelector = '[data-scope="toast"][data-part="root"]';
 const previewError = 'The requested preview asset is unavailable.';
+const photo = 'Generated-16.png';
+const opener = `.asset-open[aria-label="Open ${photo}"]`;
 
 async function wheelOverPhoto(deltaY) {
   return browser.execute((deltaY) => {
@@ -29,19 +33,15 @@ async function showPickerError(message) {
   await $(toastSelector).waitForDisplayed();
   assert.equal(await $(`${toastSelector} [data-part="description"]`).getText(), message);
   await $('button[aria-label="Photos"]').click();
+  // Keep the same tile mounted when the gallery reflows at the minimum width.
+  await $('input[aria-label="Search filenames, dates or places"]').setValue(photo);
   await browser.waitUntil(() =>
-    browser.execute(() =>
-      [...document.querySelectorAll('.asset img')].some(
-        (image) => image.complete && image.naturalWidth > 0,
-      ),
-    ),
+    browser.execute((selector) => {
+      const image = document.querySelector(`${selector} img`);
+      return document.querySelectorAll('.asset-open').length === 1 && image?.naturalWidth > 0;
+    }, opener),
   );
-  await browser.execute(() => {
-    const tile = [...document.querySelectorAll('.asset')].find((tile) =>
-      [...tile.querySelectorAll('img')].some((image) => image.complete && image.naturalWidth > 0),
-    );
-    tile.querySelector('.asset-open').click();
-  });
+  await $(opener).click();
   await $('.photo-viewer[open]').waitForDisplayed();
 }
 
@@ -59,7 +59,17 @@ describe('Viewer controls after an expected generated-preview error', () => {
     await $('.selected-folder').waitForDisplayed();
     await $('.root-setup input[required]').setValue('Generated viewer controls');
     await $('button=Save & Start scanning').click();
-    await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
+    await browser.waitUntil(
+      async () =>
+        photoControlsReady(
+          (await native({ kind: 'status' })).data,
+          await browser.execute(() => ({
+            count: Number(document.querySelector('.collection-main')?.dataset.feedCount ?? 0),
+            preparing: Boolean(document.querySelector('.preparation-banner')),
+          })),
+        ),
+      { timeout: 45000, timeoutMsg: 'Generated viewer gallery did not finish preparation' },
+    );
 
     // Use the existing test-only picker interceptor to reproduce the same
     // application error state seen in CI, without changing files or CSS.
@@ -145,9 +155,8 @@ describe('Viewer controls after an expected generated-preview error', () => {
       if (clockwise) {
         await $('.viewer-back').click();
         await $('.photo-viewer').waitForExist({ reverse: true });
-        const turned = $('.asset-open .photo-layers[data-turns="1"]');
-        await turned.waitForDisplayed();
-        await turned.click();
+        await $(`${opener} .photo-layers[data-turns="1"]`).waitForDisplayed();
+        await $(opener).click();
         await $('.photo-viewer[open]').waitForDisplayed();
         await $('button[aria-label="Info"]').click();
         await assertViewerControlsBar(observations);

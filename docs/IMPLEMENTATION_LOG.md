@@ -2257,6 +2257,61 @@ destination path check. The 16 macOS cases were skipped on Windows.
 GitHub reported no available runner for the original macOS preservation
 job. Both platform gates remain required before merge.
 
+## 2026-12-23 — Replace the Jobs page with inline progress and Activity
+
+Implemented the [Activity plan](ACTIVITY_PLAN.md). App, ActivityButton and
+ActivityDrawer keep the current page mounted and show recent tasks by local
+start date. PreparationBanner expands concurrent work. Settings now hosts
+ThumbnailJobAction under Preview cache. InspectionScreen and DuplicateStudio
+keep active work above reports. SyncScreen shows one live comparison with a
+single cancel action and clears the running state on cancellation. Sync
+comparison reports remain in Sync, outside the library status count.
+Updated navigation messages in FolderExplorer, VideoPlayer, VerifiedCopyWorkflow
+and native library service and playback code. Updated component and desktop
+tests, the guide, spec, acceptance and development notes, index and video ADR.
+No new native commands, file operations or release permissions.
+
+The first frontend run caught an obsolete Storage assertion. The first Windows
+run caught a tall badge. Corrected both and reduced the drawer heading sizes.
+Passed 175 focused frontend tests, then all 45 Activity/App cases after the
+final layout changes and extra timing regression. Typecheck, lint, Rust
+formatting and five filtered core service tests passed. Isolated Windows
+Activity, library maintenance, utility scans and Storage Explorer desktop
+specs passed using generated fixtures. Checked drawer screenshots at both
+window sizes. Restored the ordinary build (Vite chunk size warning) and passed
+release preflight. Checked changed test scripts, local documentation links,
+Prettier and Git whitespace. Foundation, page chrome, live library, macOS
+formats and full current-head Windows and macOS CI remain pending before merge.
+
+## 2026-12-23 — Repair PR #43 checks
+
+Investigated [Foundation run 51371800848](https://github.com/gil00pita/Stillharbour/actions/runs/51371800848).
+Updated the npm manifest, lock, development-only Cheerio adapter and dependency
+policy tests for patched domutils and parse5. A direct domutils 4 override
+broke selector queries, so the adapter also exports domhandler's `isTag`.
+Updated the dependency and development notes. The maintenance fixture leaves
+Photos before adding the comparison library, keeping the exact retained
+preview count stable. Viewer controls wait for preparation and verify the
+same generated photo across resize, rotation and reopening.
+
+The Windows catalog crash test reported only a 45-second timeout. Reused the
+bounded child runner in `test_process.rs` and `rename_fixture/restart_tests.rs`
+to drain both pipes while running and report direction, phase and diagnostics.
+Allow 90 seconds per child. All six boundaries in both directions still
+require exit 81 and the same recovery, approval and catalog checks.
+
+Passed clean install, dependency tree, low-threshold audit (zero findings)
+and 18 policy tests with CI's Node 24.24.0 and npm 11.21.3. Passed rustfmt,
+core test Clippy with CI features, five recovery/process tests, 13 other
+child-runner cases and 16 gallery readiness tests under Vitest. Discarded
+an overlapping local desktop run on the default port. A fresh Windows
+instrumented build passed library maintenance, viewer controls and Activity
+on a dedicated embedded driver port with generated data. Lint, the ordinary
+build (existing chunk-size warning), release preflight, changed-file
+formatting and Git whitespace passed. No production
+permissions or preservation gates changed. Full Windows and macOS GitHub
+checks remain required before merge.
+
 ## 2026-12-23 — Find and name people in photos
 
 Added **People** under Utilities for the requested photo-only face gallery.
@@ -2332,6 +2387,45 @@ resolution, all 19 release and dependency tests and the generated bindings
 check passed. All 819 frontend tests, lint, TypeScript and whitespace checks
 passed. Prettier passed excluding the same ignored audit report. The merged
 desktop scenarios and both platform gates remain pending.
+
+## 2026-12-23 — Merge main into the Activity branch
+
+Merged `622a910` (People) into PR #43. Resolved the npm manifest and lockfile
+with main's existing domutils adapter, removed the duplicate adapter and kept
+both sets of dependency tests. Combined the fixture instructions and log
+entries. Updated the dependency notes to cover streamed HTML.
+
+Clean install, dependency tree, low-threshold audit (zero findings), 19 policy
+tests, 54 focused frontend tests and 35 Rust catalog and maintenance tests
+passed. Rustfmt, binding drift, lint, Prettier, whitespace, the production
+build and release preflight passed with the existing Vite chunk warning.
+The isolated Windows build passed Activity, People, maintenance and viewer
+controls. An additional local fixture verified that opening Activity preserved
+an unsaved People tag through review and submission. Both platforms still
+require CI on the merge commit.
+
+## 2026-12-23 — Reconcile Activity with the Utilities redesign
+
+Merged main at `1d3af26` into PR #43 and reconciled the specification and
+acceptance tests. InspectionScreen, DuplicateStudio and SyncScreen retain
+the new Utilities layout with one set of live controls. Activity uses the
+shared theme, Windows display paths and the existing tabs recipe. Its
+scrolling feed now contains the hidden filter label at minimum window size.
+Updated the viewer, People and preview controls to match the generated
+Chakra types.
+
+All 824 frontend tests passed before the theme adjustments. The 143 affected
+tests passed after those adjustments and 46 passed after fixing the drawer.
+Type generation, type checking, lint, formatting, 20 policy tests, npm audit,
+the production build and release preflight passed. Vite still warns about
+chunk size.
+
+Twelve selected Windows desktop suites passed across runs. The first run
+caught the drawer overflow and a generated comparison fixture's cache
+cleanup conflict. Activity, maintenance, page chrome and foundation passed
+on a fresh run with the drawer fix. Cache safeguards are unchanged.
+Whitespace checks passed. GitHub reported unavailable macOS runners on
+the previous commit. Both platforms still require CI on this merge.
 
 ## 2026-12-23 — Start the restart-safe Backup & Sync plan
 
@@ -2522,3 +2616,39 @@ All 42 FilterPanel, asset feed and library controller tests passed on
 Windows. The affected case passed three additional runs. TypeScript,
 focused ESLint, Prettier and whitespace checks passed. The previous full
 frontend run predates this test change. Both platform CI runs remain required.
+
+## 2026-12-24 — Keep inline progress in Backup & Sync
+
+Merged main at `d4d12a1` into PR #43 after the Photos import and read-only
+library changes landed. Resolved SyncScreen and this log. Folder Sync keeps
+the combined workspace, filtered history and one live cancel action.
+Added a regression for Results focusing a reopened comparison. Updated the
+activity plan, guide, specification and acceptance tests. PhotoImport now
+uses the theme's centered dialog and SnapshotWorkflow uses its heading
+font token. No changes to native safeguards or CI requirements.
+
+All 180 selected frontend tests, 13 Rust metadata export tests and the
+Windows library overlap case passed. Lint, formatting, production build
+and release preflight passed with the existing Vite chunk warning.
+Binding drift, all 20 policy tests, npm audit and whitespace checks passed.
+The Windows utility, Activity, maintenance and backup scenarios passed.
+Foundation passed on an isolated rerun after a generated cache cleanup
+conflict. Page chrome timed out waiting for native pointer hover even
+after reactivating the test window. The hover assertion remains in place.
+Both platforms require fresh CI on the new merge.
+
+## 2026-12-24 — Stabilize the Activity scroll check on PR #43
+
+The Windows desktop run on `90c7d13` passed 24 suites, including page
+chrome and foundation. Activity timed out restoring the scroll offset.
+The screenshot showed that the first selected photo had moved to second
+place during initial discovery. In `tests/desktop/jobs-page.e2e.mjs`, wait
+for the generated scan, previews and complete feed with the shared Photos
+readiness check before measuring. Use matching window bounds and require
+one selection and a positive offset. Keep the exact post-retry checks for
+the selected ID and offset. Updated the acceptance criteria.
+
+All 45 focused tests passed. The Windows Activity fixture passed four
+consecutive runs, including the final window-size change. Syntax, ESLint,
+Prettier and whitespace checks passed. No application or CI configuration
+changed. Both platforms require CI on this commit.

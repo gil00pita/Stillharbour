@@ -15,20 +15,20 @@ Navigation, standard controls and Storage file categories use bundled Lucide
 icons. Interactive controls retain accessible names in both themes. The
 Stillharbour logo and product illustrations keep their original artwork.
 
-| Area                    | Implemented behavior                                                                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                   |
-| Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                         |
-| Presentation            | Local Inter, shared Chakra theme and recipes, system appearance with saved override, separate Display options and Filter panels, thumbnail scale and floating selection actions             |
-| Viewer                  | Admitted original bytes or explicit preview fallback, themed viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo    |
-| Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                   |
-| Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                    |
-| Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                     |
-| People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                                |
-| Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                       |
-| Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files           |
-| Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                    |
-| Jobs and Settings       | Content-sized tabs with a bottom border and an active count badge on Current Jobs, job controls, thumbnail generation by library, library settings, cache maintenance and saved preferences |
+| Area                    | Implemented behavior                                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                |
+| Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                      |
+| Presentation            | Local Inter, shared Chakra theme and recipes, system appearance with saved override, separate Display options and Filter panels, thumbnail scale and floating selection actions          |
+| Viewer                  | Admitted original bytes or explicit preview fallback, themed viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo |
+| Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                |
+| Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                 |
+| Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                  |
+| People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                             |
+| Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                    |
+| Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files        |
+| Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                 |
+| Activity and Settings   | Inline progress, a sidebar count and an Activity drawer with controls and recent history, thumbnail generation by library, settings and cache maintenance                                |
 
 **Photos → Import** and the empty library header offer Folder, Camera or
 device, Server or NAS and Web URL. [Import sources](IMPORT_SOURCES.md)
@@ -62,7 +62,7 @@ is not filled with invented metadata or production sample data.
 The sidebar defaults to an icon rail at viewport widths up to 600 CSS pixels.
 An explicit session toggle takes precedence. Startup connection and preference
 failures share a persistent retry panel. In-session error notifications leave
-the sidebar available. Jobs requires a loaded library status.
+the sidebar available. Activity requires a loaded library status.
 
 Place the Theme segmented control at the top of Settings. The three options
 are System, Light and Dark. System is the default and follows OS changes
@@ -71,12 +71,26 @@ Save the preference immediately on this device, independently of catalog
 defaults. Preserve existing light and dark choices. Page headers have no
 theme button.
 
-In the Photos progress banner, show the issue count with an alert icon
-before the icon-only Pause and Stop scan controls. Hide the count at zero.
-Each control has an accessible name and a tooltip. Selecting the count opens
-the matching job by ID, expands its details and selects Issues for scans.
-Keep the linked details open in Past Jobs when the job finishes. Normal
-sidebar navigation opens Current Jobs without preselecting a job.
+Activity opens a right-hand drawer over the current page. Preserve the selected
+sidebar destination, scroll position, photo selection and unsaved form inputs.
+Close with Escape, the close button or a click on the backdrop. Restore focus
+to the opener, falling back to Activity if a task finished and its issue button
+disappeared. The sidebar badge counts unfinished library tasks and hides at zero.
+
+Keep Photos and Settings scan and preview controls inline. Show the leading
+task first and let users expand the others without changing pages. Show the
+issue count before Pause and Stop and hide it at zero. The count opens the
+matching details in Activity with Issues selected for scans. Preserve expanded
+details as tasks finish. The sidebar opens Activity without preselection.
+Start manual thumbnail generation from Settings → Preview cache using the
+online library picker.
+
+In Duplicates, Integrity and Storage, show the active inspection above the
+report, including when an earlier report is selected. While Storage measurement
+is open, keep its controls inside the dialog. Folder Sync shows a single
+comparison status and cancel action, separate from any retained report.
+Comparison history stays in the Folder Sync tab of Backup & Sync. The
+drawer covers the bounded records returned by library status.
 
 Show current and past jobs as individually expandable cards. Keep status,
 progress, counts and available estimates visible when collapsed. Details
@@ -87,27 +101,29 @@ individual cards. Expanding a card does not change job state.
 In thumbnail job details, give Pause and Cancel thumbnails the same button
 style. Use a circled pause symbol and a slashed circle for cancellation.
 
-In Current Jobs put running work first, followed by jobs reaching a pause
+Under In progress put running work first, followed by jobs reaching a pause
 or stop boundary, paused jobs, then queued jobs. Preserve order within each
 group and keep expansion tied to the job ID. A queued scan or thumbnail job
 has a static empty track and a queue label without a percentage. Other queued
 cards also avoid animated progress. Omit the scan or thumbnail count row
 only while queued with all displayed counts at zero. Keep queued work in
-the tab count.
+the count. Follow unfinished work with recent outcomes grouped by local start
+date, newest first. Label today and yesterday, show older dates and keep
+undated playback information separate.
 
 Reconcile unfinished scan and thumbnail records against native worker ownership
 on status refresh. Move ownerless work into interrupted history, retaining counts,
 issues, inventory and cached previews. Keep live queued/paused work and the initial
 thumbnail job awaiting discovery. Canceling an already finished job preserves its
 outcome and refreshes the list. Older status responses cannot replace a newer
-request's result and bring a finished job back into Current Jobs.
+request's result and bring a finished job back into In progress.
 
 While a job reports `running`, cycle up to three dots beside its card title
 even when the displayed percentage stays the same. Keep the title and controls
 in place and exclude the dots from the accessible name. Show static dots for
 reduced motion. Remove the indicator whenever the job leaves the running state.
 
-In both Jobs tabs, scan and thumbnail cards use the current action or outcome
+In Activity, scan and thumbnail cards use the current action or outcome
 as the heading in every state. Put the library name below the progress track.
 While running with a known total, add the processed count and percentage
 beside the library name. Label the processed count separately from the
@@ -146,7 +162,7 @@ source availability before suggesting a retry. Only the Windows fixture
 build may prepare a temporary MP4 after a separate request. Keep at most
 one copy in memory per library, scoped to asset, revision and policy.
 Revalidate the original on every range read. Expose progress, cancellation
-and errors in Jobs. No transcoder or copy action ships in the default app.
+and errors in Activity. No transcoder or copy action ships in the default app.
 
 For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
@@ -206,7 +222,7 @@ both filters and once in All. Each expanded scan keeps its own filter during
 progress updates. Thumbnail jobs show failures separately from cache counts.
 Finished scans and thumbnail jobs with issues offer one retry action in
 expanded details. It retries the library job by ID, independent of the
-display filter. Confirmed retries open Current Jobs after a successful
+display filter. Confirmed retries focus the Activity heading after a successful
 status refresh. Active jobs cannot be retried.
 
 Scan and thumbnail issues explain the failed step, the known reason and
@@ -257,7 +273,7 @@ without a drive or share equivalent. Native paths, identifiers and saved
 bindings remain unchanged.
 
 Use the same Chakra theme across setup, Photos, Folders, Albums / Tags, Map,
-Utilities, Jobs, Settings and the viewer, including menus and dialogs rendered
+Utilities, Activity, Settings and the viewer, including menus and dialogs rendered
 in portals. Use white in light mode and blue-grey in dark mode. Blue identifies
 primary actions, focus and selection. Pair selected colours with visible
 markers or labels. Use soft blue, mint, amber and lavender to distinguish

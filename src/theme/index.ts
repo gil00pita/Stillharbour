@@ -1,4 +1,4 @@
-import { tabsRecipe } from '../components/JobsPage/Tabs.slot-recipe';
+import { tabsRecipe } from '../components/ActivityDrawer/Tabs.slot-recipe';
 import { menuRecipe } from '../components/ViewerControls/Menu.slot-recipe';
 import { structurePathBuilderRecipe } from '../components/StructurePathBuilder/StructurePathBuilder.recipe';
 import { structureFormatterRecipe } from '../components/StructureFormatter/StructureFormatter.recipe';

@@ -17,7 +17,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Viewer                              | Guarded original/preview routes, image limits, bounded retry, themed light/dark controls, minimap pan, filtered navigation and return focus/scroll    | [PhotoViewer](../src/components/PhotoViewer/PhotoViewer.test.tsx), [viewer controls](../tests/desktop/viewer-controls.e2e.mjs), [format suite](../tests/formats/native.e2e.mjs)                         |
 | Map and search                      | Indexed GPS/zero values, bundled places, bounded clusters, explicit photo load/handoff, marker geometry, themed zoom and explicit-only NASA requests  | [MapScreen](../src/components/MapScreen/MapScreen.test.tsx), [map suite](../tests/desktop/map.e2e.mjs), [map handoff](../tests/desktop/map-photos.e2e.mjs)                                              |
 | Catalog metadata exports            | Source/sidecar retention, new-output publication, exact selection/version review, conflicts and retained tag history                                  | [Metadata native suite](../tests/desktop/metadata-export.e2e.mjs), [core export adapter](../crates/core/src/library/metadata_export)                                                                    |
-| Utilities and Jobs                  | Actual job IDs/states, bounded results/history, partial/offline coverage, baseline acknowledgement and explicit failed-run retry                      | [InspectionScreen](../src/components/InspectionScreen/InspectionScreen.test.tsx), [utility native suite](../tests/desktop/utilities-scans.e2e.mjs), [Jobs](../tests/desktop/jobs-page.e2e.mjs)          |
+| Utilities and Activity              | Actual job IDs/states, bounded results/history, partial/offline coverage, baseline acknowledgement and explicit failed-run retry                      | [InspectionScreen](../src/components/InspectionScreen/InspectionScreen.test.tsx), [utility native suite](../tests/desktop/utilities-scans.e2e.mjs), [Activity](../tests/desktop/jobs-page.e2e.mjs)      |
 | Structure and selected-photo plans  | Paged whole-catalog review, inline layout diagrams, metadata/missing-date rules, presets, revalidation, simulation and closed execution gates         | [Structure native suite](../tests/desktop/structure-formatter.e2e.mjs), [OrganizationDestination](../src/components/OrganizationDestination/OrganizationDestination.test.tsx), Foundation               |
 | Recovery and experimental workflows | Generated-scope authority, durable records, byte/version/neighbor survival and separate process/transport evidence                                    | [Catalog suite](../wdio.catalog.conf.mjs), [native CI](../.github/workflows/check.yml), [transport CI](../.github/workflows/m4-transports.yml)                                                          |
 | Production exclusion                | Empty/missing inventory refusal, default feature graph, reviewed helper resources and no fixture/test server in production                            | [Release policy regressions](../scripts/tests/release-policy.test.mjs), [production preflight](../scripts/release-check.mjs)                                                                            |
@@ -164,7 +164,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   dark palettes with multiple libraries, long paths and unavailable folders.
   Check the illustrated welcome state and a single New album action when
   there are no albums. A search without matches should suggest a new name.
-  Switch between Utilities, Photos, Folders, Albums / Tags, Map, Jobs and
+  Switch between Utilities, Photos, Folders, Albums / Tags, Map, Activity and
   Settings. Check the same canvas, sidebar, blue current page and focus
   treatment throughout each appearance. Check setup, selected photo actions,
   the viewer and portalled menus and dialogs for matching rounded controls,
@@ -218,7 +218,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the cache warning with paused work and the absence of a confirmation action
   for mismatched or malformed maintenance previews.
 
-- Jobs status must reconcile ownerless scans and thumbnail jobs across every
+- Library status must reconcile ownerless scans and thumbnail jobs across every
   unfinished state, including records beyond the visible history limit. Retain
   counts, issues, inventory and previews; preserve live queue entries, paused
   workers and the discovery-to-thumbnail handoff. Cancellation after completion
@@ -236,7 +236,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - [Startup and navigation](../src/components/App/App.test.tsx) must preserve
   distinct failure messages, show a shared failure once and retry failed
   requests together. Check the Library button's accessible name in the icon
-  rail and confirm Jobs is unavailable until status loads. Verify the complete
+  rail and confirm Activity is unavailable until status loads. Verify the complete
   Structure Formatter label at compact width. The [notification fixture](../tests/desktop/error-toast.e2e.mjs)
   checks that the picker error clears both the sidebar and the folder button.
   After the sidebar settles at each width, showing the error must leave the
@@ -396,23 +396,24 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   checks cover the alert count, pause and stop icons in that order. At zero
   issues the alert must disappear. Verify accessible labels, pending states,
   stable native job IDs and one-row layout at 1180 and 660 pixels. Selecting
-  the alert must open only the matching job in Jobs, show the Issues filter
+  the alert must open only the matching job in Activity, show the Issues filter
   for scans and exclude ordinary skips. Verify thumbnail issues, completion
   during navigation, return focus and a fresh sidebar visit without a filter.
-  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks that both
+  The [native Activity suite](../tests/desktop/jobs-page.e2e.mjs) checks that both
   the instrumented window and document titles read `[Testing] Stillharbour`.
   Keep the ordinary title `Stillharbour`.
 
-- [Jobs component cases](../src/components/JobsPage/JobsPage.test.tsx) verify active/history
-  separation, terminal retry and recovery review, empty/connecting states and the
-  thumbnail library menu's explicit ID, pending guard, unavailable entries and errors.
+- [Activity component cases](../src/components/ActivityDrawer/ActivityDrawer.test.tsx) verify active/history
+  ordering, terminal retries, recovery review and empty and connecting states.
+  Check the [thumbnail library menu](../src/components/ThumbnailJobAction/ThumbnailJobAction.test.tsx)
+  for the chosen ID, pending guard, unavailable entries and errors.
   Check All, Skipped and Issues on both active and past scans. Verify overlapping
   entries, empty filters, the 200-entry limit, refresh with a selected filter and
   no new request on filter change. Cached thumbnails must not appear as skips.
   In expanded details with issues, verify a single retry for a finished scan or
   thumbnail job and no retry for active work. Confirm the whole-library scope,
   pending guard, preserved filter on failure, separate refresh errors and
-  Current Jobs focus after a confirmed start. In the Windows and macOS Jobs
+  Activity heading focus after a confirmed start. In the Windows and macOS Activity
   fixture, verify that `over-limit.jpg` appears in All and Issues, is absent
   from Skipped and explains the 32 MiB limit. Retry from Issues and require
   another finished scan on the same generated root before testing thumbnail
@@ -478,7 +479,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   a decoded 440 Hz tone for sound fixtures. Reject stale, oversized and
   truncated input, stale policies and wrong cancellation IDs. Exercise
   timeout, excess output, memory pressure, cancellation and copy failure.
-  Verify Jobs counts and history, stale viewer replies and no failure loop.
+  Verify Activity counts and history, stale viewer replies and no failure loop.
   Compare generated 4K frame hashes, time and working set. Require packaged
   playback, audible sound, sustained performance and battery tests on
   both platforms before extending desktop claims.
@@ -486,12 +487,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   unsupported codecs, rotation and large skipped boxes. Check RGB and grayscale
   conversions, alpha preservation, padded EXIF and partial fields. Recheck
   existing scan filters and old cache policy failures on rescan.
-  The Current Jobs badge stays visible when Past Jobs is selected, with no
-  duplicate summary above the list. At zero the badge disappears and Current
-  Jobs shows its empty message. The native test compares the tab with the
-  sidebar count in a single render.
+  Check the Activity badge against the number of unfinished tasks in one
+  render. At zero hide the badge and In progress heading. Empty history
+  shows No recent activity. Check Today, Yesterday and older local dates
+  in descending order, with unknown dates last. Verify that a task appears
+  only once as it finishes.
   Supply the initial thumbnail job first in the status response, followed by
-  a running scan. The scan must appear first in Current Jobs. Both jobs count
+  a running scan. The scan must appear first in In progress. Both jobs count
   toward the badge. Queued jobs show no moving fill or percentage. Hide
   all-zero counts while queued and show them when work starts. Expand
   the queued card, finish the scan and start the thumbnail job. Verify the
@@ -521,10 +523,22 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   and that 59 minutes and 59 seconds rounds to “About 1 hour remaining”.
   Cover singular units, whole hours, waits under a minute and the thumbnail
   estimate in the preparation banner.
-  The [native Jobs suite](../tests/desktop/jobs-page.e2e.mjs) checks both tab views,
-  scan detail filters, keyboard library selection, actual thumbnail-job creation, both window widths
-  with content-sized tabs flush below the header, a bottom border only and no introductory copy,
-  preserved gallery state on sidebar Jobs return and the generated-source audit.
+  The [native Activity suite](../tests/desktop/jobs-page.e2e.mjs) checks a
+  modal drawer over the mounted workspace, Escape, focus return, scan detail
+  filters, keyboard library selection from Settings, actual thumbnail-job
+  creation, both window widths, preserved gallery state and the generated-source audit.
+  Wait for the initial scan, previews and full gallery before selecting one
+  photo and scrolling. After a retry and a round trip through the narrow
+  layout, verify the exact selected ID and nonzero scroll offset at the
+  original window size.
+
+- Expand multiple tasks in Photos. Verify the live issue shortcut and supported
+  pause, resume and cancellation actions by ID. Check the Settings banner
+  alongside preview controls. In Storage, keep one live inspection above a
+  retained report or inside the open measurement dialog. Reopen Folder Sync
+  during a comparison and select **Results**. Focus moves to the live
+  comparison with a single cancel action. Cancel it and verify the live
+  controls disappear.
 
 - In [Settings](../src/components/SettingsScreen/SettingsScreen.test.tsx),
   check that both links for a saved library display its readable path and
@@ -534,15 +548,14 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   must keep missing and replaced folders out of the platform adapter. On each
   target, manually confirm a generated folder opens directly in Explorer or
   Finder with the originals unchanged.
-- The [Jobs and Settings desktop test](../tests/desktop/library-maintenance.e2e.mjs)
+- The [Activity and Settings desktop test](../tests/desktop/library-maintenance.e2e.mjs)
   uses a generated library and a held thumbnail job. Verify the collapsed card
   shows progress without action buttons. Expand it to pause and resume the
   same job, then collapse it without canceling. Verify independent expansion,
   lazy scan details, issue shortcuts and supported controls in component tests.
-  Follow an issue shortcut through scan completion into Past Jobs. When
-  switching to Current Jobs, wait for the previous details to unmount.
-  Returning to Past Jobs must leave the card collapsed without fetching
-  its details again.
+  Follow an issue shortcut through completion and verify that its selected
+  filter stays open. Collapse it and reopen Activity from the sidebar.
+  The card must stay collapsed without fetching details again.
   Check the removal dialog's target and nonzero preview count. Escape must
   retain the library and return focus. Confirm at 660 × 560, require completion
   inside the dialog, check the other library and its indexed preview count
