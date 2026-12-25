@@ -1211,7 +1211,16 @@ impl Library {
                     .map_err(|_| lock_error())
             })
             .transpose()?;
+        let folder_sync_active = self.comparisons.active_job();
+        #[cfg(any(test, feature = "backup-workflow", feature = "fixture-probes"))]
+        let folder_sync_active = match (folder_sync_active, self.sync_workflow.active_job()) {
+            (Some(true), _) | (_, Some(true)) => Some(true),
+            (Some(false), Some(false)) => Some(false),
+            _ => None,
+        };
         Ok(LibraryStatus {
+            backup_active: self.snapshots.active_job(),
+            folder_sync_active,
             playback_job: self.playback_job()?,
             inspection_jobs: Some(super::inspection_store::jobs(&self.catalog)?),
             import_destination: Some(super::import_destination::load(&self.catalog)?),

@@ -414,3 +414,58 @@ rewrites. Archiving does not waive an acceptance obligation.
 optional MCP definitions. These are editor configuration, separate from the pinned
 application toolchain. Availability and authentication depend on the editor;
 checking in an entry does not start or connect a server.
+
+## Mobile HTTPS development probe
+
+This B2b harness is compiled only for Rust tests on Windows and macOS.
+Run it against generated data only. Do not point a personal photo client
+at it. Its account and staging directory are disposable. It cannot serve
+an Immich library or protect a phone.
+
+The ordinary test filter exercises isolated HTTP, loopback HTTPS with a
+client-local trust root and private address policy. The second command
+exercises an isolated generated OS credential and removes its own entry.
+
+```sh
+cargo test --locked -p stillharbour-core --lib -- backup::mobile_receipt jobs::paced_io contract::tests
+cargo test --locked -p stillharbour-core --lib generated_device_credential_round_trip -- --ignored
+```
+
+For a separately provisioned development LAN, set these process-local
+values. The wizard never starts the harness or supplies its settings.
+
+| Setting          | Required value                                                            |
+| ---------------- | ------------------------------------------------------------------------- |
+| SH_MOBILE_OPT_IN | generated-only                                                            |
+| SH_MOBILE_ORIGIN | HTTPS origin with a fully qualified DNS name and explicit port 1024–65535 |
+| SH_MOBILE_LOCAL  | One selected RFC 1918 IPv4 address assigned to the computer               |
+| SH_MOBILE_PEER   | One different private IPv4 address for the generated client               |
+| SH_MOBILE_CHAIN  | Path to a public PEM chain, leaf first, for the selected name             |
+
+Use a dedicated test certificate with a chain already trusted by the host
+and test client. Configure local DNS to return only the selected IPv4 address.
+Keep firewall rules and port forwarding unchanged. DuckDNS and No-IP names
+are optional. Do not pass provider credentials, real Immich accounts or
+personal keys. Never bypass certificate validation.
+
+Run the following command with standard input connected directly to an
+approved secret manager's pipe. Supply two newline-terminated ASCII values,
+each 32–2048 bytes. First supply the test certificate's Base64 PKCS#8 DER
+key, then a distinct random password for the generated account
+`phone@example.invalid`. Do not place secrets in arguments, shell history,
+environment variables, fixtures, local preferences or logs. Interactive
+terminal input is rejected. The harness enrols two separate OS credential
+references scoped to the generated device and endpoint.
+
+```sh
+cargo test --locked -p stillharbour-core --lib development_lan_receiver -- --ignored --nocapture --test-threads=1
+```
+
+Send only the generated request described by the
+[HTTP fixture](../crates/core/src/backup/mobile_receipt/receiver/immich.rs).
+The probe accepts one HTTP/1.1 request per TLS connection. Stop with Ctrl+C
+or allow the five-minute or 128-connection limit to close the listener.
+A timeout or process exit is not a successful transfer. Verify the client
+response, server shutdown and credential cleanup separately. Abnormal
+termination can leave OS records behind. Do not bulk-delete credentials.
+Record missing provisioning or device access as untested.

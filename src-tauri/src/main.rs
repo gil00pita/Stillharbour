@@ -205,6 +205,21 @@ async fn foundation_request(
         ));
     }
     match request {
+        FoundationRequest::CheckMobileHost { hostname } => {
+            let picker = state.picker.clone();
+            let cancel = state.credential_cancel.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _catalog_admission = catalog_admission;
+                let _picker = picker.try_lock().map_err(|_| AppError::new(ErrorCode::Busy,"A native dialog is already open."))?;
+                stillharbour_core::contract::check_mobile_host(&hostname,|| {
+                    app.dialog().message(format!("Check {hostname} using this computer’s DNS resolver? The resolver will receive this hostname. No connection to the server will be made."))
+                        .title("Stillharbour — check mobile address")
+                        .parent(&window)
+                        .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Check DNS".into(),"Cancel".into()))
+                        .blocking_show() && !cancel.load(Ordering::Acquire)
+                }).map(FoundationResponse::MobileHostPrivate)
+            }).await.map_err(|_|AppError::new(ErrorCode::Io,"The DNS check stopped."))?
+        }
         FoundationRequest::OpenImportLink { url } => {
             let picker = state.picker.clone();
             let cancel = state.credential_cancel.clone();
@@ -215,8 +230,10 @@ async fn foundation_request(
                     return Err(AppError::new(ErrorCode::Busy, "Stillharbour is closing."));
                 }
                 let opened = import_link::open(&url, |target| {
-                    app.dialog().message(format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}"))
-                        .title("Stillharbour — review import link")
+                    let provider = matches!(target,"https://www.duckdns.org/" | "https://www.noip.com/");
+                    let message=if provider {format!("Open the DNS provider in your browser? Manage your hostname there. Stillharbour will not receive your password.\n\n{target}")}else{format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}")};
+                    app.dialog().message(message)
+                        .title(if provider {"Stillharbour — DNS provider"}else{"Stillharbour — review import link"})
                         .parent(&window)
                         .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Open browser".into(), "Cancel".into()))
                         .blocking_show() && !cancel.load(Ordering::Acquire)

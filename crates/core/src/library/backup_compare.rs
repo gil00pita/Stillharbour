@@ -79,6 +79,14 @@ pub(super) struct CompareJobs {
     review: Mutex<Option<Review>>,
 }
 impl CompareJobs {
+    pub(super) fn active_job(&self) -> Option<bool> {
+        self.review.try_lock().ok().map(|review| {
+            review
+                .as_ref()
+                .is_some_and(|item| item.run.state == ComparisonState::Comparing)
+        })
+    }
+
     pub(super) fn idle(&self) -> Result<bool> {
         let review = self.review.lock().map_err(|_| changed())?;
         if review

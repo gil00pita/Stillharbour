@@ -17,6 +17,8 @@ grouping and confirmed photo name tags.
 workspace and test-only receipt experiment from proposed phone pairing.
 [ADR 0106](decisions/ADR-0106-read-only-import.md) covers library protection,
 manual import and the confirmed browser handoff.
+[ADR 0107](decisions/ADR-0107-immich-server.md) sets the Immich server
+target and limits the HTTPS experiment to generated data in test builds.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

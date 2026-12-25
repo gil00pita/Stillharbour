@@ -29,8 +29,33 @@ that library instead. See [Import sources](IMPORT_SOURCES.md) for details.
 
 ## Add a photo folder
 
-Select **Choose a folder**, review its name and scan settings, then select
-**Save & Start scanning**. Additional folders must not overlap registered roots.
+Select **Choose a folder** to start. With an empty catalog, setup has three steps.
+
+1. **Library** — review the folder, permissions and scan settings. Pick a
+   starting layout for Structure Formatter. No files move. Select **Next**
+   to continue or **Save & Start scanning** to skip the optional steps.
+2. **Mobile** — choose **Not now** or **Set up** to save an address for
+   later. Choose DuckDNS, No-IP or Custom. Use **Open DuckDNS** or
+   **Open No-IP** to manage your hostname in the browser. Keep update keys
+   and passwords with the provider. Enter the hostname alone, for example
+   `family.duckdns.org`, and an HTTPS port such as `8443`.
+3. **Backup** — choose **Set up** to review encrypted snapshot profiles after
+   scanning starts. **Back** keeps your draft. **Save & Start scanning**
+   adds the folder. This does not run a backup or enable a schedule.
+
+The layout and optional address stay on this computer for the current catalog.
+You can change or forget the address under **Utilities → Devices**. A public
+dynamic DNS record alone does not connect a phone. On your home network,
+configure local DNS to resolve the name to the desktop’s private IPv4 address.
+Keep router port forwarding off. **Check DNS** asks before sending the name
+to the system resolver. It does not check a certificate or contact a phone.
+The app cannot receive uploads yet.
+
+The circles beside Backup, Folder Sync and Devices show current activity.
+Green means a job is active. Grey means idle or unavailable. Hover for status.
+A green circle does not certify a recoverable backup.
+
+Additional folders must not overlap registered roots.
 Selection authorizes the reviewed scan, not moving or deleting originals.
 Use generated disposable folders for development tests.
 

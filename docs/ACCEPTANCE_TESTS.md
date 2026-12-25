@@ -76,6 +76,19 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   referenced root to Managed must leave a hidden destination preference unset.
   Keep the existing preservation, crash recovery and native release gates.
 
+- With an empty catalog, pick a generated local folder. Review all three
+  layouts. Next and Back must preserve the draft without starting a scan.
+  Exercise both optional steps, the direct scan shortcut and native rejection.
+  Only a successful save applies the preferred layout or opens Backups.
+  Confirm imports still enforce read-only mode and additional folders bypass
+  the wizard. Check both widths, keyboard focus and scrolling.
+- Test DuckDNS, No-IP and custom names. Reject URLs, credentials, invalid
+  ports and malformed labels. Cancel native browser and DNS prompts before
+  dispatch. Test failed, public, mixed and private answers. Check Devices
+  editing, forgetting, catalog isolation and inactive status after saving.
+  Compare the expanded and collapsed sidebar during a generated comparison,
+  backup, completion and failed status refresh. Verify textual status and
+  that inactive profiles do not turn a badge green.
 - In [Backup](../src/components/BackupScreen/BackupScreen.test.tsx),
   verify separate Backup, Folder Sync and Devices entries, a passive Overview with offline locations retained,
   ordinary Windows drive paths and a Devices explanation with no pairing action.
@@ -90,6 +103,17 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Check reopen, lost acknowledgements, invalid ranges, changed scope, staging
   mismatch and transaction abort. A passing database test gives no native
   file publication, process crash, network, phone or restore evidence.
+  On Windows and macOS also run the native receiver cases in that module.
+  Reject substituted stages, changed grants, destination collisions and
+  uncommitted tails. A lost acknowledgement must return one verified UUID.
+  Test ping, bulk checks and multipart uploads against [ADR 0107](decisions/ADR-0107-immich-server.md).
+  Check same-origin discovery and generated account login, cooldown, token
+  rotation, expiry and logout. Force logout after admission and verify that
+  the stage remains empty. Reject concurrent uploads, oversized preflight
+  bodies and multiple authorization headers.
+  Reject missing credentials, revoked sessions, malformed or repeated parts,
+  oversized data, checksum mismatch and unsupported companions before publication.
+  Record actual client, OS, permission, background and restore coverage separately.
 
 - In the [Photos toolbar](../src/components/LibraryHeader/LibraryHeader.test.tsx),
   verify the funnel opens Filter and the button announces the active count.

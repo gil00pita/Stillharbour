@@ -19,6 +19,8 @@ export function RootSetup({
   onCancel,
   onError,
   defaults,
+  extraSettings,
+  onNext,
   embedded = false,
   scanRunning = false,
 }: {
@@ -30,6 +32,8 @@ export function RootSetup({
   onCancel: () => void;
   onError: (error: unknown) => void;
   defaults?: Pick<import('../../bindings').AppPreferences, 'rootMode' | 'scanFilter'>;
+  extraSettings?: React.ReactNode;
+  onNext?: (label: string, mode: RootMode, filter: ScanFilter) => void;
   embedded?: boolean;
   scanRunning?: boolean;
 }) {
@@ -84,8 +88,11 @@ export function RootSetup({
       }}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && !scanRunning && !identityUnavailable && event.currentTarget.reportValidity())
-          void onSave(label, mode, scanFilterFromForm(filter, event.currentTarget));
+        if (!busy && !scanRunning && !identityUnavailable && event.currentTarget.reportValidity()) {
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          const submit = onNext && submitter?.getAttribute('value') !== 'quick' ? onNext : onSave;
+          void submit(label, mode, scanFilterFromForm(filter, event.currentTarget));
+        }
       }}
     >
       <Box className="folder-information" css={{ minWidth: '0', flex: '1' }}>
@@ -206,6 +213,7 @@ export function RootSetup({
           </Text>
         </Box>
       )}
+      {extraSettings}
       <ScanOptions filter={filter} disabled={busy} onChange={setFilter} onError={onError} />
       <Box
         className="folder-actions"
@@ -224,13 +232,25 @@ export function RootSetup({
           {embedded ? 'Discard scan changes' : 'Cancel'}
         </Button>
         <Button
-          className="primary"
+          title={onNext ? 'Skip mobile and backup setup' : undefined}
+          className={onNext ? undefined : 'primary'}
+          value="quick"
           type="submit"
           disabled={busy || scanRunning || (!root && !selected?.identityAvailable)}
           aria-describedby={identityUnavailable ? identityAlertId : undefined}
         >
           {scanSubmitLabel(busy, scanRunning, Boolean(root))}
         </Button>
+        {onNext && (
+          <Button
+            className="primary"
+            type="submit"
+            value="next"
+            disabled={busy || !selected?.identityAvailable}
+          >
+            Next
+          </Button>
+        )}
       </Box>
     </chakra.form>
   );

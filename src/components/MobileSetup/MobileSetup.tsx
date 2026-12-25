@@ -1,0 +1,202 @@
+import { Box, Field, Flex, Stack, Text } from '@chakra-ui/react';
+import { useState } from 'react';
+import { Button } from '@/components/Button';
+import { Input } from '@/components/Input';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { checkMobileHost, errorMessage, openImportLink } from '../../ipc';
+import {
+  emptyMobile,
+  readSetup,
+  saveSetup,
+  validAddress,
+  type MobileAddress,
+  type Provider,
+} from '../../utils/setup-preferences';
+
+const providers = {
+  duckdns: { name: 'DuckDNS', url: 'https://www.duckdns.org/', example: 'family.duckdns.org' },
+  noip: { name: 'No-IP', url: 'https://www.noip.com/', example: 'family.ddns.net' },
+  custom: { name: 'Custom', url: '', example: 'photos.example.org' },
+};
+
+export function MobileSetup({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: MobileAddress;
+  onChange: (address: MobileAddress) => void;
+  disabled?: boolean;
+}) {
+  const [working, setWorking] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const provider = providers[value.provider];
+  const valid = validAddress(value);
+  function edit(next: MobileAddress) {
+    setMessage('');
+    setError('');
+    onChange(next);
+  }
+  async function review(kind: 'browser' | 'dns') {
+    setWorking(true);
+    setMessage('');
+    setError('');
+    try {
+      if (kind === 'browser') {
+        await openImportLink(provider.url);
+        return;
+      }
+      const privateOnly = await checkMobileHost(value.hostname);
+      if (privateOnly)
+        setMessage(
+          'DNS returned one private IPv4 address. The desktop and its HTTPS certificate still need verification.',
+        );
+      else
+        setError(
+          'Use local DNS to point this hostname only to the desktop’s private IPv4 address.',
+        );
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  return (
+    <Stack gap="3">
+      <SegmentedControl<Provider>
+        label="Hostname provider"
+        choices={[
+          { label: 'DuckDNS', value: 'duckdns' },
+          { label: 'No-IP', value: 'noip' },
+          { label: 'Custom', value: 'custom' },
+        ]}
+        disabled={disabled || working}
+        value={value.provider}
+        onChange={(provider) => edit({ ...value, provider, hostname: '' })}
+      />
+      {provider.url && (
+        <Flex wrap="wrap" align="center" gap="3">
+          <Text m="0" flex="1 1 16rem">
+            Create or select a hostname in {provider.name}. Keep your password and update token
+            there.
+          </Text>
+          <Button
+            type="button"
+            onClick={() => void review('browser')}
+            disabled={working || disabled}
+          >
+            Open {provider.name}
+          </Button>
+        </Flex>
+      )}
+      <Text m="0" color="fg.muted">
+        Point local DNS to this computer’s private IPv4 address. Use a trusted HTTPS certificate and
+        leave port forwarding off.
+      </Text>
+      <Flex gap="3" align="start" wrap="wrap">
+        <Field.Root
+          flex="1 1 14rem"
+          invalid={!!value.hostname && !validAddress({ ...value, port: '8443' })}
+        >
+          <Field.Label>Hostname</Field.Label>
+          <Input
+            autoComplete="off"
+            placeholder={provider.example}
+            maxLength={253}
+            disabled={disabled || working}
+            value={value.hostname}
+            onChange={(e) => edit({ ...value, hostname: e.target.value.trim().toLowerCase() })}
+          />
+          <Field.ErrorText>
+            Enter a hostname like {provider.example}, without a URL, port or token.
+          </Field.ErrorText>
+        </Field.Root>
+        <Field.Root
+          flex="0 0 7rem"
+          invalid={!validAddress({ ...value, hostname: provider.example })}
+        >
+          <Field.Label>HTTPS port</Field.Label>
+          <Input
+            inputMode="numeric"
+            maxLength={5}
+            value={value.port}
+            disabled={disabled || working}
+            onChange={(e) => edit({ ...value, port: e.target.value })}
+          />
+          <Field.ErrorText>1024–65535</Field.ErrorText>
+        </Field.Root>
+      </Flex>
+      {valid && (
+        <Text m="0" overflowWrap="anywhere" fontWeight="medium">
+          https://{value.hostname}:{value.port}
+        </Text>
+      )}
+      <Box>
+        <Button
+          type="button"
+          disabled={disabled || working || !valid}
+          onClick={() => void review('dns')}
+        >
+          Check DNS
+        </Button>
+      </Box>
+      {message && (
+        <Text m="0" role="status">
+          {message}
+        </Text>
+      )}
+      {error && (
+        <Text m="0" role="alert" color="fg.error">
+          {error}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+export function DevicePreferences({ catalogId }: { catalogId: string | null }) {
+  const [value, setValue] = useState(() => readSetup(catalogId).mobile ?? emptyMobile);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  function persist(mobile: MobileAddress | null) {
+    try {
+      saveSetup(catalogId, { ...readSetup(catalogId), mobile });
+      setValue(mobile ?? emptyMobile);
+      setError('');
+      setSaved(true);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+  return (
+    <Stack gap="4" mt="6">
+      <MobileSetup
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          setSaved(false);
+          setError('');
+        }}
+      />
+      <Flex gap="3" wrap="wrap">
+        <Button className="primary" disabled={!validAddress(value)} onClick={() => persist(value)}>
+          Save address
+        </Button>
+        <Button onClick={() => persist(null)}>Forget address</Button>
+      </Flex>
+      {saved && (
+        <Text m="0" role="status">
+          {value.hostname
+            ? 'Address saved on this computer. Mobile sync is off.'
+            : 'Address removed from this computer.'}
+        </Text>
+      )}
+      {error && (
+        <Text m="0" role="alert">
+          {error}
+        </Text>
+      )}
+    </Stack>
+  );
+}

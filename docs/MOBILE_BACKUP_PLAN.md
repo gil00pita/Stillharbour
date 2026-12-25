@@ -6,16 +6,21 @@ Started 2026-12-23 at `1f13127`. This is a development handoff. Use the
 
 ## Resume here
 
-**Current checkpoint, 2026-12-23.** B1 and B2a are implemented locally.
-For reruns use the checks below and read the dated log for platform coverage.
-Next is **B2b**. Start with a protocol and security review of ADR 0105,
-including how a user revokes a lost phone. Pairing and a LAN listener are
-still proposals. Keep all existing execution gates closed.
+**Current checkpoint, 2026-12-24.** B1 and B2a are implemented locally.
+B2b has Windows staging, seven HTTP routes and an opt-in development
+HTTPS probe. The owner approved one private interface, a trusted name,
+OS-held credentials and a separate revocable account for generated data.
+See [the probe instructions](DEVELOPMENT.md#mobile-https-development-probe).
+The owner selected Stillharbour as the server for published Immich and Pixels
+clients. See [ADR 0107](decisions/ADR-0107-immich-server.md) for the protocol
+review. The next gate is B2b. Test a provisioned private LAN,
+run macOS staging tests and qualify actual client sessions and sync behaviour. No physical devices
+were available. Production backup, pairing and automated runs stay closed.
 [Photos import](IMPORT_SOURCES.md) can index a manually transferred folder.
 It provides no pairing, upload receipt or evidence for B2b.
 
 1. Read AGENTS.md and its current documents, [preservation](PRESERVATION_CONTRACT.md),
-   [release gates](RELEASE_STATUS.md) and [ADR 0105](decisions/ADR-0105-mobile-backup.md).
+   [release gates](RELEASE_STATUS.md), [ADR 0105](decisions/ADR-0105-mobile-backup.md) and its update above.
 2. Run `git status --short --branch`, `git log -1 --oneline` and `git diff`.
    Inspect untracked and staged work too. Preserve unrelated edits. Reconcile
    this checklist against the actual files before continuing.
@@ -39,25 +44,25 @@ It provides no pairing, upload receipt or evidence for B2b.
       bytes and a disposable database. Close and reopen at interruption boundaries,
       reject changed identities, reconcile lost replies, and distinguish receipt
       from verification. No network service or production migration.
-- [ ] **B2b. Receiver review and local fixtures.** Review the trust model,
-      runtime and protocol with the owner before implementing pairing. Specify
+- [ ] **B2b. Receiver review and local fixtures.** Exercise the approved private endpoint. Verify
       device revocation, replay and quota limits, certificate lifecycle, LAN
       exposure, and permission prompts. Test an isolated receiver with a generated
       peer, including a hostile filename, wrong peer, interrupted stream, lost
       acknowledgement, disk full and stale authorization. Verify native staging,
       revalidation, throttling and no-replace publication on Windows and macOS.
-- [ ] **B3. Manual mobile transfer.** Test native PhotoKit and Android media
-      access on physical devices with generated assets. Compare runtime options
-      before choosing a shell. Pair by expiring QR plus desktop confirmation,
-      select scope, review destination and transfer manually. Test limited and
+- [ ] **B3. Manual mobile transfer.** Test published Immich on physical iOS and
+      Android devices and Pixels on Apple hardware using generated media.
+      Confirm server discovery, account sign-in, device revocation, sync and
+      asset visibility for each pinned client. Select scope, approve a
+      destination on the desktop and transfer manually. Test limited and
       revoked access, device lock, termination, cloud-only resources, denied
       network access and low storage. Record exact OS, build and resource coverage.
-- [ ] **B4. Library integration.** Reuse Structure planning, Jobs and indexing.
+- [ ] **B4. Library integration.** Reuse Structure planning, Activity and indexing.
       Preserve each device's separate destination and resource provenance, original
       names, capture metadata, motion clips, RAW pairs, edits and sidecars. Test
       collisions, repeated batches and changed revisions. Index only after verified
       publication. Keep incomplete bundles visible. No source or destination deletion.
-- [ ] **B5. Optional automatic runs.** Review bounded authorization separately.
+- [ ] **B5. Optional automatic runs.** Review bounded desktop authorization separately from client background settings.
       Test OS scheduling, Wi-Fi and power constraints, desktop sleep, offline
       destinations and expired change tokens on actual devices. Resume only
       under valid authority. Always offer manual retry and show last checked scope.
@@ -92,7 +97,7 @@ From the repository root, run the focused checks below.
 npm run typecheck
 npm run lint
 npm test -- src/components/BackupScreen src/components/SyncScreen src/components/SnapshotWorkflow src/components/CatalogSwitchStopped src/components/App/App.test.tsx src/components/StructureFormatter src/components/SyncWorkflow
-cargo test --locked -p stillharbour-core --lib backup::mobile_receipt
+cargo test --locked -p stillharbour-core --lib -- backup::mobile_receipt jobs::paced_io
 cargo fmt --all -- --check
 cargo clippy --locked -p stillharbour-core --lib --tests -- -D warnings
 git diff --check
@@ -104,7 +109,15 @@ experiment bounds. It can compare against a complete generated source on
 every request. Staged bytes and progress share one database transaction.
 It cannot establish file publication safety, handle an actual phone stream
 or prove survival of power loss. Do not adapt this storage layout to a live
-catalog. B2b needs separate journal and native staging fault tests.
+catalog. The separate
+[receiver fixture](../crates/core/src/backup/mobile_receipt/receiver.rs)
+uses native staging and a SQLite intent journal under a private temporary
+directory. Test short writes, a retained uncommitted tail, identity changes,
+collisions, grant revocation, replay after publication and cancellation.
+The router and loopback HTTPS fixtures exercise discovery, generated login, token rotation,
+expiry, logout and bounded multipart transfers. They cannot
+establish production authentication, TLS, full session isolation, real
+client compatibility, complete bundle handling or production recovery.
 
 For native navigation, follow the [desktop isolation instructions](DEVELOPMENT.md#isolate-native-automation).
 Run the generated cases serially, then rebuild the ordinary frontend.

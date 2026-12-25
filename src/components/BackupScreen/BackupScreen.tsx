@@ -1,3 +1,4 @@
+import { DevicePreferences } from '@/components/MobileSetup';
 import { Box, Flex, Heading, Stack, Tabs, Text } from '@chakra-ui/react';
 import { ChevronRight, Folder, HardDriveDownload, History, Smartphone } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -27,18 +28,20 @@ const actions = [
 const tabs = ['Overview', ...actions.map((action) => action.label)];
 
 export function BackupScreen({
+  startBackups = false,
   page = 'Backup',
   status,
   catalogId = null,
   jobsControl,
 }: {
+  startBackups?: boolean;
   page?: 'Backup' | 'Folder Sync' | 'Devices';
   status: LibraryStatus;
   catalogId?: string | null;
   jobsControl?: ReactNode;
 }) {
   const stopped = useCatalogSwitchState();
-  const [tab, setTab] = useState('Overview');
+  const [tab, setTab] = useState(startBackups ? 'Backups' : 'Overview');
   const triggers = useRef(new Map<string, HTMLButtonElement>());
   if (stopped) return <CatalogSwitchStopped state={stopped} />;
   return (
@@ -58,14 +61,15 @@ export function BackupScreen({
         <Box overflow="auto" p={{ base: '4', md: '6' }}>
           <Flex gap="3" align="start">
             <AppIcon icon={Smartphone} size={24} />
-            <Box maxW="65ch">
+            <Box maxW="65ch" minW="0" flex="1">
               <Heading as="h2" fontSize="lg" mb="1">
                 Mobile backup is unavailable
               </Heading>
               <Text color="fg.muted">
                 This build can’t pair with a phone or receive photos. Stillharbour isn’t listening
-                for connections.
+                for connections. You can save an address for later.
               </Text>
+              <DevicePreferences catalogId={catalogId} />
             </Box>
           </Flex>
         </Box>

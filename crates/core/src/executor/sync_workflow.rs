@@ -242,6 +242,10 @@ impl SyncWorkflow {
             grants.clear();
         }
     }
+    pub(crate) fn active_job(&self) -> Option<bool> {
+        self.active.try_lock().ok().map(|state| state.is_some())
+    }
+
     pub(crate) fn idle(&self) -> Result<bool> {
         match self.active.try_lock() {
             Ok(active) => Ok(active.is_none()),

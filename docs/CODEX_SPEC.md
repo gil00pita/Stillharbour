@@ -15,20 +15,29 @@ Navigation, standard controls and Storage file categories use bundled Lucide
 icons. Interactive controls retain accessible names in both themes. The
 Stillharbour logo and product illustrations keep their original artwork.
 
-| Area                    | Implemented behavior                                                                                                                                                                     |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                |
-| Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                      |
-| Presentation            | Local Inter, shared Chakra theme and recipes, system appearance with saved override, separate Display options and Filter panels, thumbnail scale and floating selection actions          |
-| Viewer                  | Admitted original bytes or explicit preview fallback, themed viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo |
-| Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                |
-| Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                 |
-| Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                  |
-| People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                             |
-| Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                    |
-| Structure               | Whole-library paged preview defaulting to Year → Month, date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files        |
-| Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                 |
-| Activity and Settings   | Inline progress, a sidebar count and an Activity drawer with controls and recent history, thumbnail generation by library, settings and cache maintenance                                |
+| Area                    | Implemented behavior                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Library                 | Native folder selection, nonoverlapping root registration, scan filters, discovery, preview preparation, pause/resume/cancel, reconnect and retained offline observations                               |
+| Photos                  | Timeline, uniform grid, image-free text list, folder browsing, bounded feeds, indexed date navigation, filename/date/place search and query filters                                                     |
+| Presentation            | Local Inter, shared Chakra theme and recipes, system appearance with saved override, separate Display options and Filter panels, thumbnail scale and floating selection actions                         |
+| Viewer                  | Admitted original bytes or explicit preview fallback, themed viewer buttons, zoom/pan with an interactive minimap, filmstrip, Info, filtered navigation and return to the invoking photo                |
+| Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                               |
+| Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                                |
+| Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                                 |
+| People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                                            |
+| Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                                   |
+| Structure               | Whole-library paged preview using the setup layout (Year → Month by default), date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files |
+| Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                                |
+| Activity and Settings   | Inline progress, a sidebar count and an Activity drawer with controls and recent history, thumbnail generation by library, settings and cache maintenance                                               |
+
+At first setup, **Choose a folder** opens Library, Mobile and Backup when
+the catalog has no roots. Review folder identity, permissions, filters and a
+Year, Year → Month or Year → Month → Day layout. Use the layout only to
+initialize Structure Formatter. Keep the direct scan action for users who
+skip optional setup. Back retains the draft. Only explicit **Save & Start
+scanning** submits the native folder selection. After success, remember
+the layout and optional nonsecret address locally by catalog. If requested,
+open Backups to review profiles. Never enable a schedule from this wizard.
 
 **Photos → Import** and the empty library header offer Folder, Camera or
 device, Server or NAS and Web URL. [Import sources](IMPORT_SOURCES.md)
@@ -246,7 +255,7 @@ cached tiers when available and keep offline and failure states explicit.
 Backup, Folder Sync and Devices open separately from Utilities. Backup
 opens on Overview with catalog locations and availability. Use the same
 Windows display paths as Settings and keep the original native identities.
-Devices explains why mobile backup is unavailable. Neither view opens a
+Devices explains why mobile backup is unavailable and edits the saved address. Neither view opens a
 profile, starts a comparison or listens for connections. Only Folder Sync
 loads comparisons and their usual read-only refresh. The Backups tab opens
 snapshot setup and history. Keep the Structure Formatter layout menu
@@ -255,6 +264,19 @@ six choices inline. Lists of saved records and folders can vary in length.
 Restore reuses the profile and catalog recovery workflow without new profile,
 backup review or scheduling controls. Keep each workflow's existing capability
 checks, approvals and catalog-switch stop. No phone receiver ships.
+The [mobile target](decisions/ADR-0107-immich-server.md) is Stillharbour as
+the server for existing Immich and Pixels clients. The seven HTTP routes
+are isolated Rust tests. The opt-in HTTPS probe is absent from normal builds.
+Allow a proposed DuckDNS, No-IP or custom hostname and port 1024–65535.
+Require native confirmation for a provider handoff or DNS lookup. A private
+DNS answer grants no network or filesystem authority. Never claim pairing or
+authorize freeing phone storage from these results.
+
+Show a green circle for observed active Backup and Folder Sync jobs,
+including folder comparisons. Show grey when idle or unavailable and
+expose a text description in both navigation sizes. Devices stays grey
+while no production receiver is available. A saved address, DNS result or
+idle profile does not imply active work.
 
 Integrity explains changed checksums, offline files and unchecked results
 separately. The Backups tab distinguishes transfer, repository checks and verified

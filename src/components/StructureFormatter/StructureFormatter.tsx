@@ -1,3 +1,4 @@
+import { readSetup } from '../../utils/setup-preferences';
 import { Box, Flex, Heading, useRecipe } from '@chakra-ui/react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { yearMonthPreset, type LayoutTab } from '@/components/OrganizationPresets';
@@ -38,7 +39,7 @@ export function StructureFormatter({
   const [step, setStep] = useState<'edit' | 'review' | 'complete'>('edit');
   const [category, setCategory] = useState<LayoutTab>(yearMonthPreset.group);
   const [template, setTemplate] = useState<OrganizationTemplate>({
-    pattern: yearMonthPreset.pattern,
+    pattern: readSetup(catalogId).layout,
     event: '',
     missingDate: 'undated',
   });
