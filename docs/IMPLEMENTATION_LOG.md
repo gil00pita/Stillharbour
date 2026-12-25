@@ -2758,3 +2758,16 @@ FirstRunWizard now moves focus to the checked backup option on entry.
 App.test.tsx verifies keyboard focus. All 23 App tests passed. The generated
 Chrome preview confirmed the plain heading and visible option focus.
 Whitespace checks passed. Native CI remains pending.
+
+## 2026-12-25 — Repair PR 46 workflow failures
+
+The test receiver in `backup/mobile_receipt/receiver.rs` compares directory
+volume and file IDs across journal and stage creation. Directory link counts
+can change as entries appear. File identity and single-link checks remain intact.
+The foundation desktop tests select the direct scan action explicitly.
+Control consistency checks all three wizard buttons. Timeline navigation
+checks the visible final asset against an independent lookup of index 959.
+
+Windows receiver tests passed (16 passed, two opt-in tests ignored). Rust
+formatting, focused ESLint, Prettier and whitespace checks passed. Native
+desktop and macOS verification remain pending. Production gates are unchanged.

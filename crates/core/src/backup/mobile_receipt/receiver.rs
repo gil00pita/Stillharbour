@@ -123,7 +123,7 @@ impl Receiver {
             "INSERT INTO intent(id,binding,directory,asset_id) VALUES(1,?1,?2,?3)",
             params![
                 binding,
-                identity(&directory)?,
+                directory_identity(&directory)?,
                 uuid::Uuid::new_v4().to_string()
             ],
         )?;
@@ -186,7 +186,7 @@ impl Receiver {
         }
         let root = self.root.path();
         let guard = filesystem::open_directory_readonly(root)?;
-        if identity(&guard)? != directory || offset > peer.source.len() {
+        if directory_identity(&guard)? != directory || offset > peer.source.len() {
             return Err(Error::Review);
         }
         let path = root.join("stage");
@@ -261,6 +261,12 @@ impl Receiver {
         db.execute("UPDATE intent SET published=1", [])?;
         Ok(Receipt::Published)
     }
+}
+
+// APFS counts directory entries as links, including the stage and SQLite journal.
+fn directory_identity(directory: &File) -> Result<Vec<u8>> {
+    let id = filesystem::identity(directory)?;
+    Ok(serde_json::to_vec(&(id.volume, id.file)).unwrap())
 }
 
 fn identity(file: &File) -> Result<Vec<u8>> {

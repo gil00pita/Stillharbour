@@ -2529,11 +2529,11 @@ describe('native read-only library', () => {
         });
         await $('button.primary').click();
         await $('.root-setup [role="alert"]').waitForDisplayed();
-        assert.equal(await $('.folder-actions button.primary').isEnabled(), false);
+        assert.equal(await $('.folder-actions button[value="quick"]').isEnabled(), false);
         const alert = await $('.root-setup [role="alert"]');
         assert.ok((await alert.getText()).includes('Scanning is unavailable for this folder'));
         assert.equal(
-          await $('.folder-actions button.primary').getAttribute('aria-describedby'),
+          await $('.folder-actions button[value="quick"]').getAttribute('aria-describedby'),
           await alert.getAttribute('id'),
         );
         for (const [name, width, height] of [
@@ -2576,12 +2576,12 @@ describe('native read-only library', () => {
         await $('button.primary').click();
         await $('.selected-folder').waitForDisplayed();
         assert.equal((await $$('.root-setup [role="alert"]')).length, 0);
-        assert.equal(await $('.folder-actions button.primary').isEnabled(), true);
+        assert.equal(await $('.folder-actions button[value="quick"]').isEnabled(), true);
         await $('.root-setup input[required]').setValue('Generated Windows library');
         await browser.tauri.execute(async ({ core }) =>
           core.invoke('test_performance', { action: 'initial_previews_hold', rows: null }),
         );
-        await $('.folder-actions button.primary').click();
+        await $('.folder-actions button[value="quick"]').click();
         try {
           await browser.waitUntil(
             async () =>
@@ -3481,7 +3481,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       await browser.tauri.execute(async ({ core }) =>
         core.invoke('test_performance', { action: 'initial_previews_hold', rows: null }),
       );
-      await $('.folder-actions .primary').click();
+      await $('.folder-actions button[value="quick"]').click();
     } finally {
       await picker.mockRestore();
     }

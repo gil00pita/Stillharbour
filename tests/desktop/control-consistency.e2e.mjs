@@ -55,6 +55,7 @@ describe('Screenshot feedback control consistency — generated native fixture',
           thumb: getComputedStyle(e, '::before').backgroundColor,
         })),
         buttons: [...document.querySelectorAll('.root-setup .folder-actions button')].map((e) => ({
+          label: e.textContent,
           top: e.getBoundingClientRect().top,
           height: e.getBoundingClientRect().height,
         })),
@@ -67,10 +68,14 @@ describe('Screenshot feedback control consistency — generated native fixture',
         assert.equal(f.selectHeight, 36);
         assert(Math.abs(f.offset) <= 1);
       }
-      assert.equal(form.buttons.length, 2);
-      assert.equal(form.buttons[0].height, 36);
-      assert.equal(form.buttons[1].height, 36);
-      assert.equal(form.buttons[0].top, form.buttons[1].top);
+      assert.deepEqual(
+        form.buttons.map((button) => button.label),
+        ['Cancel', 'Save & Start scanning', 'Next'],
+      );
+      for (const button of form.buttons) {
+        assert.equal(button.height, 36);
+        assert.equal(button.top, form.buttons[0].top);
+      }
       for (const s of form.switches) {
         assert.equal(s.width, 36);
         assert.equal(s.height, 22);
