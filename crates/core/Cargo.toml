@@ -93,3 +93,16 @@ required-features = ["fixture-probes", "copy-workflow"]
 [[example]]
 name = "backup_application_probe"
 required-features = ["fixture-probes", "backup-workflow"]
+
+# Development-only mobile HTTP fixtures and opt-in HTTPS probe.
+[target.'cfg(any(windows, target_os = "macos"))'.dev-dependencies]
+axum = { version = "=0.8.9", default-features = false, features = ["json", "multipart"] }
+tower = { version = "=0.5.3", default-features = false, features = ["util"] }
+base64 = "=0.22.1"
+hyper = { version = "=1.13.1", default-features = false, features = ["server", "http1", "client"] }
+hyper-util = { version = "=0.1.22", default-features = false, features = ["tokio", "service"] }
+tokio = { workspace = true, features = ["net", "signal"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
+rustls-platform-verifier = { version = "=0.7.1", default-features = false }
+rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs"] }
+subtle = "=2.6.1"

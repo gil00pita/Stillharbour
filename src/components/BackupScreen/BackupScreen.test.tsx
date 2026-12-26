@@ -20,13 +20,13 @@ const status = {
 } as unknown as LibraryStatus;
 
 it('opens a passive overview and explains unavailable pairing without starting any workflow', async () => {
-  render(<BackupScreen status={status} />);
-  expect(screen.getByRole('heading', { level: 1, name: 'Backup & Sync' })).toBeVisible();
+  const { rerender } = render(<BackupScreen status={status} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Backup' })).toBeVisible();
   expect(await screen.findByText('Family')).toBeVisible();
   expect(screen.getByText('D:\\Family')).toBeVisible();
   expect(screen.getByText('offline')).toBeVisible();
   expect(screen.queryByRole('region', { hidden: true })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: 'Devices' }));
+  rerender(<BackupScreen page="Devices" status={status} />);
   expect(await screen.findByText('Mobile backup is unavailable')).toBeVisible();
   expect(screen.queryByRole('region', { hidden: true })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /pair|add device/i })).not.toBeInTheDocument();
@@ -34,9 +34,8 @@ it('opens a passive overview and explains unavailable pairing without starting a
 
 it('opens only the selected workflow and moves focus from an overview shortcut to its tab', async () => {
   render(<BackupScreen status={status} catalogId="fixture" />);
-  fireEvent.click(await screen.findByRole('button', { name: /Folder Sync/ }));
-  expect(await screen.findByRole('region', { name: 'Comparison workflow' })).toBeVisible();
-  expect(screen.getByRole('tab', { name: 'Folder Sync' })).toHaveFocus();
+  fireEvent.click(await screen.findByRole('button', { name: /Backups/ }));
+  expect(await screen.findByRole('tab', { name: 'Backups' })).toHaveFocus();
   for (const [tab, name] of [
     ['Backups', 'Snapshot workflow'],
     ['Restore', 'Recovery workflow'],
@@ -45,4 +44,9 @@ it('opens only the selected workflow and moves focus from an overview shortcut t
     expect(await screen.findByRole('region', { name })).toHaveTextContent('fixture');
     expect(screen.getAllByRole('region', { hidden: true })).toHaveLength(1);
   }
+});
+it('opens comparisons directly', () => {
+  render(<BackupScreen page="Folder Sync" status={status} />);
+  expect(screen.getByRole('region', { name: 'Comparison workflow' })).toBeVisible();
+  expect(screen.queryByRole('tab')).toBeNull();
 });

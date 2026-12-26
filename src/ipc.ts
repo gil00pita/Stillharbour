@@ -122,3 +122,9 @@ export async function savePreferences(
     throw new Error('Settings save was not confirmed. Try again.');
   return response.data;
 }
+
+export async function checkMobileHost(hostname: string): Promise<boolean> {
+  const result = await request({ kind: 'check_mobile_host', hostname });
+  if (result.kind !== 'mobile_host_private') throw new Error('Unexpected DNS response. Try again.');
+  return result.data;
+}

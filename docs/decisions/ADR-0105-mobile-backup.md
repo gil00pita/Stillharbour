@@ -1,5 +1,7 @@
 # ADR 0105 — Mobile backup boundaries
 
+Updated 2026-12-24 by [ADR 0107](ADR-0107-immich-server.md) for published clients.
+
 2026-12-23. Desktop navigation and an isolated restart experiment are in scope.
 The network design and mobile runtime remain proposed pending security review
 and owner approval. See the [checkpoints](../MOBILE_BACKUP_PLAN.md).

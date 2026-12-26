@@ -232,3 +232,16 @@ requires a minimal build with networking disabled and a separate review.
 ```
 
 </details>
+
+## Mobile receiver development dependencies
+
+The Windows and macOS test target in `crates/core/Cargo.toml` pins Axum
+0.8.9, Tower 0.5.3, Hyper 1.13.1, hyper-util 0.1.22, Base64 0.22.1,
+tokio-rustls 0.26.6, rustls-platform-verifier 0.7.1, rcgen 0.14.12 and
+subtle 2.6.1. It uses workspace Tokio with network and signal support.
+Cargo.lock records the package checksums. HTTP routing, body parsing,
+platform TLS verification and generated test identities stay in test code.
+Rustls and rcgen use AWS-LC. Building the native test provider requires
+CMake and a compatible C toolchain. No TLS server executable or certificate
+is shipped. See the [development probe](DEVELOPMENT.md#mobile-https-development-probe)
+and [ADR 0107](decisions/ADR-0107-immich-server.md).

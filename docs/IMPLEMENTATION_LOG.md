@@ -2652,3 +2652,131 @@ All 45 focused tests passed. The Windows Activity fixture passed four
 consecutive runs, including the final window-size change. Syntax, ESLint,
 Prettier and whitespace checks passed. No application or CI configuration
 changed. Both platforms require CI on this commit.
+
+## 2026-12-24 — Utilities navigation and horizontal controls
+
+Split App and BackupScreen navigation into Backup with Restore, Folder Sync
+and Devices. Retained the passive Backup overview and pairing limits.
+Removed Structure Formatter's wide vertical layout. SyncScreen, SyncWorkflow
+and KeeperControls show short fixed choices inline. Custom holds its selection
+at preset rates. Updated component and desktop tests, guide, spec, acceptance
+criteria, mobile plan and release status. No backend changes.
+
+TypeScript, focused ESLint, Prettier and whitespace checks passed. All 112
+focused tests passed after correcting the comparison interaction test. The
+26 formatter and preset tests passed again after the narrow label adjustment.
+Native layout checks and full Windows and macOS CI remain pending before merge.
+
+## 2026-12-24 — B2b staging and Immich protocol experiment
+
+The owner requested B1–B6 with Stillharbour serving published Immich and
+Pixels clients. No physical test devices are available. B1 and B2a were
+already implemented. Updated the mobile plan, ADRs 0105 and 0107, decision
+indexes, specification, acceptance criteria and release status. The
+review reference is Immich v4.0.1. No approval for a custom mobile client
+or QR flow was assumed.
+
+Added a test-only native receiver and HTTP router under
+`crates/core/src/backup/mobile_receipt`, registered through
+`mobile_receipt.rs`. Pinned development dependencies in the core manifest
+and Cargo.lock. Generated requests use a known source, mock bearer and
+temporary directory. Test publication precedes a durable receipt. Interrupted
+tails stay available for review. No real catalog, port, firewall, account,
+library or production capability changed.
+
+Windows passed all 16 focused mobile receipt and paced I/O tests, including
+three existing receipt tests, five native cases, two HTTP cases and six
+limiter cases. Locked core library and test Clippy with warnings denied,
+Rust formatting and whitespace checks passed. Disk full is simulated.
+No frontend changes or fresh B1 native run. B2b remains open for owner
+review of credentials and exposure, macOS evidence, real client session
+requirements and failure testing. B3–B6 still require hardware, library
+integration, bounded background authority and qualified recovery.
+
+## 2026-12-24 — Continue B2b with generated Immich sessions
+
+Extended the in-process Immich router and its auth module with discovery,
+login, validation, logout, token rotation, expiry, login cooldown and
+bounded upload admission. Recheck the grant after multipart parsing under
+the same lock as publication. Updated ADR 0107, the plan, specification
+and acceptance tests. The fixture uses generated credentials only.
+
+All 20 focused Windows receipt and paced I/O tests passed, including
+logout between authorization and upload handling. Locked core Clippy
+passed with warnings denied. No listener, real login, macOS or phone tests.
+B2b remains open for the account and network review, client sync semantics
+and native qualification.
+
+## 2026-12-24 — Approved private HTTPS development receiver
+
+Implemented the owner's B2b development approval in the Rust test receiver,
+auth and LAN modules, core manifest and lockfile. Added one-interface and
+one-peer admission, validated custom DNS names, TLS trust and hostname checks,
+OS-scoped secrets, bounded connections and shutdown. Updated ADR 0107,
+decisions, dependencies, development instructions, mobile plan and release
+status. No firewall, trust store or provider changes. Switched to the supported
+AWS-LC provider after Clippy flagged the deprecated TLS builder.
+
+Windows loopback HTTPS and generated Credential Manager tests passed. No
+trusted LAN chain, selected interface, second peer or physical phone was
+provided. The real LAN probe was skipped. macOS, abrupt termination cleanup,
+client interoperability and B2b qualification remain open.
+
+## 2026-12-24 — Library, mobile and backup setup and activity badges
+
+Added FirstRunWizard and MobileSetup, local catalog-scoped setup preferences,
+RootSetup and App integration, Devices address controls and Structure Formatter
+defaults. The backup choice opens profile review after successful scan admission.
+Used provider browser handoffs and a confirmed native DNS check instead of
+collecting provider tokens. Updated the Rust contract, Tauri handler, IPC,
+bindings, library and sync job status, foundation polling, tests, spec,
+acceptance criteria, guide and status. The sidebar reads observed job state.
+No production phone listener, DNS writes, file reorganization or backup
+execution was enabled.
+
+All 115 selected frontend tests passed. TypeScript, focused ESLint, Vite
+production build, locked desktop check, binding drift, core Clippy, Rust
+formatting and whitespace checks passed. The build retains the Vite chunk
+warning. The desktop check passed after fetching and verifying the pinned
+helpers. The combined Windows run passed 31 Rust tests and skipped two
+opt-in cases. The isolated credential test passed separately. Generated
+Chrome checks at 1180×780 and 660×560 found no horizontal overflow after
+spacing adjustments. Chrome emitted an Emotion first-child SSR warning.
+No native desktop wizard automation, provider updates, live phone transfer
+or restore qualification. Both platforms still require full CI.
+
+## 2026-12-24 — Reduce the first-run Backup title
+
+Changed the Backup question in FirstRunWizard.tsx from xl to md and kept
+keyboard focus visible. All 23 App tests passed. Checked generated Chrome
+previews at 660×560 and 1180×780. The title fits on one line in both.
+Prettier and whitespace checks passed. Native CI remains pending.
+
+## 2026-12-24 — Remove the Backup heading outline
+
+FirstRunWizard now moves focus to the checked backup option on entry.
+App.test.tsx verifies keyboard focus. All 23 App tests passed. The generated
+Chrome preview confirmed the plain heading and visible option focus.
+Whitespace checks passed. Native CI remains pending.
+
+## 2026-12-25 — Repair PR 46 workflow failures
+
+The test receiver in `backup/mobile_receipt/receiver.rs` compares directory
+volume and file IDs across journal and stage creation. Directory link counts
+can change as entries appear. File identity and single-link checks remain intact.
+The foundation desktop tests select the direct scan action explicitly.
+Control consistency checks all three wizard buttons. Timeline navigation
+checks the visible final asset against an independent lookup of index 959.
+
+Windows receiver tests passed (16 passed, two opt-in tests ignored). Rust
+formatting, focused ESLint, Prettier and whitespace checks passed. Native
+desktop and macOS verification remain pending. Production gates are unchanged.
+
+## 2026-12-26 — Fix catalog restart tests after the Backup rename
+
+Updated `tests/catalog-desktop/native.mjs` to open Backup and verify that the
+same navigation control disappears during catalog switching. On Windows,
+`npm run desktop:test:catalog` passed both session ownership tests and all
+three generated catalog launches. Focused ESLint, Prettier and whitespace
+checks passed. GitHub reported no hosted runner for three macOS jobs.
+Both platforms still require passing CI before merge.

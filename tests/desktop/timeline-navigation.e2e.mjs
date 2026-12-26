@@ -119,13 +119,19 @@ describe('Reference timeline navigation through bounded native pages', () => {
     await browser.waitUntil(() =>
       browser.execute(() => document.querySelector('.date-scrubber').value === '959'),
     );
-    const lastRequest = await browser.execute(() => window.__timelineRequests.at(-1));
+    // The scrubber can update before the seek reaches IPC. End always targets
+    // the final record, even if previous rows have already been prefetched.
+    const lastRequest = { ...first, index: 959 };
     const lastPage = await invoke('library_request', { request: { ...lastRequest, limit: 1 } });
     await browser.waitUntil(() =>
-      browser.execute(
-        (id) => document.querySelector('.asset-viewport .asset')?.dataset.assetId === id,
-        lastPage.data.rows[0][0],
-      ),
+      browser.execute((id) => {
+        const viewport = document.querySelector('.asset-viewport');
+        const last = [...viewport.querySelectorAll('.asset')].at(-1);
+        if (last?.dataset.assetId !== id) return false;
+        const bounds = viewport.getBoundingClientRect();
+        const row = last.getBoundingClientRect();
+        return row.top >= bounds.top && row.bottom <= bounds.bottom + 1;
+      }, lastPage.data.rows[0][0]),
     );
     for (const [width, height] of [
       [1180, 780],

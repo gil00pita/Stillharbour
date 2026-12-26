@@ -29,8 +29,33 @@ that library instead. See [Import sources](IMPORT_SOURCES.md) for details.
 
 ## Add a photo folder
 
-Select **Choose a folder**, review its name and scan settings, then select
-**Save & Start scanning**. Additional folders must not overlap registered roots.
+Select **Choose a folder** to start. With an empty catalog, setup has three steps.
+
+1. **Library** — review the folder, permissions and scan settings. Pick a
+   starting layout for Structure Formatter. No files move. Select **Next**
+   to continue or **Save & Start scanning** to skip the optional steps.
+2. **Mobile** — choose **Not now** or **Set up** to save an address for
+   later. Choose DuckDNS, No-IP or Custom. Use **Open DuckDNS** or
+   **Open No-IP** to manage your hostname in the browser. Keep update keys
+   and passwords with the provider. Enter the hostname alone, for example
+   `family.duckdns.org`, and an HTTPS port such as `8443`.
+3. **Backup** — choose **Set up** to review encrypted snapshot profiles after
+   scanning starts. **Back** keeps your draft. **Save & Start scanning**
+   adds the folder. This does not run a backup or enable a schedule.
+
+The layout and optional address stay on this computer for the current catalog.
+You can change or forget the address under **Utilities → Devices**. A public
+dynamic DNS record alone does not connect a phone. On your home network,
+configure local DNS to resolve the name to the desktop’s private IPv4 address.
+Keep router port forwarding off. **Check DNS** asks before sending the name
+to the system resolver. It does not check a certificate or contact a phone.
+The app cannot receive uploads yet.
+
+The circles beside Backup, Folder Sync and Devices show current activity.
+Green means a job is active. Grey means idle or unavailable. Hover for status.
+A green circle does not certify a recoverable backup.
+
+Additional folders must not overlap registered roots.
 Selection authorizes the reviewed scan, not moving or deleting originals.
 Use generated disposable folders for development tests.
 
@@ -375,7 +400,7 @@ check the message beside it.
   acknowledgement.
 - For **Storage**, select **Measure storage** to open the map.
 
-Open **Backup & Sync** in Utilities to see the availability of library
+Open **Backup** in Utilities to see the availability of library
 locations. An online location alone tells you nothing about which files have
 backups. **Devices** explains why phone pairing is unavailable in this build.
 Opening Overview or Devices starts no scan or transfer.
@@ -388,7 +413,7 @@ In Storage, use **Scan settings** to review or change a measurement.
 In **Folder Sync**, choose a destination, check the comparison method and select
 **Compare**. Saving the folder pair as a profile is optional. **Saved comparison**
 appears when a profile is available. The shared **Application I/O budget**
-is below the comparison controls. In **Backups**, choose **New snapshot profile**
+is below the comparison controls. Select **Custom** to enter a byte limit, then choose **Apply shared budget**. In **Backups**, choose **New snapshot profile**
 to go to the profile name. Local catalog recovery remains available separately
 when eligible.
 
@@ -440,7 +465,7 @@ bindings; historical paths grant no new access. Comparison creates no backup.
 
 ## Review a backup or interrupted transfer
 
-Under **Backup & Sync**, use **Backups** for encrypted snapshot profiles and
+Under **Backup**, use **Backups** for encrypted snapshot profiles and
 **Restore** to review saved versions or a retained catalog. Snapshot and
 restore execution remain disabled in the default build. Keep the repository password separately.
 An upload alone cannot tell you whether you can restore a file. Check a
@@ -461,8 +486,7 @@ app to check the switch.
 ## Follow activity and find previous tasks
 
 You can follow and cancel an inspection directly in Duplicates, Integrity
-or Storage, even while viewing an older report. In **Backup & Sync** →
-**Folder Sync**, use **Cancel comparison** beside the live progress. Find
+or Storage, even while viewing an older report. In **Folder Sync**, use **Cancel comparison** beside the live progress. Find
 earlier reports in the tool’s **Scan history**.
 
 Open **Activity** at the bottom of the sidebar to check work across the

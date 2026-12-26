@@ -775,6 +775,13 @@ impl SnapshotWorkflow {
             .as_ref()
             .is_some_and(|a| a.roots.iter().any(|r| r == root)))
     }
+    pub(super) fn active_job(&self) -> Option<bool> {
+        self.state
+            .try_lock()
+            .ok()
+            .map(|state| state.active.is_some())
+    }
+
     pub(crate) fn idle(&self) -> Result<bool> {
         let state = match self.state.try_lock() {
             Ok(state) => state,

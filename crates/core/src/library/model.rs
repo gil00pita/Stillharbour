@@ -194,6 +194,12 @@ pub struct PlaybackStatus {
 pub struct LibraryStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
+    pub backup_active: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub folder_sync_active: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub playback_job: Option<PlaybackStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

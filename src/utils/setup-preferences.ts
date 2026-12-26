@@ -1,0 +1,61 @@
+import { presets, yearMonthPreset } from '@/components/OrganizationPresets';
+
+export const layouts = presets.slice(0, 3);
+export type Provider = 'duckdns' | 'noip' | 'custom';
+export type MobileAddress = { provider: Provider; hostname: string; port: string };
+export type SetupPreferences = { layout: string; mobile: MobileAddress | null };
+export const emptyMobile: MobileAddress = { provider: 'duckdns', hostname: '', port: '8443' };
+export function validAddress(value: MobileAddress) {
+  const { provider, hostname, port } = value;
+  return (
+    ['duckdns', 'noip', 'custom'].includes(provider) &&
+    typeof hostname === 'string' &&
+    hostname.length <= 253 &&
+    /^[a-z0-9.-]+$/i.test(hostname) &&
+    /\.[a-z]+$/i.test(hostname) &&
+    hostname.split('.').every((part) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)) &&
+    (provider !== 'duckdns' || /^[a-z0-9-]+\.duckdns\.org$/i.test(hostname)) &&
+    typeof port === 'string' &&
+    /^[1-9]\d{3,4}$/.test(port) &&
+    Number(port) >= 1024 &&
+    Number(port) <= 65535
+  );
+}
+function key(catalog: string) {
+  return 'stillharbour.setup.v1.' + catalog;
+}
+export function readSetup(catalog?: string | null): SetupPreferences {
+  const fallback = { layout: yearMonthPreset.pattern, mobile: null };
+  if (!catalog) return fallback;
+  try {
+    const value = JSON.parse(localStorage.getItem(key(catalog)) ?? 'null');
+    return {
+      layout: layouts.find((p) => p.pattern === value?.layout)?.pattern ?? fallback.layout,
+      mobile:
+        value?.mobile && validAddress(value.mobile)
+          ? {
+              provider: value.mobile.provider,
+              hostname: value.mobile.hostname,
+              port: value.mobile.port,
+            }
+          : null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+export function saveSetup(catalog: string | null, setup: SetupPreferences) {
+  if (
+    !catalog ||
+    !layouts.some((p) => p.pattern === setup.layout) ||
+    (setup.mobile && !validAddress(setup.mobile))
+  )
+    throw new Error('Review the library and mobile settings.');
+  try {
+    localStorage.setItem(key(catalog), JSON.stringify(setup));
+  } catch {
+    throw new Error(
+      'Could not save preferences on this device. Check local storage and try again.',
+    );
+  }
+}

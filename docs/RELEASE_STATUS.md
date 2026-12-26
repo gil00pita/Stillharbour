@@ -4,9 +4,11 @@ Stillharbour is in development. The default application enables browsing,
 catalog organization, reviewed new metadata exports and read-only analysis.
 It does not enable original-file mutation or production backup/recovery execution.
 
-Backup & Sync includes a Devices information tab. The [mobile receipt
-experiment](MOBILE_BACKUP_PLAN.md) runs only in Rust tests. No pairing,
-mobile app, network receiver or background upload is available.
+Utilities lists Backup (including Restore), Folder Sync and Devices separately. The [mobile receipt
+and Immich HTTPS experiments](MOBILE_BACKUP_PLAN.md) run only in Rust tests.
+The first-run wizard saves a layout and optional address. Devices offers a
+confirmed browser handoff and DNS check. The desktop build has no phone
+pairing, network receiver, DNS updater or background upload.
 
 [Photos import](IMPORT_SOURCES.md) indexes a reviewed folder in place. The
 other source choices guide local selection or browser download. Direct

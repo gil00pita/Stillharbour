@@ -5,6 +5,9 @@
 use rusqlite::{Connection, TransactionBehavior, params};
 use tempfile::TempDir;
 
+#[cfg(any(windows, target_os = "macos"))]
+mod receiver;
+
 const MAX_RESOURCE: usize = 1024 * 1024;
 const MAX_CHUNK: usize = 64 * 1024;
 

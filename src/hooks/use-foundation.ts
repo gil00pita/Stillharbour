@@ -63,7 +63,16 @@ export function useFoundation() {
         const value = await libraryData({ kind: 'status' }, 'status');
         if (active && request === statusRequest.current) setStatus(value);
       } catch (error) {
-        if (active && request === statusRequest.current) showError(error);
+        if (active && request === statusRequest.current) {
+          setStatus((current) => {
+            if (!current) return current;
+            const next = { ...current };
+            delete next.backupActive;
+            delete next.folderSyncActive;
+            return next;
+          });
+          showError(error);
+        }
       }
       if (active) timer = setTimeout(() => void poll(), 1500);
     }
@@ -94,7 +103,7 @@ export function useFoundation() {
       setBusy(false);
     }
   }
-  async function save(label: string, mode: RootMode, filter: ScanFilter) {
+  async function save(label: string, mode: RootMode, filter: ScanFilter, onSuccess?: () => void) {
     if (!selected) return;
     setBusy(true);
     setError(null);
@@ -110,6 +119,7 @@ export function useFoundation() {
       setSelected(null);
       setSettingsId(null);
       setNotice('Scan started. Originals stay unchanged.');
+      onSuccess?.();
     } catch (error) {
       showError(error);
       await refresh().catch(showError);

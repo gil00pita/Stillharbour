@@ -1,3 +1,4 @@
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { folderDisplayPath } from '@/utils/folder-display-path';
 import { UtilityGroup } from '@/components/UtilityGroup';
 import { UtilityDetails } from '@/components/UtilityDetails';
@@ -6,7 +7,7 @@ import { RefreshCw } from 'lucide-react';
 import { Field, Box, Heading, IconButton, List, Table, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
-import { NativeSelect } from '@/components/NativeSelect';
+
 import { useEffect, useRef, useState } from 'react';
 import type {
   ComparisonEntry,
@@ -74,6 +75,7 @@ export function SyncWorkflow({
   const [requestBusy, setBusy] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const busy = requestBusy || recoveryBusy;
+  const [customRate, setCustomRate] = useState(false);
   const [rate, setRate] = useState('10485760');
   const [versions, setVersions] = useState<Record<string, SyncRetainedVersion[]>>({});
   const alive = useRef(true);
@@ -385,7 +387,13 @@ export function SyncWorkflow({
             maxWidth: '65ch',
           },
           '& form': { display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: '4' },
-          '& label': { display: 'grid', gap: '2', minWidth: 0, fontSize: 'sm', flex: '1 1 17rem' },
+          '& form > label': {
+            display: 'grid',
+            gap: '2',
+            minWidth: 0,
+            fontSize: 'sm',
+            flex: '1 1 13rem',
+          },
         }}
       >
         <Heading as="h3" fontSize="lg" fontWeight={600} m="0">
@@ -408,24 +416,24 @@ export function SyncWorkflow({
                 });
             }}
           >
-            <Field.Root asChild unstyled>
-              <label>
-                <Field.Label asChild unstyled>
-                  <span>Budget preset </span>
-                </Field.Label>
-                <NativeSelect
-                  disabled={busy}
-                  value={rate === '10485760' || rate === '41943040' ? rate : 'custom'}
-                  onChange={(event) => {
-                    if (event.target.value !== 'custom') setRate(event.target.value);
-                  }}
-                >
-                  <option value="10485760">Quiet — 10 MiB/s</option>
-                  <option value="41943040">Balanced — 40 MiB/s</option>
-                  <option value="custom">Custom</option>
-                </NativeSelect>
-              </label>
-            </Field.Root>
+            <Box flex="1 1 25rem" minW="0">
+              <SegmentedControl
+                label="Budget preset"
+                disabled={busy}
+                value={
+                  !customRate && (rate === '10485760' || rate === '41943040') ? rate : 'custom'
+                }
+                choices={[
+                  { value: '10485760', label: 'Quiet · 10 MiB/s' },
+                  { value: '41943040', label: 'Balanced · 40 MiB/s' },
+                  { value: 'custom', label: 'Custom' },
+                ]}
+                onChange={(next) => {
+                  setCustomRate(next === 'custom');
+                  if (next !== 'custom') setRate(next);
+                }}
+              />
+            </Box>
             <Field.Root asChild unstyled>
               <label>
                 <Field.Label asChild unstyled>
@@ -436,7 +444,10 @@ export function SyncWorkflow({
                   maxLength={10}
                   value={rate}
                   disabled={busy}
-                  onChange={(event) => setRate(event.target.value)}
+                  onChange={(event) => {
+                    setCustomRate(true);
+                    setRate(event.target.value);
+                  }}
                 />
               </label>
             </Field.Root>

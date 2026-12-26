@@ -1,3 +1,4 @@
+import { FirstRunWizard } from '@/components/FirstRunWizard';
 import {
   PanelLeftOpen,
   PanelLeftClose,
@@ -11,6 +12,8 @@ import {
   ShieldCheck,
   HardDrive,
   HardDriveDownload,
+  ArrowRightLeft,
+  Smartphone,
   FolderTree,
   Settings,
   LayoutGrid,
@@ -61,7 +64,9 @@ type AppSection =
   | Section
   | 'Settings'
   | InspectionSection
-  | 'Backup & Sync'
+  | 'Backup'
+  | 'Folder Sync'
+  | 'Devices'
   | 'Structure Formatter'
   | 'Map'
   | 'People';
@@ -71,7 +76,9 @@ const utilities = [
   'Duplicates',
   'Integrity',
   'Storage',
-  'Backup & Sync',
+  'Backup',
+  'Folder Sync',
+  'Devices',
 ] as const satisfies readonly AppSection[];
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
@@ -96,6 +103,7 @@ function ConnectedApplication() {
   } = app;
   const settings = usePreferences();
   const preferences = settings.preferences;
+  const [startBackups, setStartBackups] = useState(false);
   const [section, setSection] = useState<AppSection>('Photos');
   const [activity, setActivity] = useState<{ issueJobId: string | null } | null>(null);
   const activityButton = useRef<HTMLButtonElement>(null);
@@ -167,6 +175,8 @@ function ConnectedApplication() {
       }}
     >
       <Sidebar
+        backupActive={status?.backupActive}
+        folderSyncActive={status?.folderSyncActive}
         jobsControl={
           <ActivityButton
             status={status}
@@ -182,6 +192,7 @@ function ConnectedApplication() {
         onToggleNavigation={() => setNavigationOverride(!collapsed)}
         onNavigate={(item) => {
           setLibraryLaunch(null);
+          setStartBackups(false);
           setSection(item);
           setSelected(null);
           setSettingsId(null);
@@ -232,6 +243,11 @@ function ConnectedApplication() {
 
           <NotesDraftScope key={foundation?.catalogId ?? 'connecting'}>
             <WorkspaceContent
+              startBackups={startBackups}
+              onBackupSetup={() => {
+                setStartBackups(true);
+                setSection('Backup');
+              }}
               onShowIssues={openActivity}
               mapState={mapState}
               onMapState={setMapState}
@@ -317,7 +333,9 @@ const navigationIcons = {
   People: UsersRound,
   Integrity: ShieldCheck,
   Storage: HardDrive,
-  'Backup & Sync': HardDriveDownload,
+  Backup: HardDriveDownload,
+  'Folder Sync': ArrowRightLeft,
+  Devices: Smartphone,
   'Structure Formatter': FolderTree,
   Settings,
 } satisfies Record<AppSection | 'Map' | 'Utilities', LucideIcon>;
@@ -327,6 +345,8 @@ function NavigationIcon({ section }: { section: keyof typeof navigationIcons }) 
 }
 
 function Sidebar({
+  backupActive,
+  folderSyncActive,
   hasLibrary,
   version,
   section,
@@ -337,6 +357,8 @@ function Sidebar({
 }: {
   jobsControl: ReactNode;
   hasLibrary: boolean;
+  backupActive: boolean | undefined;
+  folderSyncActive: boolean | undefined;
   version: string | undefined;
   section: AppSection;
   onNavigate: (section: AppSection) => void;
@@ -528,20 +550,48 @@ function Sidebar({
               >
                 Utilities
               </Box>
-              {utilities.map((item) => (
-                <Button
-                  key={item}
-                  aria-label={item}
-                  title={item}
-                  aria-current={section === item ? 'page' : undefined}
-                  onClick={() => onNavigate(item)}
-                >
-                  <NavigationIcon section={item} />
-                  <Text as="span" className="nav-label">
-                    {item}
-                  </Text>
-                </Button>
-              ))}
+              {utilities.map((item) => {
+                const monitored = item === 'Backup' || item === 'Folder Sync' || item === 'Devices';
+                const active =
+                  item === 'Backup'
+                    ? backupActive
+                    : item === 'Folder Sync'
+                      ? folderSyncActive
+                      : false;
+                const activity =
+                  active === undefined ? 'Status unavailable' : active ? 'Active' : 'Inactive';
+                return (
+                  <Button
+                    key={item}
+                    aria-label={item}
+                    title={monitored ? item + ' · ' + activity : item}
+                    aria-description={monitored ? activity : undefined}
+                    position="relative"
+                    aria-current={section === item ? 'page' : undefined}
+                    onClick={() => onNavigate(item)}
+                  >
+                    <NavigationIcon section={item} />
+                    <Text as="span" className="nav-label">
+                      {item}
+                    </Text>
+                    {monitored && (
+                      <Box
+                        as="span"
+                        aria-hidden="true"
+                        data-activity={activity}
+                        boxSize="2"
+                        flexShrink="0"
+                        borderRadius="full"
+                        bg={active ? 'mint.fg' : 'fg.muted'}
+                        ml="auto"
+                        position={collapsed ? 'absolute' : 'static'}
+                        right="1"
+                        top="1"
+                      />
+                    )}
+                  </Button>
+                );
+              })}
             </Box>
           </>
         ) : (
@@ -640,7 +690,9 @@ function LibraryWelcome({
           textWrap: 'balance',
         }}
       >
-        Choose a photo folder, then review the scan settings. Your originals stay in place.
+        {hasLibrary
+          ? 'Choose a photo folder, then review the scan settings. Your originals stay in place.'
+          : 'Choose your library folder and layout, then decide whether to set up mobile sync and backups. Your originals stay in place.'}
       </Text>
       <Button className="primary" mt="6" onClick={onChoose} disabled={disabled}>
         {busy ? 'Please wait…' : 'Choose a folder'}
@@ -764,6 +816,8 @@ function SetupHeader({
 }
 
 function WorkspaceContent({
+  startBackups,
+  onBackupSetup,
   onShowIssues,
   mapState,
   onMapState,
@@ -777,6 +831,8 @@ function WorkspaceContent({
   onDefaultsSaved,
   onSettings,
 }: {
+  startBackups: boolean;
+  onBackupSetup: () => void;
   onShowIssues: (jobId: string) => void;
   mapState: MapBrowseState;
   onMapState: (state: MapBrowseState) => void;
@@ -842,6 +898,34 @@ function WorkspaceContent({
     rescan,
   } = app;
   const hasLibrary = Boolean(status?.roots.length);
+  if (selected && !selected.importReadOnly && !hasLibrary)
+    return (
+      <Box
+        className="workspace"
+        w="full"
+        maxW="3xl"
+        mx="auto"
+        mt="0"
+        p={{ base: '4', md: '8' }}
+        flexShrink="0"
+      >
+        <FirstRunWizard
+          key={selected.id}
+          catalogId={foundation.catalogId ?? null}
+          selected={selected}
+          busy={busy}
+          defaults={preferences}
+          onError={showError}
+          onCancel={() => setSelected(null)}
+          onFinish={(values, wantsBackup, commit) =>
+            save(...values, () => {
+              commit();
+              if (wantsBackup) onBackupSetup();
+            })
+          }
+        />
+      </Box>
+    );
   if (selected || (!hasLibrary && section !== 'Settings'))
     return (
       <LibraryOnboarding
@@ -909,10 +993,12 @@ function WorkspaceContent({
         catalogId={foundation?.catalogId ?? null}
       />
     ) : null;
-  if (section === 'Backup & Sync')
+  if (section === 'Backup' || section === 'Folder Sync' || section === 'Devices')
     return status ? (
       <BackupScreen
-        key={foundation?.catalogId ?? 'catalog'}
+        startBackups={startBackups}
+        page={section}
+        key={section + (foundation?.catalogId ?? 'catalog')}
         status={status}
         catalogId={foundation?.catalogId ?? null}
         jobsControl={jobsControl}

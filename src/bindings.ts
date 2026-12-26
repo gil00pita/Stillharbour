@@ -263,14 +263,14 @@ export type ThumbnailSize = "compact" | "comfortable" | "large";
 export type GridFit = "contain" | "cover";
 export type SortOrder = "capture" | "name" | "size" | "added" | "modified";
 export type PhotoWheelAction = "zoom" | "scroll";
-export type FoundationRequest = { "kind": "status", } | { "kind": "pick_directory", } | { "kind": "open_import_link", url: string, } | { "kind": "get_preferences", } | { "kind": "save_preferences", preferences: AppPreferences, };
+export type FoundationRequest = { "kind": "status", } | { "kind": "pick_directory", } | { "kind": "check_mobile_host", hostname: string, } | { "kind": "open_import_link", url: string, } | { "kind": "get_preferences", } | { "kind": "save_preferences", preferences: AppPreferences, };
 export type FoundationStatus = { name: string, version: string, milestone: string, sqliteVersion: string, catalogId: string, catalogSchema: number, originalMutationsEnabled: boolean, };
 export type DirectorySelection = { id: string,
 /**
  * Display only. Native PathBuf and identity stay in the backend.
  */
 displayPath: string, identityAvailable: boolean, };
-export type FoundationResponse = { "kind": "status", "data": FoundationStatus } | { "kind": "directory", "data": DirectorySelection | null } | { "kind": "import_link_opened", "data": boolean } | { "kind": "preferences", "data": AppPreferences };
+export type FoundationResponse = { "kind": "status", "data": FoundationStatus } | { "kind": "directory", "data": DirectorySelection | null } | { "kind": "import_link_opened", "data": boolean } | { "kind": "mobile_host_private", "data": boolean } | { "kind": "preferences", "data": AppPreferences };
 export type RootMode = "referenced" | "managed";
 export type ScanFilter = { version: number, includeGlobs: Array<string>, excludeGlobs: Array<string>, excludedFolders: Array<string>, extensions: Array<string>, includeHiddenFiles: boolean, includeHiddenFolders: boolean, minBytes: string | null, maxBytes: string | null, fromDate: string | null, throughDate: string | null, };
 export type LibraryRoot = { preparingPreviews?: boolean, id: string, label: string, displayPath: string, mode: RootMode, isBase: boolean, availability: string, filter: ScanFilter, lastScan: string | null, fileCount: number, };
@@ -278,7 +278,7 @@ export type JobKind = "scan" | "thumbnails";
 export type ScanJob = { kind?: JobKind, id: string, rootId: string, state: string, totalFiles?: number, processedFiles?: number, discovered: number, indexed: number, skipped: number, errors: number, message: string, startedAt: string, };
 export type PlaybackStage = "unavailable" | "unsupported" | "can_prepare" | "preparing" | "ready" | "failed" | "canceled";
 export type PlaybackStatus = { assetId: string, revision: string, jobId: string | null, state: PlaybackStage, message: string, policy: string | null, };
-export type LibraryStatus = { playbackJob?: PlaybackStatus, inspectionJobs?: Array<InspectionJob>, importDestination?: ImportDestinationPreference, originalJobs?: Array<OriginalOperationJob>, copyJobs?: Array<CopyWorkflowJob>, monitoring?: Array<RootMonitor>, roots: Array<LibraryRoot>, jobs: Array<ScanJob>, revision: string, previewGeneration: string, metadataAvailable: boolean, previewAvailable: boolean, };
+export type LibraryStatus = { backupActive?: boolean, folderSyncActive?: boolean, playbackJob?: PlaybackStatus, inspectionJobs?: Array<InspectionJob>, importDestination?: ImportDestinationPreference, originalJobs?: Array<OriginalOperationJob>, copyJobs?: Array<CopyWorkflowJob>, monitoring?: Array<RootMonitor>, roots: Array<LibraryRoot>, jobs: Array<ScanJob>, revision: string, previewGeneration: string, metadataAvailable: boolean, previewAvailable: boolean, };
 export type RootMonitor = { rootId: string, mode: string, message: string, };
 export type LibraryChangeKind = "added" | "moved" | "updated" | "removed" | "reappeared";
 export type LibraryChange = { version: number, sequence: string, rootId: string, rootLabel: string, assetId: string | null, entryKind: string, kind: LibraryChangeKind, previousNative: string | null, nativePath: string | null, previousPath: string | null, path: string | null, previousRevision: string | null, revision: string | null, observedAt: string, scanId: string, };
