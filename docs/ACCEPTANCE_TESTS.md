@@ -33,18 +33,24 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   stay unselected and available. Cancel with partial results. Merge separate
   groups while preventing duplicate photo IDs. Replace and remove one name
   and check that other people and tags survive, including after a fresh scan.
+  Check the folder picker on first use and after an empty scan. Verify that
+  switching All, Unnamed and Named preserves group numbers and that returning
+  from review keeps the selected filter.
 - [Catalog tests](../crates/core/src/library/catalog_metadata/tests.rs)
   require idempotent additive tags, exact Unicode labels and rejection of a
   whole selection containing a duplicate ID, stale revision or video. Check
   rollback for a missing old tag, replacement with an existing tag and removal.
 - [Desktop fixture](../tests/desktop/people.e2e.mjs) runs the real worker
   on two different generated portraits and skips the video. Confirm the
-  recurring face matches across both pictures, the shared photo is in both
+  folder picker is compact and both portraits fit side by side in the group
+  and review grids at the default window size. Confirm the recurring face
+  matches across both pictures, the shared photo is in both
   groups, full-photo previews load, selection toggles change the count, the
   solo portrait can be renamed, untagged and merged back, the two tag
   albums have two and one photos respectively, and sources are
-  unchanged. Also check cancelling,
-  leaving the page, keyboard selection and unavailable previews manually.
+  unchanged. In both appearances, check the naming panel beside the grid
+  at 1180×780 and above it at 660×560. Check cancelling, leaving the page,
+  keyboard selection and unavailable previews manually.
   Generated artwork tests the integration. It does not establish
   recognition accuracy across people, ages, poses or lighting conditions.
 

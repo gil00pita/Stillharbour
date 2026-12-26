@@ -2801,3 +2801,23 @@ build, production build and release preflight passed. TypeScript, focused
 ESLint, Prettier, Rust formatting, core and desktop Clippy, IPC binding drift
 and whitespace checks passed. Both platforms still require CI before merge.
 No release or original-file execution gate changed.
+
+## 2026-12-26 — Redesign People for scan setup and review
+
+Replaced the oversized folder picker and single-column face rows with a
+compact selector, original portrait illustration and responsive gallery.
+People, Gallery, PeopleSelect and Review now show named and unnamed filters,
+bounded portraits and a naming panel that moves above the photos in narrow
+workspaces. Existing scan, merge and catalog operations are unchanged.
+Updated the guide, specification, acceptance criteria and People tests.
+
+On Windows, 56 focused frontend tests passed. The 15 People tests passed
+again after adjusting filename truncation. An isolated browser fixture
+checked setup, groups, review and merge at seven widths from 420 to 1480
+pixels in both appearances. No horizontal overflow was detected.
+The first isolated executable disappeared before launch. After rebuilding
+in the worktree, the Windows People desktop test passed, including picker
+and portrait dimensions, tag edits and original-file verification. A second
+run captured the generated fixture screens. TypeScript, focused ESLint
+and Prettier, production build, release preflight and whitespace checks
+passed. macOS and full CI remain pending before merge.

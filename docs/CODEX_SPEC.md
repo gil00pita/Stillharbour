@@ -485,6 +485,12 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
+Use a compact folder picker and an explicit scan action on first use. Present
+groups in a responsive portrait grid. When a group has a confirmed name,
+offer All, Unnamed and Named filters for this batch. Preserve group numbers
+across filters. Keep selection controls with the photos and place name and
+merge controls beside the grid, or above it in a narrow workspace.
+
 Apply one explicitly confirmed name as an exact catalog tag to all selected
 photo revisions in a single transaction. Preserve other tags. Group leftovers
 for separate review. Merge selected matches under one name. Reusing an exact

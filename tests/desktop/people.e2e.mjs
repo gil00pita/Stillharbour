@@ -32,13 +32,32 @@ describe('People · generated portraits only', () => {
       { timeout: 45000 },
     );
     await $('button[aria-label="People"]').click();
+    const picker = await $('main select').getSize();
+    assert.ok(picker.height < 64 && picker.width > picker.height, 'Compact folder picker');
     await $('button=Scan photos').click();
     await $('[aria-label="Face scan progress"]').waitForDisplayed();
     await $('button*=Group 1').waitForDisplayed({ timeout: 65000 });
     await $('button=Clear results').waitForDisplayed({ timeout: 65000 });
     assert.match(await $('main').getText(), /2 photos scanned · 0 skipped/);
     assert.match(await $('main').getText(), /2 face groups/);
+    const checkGrid = async () => {
+      const tiles = await browser.execute(() =>
+        Array.from(document.querySelectorAll('main button img'), (image) => {
+          const { width, height, top } = image.getBoundingClientRect();
+          return { width, height, top };
+        }),
+      );
+      assert.equal(tiles.length, 2);
+      assert.ok(Math.abs(tiles[0].top - tiles[1].top) < 2, 'Both portraits share the first row');
+      for (const { width, height } of tiles) {
+        assert.ok(width >= 80 && width <= 220, 'Portraits have a bounded, readable size');
+        assert.ok(Math.abs(width - height) < 2, 'Face crops stay square');
+      }
+    };
+    await checkGrid();
     await $('button*=2 photos').click();
+    await $('button=Show photos').waitForDisplayed();
+    await checkGrid();
     await $('button=Show photos').click();
     await browser.waitUntil(async () =>
       browser.execute(() => {

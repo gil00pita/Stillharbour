@@ -88,6 +88,43 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const enterName = (value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), { target: { value } });
 
+it('presents the folder chooser without starting a scan and keeps it available after empty results', async () => {
+  vi.mocked(libraryData).mockResolvedValueOnce({
+    assets: [],
+    total: 0,
+    nextCursor: null,
+    revision: '1',
+  });
+  render(<People roots={[]} onRefresh={refresh} />);
+  expect(screen.getByRole('combobox', { name: 'Scan photos in' })).toHaveValue('');
+  expect(libraryData).not.toHaveBeenCalled();
+  click('Scan photos');
+  expect(await screen.findByRole('heading', { name: 'No photos scanned' })).toBeVisible();
+  click('Scan photos');
+  expect(await screen.findByRole('button', { name: 'Group 1 2 photos' })).toBeVisible();
+});
+
+it('filters named and unnamed groups without changing their identity or losing the filter on return', async () => {
+  start();
+  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 2 photos' }));
+  enterName('Sam');
+  click('Tag 2 photos');
+  fireEvent.click(await screen.findByRole('button', { name: 'Unnamed' }));
+  expect(screen.queryByRole('button', { name: 'Sam 2 photos' })).toBeNull();
+  click('Group 2 1 photo');
+  expect(screen.getByRole('complementary', { name: 'Person details' })).toBeVisible();
+  click('All groups');
+  expect(screen.getByRole('button', { name: 'Unnamed' })).toHaveAttribute('aria-pressed', 'true');
+  click('Named');
+  expect(screen.queryByRole('button', { name: 'Group 2 1 photo' })).toBeNull();
+  click('Sam 2 photos');
+  expect(screen.getByRole('button', { name: 'Remove person' })).toBeDisabled();
+  click('All groups');
+  click('All');
+  expect(screen.getByRole('heading', { name: '2 face groups' })).toBeVisible();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
 it('shows the Photos progress bar, saves mid-scan and keeps later matches untagged', async () => {
   const finish = holdLastPhoto();
   const bar = screen.getByRole('progressbar', { name: 'Face scan progress' });

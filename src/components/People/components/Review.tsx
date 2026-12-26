@@ -5,119 +5,34 @@ import {
   Heading,
   Image,
   Input,
-  NativeSelect,
-  SimpleGrid,
+  Grid,
   Stack,
   Text,
   chakra,
 } from '@chakra-ui/react';
-import { useState, type ReactNode } from 'react';
-import { Check, Plus, Tag } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Plus, Images, ScanFace, Merge, UserMinus } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
+import { PagedGallery, GroupPicker } from './Gallery';
+import { PeopleSelect } from './PeopleSelect';
 import { useTagSuggestions } from '@/hooks/use-tag-suggestions';
 import { errorMessage, libraryData } from '../../../ipc';
 import { photoTransform } from '../../../library/photoRotation';
 import { previewUrl } from '../../../library/previews';
 import { photoCount, type PersonEdit, type Face, type Group } from '../scan';
 
-function PagedGallery<T>({
-  items,
-  render,
-  initialIndex = 0,
-}: {
-  items: T[];
-  initialIndex?: number;
-  render: (item: T, index: number) => ReactNode;
-}) {
-  const [pageStart, setStart] = useState(Math.floor(initialIndex / 36) * 36);
-  const start = Math.min(pageStart, Math.floor(Math.max(0, items.length - 1) / 36) * 36);
-  const end = Math.min(start + 36, items.length);
-  return (
-    <>
-      {items.length > 36 && (
-        <Flex align="center" gap="3">
-          <Button disabled={!start} onClick={() => setStart(start - 36)}>
-            Previous
-          </Button>
-          <Text>
-            {start + 1}–{end} of {items.length}
-          </Text>
-          <Button disabled={end === items.length} onClick={() => setStart(end)}>
-            Next
-          </Button>
-        </Flex>
-      )}
-      <SimpleGrid minChildWidth="36" gap="3">
-        {items.slice(start, end).map((item, i) => render(item, i + start))}
-      </SimpleGrid>
-    </>
-  );
-}
-
-export function GroupPicker({
-  groups,
-  items = groups,
-  initialIndex = 0,
-  onSelect,
-}: {
-  groups: Group[];
-  items?: Group[];
-  initialIndex?: number;
-  onSelect: (group: Group, index: number) => void;
-}) {
-  return (
-    <PagedGallery
-      items={items}
-      initialIndex={initialIndex}
-      render={(group) => (
-        <chakra.button
-          key={typeof group.id + group.id}
-          type="button"
-          p="3"
-          borderRadius="lg"
-          cursor="pointer"
-          minW="0"
-          _hover={{ bg: 'bg.subtle' }}
-          focusVisibleRing="outside"
-          onClick={() => onSelect(group, groups.indexOf(group))}
-        >
-          <Image
-            src={group.faces[0]!.portrait}
-            alt=""
-            mx="auto"
-            width="full"
-            maxW="32"
-            aspectRatio="1"
-            borderRadius="full"
-          />
-          <Text mt="3" fontWeight="medium" truncate title={group.name}>
-            {group.name ? (
-              <>
-                <AppIcon icon={Tag} size={14} /> <bdi>{group.name}</bdi>
-              </>
-            ) : (
-              `Group ${groups.indexOf(group) + 1}`
-            )}
-          </Text>
-          <Text fontSize="sm" color="fg.muted">
-            {photoCount(group.faces.length)}
-          </Text>
-        </chakra.button>
-      )}
-    />
-  );
-}
-
 export function Review({
   group,
   groups,
+  scanning,
   saving,
   setSaving,
   onSaved,
 }: {
   group: Group;
   groups: Group[];
+  scanning: boolean;
   saving: boolean;
   setSaving: (saving: boolean) => void;
   onSaved: (edit: PersonEdit) => void;
@@ -187,18 +102,18 @@ export function Review({
   }
   if (choosing) {
     return (
-      <Stack gap="4">
-        <Flex gap="3" align="center">
-          <Heading as="h2" fontSize="lg">
+      <Stack gap="5" p="6">
+        <Flex gap="3" align="center" justify="space-between">
+          <Heading as="h2" fontSize="lg" fontWeight={600}>
             Merge groups
           </Heading>
           <Button onClick={() => setChoosing(false)}>Cancel merge</Button>
         </Flex>
-        <Text>
-          Choose a named group to use its tag.
-          {!group.name &&
-            ' Choose an unnamed group to review its faces together with these matches.'}{' '}
-          Check the selection before saving.
+        <Text color="fg.muted" maxW="2xl">
+          {group.name
+            ? 'Choose the name to use for the selected photos.'
+            : 'Choose another group to review together, or pick a named group to use its tag.'}{' '}
+          You’ll check the selection before saving.
         </Text>
         <GroupPicker
           groups={groups}
@@ -216,186 +131,285 @@ export function Review({
     );
   }
   return (
-    <Stack gap="4">
-      <Flex gap="3" align="center" wrap="wrap">
-        <Heading as="h2" fontSize="lg" overflowWrap="anywhere">
-          {group.name ?? 'Check these matches'}
-        </Heading>
-        {candidates.length > 0 && (
-          <Button disabled={saving} onClick={() => setChoosing(true)}>
-            Merge groups
-          </Button>
-        )}
-      </Flex>
-      <Text>
-        {group.name
-          ? 'Select photos to replace or remove this person’s tag.'
-          : 'Check the selected faces. New matches arrive unselected. Reuse a name to merge groups.'}
-      </Text>
-      {editableTags.length > 0 && (
-        <Field.Root maxW="sm" disabled={saving}>
-          <Field.Label>Existing tag on this photo</Field.Label>
-          <NativeSelect.Root>
-            <NativeSelect.Field
-              value={existing}
-              onChange={(event) => setExisting(event.target.value)}
-            >
-              <option value="">Add a name</option>
-              {editableTags.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </NativeSelect.Field>
-            <NativeSelect.Indicator />
-          </NativeSelect.Root>
-        </Field.Root>
-      )}
-      <chakra.form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(label);
-        }}
+    <Grid
+      templateAreas={'"matches inspector"'}
+      templateColumns="minmax(0, 1fr) 21rem"
+      h="full"
+      minH="0"
+      css={{
+        '& .person-inspector': {
+          bg: 'bg.sidebar',
+          borderLeft: '1px solid {colors.border}',
+          padding: '6',
+          overflowY: 'auto',
+        },
+        '& .person-heading': {
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4',
+          alignItems: 'start',
+        },
+        '& .person-actions': { display: 'grid', gap: '3' },
+        '& .person-matches': { padding: '6', overflowY: 'auto' },
+        '@container people (max-width: 740px)': {
+          height: 'auto',
+          gridTemplateAreas: '"inspector" "matches"',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          '& .person-inspector': {
+            borderLeft: 0,
+            borderBottom: '1px solid {colors.border}',
+            padding: '4',
+            gap: '3',
+            overflowY: 'visible',
+          },
+          '& .person-heading': { flexDirection: 'row', alignItems: 'center', gap: '3' },
+          '& .person-heading img': { width: 'control' },
+          '& .person-actions': { display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: '2' },
+          '& .person-actions > [data-scope="field"]': { flex: '1 1 14rem' },
+          '& .person-matches': { padding: '4', overflowY: 'visible' },
+        },
+      }}
+    >
+      <Stack
+        className="person-inspector"
+        as="aside"
+        aria-label="Person details"
+        gridArea="inspector"
+        minW="0"
+        gap="5"
       >
-        <Flex gap="3" wrap="wrap" align="end">
-          <Field.Root disabled={saving} invalid={tooLong} flex="1" minW="48" maxW="sm">
-            <Field.Label>Person’s name</Field.Label>
-            <Input
-              autoComplete="off"
-              value={name}
-              onFocus={suggestions.load}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Enter a name or reuse a tag"
-            />
-            <Field.ErrorText>Use a name of at most 128 bytes.</Field.ErrorText>
-          </Field.Root>
-          <Button
-            className="primary"
-            type="submit"
-            disabled={!canSave || !!conflict}
-            loading={saving}
-          >
-            {previous ? 'Replace on' : target ? 'Merge' : 'Tag'} {photoCount(count)}
-          </Button>
-          {previous && (
-            <Button type="button" disabled={saving || !count} onClick={() => void save(null)}>
-              Remove person from {photoCount(count)}
-            </Button>
-          )}
-        </Flex>
-        {conflict && (
-          <Text role="alert" color="danger.fg">
-            Two faces in the same photo can’t share a person. Deselect one before merging.
-          </Text>
-        )}
-        {suggestions.failed && (
-          <Text color="fg.muted">Couldn’t load existing tags. You can still type a name.</Text>
-        )}
-        {suggestions.collection.items.length > 0 && (
-          <Flex wrap="wrap" gap="2" align="center" mt="2">
+        <Box className="person-heading">
+          <Image
+            src={group.faces[0]!.portrait}
+            alt=""
+            w="16"
+            flexShrink="0"
+            aspectRatio="1"
+            borderRadius="50%"
+          />
+          <Stack gap="1.5" minW="0">
+            <Heading as="h2" fontSize="lg" fontWeight={600} overflowWrap="anywhere">
+              {group.name ?? 'Name this person'}
+            </Heading>
             <Text fontSize="sm" color="fg.muted">
-              Existing tags
+              {group.name
+                ? 'Select photos to replace or remove this name.'
+                : 'Select the faces that belong together.'}
+              {scanning && !group.name && ' New matches arrive unselected.'}
             </Text>
-            {suggestions.collection.items.map((tag) => (
-              <Button
-                type="button"
-                key={tag.label}
-                maxW="full"
-                disabled={saving}
-                onClick={() => setName(tag.label)}
-              >
-                <Text truncate>{tag.label}</Text>
-              </Button>
+          </Stack>
+        </Box>
+        {editableTags.length > 0 && (
+          <PeopleSelect
+            tag
+            label="Existing tag on this photo"
+            value={existing}
+            onChange={setExisting}
+            disabled={saving}
+          >
+            <option value="">Add a name</option>
+            {editableTags.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
             ))}
-          </Flex>
+          </PeopleSelect>
         )}
-        {error && (
-          <Text role="alert" color="danger.fg" mt="2">
-            {error}
-          </Text>
-        )}
-      </chakra.form>
-
-      <Flex gap="3" align="center" wrap="wrap">
-        <Text>
-          {count} of {items.length} selected
-        </Text>
-        <Button
-          disabled={saving}
-          onClick={() => select(new Set(count === items.length ? [] : items))}
+        <chakra.form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(label);
+          }}
         >
-          {count === items.length ? 'Clear selection' : 'Select all'}
-        </Button>
-        <Button onClick={() => setPhotos(!photos)}>{photos ? 'Show faces' : 'Show photos'}</Button>
-      </Flex>
-      <PagedGallery
-        items={items}
-        render={(face) => {
-          const selected = selection.has(face);
-          const content = (
-            <>
-              <Box
-                position="relative"
-                aspectRatio="1"
-                css={{ containerType: 'size' }}
-                overflow="hidden"
-                borderRadius="md"
-                bg="bg.subtle"
-              >
-                {photos ? (
-                  <Image
-                    alt={face.name}
-                    src={previewUrl(face, 512)}
-                    css={photoTransform(face.rotation?.turns ?? 0)}
-                    objectFit="contain"
-                  />
-                ) : (
-                  <Image src={face.portrait} alt="" width="full" />
-                )}
-
-                <Flex
-                  position="absolute"
-                  top="2"
-                  right="2"
-                  bg={selected ? 'brand.solid' : 'bg.panel'}
-                  color={selected ? 'brand.contrast' : 'fg'}
-                  borderRadius="full"
-                  p="1"
-                >
-                  <AppIcon icon={selected ? Check : Plus} />
-                </Flex>
-              </Box>
-              <Text fontSize="sm" mt="1" truncate title={face.name}>
-                <bdi>{face.name}</bdi>
-              </Text>
-            </>
-          );
-          return (
-            <chakra.button
-              type="button"
-              key={face.match + ':' + face.id}
-              disabled={saving}
-              aria-pressed={selected}
-              aria-label={face.name}
-              onClick={() => {
-                const next = new Set(selection);
-                if (selected) next.delete(face);
-                else next.add(face);
-                select(next);
-              }}
-              minW="0"
-              cursor="pointer"
-              p="1"
-              borderWidth="2px"
-              borderRadius="lg"
-              borderColor={selected ? 'brand.solid' : 'border'}
-              focusVisibleRing="outside"
+          <Box className="person-actions">
+            <Field.Root disabled={saving} invalid={tooLong} minW="0" gap="1.5">
+              <Field.Label>Person’s name</Field.Label>
+              <Input
+                autoComplete="off"
+                value={name}
+                onFocus={suggestions.load}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter a name or reuse a tag"
+              />
+              <Field.ErrorText>Use a name of at most 128 bytes.</Field.ErrorText>
+            </Field.Root>
+            <Button
+              className="primary"
+              gap="2"
+              type="submit"
+              disabled={!canSave || !!conflict}
+              loading={saving}
             >
-              {content}
-            </chakra.button>
-          );
-        }}
-      />
-    </Stack>
+              {count
+                ? `${previous ? 'Replace on' : target ? 'Merge' : 'Tag'} ${photoCount(count)}`
+                : previous
+                  ? 'Replace name'
+                  : 'Tag photos'}
+            </Button>
+            {candidates.length > 0 && (
+              <Button type="button" disabled={saving} onClick={() => setChoosing(true)}>
+                <AppIcon icon={Merge} size={16} />
+                Merge groups
+              </Button>
+            )}
+          </Box>
+          {conflict && (
+            <Text role="alert" fontSize="sm" color="danger.fg" pt="2">
+              Two faces in the same photo can’t share a person. Deselect one before merging.
+            </Text>
+          )}
+          {suggestions.failed && (
+            <Text color="fg.muted">Couldn’t load existing tags. You can still type a name.</Text>
+          )}
+          {suggestions.collection.items.length > 0 && (
+            <Flex wrap="wrap" gap="2" align="center" mt="2">
+              <Text fontSize="sm" color="fg.muted">
+                Existing tags
+              </Text>
+              {suggestions.collection.items.map((tag) => (
+                <Button
+                  type="button"
+                  key={tag.label}
+                  maxW="full"
+                  disabled={saving}
+                  onClick={() => setName(tag.label)}
+                >
+                  <Text truncate>{tag.label}</Text>
+                </Button>
+              ))}
+            </Flex>
+          )}
+          {error && (
+            <Text role="alert" fontSize="sm" color="danger.fg" pt="2">
+              {error}
+            </Text>
+          )}
+        </chakra.form>
+        {previous && (
+          <Button
+            type="button"
+            bg="transparent"
+            color="danger.fg"
+            _hover={{ bg: 'danger.bg' }}
+            alignSelf="start"
+            px="1"
+            disabled={saving || !count}
+            onClick={() => void save(null)}
+          >
+            <AppIcon icon={UserMinus} size={16} />
+            Remove person{count > 0 && ` from ${photoCount(count)}`}
+          </Button>
+        )}
+      </Stack>
+      <Stack className="person-matches" gap="4" gridArea="matches" minW="0" minH="0">
+        <Flex gap="2" align="center" wrap="wrap">
+          <Text fontSize="sm" fontWeight={600} me="auto">
+            {count} of {items.length} selected
+          </Text>
+          <Button
+            bg="transparent"
+            color="brand.solid"
+            disabled={saving}
+            onClick={() => select(new Set(count === items.length ? [] : items))}
+          >
+            {count === items.length ? 'Clear selection' : 'Select all'}
+          </Button>
+          <Button onClick={() => setPhotos(!photos)}>
+            <AppIcon icon={photos ? ScanFace : Images} size={16} />
+            {photos ? 'Show faces' : 'Show photos'}
+          </Button>
+        </Flex>
+        <PagedGallery
+          items={items}
+          render={(face) => {
+            const selected = selection.has(face);
+            const content = (
+              <>
+                <Box
+                  position="relative"
+                  aspectRatio="1"
+                  css={{ containerType: 'size' }}
+                  overflow="hidden"
+                  borderRadius="control"
+                  border="2px solid"
+                  borderColor={selected ? 'brand.solid' : 'transparent'}
+                  bg="bg.subtle"
+                >
+                  {photos ? (
+                    <Image
+                      alt={face.name}
+                      src={previewUrl(face, 512)}
+                      css={photoTransform(face.rotation?.turns ?? 0)}
+                      objectFit="contain"
+                    />
+                  ) : (
+                    <Image
+                      src={face.portrait}
+                      alt=""
+                      width="full"
+                      height="full"
+                      objectFit="cover"
+                      display="block"
+                    />
+                  )}
+
+                  <Flex
+                    position="absolute"
+                    top="2"
+                    right="2"
+                    bg={selected ? 'brand.solid' : 'bg.panel'}
+                    color={selected ? 'brand.contrast' : 'fg'}
+                    borderRadius="50%"
+                    border="2px solid"
+                    borderColor="bg.canvas"
+                    p="1"
+                  >
+                    <AppIcon icon={selected ? Check : Plus} size={14} />
+                  </Flex>
+                </Box>
+                {/* Keep the distinguishing filename suffix visible. The bdi preserves the name's own direction. */}
+                <Text
+                  dir="rtl"
+                  fontSize="xs"
+                  pt="1.5"
+                  color={selected ? 'fg' : 'fg.muted'}
+                  truncate
+                  title={face.name}
+                >
+                  <bdi>{face.name}</bdi>
+                </Text>
+              </>
+            );
+            return (
+              <chakra.button
+                type="button"
+                key={face.match + ':' + face.id}
+                disabled={saving}
+                aria-pressed={selected}
+                aria-label={face.name}
+                onClick={() => {
+                  const next = new Set(selection);
+                  if (selected) next.delete(face);
+                  else next.add(face);
+                  select(next);
+                }}
+                css={{
+                  '&&': {
+                    minWidth: 0,
+                    background: 'transparent',
+                    padding: 0,
+                    border: 0,
+                    borderRadius: 'control',
+                  },
+                  '&&:hover:enabled': { background: 'bg.hover' },
+                }}
+              >
+                {content}
+              </chakra.button>
+            );
+          }}
+        />
+      </Stack>
+    </Grid>
   );
 }
