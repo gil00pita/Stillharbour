@@ -2821,3 +2821,12 @@ and portrait dimensions, tag edits and original-file verification. A second
 run captured the generated fixture screens. TypeScript, focused ESLint
 and Prettier, production build, release preflight and whitespace checks
 passed. macOS and full CI remain pending before merge.
+
+## 2026-12-26 — Merge latest main into the People branch
+
+Merged `origin/main` at `0d3034d`. Its tree matched the Utilities commit
+`a2405cf` that the People work builds on. Kept the People additions in
+`docs/CODEX_SPEC.md` and this log when resolving both conflicts.
+Before adding this entry, the index and working tree matched `c2c3ad3`
+and both whitespace checks passed. Application files were unchanged,
+so no application tests were rerun. Full CI remains required before merge.
