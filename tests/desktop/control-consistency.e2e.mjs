@@ -49,7 +49,10 @@ describe('Screenshot feedback control consistency — generated native fixture',
             border: getComputedStyle(input).borderColor,
           };
         }),
-        switches: [...document.querySelectorAll('.switch-control')].map((e) => ({
+        switches: [...document.querySelectorAll('.root-setup .switch-control')].map((e) => ({
+          label: e.labels[0].textContent.trim(),
+          checked: e.checked,
+          disabled: e.disabled,
           width: e.getBoundingClientRect().width,
           height: e.getBoundingClientRect().height,
           thumb: getComputedStyle(e, '::before').backgroundColor,
@@ -70,16 +73,24 @@ describe('Screenshot feedback control consistency — generated native fixture',
       }
       assert.deepEqual(
         form.buttons.map((button) => button.label),
-        ['Cancel', 'Save & Start scanning', 'Next'],
+        ['Cancel', 'Save & Start scanning'],
       );
       for (const button of form.buttons) {
         assert.equal(button.height, 36);
         assert.equal(button.top, form.buttons[0].top);
       }
+      const readOnly = form.switches.find((s) => s.label === 'Read only');
+      assert.ok(readOnly?.checked && readOnly.disabled, JSON.stringify(form.switches));
+      assert.ok(
+        form.switches.some((s) => !s.checked),
+        JSON.stringify(form.switches),
+      );
       for (const s of form.switches) {
         assert.equal(s.width, 36);
         assert.equal(s.height, 22);
-        assert.equal(s.thumb, 'rgb(248, 248, 250)');
+        const expectedThumb =
+          mode === 'dark' && s.checked ? 'rgb(16, 29, 55)' : 'rgb(248, 248, 250)';
+        assert.equal(s.thumb, expectedThumb, `${mode} theme, ${s.label} switch`);
       }
       await browser.saveScreenshot(`${output}/setup-${mode}.png`);
     }
@@ -128,7 +139,10 @@ describe('Screenshot feedback control consistency — generated native fixture',
         'Storage',
         'Settings',
       ]) {
-        await $(`.sidebar button[aria-label="${section}"]`).click();
+        if (section === 'Structure Formatter') {
+          await $('.sidebar button[aria-label="Settings"]').click();
+          await $('button=Structure Formatter').click();
+        } else await $(`.sidebar button[aria-label="${section}"]`).click();
         await browser.waitUntil(() =>
           browser.execute((section) => {
             const title = document.querySelector('.app-page-header h1')?.textContent;

@@ -18,10 +18,20 @@ pub struct OpenedCatalog {
     pub catalog: Arc<Catalog>,
 }
 
-pub fn open(data: &Path, confirm: impl FnOnce(&str) -> bool) -> Result<OpenedCatalog> {
+pub fn open(
+    data: &Path,
+    linked: bool,
+    confirm: impl FnOnce(&str) -> bool,
+) -> Result<OpenedCatalog> {
     let activation = Arc::new(ActivationStore::open(data)?);
     let selection = Arc::new(select(
-        || activation.startup_selection(),
+        || {
+            if linked {
+                activation.existing_selection()
+            } else {
+                activation.startup_selection()
+            }
+        },
         confirm,
         || activation.authorize_startup_access(),
     )?);

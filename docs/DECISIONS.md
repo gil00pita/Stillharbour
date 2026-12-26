@@ -19,6 +19,8 @@ workspace and test-only receipt experiment from proposed phone pairing.
 manual import and the confirmed browser handoff.
 [ADR 0107](decisions/ADR-0107-immich-server.md) sets the Immich server
 target and limits the HTTPS experiment to generated data in test builds.
+[ADR 0108](decisions/ADR-0108-library-home.md) records new local library
+creation, the startup link and separation of catalog and photo folders.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

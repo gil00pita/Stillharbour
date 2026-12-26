@@ -11,6 +11,7 @@ pub struct CompiledFilter {
     max: Option<u64>,
 }
 pub const LOCKED_FOLDERS: &[&str] = &[
+    ".stillharbour",
     ".git",
     "node_modules",
     "@eaDir",

@@ -1,7 +1,10 @@
-import { readSetup } from '../../utils/setup-preferences';
-import { Box, Flex, Heading, useRecipe } from '@chakra-ui/react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { yearMonthPreset, type LayoutTab } from '@/components/OrganizationPresets';
+import { ArrowLeft } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
+import { categoryFor, readStructure, saveStructure } from './structure-settings';
+import { errorMessage, libraryData } from '../../ipc';
+import { Box, Flex, Heading, IconButton, Text, useRecipe } from '@chakra-ui/react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
+import type { LayoutTab } from '@/components/OrganizationPresets';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/Button';
 import { SavedOrganizationPlans } from '@/components/SavedOrganizationPlans';
@@ -27,7 +30,13 @@ import {
 export function StructureFormatter({
   status,
   catalogId,
+  initialLayout,
+  onLockChange,
+  onBack,
 }: {
+  initialLayout?: string | undefined;
+  onLockChange?: (locked: boolean) => void;
+  onBack?: () => void;
   status: LibraryStatus;
   catalogId?: string | null;
 }) {
@@ -37,12 +46,12 @@ export function StructureFormatter({
   const fallbackScope = useId();
   const catalog = catalogId ?? fallbackScope;
   const [step, setStep] = useState<'edit' | 'review' | 'complete'>('edit');
-  const [category, setCategory] = useState<LayoutTab>(yearMonthPreset.group);
-  const [template, setTemplate] = useState<OrganizationTemplate>({
-    pattern: readSetup(catalogId).layout,
-    event: '',
-    missingDate: 'undated',
-  });
+  const [baseline, setBaseline] = useState(() => readStructure(catalogId, initialLayout));
+  const [category, setCategory] = useState<LayoutTab>(() => categoryFor(baseline));
+  const [template, setTemplate] = useState<OrganizationTemplate>(baseline);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedLayout, setSavedLayout] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
   const [presetMode, setPresetMode] = useState<'save' | 'load' | null>(null);
   const [saved, setSaved] = useState(() => ({ catalog, presets: sessionPresets(catalog) }));
@@ -50,6 +59,47 @@ export function StructureFormatter({
   const [completion, setCompletion] = useState<LibraryOrganizationPreview | null>(null);
   const workflow = useStructurePreview(status.revision);
   const { preview } = workflow;
+  const dirty =
+    Boolean(catalogId) &&
+    (baseline.pattern !== template.pattern ||
+      baseline.event !== template.event ||
+      (baseline.filenameStemCase ?? 'preserve') !== (template.filenameStemCase ?? 'preserve') ||
+      JSON.stringify(baseline.missingDate) !== JSON.stringify(template.missingDate));
+  const working = saving || workflow.busy || workflow.paging || confirmOpen;
+  const locked = dirty || working;
+  useLayoutEffect(() => {
+    onLockChange?.(locked);
+    return () => onLockChange?.(false);
+  }, [locked, onLockChange]);
+  useEffect(() => {
+    if (!locked) return;
+    const prevent = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', prevent);
+    return () => window.removeEventListener('beforeunload', prevent);
+  }, [locked]);
+  async function persist() {
+    if (!catalogId || working || !dirty) return;
+    const form = document.getElementById('structure-rules-form');
+    if (form instanceof HTMLFormElement && !form.reportValidity()) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await libraryData(
+        { kind: 'organization_template_examples', template },
+        'organization_template_examples',
+      );
+      saveStructure(catalogId, template);
+      setBaseline(template);
+      setSavedLayout(true);
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
   const presets = saved.catalog === catalog ? saved.presets : sessionPresets(catalog);
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
@@ -58,12 +108,16 @@ export function StructureFormatter({
     if (content.current) content.current.scrollTop = 0;
   }, [step]);
   function update(patch: Partial<OrganizationTemplate>) {
+    setSaveError(null);
+    setSavedLayout(false);
     workflow.reset();
     setCompletion(null);
     setStep('edit');
     setTemplate((value) => ({ ...value, ...patch }));
   }
   function loadPreset(preset: SessionPreset) {
+    setSaveError(null);
+    setSavedLayout(false);
     workflow.reset();
     setCompletion(null);
     setTemplate({ ...preset.template });
@@ -108,10 +162,22 @@ export function StructureFormatter({
             className="header-actions"
             css={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
+            {onBack && (
+              <IconButton
+                type="button"
+                aria-label="Back to Settings"
+                title="Back to Settings"
+                variant="ghost"
+                disabled={locked}
+                onClick={onBack}
+              >
+                <AppIcon icon={ArrowLeft} />
+              </IconButton>
+            )}
             <Button
               type="button"
               aria-label="Saved presets"
-              disabled={workflow.busy}
+              disabled={working}
               onClick={() => setPresetMode('load')}
             >
               Presets
@@ -122,7 +188,48 @@ export function StructureFormatter({
           </Flex>
         </Flex>
       </PageHeader>
+      {(dirty || savedLayout || (working && onLockChange)) && (
+        <Flex
+          gap="3"
+          px="4"
+          py="2"
+          align="center"
+          wrap="wrap"
+          bg="bg.subtle"
+          borderBottomWidth="1px"
+        >
+          <Text role={saveError ? 'alert' : 'status'} fontSize="sm" flex="1" m="0">
+            {saveError ??
+              (working
+                ? 'Finish the current step before leaving Settings.'
+                : dirty
+                  ? 'Save or discard your changes before leaving Settings.'
+                  : 'Folder structure saved on this device. No files moved.')}
+          </Text>
+          {dirty && (
+            <>
+              <Button
+                disabled={working}
+                onClick={() => {
+                  workflow.reset();
+                  setStep('edit');
+                  setTemplate(baseline);
+                  setCategory(categoryFor(baseline));
+                  setSaveError(null);
+                  setCompletion(null);
+                }}
+              >
+                Discard changes
+              </Button>
+              <Button className="primary" disabled={working} onClick={() => void persist()}>
+                {saving ? 'Saving…' : 'Save structure'}
+              </Button>
+            </>
+          )}
+        </Flex>
+      )}
       <Box
+        inert={saving}
         className="structure-content"
         css={{
           padding: '24px',
@@ -176,11 +283,11 @@ export function StructureFormatter({
       </Box>
       <StructureFlowFooter
         step={step}
-        busy={workflow.busy}
+        busy={workflow.busy || saving}
         canSimulate={simulationAvailable(
           preview,
           workflow.stale,
-          workflow.paging || Boolean(workflow.error),
+          saving || workflow.paging || Boolean(workflow.error),
         )}
         onSave={() => setPresetMode('save')}
         onSimulate={() => setConfirmOpen(true)}

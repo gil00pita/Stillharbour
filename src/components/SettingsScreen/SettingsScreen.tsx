@@ -1,4 +1,4 @@
-import { Box, Text, chakra } from '@chakra-ui/react';
+import { Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { ThemeSettings } from './components/ThemeSettings';
 import { LibraryLocations } from './components/LibraryLocations';
 import { PreviewCacheSettings } from './components/PreviewCacheSettings';
@@ -21,6 +21,10 @@ import { ScanSettingsGroup } from '@/components/ScanSettingsGroup';
 import { ImportDestinationSettings } from '@/components/ImportDestinationSettings';
 import type { ImportDestinationPreference } from '../../bindings';
 type SettingsScreenProps = {
+  onImportLibrary?: () => void;
+  importedId?: string | null;
+  needsLibrary?: boolean;
+  onStructure?: () => void;
   catalogId?: string | null;
   onSaveImportDestination?: (rootId: string | null) => Promise<ImportDestinationPreference>;
   jobsControl?: ReactNode;
@@ -44,6 +48,10 @@ type SettingsScreenProps = {
 };
 
 export function SettingsScreen({
+  onImportLibrary,
+  importedId,
+  needsLibrary = false,
+  onStructure,
   catalogId = null,
   onSaveImportDestination,
   jobsControl,
@@ -124,6 +132,9 @@ export function SettingsScreen({
       >
         <ThemeSettings />
         <LibraryLocations
+          onImportLibrary={onImportLibrary}
+          importedId={importedId}
+          needsLibrary={needsLibrary}
           status={status}
           busy={formsBusy}
           onAddFolder={onAddFolder}
@@ -134,6 +145,25 @@ export function SettingsScreen({
             setMaintenanceTarget({ kind: 'library', root_id: id });
           }}
         />
+        {onStructure && Boolean(status?.roots.length) && (
+          <Box
+            as="section"
+            className="settings-section"
+            py="6"
+            borderBottomWidth="1px"
+            borderColor="border"
+          >
+            <Heading as="h2" size="md">
+              Folder structure
+            </Heading>
+            <Text color="fg.muted" fontSize="sm" my="2">
+              Choose folder and filename rules and preview their effect. Originals stay in place.
+            </Text>
+            <Button disabled={formsBusy} onClick={onStructure}>
+              Structure Formatter
+            </Button>
+          </Box>
+        )}
         <PreviewCacheSettings
           onRefresh={onRefresh}
           onShowIssues={onShowIssues}

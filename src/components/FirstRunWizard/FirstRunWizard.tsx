@@ -26,11 +26,11 @@ export function FirstRunWizard({
   ...root
 }: Omit<RootProps, 'onSave'> & {
   catalogId: string | null;
-  onFinish: (draft: Draft, backup: boolean, commit: () => void) => Promise<void>;
+  onFinish: (draft: Draft, layout: string, commit: (id: string) => void) => Promise<void>;
 }) {
   const [initial] = useState(() => readSetup(catalogId));
   const [step, setStep] = useState(0);
-  const [layout, setLayout] = useState(initial.layout);
+  const [layout, setLayout] = useState('');
   const [mobile, setMobile] = useState(initial.mobile ?? emptyMobile);
   const [useMobile, setUseMobile] = useState(initial.mobile !== null);
   const [backup, setBackup] = useState(false);
@@ -51,14 +51,15 @@ export function FirstRunWizard({
   const preview = layouts.find((p) => p.pattern === layout) ?? layouts[0]!;
   const valid = !useMobile || validAddress(mobile);
   async function finish(values: Draft, quick = false) {
-    if (root.busy) return;
+    if (root.busy || !layout) return;
     try {
-      await onFinish(values, !quick && backup, () => {
+      await onFinish(values, layout, (id) => {
         try {
-          saveSetup(catalogId, {
+          saveSetup(id, {
             layout,
             mobile: quick ? initial.mobile : useMobile ? mobile : null,
           });
+          if (!quick && backup) localStorage.setItem('stillharbour.open-backup.' + id, 'true');
         } catch (error) {
           root.onError(error);
         }
@@ -105,6 +106,7 @@ export function FirstRunWizard({
       <Box hidden={step !== 0}>
         <RootSetup
           {...root}
+          layoutRequired={!layout}
           onSave={async (...values) => finish(values, true)}
           onNext={(...values) => {
             setDraft(values);
@@ -127,10 +129,13 @@ export function FirstRunWizard({
                 onChange={setLayout}
               />
               <Text m="0" fontSize="sm" fontWeight="medium" overflowWrap="anywhere">
-                {preview.example.join(' / ')}
+                {layout
+                  ? 'Photos / ' + preview.example.join(' / ')
+                  : 'Choose a folder structure to continue.'}
               </Text>
               <Text m="0" fontSize="sm" color="fg.muted">
-                Structure Formatter will start with this layout. Scanning leaves files in place.
+                Stillharbour creates Photos and a hidden .stillharbour folder for the database.
+                Reopen the app to import photos. Change the layout later in Settings.
               </Text>
             </Stack>
           }
@@ -178,7 +183,7 @@ export function FirstRunWizard({
               />
               <Text m="0" color="fg.muted">
                 {backup
-                  ? 'After the scan starts, Backup will open so you can review a snapshot profile and repository. This build cannot run backups or restores.'
+                  ? 'When you reopen Stillharbour, Backup will open so you can review a snapshot profile and repository. This build cannot run backups or restores.'
                   : 'You can review snapshot profiles and restore options later in Utilities → Backup.'}
               </Text>
               <Stack gap="1" bg="bg.subtle" p="4" borderRadius="control" overflowWrap="anywhere">
@@ -208,7 +213,7 @@ export function FirstRunWizard({
                   if (draft) void finish(draft);
                 }}
               >
-                {root.busy ? 'Starting scan…' : 'Save & Start scanning'}
+                {root.busy ? 'Creating library…' : 'Create library'}
               </Button>
             )}
           </Flex>

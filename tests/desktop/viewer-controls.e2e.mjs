@@ -29,7 +29,7 @@ async function showPickerError(message) {
       throw new Error(message);
     };
   }, message);
-  await $('button=Add photo folder').click();
+  await $('button=Import photo folder').click();
   await $(toastSelector).waitForDisplayed();
   assert.equal(await $(`${toastSelector} [data-part="description"]`).getText(), message);
   await $('button[aria-label="Photos"]').click();
