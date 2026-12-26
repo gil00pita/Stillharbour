@@ -2844,3 +2844,16 @@ both themes, with 31 source files verified. Focused ESLint, syntax,
 Prettier and whitespace checks passed. Restored the production frontend
 with `npm run build` and passed `npm run release:check`. The build retained
 its large-chunk warning. Full CI and macOS verification remain pending.
+
+## 2026-12-26 — Reconcile PR #48 with the squash merge on main
+
+GitHub retargeted the library branch to main after PR #46 merged. Verified
+that the squash commit `0d3034d` and the previous base `a2405cf` have
+identical Git trees. Merged main and verified that the resulting tree
+matched `b51ead8` before this log entry. No source, test or workflow
+changes were necessary. Git whitespace checks passed.
+
+The previous head passed Windows Foundation and transport checks and
+the macOS workspace suite. GitHub cancelled the remaining macOS jobs
+because hosted runners were unavailable. Fresh checks on the merged
+branch are required before merging the PR.
