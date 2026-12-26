@@ -2844,3 +2844,15 @@ WebKit and Chromium browser fixtures passed at seven widths from 420 to
 1480 pixels, including the view switch. The isolated Windows native People
 test, 15 People component tests, typecheck, focused ESLint, Prettier and
 whitespace checks passed. Native macOS and full CI remain required.
+
+## 2026-12-26 — Stabilize the Windows filter check on PR #47
+
+The Windows quality job showed the Favorites click restoring the previous
+review flag in the FilterPanel test. A checked input can precede the
+controlled query update. The test now waits for each active filter button,
+checks that the panel stays open and verifies the last submitted query.
+Updated the acceptance checks. No application or workflow code changed.
+
+All 29 FilterPanel cases passed. The affected case passed three additional
+focused runs. Typecheck, focused ESLint, Prettier and whitespace checks
+passed. Both platforms still require full CI.

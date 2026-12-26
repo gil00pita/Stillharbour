@@ -486,18 +486,30 @@ it('updates review segments and switches without closing', async () => {
   const c = await setup();
   const review = within(screen.getByRole('radiogroup', { name: 'Review flag' }));
   expect(review.getByRole('radio', { name: 'All photos' })).toBeChecked();
-  fireEvent.click(review.getByRole('radio', { name: 'Rejected only' }));
-  await waitFor(() => expect(review.getByRole('radio', { name: 'Rejected only' })).toBeChecked());
-  fireEvent.click(review.getByRole('radio', { name: 'Not rejected' }));
-  await waitFor(() => expect(review.getByRole('radio', { name: 'Not rejected' })).toBeChecked());
-  for (const name of ['Favorites only', 'Include tag descendants', 'Include missing files']) {
+  // The native input checks before the controlled query renders its active filter.
+  for (const [name, chip] of [
+    ['Rejected only', 'Rejected'],
+    ['Not rejected', 'Not rejected'],
+  ] as const) {
+    const radio = review.getByRole('radio', { name });
+    fireEvent.click(radio);
+    expect(await screen.findByRole('button', { name: chip })).toBeVisible();
+    expect(radio).toBeChecked();
+  }
+  for (const [name, chip] of [
+    ['Favorites only', 'Favorites'],
+    ['Include tag descendants', 'Tag descendants'],
+    ['Include missing files', 'Include missing'],
+  ] as const) {
     const toggle = screen.getByRole('switch', { name });
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
-    await waitFor(() => expect(toggle).toBeChecked());
+    expect(await screen.findByRole('button', { name: chip })).toBeVisible();
+    expect(toggle).toBeChecked();
   }
   expect(screen.getByRole('switch', { name: /Similar groups/ })).toBeDisabled();
-  expect(c.onChange).toHaveBeenCalledWith(
+  expect(c.onClose).not.toHaveBeenCalled();
+  expect(c.onChange).toHaveBeenLastCalledWith(
     expect.objectContaining({
       rejected: false,
       favoritesOnly: true,

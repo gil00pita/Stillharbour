@@ -182,7 +182,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   again after the first Escape still allows keyboard selection.
 
 - Check the three Review flag segments and each filter switch with pointer
-  and keyboard. Verify live updates and reset, including a saved rejection filter.
+  and keyboard. After each change, confirm the active filter appears and the
+  next switch preserves it. Verify reset, including a saved rejection filter.
   At minimum window size, changing a segment or switch must keep it in view.
   Keep Similar groups disabled and prevent changes to tag descendants
   in tag-based albums.
