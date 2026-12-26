@@ -2771,3 +2771,12 @@ checks the visible final asset against an independent lookup of index 959.
 Windows receiver tests passed (16 passed, two opt-in tests ignored). Rust
 formatting, focused ESLint, Prettier and whitespace checks passed. Native
 desktop and macOS verification remain pending. Production gates are unchanged.
+
+## 2026-12-26 — Fix catalog restart tests after the Backup rename
+
+Updated `tests/catalog-desktop/native.mjs` to open Backup and verify that the
+same navigation control disappears during catalog switching. On Windows,
+`npm run desktop:test:catalog` passed both session ownership tests and all
+three generated catalog launches. Focused ESLint, Prettier and whitespace
+checks passed. GitHub reported no hosted runner for three macOS jobs.
+Both platforms still require passing CI before merge.
