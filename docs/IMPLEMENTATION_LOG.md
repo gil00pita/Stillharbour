@@ -2829,3 +2829,18 @@ paths and whitespace checks passed. No personal library was used.
 
 Native WebView scenarios, macOS, packaged builds and full CI remain pending.
 Both platform CI runs and existing preservation gates still apply.
+
+## 2026-12-26 — Fix the Windows desktop check for import switches
+
+PR #48 failed in `tests/desktop/control-consistency.e2e.mjs` because the
+test expected a light thumb on every switch. Import now locks Read only
+on, and checked switches use the ink colour in dark mode. Updated the
+test and acceptance criteria to check both states and verify the lock.
+Application styles and permissions are unchanged.
+
+Reproduced the GitHub assertion in a generated Windows WebView2 fixture.
+The revised spec passed against the same binary at both widths and in
+both themes, with 31 source files verified. Focused ESLint, syntax,
+Prettier and whitespace checks passed. Restored the production frontend
+with `npm run build` and passed `npm run release:check`. The build retained
+its large-chunk warning. Full CI and macOS verification remain pending.

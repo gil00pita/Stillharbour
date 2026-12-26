@@ -331,6 +331,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   switching back to System, and saved choices after reopening. Changing theme
   must leave unsaved defaults intact. Check that headers have no theme button
   and that the desktop keeps its inline script restrictions.
+- In the [native import review](../tests/desktop/control-consistency.e2e.mjs),
+  verify that Read only stays checked and disabled in both themes. Check the
+  dark thumb on checked switches in dark mode and the light thumb on unchecked
+  switches in either theme. In light mode, both states use the light thumb.
 - Check [shared icons](../src/components/AppIcon/AppIcon.test.tsx) in light
   and dark mode. Verify sidebar and title bar icons, dropdown chevrons,
   selected thumbnails, favourites and viewer controls remain legible. Check
