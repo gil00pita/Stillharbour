@@ -1580,6 +1580,11 @@ async fn library_request(
             LibraryRequest::TagPerson { photos, name } => {
                 LibraryResponse::Updated(library.tag_person(photos, name)?)
             }
+            LibraryRequest::EditPerson {
+                photos,
+                previous,
+                name,
+            } => LibraryResponse::Updated(library.edit_person(photos, previous, name)?),
             LibraryRequest::FreezeSelection { query } => {
                 LibraryResponse::Selection(library.freeze(query)?)
             }

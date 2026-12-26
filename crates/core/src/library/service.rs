@@ -1376,6 +1376,14 @@ impl Library {
     pub fn tag_person(&self, photos: Vec<(String, String)>, name: String) -> Result<u32> {
         store::add_tags(&self.catalog, store::TagTarget::Photos(photos), vec![name])
     }
+    pub fn edit_person(
+        &self,
+        photos: Vec<(String, String)>,
+        previous: String,
+        name: Option<String>,
+    ) -> Result<u32> {
+        store::edit_person(&self.catalog, photos, previous, name)
+    }
     pub fn update_mode(&self, id: String, mode: RootMode) -> Result<()> {
         let root = store::root(&self.catalog, id)?;
         if root.view.mode == mode {

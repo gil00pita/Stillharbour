@@ -1117,6 +1117,11 @@ pub enum LibraryRequest {
         photos: Vec<(String, String)>,
         name: String,
     },
+    EditPerson {
+        photos: Vec<(String, String)>,
+        previous: String,
+        name: Option<String>,
+    },
     Thumbnails {
         keys: Vec<ThumbnailKey>,
         generation: String,
