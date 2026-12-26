@@ -70,7 +70,7 @@ describe('Screenshot feedback control consistency — generated native fixture',
       }
       assert.deepEqual(
         form.buttons.map((button) => button.label),
-        ['Cancel', 'Save & Start scanning', 'Next'],
+        ['Cancel', 'Save & Start scanning'],
       );
       for (const button of form.buttons) {
         assert.equal(button.height, 36);
@@ -128,7 +128,10 @@ describe('Screenshot feedback control consistency — generated native fixture',
         'Storage',
         'Settings',
       ]) {
-        await $(`.sidebar button[aria-label="${section}"]`).click();
+        if (section === 'Structure Formatter') {
+          await $('.sidebar button[aria-label="Settings"]').click();
+          await $('button=Structure Formatter').click();
+        } else await $(`.sidebar button[aria-label="${section}"]`).click();
         await browser.waitUntil(() =>
           browser.execute((section) => {
             const title = document.querySelector('.app-page-header h1')?.textContent;

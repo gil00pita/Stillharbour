@@ -5,6 +5,9 @@ import { Button } from '@/components/Button';
 import { LibraryFolderLink } from '@/components/LibraryFolderLink';
 
 export function LibraryLocations({
+  onImportLibrary,
+  importedId,
+  needsLibrary = false,
   status,
   busy,
   onAddFolder,
@@ -12,6 +15,9 @@ export function LibraryLocations({
   onRemove,
   onError,
 }: {
+  onImportLibrary: (() => void) | undefined;
+  importedId: string | null | undefined;
+  needsLibrary?: boolean;
   status: LibraryStatus | null;
   busy: boolean;
   onAddFolder: () => void;
@@ -63,12 +69,21 @@ export function LibraryLocations({
               margin: '8px 0',
             }}
           >
-            Photo folders indexed in place. Your photos stay where they are.
+            {needsLibrary
+              ? 'Choose an empty local folder or import an existing Stillharbour library.'
+              : 'Photo folders indexed in place. Your photos stay where they are.'}
           </Text>
         </Box>
-        <Button disabled={busy || !status} onClick={onAddFolder}>
-          Add photo folder
-        </Button>
+        <Box display="flex" gap="2" flexWrap="wrap">
+          {onImportLibrary && (
+            <Button disabled={busy || !status} onClick={onImportLibrary}>
+              Import existing library
+            </Button>
+          )}
+          <Button disabled={busy || !status} onClick={onAddFolder}>
+            {needsLibrary ? 'Choose an empty folder' : 'Import photo folder'}
+          </Button>
+        </Box>
       </Box>
       {!status ? (
         <Text role="status">Connecting to your libraries…</Text>
@@ -119,6 +134,11 @@ export function LibraryLocations({
                       <bdi>{root.label}</bdi>
                     </Heading>
                     <LibraryFolderLink root={root} busy={busy} onError={onError} />
+                    {importedId === root.id && (
+                      <Text role="status" fontSize="sm" mt="2">
+                        Library added. Use Scan settings below to index its photos.
+                      </Text>
+                    )}
                     <Text
                       className="help"
                       css={{
@@ -187,9 +207,8 @@ export function LibraryLocations({
               margin: '8px 0',
             }}
           >
-            Use Change location to reconnect a moved folder, or Add photo folder for a different
-            library. Stillharbour checks that a reconnected folder matches your library before
-            updating its index.
+            Use Change location to reconnect a moved folder. Stillharbour checks its identity before
+            updating the index. Use Import photo folder to add a different folder.
           </Text>
         </>
       )}

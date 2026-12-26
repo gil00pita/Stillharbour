@@ -46,8 +46,22 @@ export async function openImportLink(url: string): Promise<boolean> {
   return response.data;
 }
 
-export async function pickDirectory(): Promise<DirectorySelection | null> {
-  const response = await request({ kind: 'pick_directory' });
+export async function createLibrary(draft: Extract<FoundationRequest, { kind: 'create_library' }>) {
+  const response = await request(draft);
+  if (response.kind !== 'library_created')
+    throw new Error('Could not confirm library creation. Reopen Stillharbour.');
+  return response.data;
+}
+
+export async function importLibrary(): Promise<string | null> {
+  const response = await request({ kind: 'import_library' });
+  if (response.kind !== 'library_imported')
+    throw new Error('Could not confirm the import. Check Library locations before trying again.');
+  return response.data;
+}
+
+export async function pickDirectory(create = false): Promise<DirectorySelection | null> {
+  const response = await request({ kind: create ? 'pick_library' : 'pick_directory' });
   if (response.kind !== 'directory') throw new Error('Unexpected picker response. Try again.');
   return response.data;
 }

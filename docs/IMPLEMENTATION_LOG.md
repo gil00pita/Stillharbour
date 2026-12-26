@@ -2780,3 +2780,52 @@ same navigation control disappears during catalog switching. On Windows,
 three generated catalog launches. Focused ESLint, Prettier and whitespace
 checks passed. GitHub reported no hosted runner for three macOS jobs.
 Both platforms still require passing CI before merge.
+
+## 2026-12-26 — Create an empty library and choose its structure
+
+Added the native library home in core catalog activation, executor directory
+creation, scan exclusions, the IPC contract and generated bindings. Updated
+Tauri startup, App, FirstRunWizard, RootSetup, SettingsScreen and
+StructureFormatter. See [ADR 0108](decisions/ADR-0108-library-home.md).
+Confirm an empty local folder and explicit layout, create Photos and the
+hidden database directory, then reopen. Keep legacy catalogs in place.
+Settings blocks navigation while editing, validating or previewing. Saved
+rules are device-local. Reorganization remains a simulation. Updated the
+specification, acceptance criteria, guides and desktop scenarios.
+Generated Windows tests verified hidden storage, refusal and reopen cases.
+
+## 2026-12-26 — Simplify library permissions
+
+Removed the setup and default permission choices from RootSetup and
+FolderDefaults. Native creation always registers Photos as Managed.
+The regular folder import command requires a referenced root. Existing
+permissions and the stored preferences format remain intact. Updated
+Settings, App and desktop fixture expectations. The generated creation
+test checked the saved mode and UI tests checked both entry points.
+
+## 2026-12-26 — Append existing Stillharbour libraries in place
+
+Added a native picker, bounded library record and header inspection, and
+registration without a scan in library_home, library service and Tauri.
+Updated IPC, useFoundation, welcome and Library locations. A transferred
+Photos folder joins the current list after review, including on first run.
+The previous database stays separate. Albums, tags and external folders
+do not migrate. A generated Windows fixture checked a changed location,
+replacement, duplicate rejection, preservation of existing entries and
+unchanged source bytes. Updated the same guides and acceptance criteria.
+
+### Local validation for these library changes
+
+Windows passed 10 core activation tests, 18 filter and library maintenance
+tests and six Tauri startup tests. The focused Vitest runs passed 115 tests
+across 11 files. Used a separate build directory and an identical frontend
+source copy with locked dependencies because of local disk and memory
+pressure. Retried resource failures, installed the verified pinned backup
+helpers and fixed a strict optional-prop type error. All 51 App and Settings
+tests passed again after the fix. The production frontend build passed with
+Vite's large-chunk warning. Focused ESLint, Prettier, Rust formatting,
+Clippy with warnings denied, `npm run bindings:check`, local documentation
+paths and whitespace checks passed. No personal library was used.
+
+Native WebView scenarios, macOS, packaged builds and full CI remain pending.
+Both platform CI runs and existing preservation gates still apply.

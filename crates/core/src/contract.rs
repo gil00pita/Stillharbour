@@ -7,6 +7,14 @@ use ts_rs::TS;
 pub enum FoundationRequest {
     Status {},
     PickDirectory {},
+    PickLibrary {},
+    ImportLibrary {},
+    CreateLibrary {
+        selection_id: String,
+        label: String,
+        layout: String,
+        filter: Box<crate::library::model::ScanFilter>,
+    },
     CheckMobileHost {
         hostname: String,
     },
@@ -29,6 +37,12 @@ pub struct FoundationStatus {
     pub catalog_id: String,
     pub catalog_schema: u32,
     pub original_mutations_enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub library_setup_required: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub initial_layout: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
@@ -45,6 +59,8 @@ pub struct DirectorySelection {
 pub enum FoundationResponse {
     Status(FoundationStatus),
     Directory(Option<DirectorySelection>),
+    LibraryCreated(String),
+    LibraryImported(Option<String>),
     ImportLinkOpened(bool),
     MobileHostPrivate(bool),
     Preferences(crate::preferences::AppPreferences),

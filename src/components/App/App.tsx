@@ -14,7 +14,6 @@ import {
   HardDriveDownload,
   ArrowRightLeft,
   Smartphone,
-  FolderTree,
   Settings,
   LayoutGrid,
   CircleAlert,
@@ -71,7 +70,6 @@ type AppSection =
   | 'Map'
   | 'People';
 const utilities = [
-  'Structure Formatter',
   'People',
   'Duplicates',
   'Integrity',
@@ -103,8 +101,10 @@ function ConnectedApplication() {
   } = app;
   const settings = usePreferences();
   const preferences = settings.preferences;
-  const [startBackups, setStartBackups] = useState(false);
-  const [section, setSection] = useState<AppSection>('Photos');
+  const [structureLocked, setStructureLocked] = useState(false);
+  const [page, setSection] = useState<AppSection | null>(null);
+  const startBackups = !page && app.openBackup;
+  const section = page ?? (startBackups ? 'Backup' : 'Photos');
   const [activity, setActivity] = useState<{ issueJobId: string | null } | null>(null);
   const activityButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -134,6 +134,17 @@ function ConnectedApplication() {
   const sidebarWidth = collapsed ? '72px' : compact ? '184px' : '240px';
   const hasLibrary = Boolean(status?.roots.length);
   const jobsControl = null;
+  if (app.created)
+    return (
+      <Box m="auto" p="8" maxW="lg" role="status">
+        <Heading>Library created</Heading>
+        <Text>
+          Close and reopen Stillharbour to open the new library. Use Import to add photos from
+          existing folders.
+        </Text>
+        {error && <Text role="alert">{error}</Text>}
+      </Box>
+    );
   const configuring =
     !foundation || !preferences || Boolean(selected) || (!hasLibrary && section !== 'Settings');
   return (
@@ -175,6 +186,7 @@ function ConnectedApplication() {
       }}
     >
       <Sidebar
+        locked={structureLocked || (busy && Boolean(foundation?.librarySetupRequired))}
         backupActive={status?.backupActive}
         folderSyncActive={status?.folderSyncActive}
         jobsControl={
@@ -187,12 +199,12 @@ function ConnectedApplication() {
         }
         hasLibrary={hasLibrary}
         version={foundation?.version}
-        section={section}
+        section={section === 'Structure Formatter' ? 'Settings' : section}
         collapsed={collapsed}
         onToggleNavigation={() => setNavigationOverride(!collapsed)}
         onNavigate={(item) => {
+          if (structureLocked || (busy && foundation?.librarySetupRequired)) return;
           setLibraryLaunch(null);
-          setStartBackups(false);
           setSection(item);
           setSelected(null);
           setSettingsId(null);
@@ -223,6 +235,7 @@ function ConnectedApplication() {
             <SetupHeader
               importControl={
                 !hasLibrary &&
+                !foundation?.librarySetupRequired &&
                 !selected &&
                 foundation &&
                 preferences &&
@@ -244,10 +257,8 @@ function ConnectedApplication() {
           <NotesDraftScope key={foundation?.catalogId ?? 'connecting'}>
             <WorkspaceContent
               startBackups={startBackups}
-              onBackupSetup={() => {
-                setStartBackups(true);
-                setSection('Backup');
-              }}
+              onStructure={() => setSection('Structure Formatter')}
+              onStructureLock={setStructureLocked}
               onShowIssues={openActivity}
               mapState={mapState}
               onMapState={setMapState}
@@ -336,7 +347,7 @@ const navigationIcons = {
   Backup: HardDriveDownload,
   'Folder Sync': ArrowRightLeft,
   Devices: Smartphone,
-  'Structure Formatter': FolderTree,
+  'Structure Formatter': Settings,
   Settings,
 } satisfies Record<AppSection | 'Map' | 'Utilities', LucideIcon>;
 
@@ -345,6 +356,7 @@ function NavigationIcon({ section }: { section: keyof typeof navigationIcons }) 
 }
 
 function Sidebar({
+  locked,
   backupActive,
   folderSyncActive,
   hasLibrary,
@@ -355,6 +367,7 @@ function Sidebar({
   onToggleNavigation,
   jobsControl,
 }: {
+  locked: boolean;
   jobsControl: ReactNode;
   hasLibrary: boolean;
   backupActive: boolean | undefined;
@@ -368,6 +381,7 @@ function Sidebar({
   return (
     <chakra.aside
       id="app-sidebar"
+      inert={locked}
       className="sidebar"
       css={{
         minHeight: '0',
@@ -647,15 +661,19 @@ function Sidebar({
 }
 
 function LibraryWelcome({
+  creating,
   hasLibrary,
   busy,
   disabled,
   onChoose,
+  onImportLibrary,
 }: {
+  creating: boolean;
   hasLibrary: boolean;
   busy: boolean;
   disabled: boolean;
   onChoose: () => void;
+  onImportLibrary: () => void;
 }) {
   return (
     <chakra.section
@@ -692,16 +710,27 @@ function LibraryWelcome({
       >
         {hasLibrary
           ? 'Choose a photo folder, then review the scan settings. Your originals stay in place.'
-          : 'Choose your library folder and layout, then decide whether to set up mobile sync and backups. Your originals stay in place.'}
+          : creating
+            ? 'Choose an empty local folder and a folder structure. After creation, import photos from existing folders. Your originals stay in place.'
+            : 'Import a photo folder to index it in place. Your originals stay where they are.'}
       </Text>
       <Button className="primary" mt="6" onClick={onChoose} disabled={disabled}>
-        {busy ? 'Please wait…' : 'Choose a folder'}
+        {busy ? 'Please wait…' : creating ? 'Choose an empty folder' : 'Choose a folder'}
       </Button>
+      <Box mt="3">
+        <Button variant="outline" onClick={onImportLibrary} disabled={disabled}>
+          Import existing library
+        </Button>
+        <Text fontSize="sm" color="fg.muted" mt="2">
+          Add a Stillharbour library’s Photos folder in place. Its original catalog stays separate.
+        </Text>
+      </Box>
     </chakra.section>
   );
 }
 
 function LibraryOnboarding({
+  creating,
   defaults,
   hasLibrary,
   selected,
@@ -709,16 +738,19 @@ function LibraryOnboarding({
   busy,
   disabled,
   onChoose,
+  onImportLibrary,
   onSave,
   onCancel,
   onError,
 }: {
+  creating: boolean;
   hasLibrary: boolean;
   selected: (DirectorySelection & { importReadOnly?: true }) | null;
   root: LibraryRoot | undefined;
   busy: boolean;
   disabled: boolean;
   onChoose: () => void;
+  onImportLibrary: () => void;
   defaults: import('../../bindings').AppPreferences;
   onSave: (label: string, mode: RootMode, filter: ScanFilter) => Promise<void>;
   onCancel: () => void;
@@ -737,10 +769,12 @@ function LibraryOnboarding({
     >
       {!root && !selected && (
         <LibraryWelcome
+          creating={creating}
           hasLibrary={hasLibrary}
           busy={busy}
           disabled={disabled}
           onChoose={onChoose}
+          onImportLibrary={onImportLibrary}
         />
       )}{' '}
       {(selected || root) && (
@@ -817,7 +851,8 @@ function SetupHeader({
 
 function WorkspaceContent({
   startBackups,
-  onBackupSetup,
+  onStructure,
+  onStructureLock,
   onShowIssues,
   mapState,
   onMapState,
@@ -832,7 +867,8 @@ function WorkspaceContent({
   onSettings,
 }: {
   startBackups: boolean;
-  onBackupSetup: () => void;
+  onStructure: () => void;
+  onStructureLock: (locked: boolean) => void;
   onShowIssues: (jobId: string) => void;
   mapState: MapBrowseState;
   onMapState: (state: MapBrowseState) => void;
@@ -844,7 +880,7 @@ function WorkspaceContent({
   settings: ReturnType<typeof usePreferences>;
   section: AppSection;
   onDefaultsSaved: () => void;
-  onSettings: (id: string) => void;
+  onSettings: (id: string | null) => void;
 }) {
   const [activeAlbum, setActiveAlbum] = useState<AlbumSummary | null>(null);
   const [addingAlbum, setAddingAlbum] = useState<CatalogCollection | null>(null);
@@ -898,7 +934,8 @@ function WorkspaceContent({
     rescan,
   } = app;
   const hasLibrary = Boolean(status?.roots.length);
-  if (selected && !selected.importReadOnly && !hasLibrary)
+  const importExisting = () => void app.addExistingLibrary(() => onSettings(null));
+  if (selected && foundation.librarySetupRequired && !hasLibrary)
     return (
       <Box
         className="workspace"
@@ -917,11 +954,8 @@ function WorkspaceContent({
           defaults={preferences}
           onError={showError}
           onCancel={() => setSelected(null)}
-          onFinish={(values, wantsBackup, commit) =>
-            save(...values, () => {
-              commit();
-              if (wantsBackup) onBackupSetup();
-            })
+          onFinish={([label, , filter], layout, commit) =>
+            app.create(label, filter, layout, commit)
           }
         />
       </Box>
@@ -929,6 +963,7 @@ function WorkspaceContent({
   if (selected || (!hasLibrary && section !== 'Settings'))
     return (
       <LibraryOnboarding
+        creating={Boolean(foundation.librarySetupRequired)}
         defaults={preferences}
         hasLibrary={hasLibrary}
         selected={selected}
@@ -936,6 +971,7 @@ function WorkspaceContent({
         busy={busy}
         disabled={loading || !foundation || busy}
         onChoose={() => void chooseFolder()}
+        onImportLibrary={importExisting}
         onSave={save}
         onCancel={() => {
           setSelected(null);
@@ -947,6 +983,10 @@ function WorkspaceContent({
   if (section === 'Settings')
     return (
       <SettingsScreen
+        onImportLibrary={importExisting}
+        importedId={app.importedId}
+        onStructure={onStructure}
+        needsLibrary={Boolean(foundation.librarySetupRequired)}
         catalogId={foundation?.catalogId ?? null}
         onSaveImportDestination={async (rootId) => {
           if (!foundation) throw new Error('Open a catalog before saving its import destination.');
@@ -988,6 +1028,9 @@ function WorkspaceContent({
   if (section === 'Structure Formatter')
     return status ? (
       <StructureFormatter
+        onLockChange={onStructureLock}
+        initialLayout={foundation.initialLayout}
+        onBack={() => onSettings(null)}
         key={foundation?.catalogId ?? 'catalog'}
         status={status}
         catalogId={foundation?.catalogId ?? null}

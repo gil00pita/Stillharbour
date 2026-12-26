@@ -24,6 +24,7 @@ use std::{
 };
 use stillharbour_core::{
     catalog::Catalog,
+    catalog_restore::activation::library_home,
     contract::{DirectorySelection, FoundationRequest, FoundationResponse, FoundationStatus},
     domain::{AppError, ErrorCode, Result},
     filesystem::{self, FileIdentity},
@@ -93,6 +94,8 @@ struct Foundation {
     preferences: Arc<stillharbour_core::preferences::PreferencesStore>,
     library: Arc<Library>,
     status: FoundationStatus,
+    setup_required: Arc<AtomicBool>,
+    library_destination: Mutex<Option<NativeSelection>>,
     selection: Mutex<Option<NativeSelection>>,
     picker: Arc<tokio::sync::Mutex<()>>,
     credential_gate: Arc<Mutex<()>>,
@@ -190,8 +193,22 @@ async fn foundation_request(
     } else {
         Some(state.catalog_admission.enter()?)
     };
+    let creating = matches!(
+        &request,
+        FoundationRequest::PickLibrary {} | FoundationRequest::CreateLibrary { .. }
+    );
+    if creating && !state.setup_required.load(Ordering::Acquire) {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "This catalog already has a library. Use Import to add photos.",
+        ));
+    }
     if state.credential_cancel.load(Ordering::Acquire)
-        && matches!(&request, FoundationRequest::PickDirectory {})
+        && (creating
+            || matches!(
+                &request,
+                FoundationRequest::PickDirectory {} | FoundationRequest::ImportLibrary {}
+            ))
     {
         return Err(AppError::new(
             ErrorCode::Busy,
@@ -276,19 +293,92 @@ async fn foundation_request(
                 AppError::new(ErrorCode::WorkerFailed, "Settings save stopped.").caused_by(e)
             })?
         }
-        FoundationRequest::Status {} => Ok(FoundationResponse::Status(state.status.clone())),
-        FoundationRequest::PickDirectory {} => {
-            #[cfg(feature = "desktop-test")]
-            if let Some(native) = state
-                .catalog_restore_picker
+        FoundationRequest::Status {} => {
+            let mut status = state.status.clone();
+            status.library_setup_required = Some(state.setup_required.load(Ordering::Acquire));
+            Ok(FoundationResponse::Status(status))
+        }
+        FoundationRequest::ImportLibrary {} => {
+            let picker = state.picker.clone();
+            let library = state.library.clone();
+            let data = state.appdata.clone();
+            let setup = state.setup_required.clone();
+            let cancel = state.credential_cancel.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _admission = catalog_admission;
+                let _picker = picker.try_lock().map_err(|_| AppError::new(ErrorCode::Busy, "A native dialog is already open."))?;
+                if setup.load(Ordering::Acquire) && library_home::resolve(&data)?.is_some() {
+                    return Err(AppError::new(ErrorCode::Conflict, "Reopen Stillharbour to finish creating your library."));
+                }
+                let Some(folder) = app.dialog().file().set_parent(&window)
+                    .set_title("Select an existing Stillharbour library folder")
+                    .set_can_create_directories(false).blocking_pick_folder() else {
+                        return Ok(FoundationResponse::LibraryImported(None));
+                    };
+                let path = folder.into_path().map_err(|error| {
+                    AppError::new(ErrorCode::InvalidInput, "Select a local library folder.").caused_by(error)
+                })?;
+                let source = library_home::inspect(&path)?;
+                if !app.dialog().message(format!("Add this library to your list?\n\n{}\n\nOnly this Photos folder will be registered. Files stay in place. Albums, tags and links to other folders stay in the original catalog. You can scan the photos later in Settings.", source.photos().display()))
+                    .title("Stillharbour — import existing library").parent(&window)
+                    .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Add library".into(), "Cancel".into())).blocking_show()
+                    || cancel.load(Ordering::Acquire) {
+                    return Ok(FoundationResponse::LibraryImported(None));
+                }
+                let id = library.import_library(source)?;
+                setup.store(false, Ordering::Release);
+                Ok(FoundationResponse::LibraryImported(Some(id)))
+            }).await.map_err(|e| AppError::new(ErrorCode::WorkerFailed, "Library import stopped.").caused_by(e))?
+        }
+        FoundationRequest::CreateLibrary {
+            selection_id,
+            label,
+            layout,
+            filter,
+        } => {
+            let selection = state
+                .library_destination
                 .lock()
-                .map_err(|_| {
+                .map_err(|_| AppError::new(ErrorCode::WorkerFailed, "Selection unavailable."))?
+                .clone()
+                .filter(|s| s.id == selection_id)
+                .ok_or_else(|| {
                     AppError::new(
-                        ErrorCode::WorkerFailed,
-                        "Generated picker state is unavailable.",
+                        ErrorCode::InvalidInput,
+                        "Choose the empty library folder again.",
                     )
-                })?
-                .take()
+                })?;
+            let expected = selected_identity(&selection)?;
+            let data = state.appdata.clone();
+            let catalog = state._catalog.clone();
+            let picker = state.picker.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let _admission = catalog_admission;
+                let _picker = picker.try_lock().map_err(|_| AppError::new(ErrorCode::Busy, "A native dialog is already open."))?;
+                if !library_home::pristine(&catalog)? {
+                    return Err(AppError::new(ErrorCode::Conflict, "The open catalog changed. Reopen Stillharbour."));
+                }
+                if !app.dialog().message(format!("Create Photos and the hidden .stillharbour database folder in {}?\n\nOnly use a local folder that is not synced by a cloud service. Reopen Stillharbour after creation.", selection.path.display()))
+                    .title("Stillharbour — create library").parent(&window)
+                    .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Create library".into(), "Cancel".into())).blocking_show() {
+                    return Err(AppError::new(ErrorCode::InvalidInput, "Library creation canceled."));
+                }
+                library_home::create(&data, &selection.path, expected, library_home::Creation { label, layout, filter: *filter }).map(FoundationResponse::LibraryCreated)
+            }).await.map_err(|e| AppError::new(ErrorCode::WorkerFailed, "Library creation stopped.").caused_by(e))?
+        }
+        FoundationRequest::PickDirectory {} | FoundationRequest::PickLibrary {} => {
+            #[cfg(feature = "desktop-test")]
+            if !creating
+                && let Some(native) = state
+                    .catalog_restore_picker
+                    .lock()
+                    .map_err(|_| {
+                        AppError::new(
+                            ErrorCode::WorkerFailed,
+                            "Generated picker state is unavailable.",
+                        )
+                    })?
+                    .take()
             {
                 let (identity, volume) = selected_identity(&native)?;
                 let file =
@@ -326,8 +416,12 @@ async fn foundation_request(
             app.dialog()
                 .file()
                 .set_parent(&window)
-                .set_title("Select a folder — selection only, no scan")
-                .set_can_create_directories(false)
+                .set_title(if creating {
+                    "Choose an empty local folder for your library"
+                } else {
+                    "Select a folder — selection only, no scan"
+                })
+                .set_can_create_directories(creating)
                 .pick_folder(move |selection| {
                     let _catalog_admission = catalog_admission;
                     let _ = sender.send(selection);
@@ -345,6 +439,7 @@ async fn foundation_request(
                 AppError::new(ErrorCode::InvalidInput, "Select a local folder.").caused_by(error)
             })?;
             let catalog_admission = state.catalog_admission.enter()?;
+            let data = state.appdata.clone();
             let (response, native) = tauri::async_runtime::spawn_blocking(move || -> Result<_> {
                 let _catalog_admission = catalog_admission;
                 let handle = filesystem::open_directory_readonly(&path)?;
@@ -364,22 +459,28 @@ async fn foundation_request(
                     identity_available: identity.is_some(),
                 };
                 let id = response.id.clone();
-                Ok((
-                    response,
-                    NativeSelection {
-                        id,
-                        path,
-                        identity,
-                        volume,
-                    },
-                ))
+                let native = NativeSelection {
+                    id,
+                    path,
+                    identity,
+                    volume,
+                };
+                if creating {
+                    library_home::check(&data, &native.path, &selected_identity(&native)?)?;
+                }
+                Ok((response, native))
             })
             .await
             .map_err(|error| {
                 AppError::new(ErrorCode::WorkerFailed, "Folder validation stopped.")
                     .caused_by(error)
             })??;
-            *state.selection.lock().map_err(|_| {
+            let destination = if creating {
+                &state.library_destination
+            } else {
+                &state.selection
+            };
+            *destination.lock().map_err(|_| {
                 AppError::new(ErrorCode::WorkerFailed, "Selection state is unavailable.")
             })? = Some(native);
             Ok(FoundationResponse::Directory(Some(response)))
@@ -465,6 +566,26 @@ async fn library_request(
         return Err(AppError::new(
             ErrorCode::Busy,
             "Stillharbour is stopping its native work before quitting.",
+        ));
+    }
+    if state.setup_required.load(Ordering::Acquire)
+        && matches!(&request, LibraryRequest::SaveAndScan { .. })
+    {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "Create a library in an empty folder before importing photos.",
+        ));
+    }
+    if matches!(
+        &request,
+        LibraryRequest::SaveAndScan {
+            mode: RootMode::Managed,
+            ..
+        }
+    ) {
+        return Err(AppError::new(
+            ErrorCode::InvalidInput,
+            "Import folders as read only. Review permissions separately in Settings.",
         ));
     }
     if let LibraryRequest::BackupSnapshots {
@@ -2910,8 +3031,17 @@ fn main() {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o700))?;
             }
+            let (data, initial_layout) = match library_home::resolve(&data) {
+                Ok(Some((home, layout))) => (home, Some(layout)),
+                Ok(None) => (data, None),
+                Err(error) => {
+                    app.dialog().message(format!("Stillharbour could not verify the library folder. Reconnect it at its original location and reopen the app.\n\n{}", error.message)).title("Stillharbour — library unavailable").blocking_show();
+                    app.handle().exit(1);
+                    return Ok(());
+                }
+            };
             let catalog_startup::OpenedCatalog { activation, selection: catalog_selection, catalog } =
-                match catalog_startup::open(&data, |message| app.dialog().message(format!(
+                match catalog_startup::open(&data, initial_layout.is_some(), |message| app.dialog().message(format!(
                     "{message}\n\nAuthorize allows one macOS permission request for this catalog's existing Keychain record. Choose Always Allow in macOS if you trust this build. No backup password is needed and no catalog or credential will be reset."
                 )).title("Stillharbour — allow catalog access")
                     .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Authorize".into(), "Quit".into()))
@@ -2927,6 +3057,8 @@ fn main() {
                     }
                 };
             let summary = catalog.summary()?;
+            // Desktop automation owns an isolated, pre-provisioned fixture catalog.
+            let library_setup_required = !cfg!(feature = "desktop-test") && initial_layout.is_none() && library_home::pristine(&catalog)?;
             let packaged = app.path().resolve(
                 "helpers/exiftool/exiftool",
                 tauri::path::BaseDirectory::Resource,
@@ -3022,7 +3154,11 @@ fn main() {
                     catalog_id: summary.id,
                     catalog_schema: summary.schema,
                     original_mutations_enabled: false,
+                    library_setup_required: None,
+                    initial_layout,
                 },
+                setup_required: Arc::new(AtomicBool::new(library_setup_required)),
+                library_destination: Mutex::new(None),
                 selection: Mutex::new(None),
                 picker: Arc::new(tokio::sync::Mutex::new(())),
                 credential_gate: Arc::new(Mutex::new(())),
