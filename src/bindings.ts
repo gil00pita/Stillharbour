@@ -263,14 +263,14 @@ export type ThumbnailSize = "compact" | "comfortable" | "large";
 export type GridFit = "contain" | "cover";
 export type SortOrder = "capture" | "name" | "size" | "added" | "modified";
 export type PhotoWheelAction = "zoom" | "scroll";
-export type FoundationRequest = { "kind": "status", } | { "kind": "pick_directory", } | { "kind": "check_mobile_host", hostname: string, } | { "kind": "open_import_link", url: string, } | { "kind": "get_preferences", } | { "kind": "save_preferences", preferences: AppPreferences, };
-export type FoundationStatus = { name: string, version: string, milestone: string, sqliteVersion: string, catalogId: string, catalogSchema: number, originalMutationsEnabled: boolean, };
+export type FoundationRequest = { "kind": "status", } | { "kind": "pick_directory", } | { "kind": "pick_library", } | { "kind": "import_library", } | { "kind": "create_library", selection_id: string, label: string, layout: string, filter: ScanFilter, } | { "kind": "check_mobile_host", hostname: string, } | { "kind": "open_import_link", url: string, } | { "kind": "get_preferences", } | { "kind": "save_preferences", preferences: AppPreferences, };
+export type FoundationStatus = { name: string, version: string, milestone: string, sqliteVersion: string, catalogId: string, catalogSchema: number, originalMutationsEnabled: boolean, librarySetupRequired?: boolean, initialLayout?: string, };
 export type DirectorySelection = { id: string,
 /**
  * Display only. Native PathBuf and identity stay in the backend.
  */
 displayPath: string, identityAvailable: boolean, };
-export type FoundationResponse = { "kind": "status", "data": FoundationStatus } | { "kind": "directory", "data": DirectorySelection | null } | { "kind": "import_link_opened", "data": boolean } | { "kind": "mobile_host_private", "data": boolean } | { "kind": "preferences", "data": AppPreferences };
+export type FoundationResponse = { "kind": "status", "data": FoundationStatus } | { "kind": "directory", "data": DirectorySelection | null } | { "kind": "library_created", "data": string } | { "kind": "library_imported", "data": string | null } | { "kind": "import_link_opened", "data": boolean } | { "kind": "mobile_host_private", "data": boolean } | { "kind": "preferences", "data": AppPreferences };
 export type RootMode = "referenced" | "managed";
 export type ScanFilter = { version: number, includeGlobs: Array<string>, excludeGlobs: Array<string>, excludedFolders: Array<string>, extensions: Array<string>, includeHiddenFiles: boolean, includeHiddenFolders: boolean, minBytes: string | null, maxBytes: string | null, fromDate: string | null, throughDate: string | null, };
 export type LibraryRoot = { preparingPreviews?: boolean, id: string, label: string, displayPath: string, mode: RootMode, isBase: boolean, availability: string, filter: ScanFilter, lastScan: string | null, fileCount: number, };

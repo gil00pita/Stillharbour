@@ -5,9 +5,26 @@ Your originals stay in place. A catalog, thumbnail or inspection report is not a
 backup of the photographs. Read [format support](FORMAT_SUPPORT.md) and
 [release status](RELEASE_STATUS.md) for the build's limits.
 
+## Add a Stillharbour library from another computer
+
+On the welcome screen or in **Settings → Library locations**, choose
+**Import existing library**. Select the **outer folder** that contains
+`Photos` and the hidden `.stillharbour` folder. Review the location and
+choose **Add library**. The library appears in the list immediately.
+To index its photos, select it in **Settings → Scan settings** and use
+**Save & Rescan**.
+
+This adds the Photos folder where it is. Keep the disk connected. The
+original catalog, albums, tags and linked folders stay separate. On a new
+computer, the first import uses a fresh local index. Any photos outside
+`Photos` need to be available separately and imported as photo folders.
+Keep the original computer and backups until you have verified the files.
+An older standalone catalog or a portable catalog export cannot be added
+through this picker.
+
 ## Import from Photos
 
-Select **Import** in Photos or on the empty library screen. In a narrow
+After creating or importing a library, select **Import** in Photos. In a narrow
 window, look for the down arrow over a tray.
 
 - **Folder** opens the folder picker immediately.
@@ -27,21 +44,28 @@ place. Unplugging or erasing a card can make the originals unavailable.
 Import creates no backup. If the folder is already inside a library, rescan
 that library instead. See [Import sources](IMPORT_SOURCES.md) for details.
 
-## Add a photo folder
+## Create a library
 
-Select **Choose a folder** to start. With an empty catalog, setup has three steps.
+Select **Choose an empty folder**. Use a local disk outside cloud sync folders.
+Even hidden entries and empty subfolders count as contents. Leave existing
+folders intact and import them after creating the library.
 
-1. **Library** — review the folder, permissions and scan settings. Pick a
-   starting layout for Structure Formatter. No files move. Select **Next**
-   to continue or **Save & Start scanning** to skip the optional steps.
+1. **Library** — review scan settings for the new managed Photos folder. Select Year, Year → Month or Year → Month → Day. Choose **Next**
+   for optional setup or **Create library** to skip the remaining steps.
 2. **Mobile** — choose **Not now** or **Set up** to save an address for
    later. Choose DuckDNS, No-IP or Custom. Use **Open DuckDNS** or
    **Open No-IP** to manage your hostname in the browser. Keep update keys
    and passwords with the provider. Enter the hostname alone, for example
    `family.duckdns.org`, and an HTTPS port such as `8443`.
-3. **Backup** — choose **Set up** to review encrypted snapshot profiles after
-   scanning starts. **Back** keeps your draft. **Save & Start scanning**
-   adds the folder. This does not run a backup or enable a schedule.
+3. **Backup** — choose **Set up** to review encrypted snapshot profiles
+   when you reopen the app. **Back** keeps your draft. Select **Create library**
+   and confirm the destination. No backup or schedule starts.
+
+Close and reopen Stillharbour. The chosen folder contains **Photos** and a
+hidden `.stillharbour` directory with the database and application data.
+Keep them together at the original location. Reconnect the disk before
+opening the app. Existing libraries stay in place. If creation fails after
+writing starts, retain the partial folder and choose a separate empty one.
 
 The layout and optional address stay on this computer for the current catalog.
 You can change or forget the address under **Utilities → Devices**. A public
@@ -59,8 +83,9 @@ Additional folders must not overlap registered roots.
 Selection authorizes the reviewed scan, not moving or deleting originals.
 Use generated disposable folders for development tests.
 
-The ordinary **Add folder** flow defaults to **Managed**. **Read only** saves a referenced root. Both
-modes read originals in the default build; Managed is not a blanket write grant.
+Use **Photos → Import** or **Settings → Import photo folder** for additional
+folders. They start as **Read only**. The new Photos folder starts as **Managed**. Neither registration nor Managed mode authorizes changes to originals.
+
 Settings lets you add folders, change scan scope or reconnect a moved folder
 through native identity checks. A different disk at the same path is not
 automatically trusted.
@@ -569,8 +594,11 @@ are disabled. Check progress in Settings or Photos. Originals stay read-only.
 
 ## Preview folder structures
 
-**Structure Formatter** opens directly on **Folder structure** with **Year → Month**
-selected. It keeps original filenames by default, for example `2026/11/IMG_0421.jpg`.
+Open **Settings → Structure Formatter**. The initial layout comes from setup.
+Older catalogs without a preference start with **Year → Month** and original
+filenames. **Save structure** validates and remembers the rules on this device.
+**Discard changes** restores the last saved rules. Finish or cancel a preview
+and save or discard edits before leaving this page. Neither action moves files.
 The preview covers the whole catalog regardless of gallery filters, albums or
 photo selections. Date, indexed location, catalog-tag, camera and custom rules propose
 paths without creating folders. Prefix icons identify layout choices. Location

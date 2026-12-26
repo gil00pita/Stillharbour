@@ -20,6 +20,7 @@ export function RootSetup({
   onError,
   defaults,
   extraSettings,
+  layoutRequired = false,
   onNext,
   embedded = false,
   scanRunning = false,
@@ -33,6 +34,7 @@ export function RootSetup({
   onError: (error: unknown) => void;
   defaults?: Pick<import('../../bindings').AppPreferences, 'rootMode' | 'scanFilter'>;
   extraSettings?: React.ReactNode;
+  layoutRequired?: boolean;
   onNext?: (label: string, mode: RootMode, filter: ScanFilter) => void;
   embedded?: boolean;
   scanRunning?: boolean;
@@ -45,7 +47,7 @@ export function RootSetup({
         : 'Photo library'),
   );
   const [mode, setMode] = useState<RootMode>(
-    importReadOnly ? 'referenced' : (root?.mode ?? defaults?.rootMode ?? 'managed'),
+    importReadOnly ? 'referenced' : (root?.mode ?? 'managed'),
   );
   const labelInput = useRef<HTMLInputElement>(null);
   const focusedSelection = useRef<string | undefined>(undefined);
@@ -88,7 +90,13 @@ export function RootSetup({
       }}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy && !scanRunning && !identityUnavailable && event.currentTarget.reportValidity()) {
+        if (
+          !layoutRequired &&
+          !busy &&
+          !scanRunning &&
+          !identityUnavailable &&
+          event.currentTarget.reportValidity()
+        ) {
           const submitter = (event.nativeEvent as SubmitEvent).submitter;
           const submit = onNext && submitter?.getAttribute('value') !== 'quick' ? onNext : onSave;
           void submit(label, mode, scanFilterFromForm(filter, event.currentTarget));
@@ -130,7 +138,7 @@ export function RootSetup({
         className="form-grid"
         css={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gridTemplateColumns: onNext ? '1fr' : 'repeat(2, minmax(0, 1fr))',
           gap: '16px',
           width: '100%',
           '@media (max-width: 600px)': { gridTemplateColumns: '1fr' },
@@ -152,32 +160,36 @@ export function RootSetup({
             />
           </label>
         </Field.Root>
-        <Box
-          className="mode-field"
-          css={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '0' }}
-        >
-          <Text
-            as="span"
-            className="field-label"
-            css={{ fontSize: '12px', color: '{colors.fg.secondary}' }}
+        {!onNext && (
+          <Box
+            className="mode-field"
+            css={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '0' }}
           >
-            Folder mode · {mode === 'managed' ? 'Managed' : 'Read only'}
-          </Text>
-          <Switch
-            label="Read only"
-            checked={mode === 'referenced'}
-            disabled={busy || importReadOnly}
-            onChange={(readOnly) => setMode(readOnly ? 'referenced' : 'managed')}
-          />
-        </Box>
+            <Text
+              as="span"
+              className="field-label"
+              css={{ fontSize: '12px', color: '{colors.fg.secondary}' }}
+            >
+              Folder mode · {mode === 'managed' ? 'Managed' : 'Read only'}
+            </Text>
+            <Switch
+              label="Read only"
+              checked={mode === 'referenced'}
+              disabled={busy || importReadOnly}
+              onChange={(readOnly) => setMode(readOnly ? 'referenced' : 'managed')}
+            />
+          </Box>
+        )}
       </Box>
       <Text
         className="help"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
-        {mode === 'referenced'
-          ? 'Stillharbour can scan this folder and save catalog edits. Utilities cannot add, change or remove files or folders here.'
-          : 'Managed permission is saved for future approved operations. This version only reads originals.'}
+        {onNext
+          ? 'Stillharbour manages the new Photos folder. Imported folders stay read only.'
+          : mode === 'referenced'
+            ? 'Stillharbour can scan this folder and save catalog edits. Utilities cannot add, change or remove files or folders here.'
+            : 'Managed permission is saved for future approved operations. This version only reads originals.'}
       </Text>
       {identityUnavailable && (
         <Box
@@ -236,17 +248,23 @@ export function RootSetup({
           className={onNext ? undefined : 'primary'}
           value="quick"
           type="submit"
-          disabled={busy || scanRunning || (!root && !selected?.identityAvailable)}
+          disabled={
+            layoutRequired || busy || scanRunning || (!root && !selected?.identityAvailable)
+          }
           aria-describedby={identityUnavailable ? identityAlertId : undefined}
         >
-          {scanSubmitLabel(busy, scanRunning, Boolean(root))}
+          {onNext
+            ? busy
+              ? 'Creating library…'
+              : 'Create library'
+            : scanSubmitLabel(busy, scanRunning, Boolean(root))}
         </Button>
         {onNext && (
           <Button
             className="primary"
             type="submit"
             value="next"
-            disabled={busy || !selected?.identityAvailable}
+            disabled={layoutRequired || busy || !selected?.identityAvailable}
           >
             Next
           </Button>

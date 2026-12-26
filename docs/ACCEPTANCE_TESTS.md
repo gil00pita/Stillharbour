@@ -49,7 +49,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   credentials, unsafe schemes and ambiguous targets in the
   [native handler](../src-tauri/src/import_link.rs). A browser launch alone
   cannot add a library. Verify the read-only review overrides Managed defaults,
-  and the import action appears only in Photos and initial setup. On Windows
+  and ordinary photo import requires an initialized library. On Windows
   and macOS, the native [utility lifecycle](../tests/desktop/utilities-scans.e2e.mjs)
   saves a referenced root while retaining read-only inspections. Check the
   [Photos toolbar](../tests/desktop/photo-toolbar.mjs) after the scan for
@@ -76,12 +76,26 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   referenced root to Managed must leave a hidden destination preference unset.
   Keep the existing preservation, crash recovery and native release gates.
 
-- With an empty catalog, pick a generated local folder. Review all three
-  layouts. Next and Back must preserve the draft without starting a scan.
-  Exercise both optional steps, the direct scan shortcut and native rejection.
-  Only a successful save applies the preferred layout or opens Backups.
-  Confirm imports still enforce read-only mode and additional folders bypass
-  the wizard. Check both widths, keyboard focus and scrolling.
+- For a pristine catalog verify that ordinary folder registration cannot bypass
+  setup. Use [generated library homes](../crates/core/src/catalog_restore/activation/library_home.rs).
+  Reject hidden files, non-media, empty subdirectories, changed identities,
+  missing layouts and entries added after selection. Leave all entries intact.
+  Verify both wizard exits and Enter require a layout. New setup must have no
+  Read only switch. Check that the creation command cannot specify a mode,
+  Photos starts Managed and Settings offers no permission default. Cancel and Back must
+  not submit. Confirm Photos is separate from the hidden database and reopen
+  the same ID. An absent or replaced home must stop startup. Check both
+  desktop widths, focus and optional Mobile and Backup steps. Additional
+  folders must go through read-only import without another wizard.
+
+- From first run and Settings, choose **Import existing library**. Cancel
+  without side effects. Verify a transferred library adds its named Photos
+  folder to the local list without activating the source catalog, changing
+  existing roots, moving files or starting a scan. Reject missing or malformed
+  records, substituted Photos folders, overlaps and repeat registration.
+  Embedded paths must never determine the selected location. Check the
+  source database and originals are unchanged. Scan only on explicit request.
+
 - Test DuckDNS, No-IP and custom names. Reject URLs, credentials, invalid
   ports and malformed labels. Cancel native browser and DNS prompts before
   dispatch. Test failed, public, mixed and private answers. Check Devices
@@ -264,7 +278,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   distinct failure messages, show a shared failure once and retry failed
   requests together. Check the Library button's accessible name in the icon
   rail and confirm Activity is unavailable until status loads. Verify the complete
-  Structure Formatter label at compact width. The [notification fixture](../tests/desktop/error-toast.e2e.mjs)
+  Structure Formatter label under Settings at compact width. The [notification fixture](../tests/desktop/error-toast.e2e.mjs)
   checks that the picker error clears both the sidebar and the folder button.
   After the sidebar settles at each width, showing the error must leave the
   welcome section in the same position.
@@ -317,6 +331,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   switching back to System, and saved choices after reopening. Changing theme
   must leave unsaved defaults intact. Check that headers have no theme button
   and that the desktop keeps its inline script restrictions.
+- In the [native import review](../tests/desktop/control-consistency.e2e.mjs),
+  verify that Read only stays checked and disabled in both themes. Check the
+  dark thumb on checked switches in dark mode and the light thumb on unchecked
+  switches in either theme. In light mode, both states use the light thumb.
 - Check [shared icons](../src/components/AppIcon/AppIcon.test.tsx) in light
   and dark mode. Verify sidebar and title bar icons, dropdown chevrons,
   selected thumbnails, favourites and viewer controls remain legible. Check
@@ -396,14 +414,17 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   permits native scrolling over zoomed photos and keeps the zoom level unchanged.
 
 - [Structure Formatter](../src/components/StructureFormatter/StructureFormatter.test.tsx)
-  opens without the introductory scope block. **Year → Month** and **Original**
-  are selected. At both desktop widths all five layout choices must fit inside
+  opens from Settings with the saved structure or setup choice, falling back
+  to **Year → Month** and **Original** for older catalogs. Verify no Utilities
+  shortcut. Edits, pending validation, paging and preview work block navigation.
+  A failed save retains the draft. Save and reopen, then discard another change
+  and verify that the saved rules remain. No originals may change. At both desktop widths all five layout choices must fit inside
   their control. Verify that Path template and saved templates are visible
   without expansion. Check seven distinct date layouts with inline folder
   paths and no separate example panel. Layout types sit beside the pattern
   list at 1180×780 and above it at 660×560. Verify current and proposed paths
   stay together without scrolling sideways at the smaller size. Editing rules must send
-  no `organization_template_examples` requests. Keep the disabled execution
+  no `organization_template_examples` requests until explicit save. Keep the disabled execution
   reason readable, the whole-catalog scope and the separate selected-photo defaults.
   A custom missing-date folder must be a single valid name. Check that saved
   presets and [native review](../tests/desktop/structure-formatter.e2e.mjs)

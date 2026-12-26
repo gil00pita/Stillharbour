@@ -432,3 +432,40 @@ it('hides prior rows and disables simulation when a filtered query fails', async
   expect(screen.queryByText('source-0.JPG')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Simulate plan' })).toBeDisabled();
 });
+
+it('keeps Settings open through validation, retains failures and saves the chosen structure', async () => {
+  const key = 'stillharbour.structure.v1.structure-test';
+  localStorage.removeItem(key);
+  const lock = vi.fn();
+  const props = { status, catalogId: 'structure-test', onLockChange: lock, onBack: vi.fn() };
+  const view = render(<StructureFormatter {...props} />);
+  fireEvent.click(screen.getByRole('radio', { name: 'Year → Month → Day' }));
+  await waitFor(() => expect(lock).toHaveBeenLastCalledWith(true));
+  const back = screen.getByRole('button', { name: 'Back to Settings' });
+  expect(back).toBeDisabled();
+  let finish!: () => void;
+  nativeData.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save structure' }));
+  expect(screen.getByRole('button', { name: 'Discard changes' })).toBeDisabled();
+  expect(localStorage.getItem(key)).toBeNull();
+  await act(async () => finish());
+  expect(back).toBeEnabled();
+  expect(lock).toHaveBeenLastCalledWith(false);
+  view.unmount();
+  render(<StructureFormatter {...props} />);
+  expect(screen.getByRole('radio', { name: 'Year → Month → Day' })).toBeChecked();
+  fireEvent.change(rawRule(), { target: { value: '{unknown}' } });
+  nativeData.mockRejectedValueOnce(new Error('Invalid template'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save structure' }));
+  expect(await screen.findByText('Invalid template')).toBeVisible();
+  expect(lock).toHaveBeenLastCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(lock).toHaveBeenLastCalledWith(false);
+  expect(rawRule().value).toContain('{capture:%d}');
+  localStorage.removeItem(key);
+});

@@ -6,7 +6,15 @@ import type {
   RootMode,
   ScanFilter,
 } from '../bindings';
-import { errorMessage, getStatus, library, libraryData, pickDirectory } from '../ipc';
+import {
+  createLibrary,
+  errorMessage,
+  getStatus,
+  importLibrary,
+  library,
+  libraryData,
+  pickDirectory,
+} from '../ipc';
 
 export function useFoundation() {
   const [foundation, setFoundation] = useState<FoundationStatus | null>(null);
@@ -19,6 +27,9 @@ export function useFoundation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [openBackup, setOpenBackup] = useState(false);
+  const [created, setCreated] = useState(false);
+  const [importedId, setImportedId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const statusRequest = useRef(0);
   const showError = useCallback((error: unknown) => setError(errorMessage(error)), []);
@@ -38,6 +49,15 @@ export function useFoundation() {
     Promise.all([getStatus(), libraryData({ kind: 'status' }, 'status')])
       .then(([foundation, status]) => {
         if (active) {
+          const key = 'stillharbour.open-backup.' + foundation.catalogId;
+          try {
+            if (status.roots.length && localStorage.getItem(key) === 'true') {
+              localStorage.removeItem(key);
+              setOpenBackup(true);
+            }
+          } catch {
+            // A preference store failure must not prevent opening the catalog.
+          }
           setFoundation(foundation);
           if (request === statusRequest.current) setStatus(status);
           setLoading(false);
@@ -87,13 +107,14 @@ export function useFoundation() {
     setBusy(true);
     setError(null);
     try {
-      const value = await pickDirectory();
+      const create = Boolean(foundation?.librarySetupRequired && !relinkId);
+      const value = await pickDirectory(create);
       if (value && relinkId) {
         await library({ kind: 'relink', root_id: relinkId, selection_id: value.id });
         await refresh();
         setNotice('Folder relinked. Reconciliation is running.');
       } else if (value) {
-        setSelected(value);
+        setSelected(create ? value : { ...value, importReadOnly: true });
         setSettingsId(null);
         setNotice('Folder selected. Its contents have not been scanned.');
       } else setNotice('Selection canceled. Your previous selection is unchanged.');
@@ -103,7 +124,49 @@ export function useFoundation() {
       setBusy(false);
     }
   }
-  async function save(label: string, mode: RootMode, filter: ScanFilter, onSuccess?: () => void) {
+  async function create(
+    label: string,
+    filter: ScanFilter,
+    layout: string,
+    commit: (id: string) => void,
+  ) {
+    if (!selected || !foundation?.librarySetupRequired || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await createLibrary({
+        kind: 'create_library',
+        selection_id: selected.id,
+        label,
+        filter,
+        layout,
+      });
+      setCreated(true);
+      commit(id);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function addExistingLibrary(onAdded: () => void) {
+    if (busy || !foundation || selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const id = await importLibrary();
+      if (!id) return;
+      setFoundation({ ...foundation, librarySetupRequired: false });
+      setImportedId(id);
+      onAdded();
+      await refresh();
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save(label: string, _mode: RootMode, filter: ScanFilter) {
     if (!selected) return;
     setBusy(true);
     setError(null);
@@ -112,14 +175,13 @@ export function useFoundation() {
         kind: 'save_and_scan',
         selection_id: selected.id,
         label,
-        mode: selected.importReadOnly ? 'referenced' : mode,
+        mode: 'referenced',
         filter,
       });
       await refresh();
       setSelected(null);
       setSettingsId(null);
       setNotice('Scan started. Originals stay unchanged.');
-      onSuccess?.();
     } catch (error) {
       showError(error);
       await refresh().catch(showError);
@@ -133,6 +195,7 @@ export function useFoundation() {
     try {
       await library({ kind: 'update_mode', root_id: rootId, mode });
       await library({ kind: 'scan', root_id: rootId, filter });
+      if (importedId === rootId) setImportedId(null);
       await refresh();
       setNotice('Scan started. Originals stay unchanged.');
     } catch (error) {
@@ -157,6 +220,11 @@ export function useFoundation() {
     showError,
     refresh,
     chooseFolder,
+    openBackup,
+    created,
+    importedId,
+    addExistingLibrary,
+    create,
     save,
     rescan,
     reconnect,

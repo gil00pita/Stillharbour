@@ -13,6 +13,15 @@ state; the Rust backend is the authority for native access and safety decisions.
 | Storage             | SQLite and derived caches                                                                                    | Stable catalog identity, observations, annotations, jobs and durable records; previews do not replace originals      |
 | Workers             | Supervised native media/helper processes                                                                     | Bounded decoding and metadata work outside UI and async-executor threads                                             |
 
+For [new local libraries](decisions/ADR-0108-library-home.md), native startup
+resolves the app-data link to the hidden `.stillharbour` directory before
+opening the SQLite actor and starting workers. Its sibling `Photos` is the
+initial media root. Existing catalogs retain their current locations.
+Importing another library uses the existing root list in the active local
+catalog. Native code reads the bounded library record and SQLite header,
+rechecks the selected Photos directory and appends it without running a
+scan. There is no attachment to a foreign SQLite database.
+
 IPC bindings in [src/bindings.ts](../src/bindings.ts) are generated from Rust-owned
 types. `npm run bindings:check` checks drift. Do not allow arbitrary shell, SQL,
 executable paths or unapproved filesystem destinations from the renderer.

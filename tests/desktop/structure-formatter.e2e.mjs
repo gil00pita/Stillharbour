@@ -24,7 +24,8 @@ describe('Structure Formatter — entire generated library', () => {
     await $('button=Save & Start scanning').click();
     await $('.asset-open', { strict: false }).waitForDisplayed({ timeout: 45000 });
     // Leave the gallery before adding catalog-only placeholder observations.
-    await $('button[aria-label="Structure Formatter"]').click();
+    await $('button[aria-label="Settings"]').click();
+    await $('button=Structure Formatter').click();
     await $('button=Preview restructure').waitForDisplayed();
     assert.equal(await $('.structure-source').isExisting(), false);
     assert.equal(await $('[aria-label="Example structure"]').isExisting(), false);
@@ -647,7 +648,12 @@ describe('Structure Formatter — entire generated library', () => {
       '.context/ui-redesign/structure-layouts-observations.json',
       JSON.stringify(observations),
     );
-    await $('button[aria-label="Settings"]').click();
+    assert.equal(await $('button[aria-label="Back to Settings"]').isEnabled(), false);
+    assert.equal(await $('#app-sidebar').getProperty('inert'), true);
+    await $('button=Discard changes').waitForEnabled();
+    await $('button=Discard changes').click();
+    await $('button[aria-label="Back to Settings"]').waitForEnabled();
+    await $('button[aria-label="Back to Settings"]').click();
     await browser.waitUntil(() =>
       browser.execute(
         (activeId) =>
@@ -681,7 +687,7 @@ describe('Structure Formatter — entire generated library', () => {
       ),
     );
     assert.deepEqual(mutationRequests, []);
-    await $('button[aria-label="Structure Formatter"]').click();
+    await $('button=Structure Formatter').click();
     await $('button[aria-label="Saved presets"]').click();
     await $('button[aria-label="Load preset Native session preset"]').waitForDisplayed();
     await $('button[aria-label="Load preset Native session preset"]').click();

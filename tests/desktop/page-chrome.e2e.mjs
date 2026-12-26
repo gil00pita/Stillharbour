@@ -360,7 +360,10 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         'Structure Formatter',
         'Settings',
       ]) {
-        await $(`button[aria-label="${label}"]`).click();
+        if (label === 'Structure Formatter') {
+          await $('.sidebar button[aria-label="Settings"]').click();
+          await $('button=Structure Formatter').click();
+        } else await $(`button[aria-label="${label}"]`).click();
         await browser.waitUntil(async () =>
           browser.execute(
             (label) =>

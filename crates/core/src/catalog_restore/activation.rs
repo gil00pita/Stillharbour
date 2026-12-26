@@ -12,6 +12,7 @@ use std::{
 
 const DEFAULT_CATALOG: &str = "Foundation.stillharbour";
 const MAX_DESCRIPTOR: u64 = 8 * 1024 * 1024;
+pub mod library_home;
 mod retained;
 #[cfg(test)]
 mod tests;
@@ -582,10 +583,21 @@ impl ActivationStore {
         self.revalidate()
     }
     pub fn startup_selection(&self) -> Result<StartupSelection> {
+        self.select_catalog(true)
+    }
+    /// A linked library was already initialized. Never seed or adopt a replacement.
+    pub fn existing_selection(&self) -> Result<StartupSelection> {
+        self.select_catalog(false)
+    }
+    fn select_catalog(&self, allow_initialization: bool) -> Result<StartupSelection> {
         let _guard = self.transaction.lock().map_err(|_| blocked())?;
         self.revalidate()?;
         let mut value = match authority::read(&self.scope)? {
-            Some(value) if self.previous_device.is_some() && value.initializing => {
+            None if !allow_initialization => return Err(blocked()),
+            Some(value)
+                if (!allow_initialization || self.previous_device.is_some())
+                    && value.initializing =>
+            {
                 return Err(blocked());
             }
             Some(value) => value,
