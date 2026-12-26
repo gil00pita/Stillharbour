@@ -51,6 +51,39 @@ fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
     assert_eq!(tags(0), ["Family", "Zoë 李"]);
     assert_eq!(tags(1), ["Travel", "Zoë 李"]);
     assert_eq!(tags(2), ["Travel"]);
+    let edit = |photos, name: Option<&str>| {
+        store::edit_person(&catalog, photos, "Zoë 李".into(), name.map(String::from))
+    };
+    for invalid in [photo(2), (ids[1].clone(), "old".into()), photo(0)] {
+        assert_eq!(
+            edit(vec![photo(0), invalid], None).unwrap_err().code,
+            ErrorCode::Conflict
+        );
+    }
+    for invalid in ["", " ", "line\nbreak", &"李".repeat(43)] {
+        assert!(edit(vec![photo(0)], Some(invalid)).is_err());
+    }
+    assert_eq!(edit(vec![photo(0)], Some("Sam")).unwrap(), 1);
+    assert_eq!(tags(0), ["Family", "Sam"]);
+    // A missing old name rolls back the entire edit, even on valid revisions.
+    assert_eq!(
+        edit(vec![photo(1), photo(0)], None).unwrap_err().code,
+        ErrorCode::Conflict
+    );
+    assert_eq!(tags(1), ["Travel", "Zoë 李"]);
+    assert_eq!(edit(vec![photo(1)], None).unwrap(), 1);
+    assert_eq!(tags(1), ["Travel"]);
+    assert_eq!(
+        store::edit_person(
+            &catalog,
+            vec![photo(0)],
+            "Sam".into(),
+            Some("Family".into())
+        )
+        .unwrap(),
+        1
+    );
+    assert_eq!(tags(0), ["Family"]);
     let id = ids[1].clone();
     catalog
         .call(move |db| {

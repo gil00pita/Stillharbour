@@ -1,24 +1,24 @@
-import {
-  Box,
-  Flex,
-  Heading,
-  Text,
-  Field,
-  NativeSelect,
-  Stack,
-  chakra,
-  Image,
-  Spinner,
-} from '@chakra-ui/react';
-import { ArrowLeft, ScanFace, Tag } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Box, Flex, Heading, Text, Field, NativeSelect, Stack } from '@chakra-ui/react';
+import { ArrowLeft, ScanFace } from 'lucide-react';
+import { ScanBanner } from '@/components/PreparationBanner';
+import { ScanProgressTrack } from '@/components/ScanJobProgress';
+import { useId, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { PageHeader } from '@/components/PageHeader';
 import { AppIcon } from '@/components/AppIcon';
 import type { LibraryRoot } from '../../bindings';
 import { errorMessage } from '../../ipc';
-import { scanPeople, photoCount, type Progress, type Results, type Group, type Face } from './scan';
-import { Review, PagedGallery } from './components/Review';
+import {
+  scanPeople,
+  photoCount,
+  type Progress,
+  type Results,
+  type Group,
+  addFaces,
+  applyEdit,
+  type PersonEdit,
+} from './scan';
+import { Review, GroupPicker } from './components/Review';
 
 export function People({
   roots,
@@ -28,9 +28,12 @@ export function People({
   onRefresh: () => Promise<void>;
 }) {
   const [scope, setScope] = useState('');
-  const [progress, setProgress] = useState<Progress | 'loading' | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [results, setResults] = useState<Results | null>(null);
-  const [selected, setSelected] = useState<Group | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [selectedId, setSelected] = useState<Group['id'] | null>(null);
+  const selected = groups.find((group) => group.id === selectedId);
+  const [offset, setOffset] = useState(0);
   const [lastIndex, setLastIndex] = useState(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,11 +46,18 @@ export function People({
     scan.current = controller;
     setError('');
     setNotice('');
-    setProgress('loading');
+    setScanning(true);
+    setOffset(cursor ? offset + (results?.progress.checked ?? 0) : 0);
+    setLastIndex(0);
+    setResults(null);
+    setGroups([]);
     try {
-      const data = await scanPeople(scope || null, cursor, controller.signal, setProgress);
+      const data = await scanPeople(scope || null, cursor, controller.signal, (current, faces) => {
+        if (controller.signal.aborted) return;
+        setResults({ progress: current, next: null });
+        if (faces.length) setGroups((prior) => addFaces(prior, faces));
+      });
       if (!controller.signal.aborted) {
-        setLastIndex(0);
         setResults(data);
       }
     } catch (cause) {
@@ -55,19 +65,19 @@ export function People({
     } finally {
       if (scan.current === controller) {
         scan.current = null;
-        setProgress(null);
+        setScanning(false);
+        if (controller.signal.aborted) setNotice('Scan cancelled.');
       }
     }
   }
 
-  function saved(group: Group, leftovers: Face[]) {
-    if (!results || !selected) return;
-    const groups = results.groups.map((item) => (item === selected ? group : item));
-    if (leftovers.length) groups.push({ id: groups.length, faces: leftovers });
-    setResults({ ...results, groups });
+  function saved(edit: PersonEdit) {
+    setGroups((prior) => applyEdit(prior, edit));
     setSelected(null);
     setNotice(
-      `Tagged ${photoCount(group.faces.length)} with “${group.name}”. Find them in Albums / Tags.`,
+      edit.name
+        ? `Tagged ${photoCount(edit.faces.length)} with “${edit.name}”. Find them in Albums / Tags.`
+        : `Removed “${edit.previous}” from ${photoCount(edit.faces.length)}.`,
     );
     void onRefresh().catch((cause) =>
       setError('Tags saved. Could not refresh the library. ' + errorMessage(cause)),
@@ -79,18 +89,18 @@ export function People({
       <PageHeader>
         <Flex as="header" className="toolbar">
           <Heading as="h1">People</Heading>
-          {progress ? (
-            <Button onClick={() => scan.current?.abort()}>Cancel scan</Button>
-          ) : selected ? (
+          {selected ? (
             <Button disabled={saving} onClick={() => setSelected(null)}>
               <AppIcon icon={ArrowLeft} />
               All groups
             </Button>
           ) : (
+            !scanning &&
             results && (
               <Button
                 onClick={() => {
                   setResults(null);
+                  setGroups([]);
                   setNotice('');
                   setError('');
                 }}
@@ -101,28 +111,28 @@ export function People({
           )}
         </Flex>
       </PageHeader>
+      {scanning && (
+        <FaceScanBanner
+          progress={results?.progress ?? 'loading'}
+          offset={offset}
+          cancel={() => scan.current?.abort()}
+        />
+      )}
       <Box flex="1" minH="0" overflowY="auto" p="6" key={selected ? 'review' : 'groups'}>
         {error && (
           <Text role="alert" mb="4" color="danger.fg">
             {error}
           </Text>
         )}
-        {progress ? (
-          <Stack role="status" gap="3" align="center" mt="16">
-            <Spinner boxSize="control" />
-            <Heading fontSize="lg">
-              {progress === 'loading' ? 'Loading the local face matcher…' : 'Looking for faces…'}
-            </Heading>
-            {progress !== 'loading' && (
-              <Text>
-                {photoCount(progress.scanned)} scanned · {progress.skipped} skipped ·{' '}
-                {progress.checked} of {progress.total} library items
-              </Text>
-            )}
-          </Stack>
-        ) : selected ? (
-          <Review group={selected} saving={saving} setSaving={setSaving} onSaved={saved} />
-        ) : !results ? (
+        {selected ? (
+          <Review
+            group={selected}
+            groups={groups}
+            saving={saving}
+            setSaving={setSaving}
+            onSaved={saved}
+          />
+        ) : scanning && !groups.length ? null : !results ? (
           <Stack maxW="md" mx="auto" pt="10" gap="5" align="start">
             <AppIcon icon={ScanFace} size={42} />
             <Heading as="h2" fontSize="xl">
@@ -158,13 +168,15 @@ export function People({
         ) : (
           <GroupGallery
             results={results}
+            groups={groups}
+            scanning={scanning}
             notice={notice}
             lastIndex={lastIndex}
             onContinue={start}
             onSelect={(group, index) => {
               setNotice('');
               setLastIndex(index);
-              setSelected(group);
+              setSelected(group.id);
             }}
           />
         )}
@@ -175,12 +187,16 @@ export function People({
 
 function GroupGallery({
   results,
+  groups,
+  scanning,
   notice,
   lastIndex,
   onContinue,
   onSelect,
 }: {
   results: Results;
+  groups: Group[];
+  scanning: boolean;
   notice: string;
   lastIndex: number;
   onContinue: (cursor: string | null) => void;
@@ -189,17 +205,19 @@ function GroupGallery({
   return (
     <Stack gap="4">
       <Heading as="h2" fontSize="lg">
-        {results.groups.length
-          ? `${results.groups.length} face ${results.groups.length === 1 ? 'group' : 'groups'}`
+        {groups.length
+          ? `${groups.length} face ${groups.length === 1 ? 'group' : 'groups'}`
           : results.progress.scanned
             ? 'No faces found'
             : 'No photos scanned'}
       </Heading>
-      <Text color="fg.muted">
-        {photoCount(results.progress.scanned)} scanned · {results.progress.skipped} skipped
-        {results.progress.issue && ' · ' + results.progress.issue}
-        {results.progress.omitted > 0 && ` · ${results.progress.omitted} faces omitted`}
-      </Text>
+      {!scanning && (
+        <Text color="fg.muted">
+          {photoCount(results.progress.scanned)} scanned · {results.progress.skipped} skipped
+          {results.progress.issue && ' · ' + results.progress.issue}
+          {results.progress.omitted > 0 && ` · ${results.progress.omitted} faces omitted`}
+        </Text>
+      )}
       {results.next && (
         <Flex gap="3" align="center" wrap="wrap">
           <Text>
@@ -213,55 +231,57 @@ function GroupGallery({
           {notice}
         </Text>
       )}
-      {results.groups.length ? (
+      {groups.length ? (
         <>
-          <Text>
-            Choose a group to check the matches. Use the same tag for separate groups of the same
-            person.
-          </Text>
-          <PagedGallery
-            items={results.groups}
-            initialIndex={lastIndex}
-            render={(group, i) => (
-              <chakra.button
-                key={group.id}
-                type="button"
-                p="3"
-                borderRadius="lg"
-                cursor="pointer"
-                minW="0"
-                _hover={{ bg: 'bg.subtle' }}
-                focusVisibleRing="outside"
-                onClick={() => onSelect(group, i)}
-              >
-                <Image
-                  src={group.faces[0]!.portrait}
-                  alt=""
-                  mx="auto"
-                  width="full"
-                  maxW="32"
-                  aspectRatio="1"
-                  borderRadius="full"
-                />
-                <Text mt="3" fontWeight="medium" truncate title={group.name}>
-                  {group.name ? (
-                    <>
-                      <AppIcon icon={Tag} size={14} /> <bdi>{group.name}</bdi>
-                    </>
-                  ) : (
-                    `Group ${i + 1}`
-                  )}
-                </Text>
-                <Text fontSize="sm" color="fg.muted">
-                  {photoCount(group.faces.length)}
-                </Text>
-              </chakra.button>
-            )}
-          />
+          <Text>Open a group to check matches, merge groups or edit a name.</Text>
+          <GroupPicker groups={groups} initialIndex={lastIndex} onSelect={onSelect} />
         </>
       ) : (
         <Text>Try another folder or check that photo previews are available.</Text>
       )}
     </Stack>
+  );
+}
+
+function FaceScanBanner({
+  progress,
+  offset,
+  cancel,
+}: {
+  progress: Progress | 'loading';
+  offset: number;
+  cancel: () => void;
+}) {
+  const descriptionId = useId();
+  const loaded = progress !== 'loading';
+  const checked = loaded ? offset + progress.checked : 0;
+  const value =
+    loaded && progress.total > 0
+      ? Math.min(99, Math.floor((100 * checked) / progress.total))
+      : undefined;
+  const description = loaded
+    ? `${checked.toLocaleString()} of ${progress.total.toLocaleString()} library items checked · ${photoCount(progress.scanned)} scanned · ${progress.skipped} skipped`
+    : 'Loading the local face matcher…';
+  return (
+    <ScanBanner
+      label="Face scan"
+      summary="Looking for faces…"
+      progress={
+        <Box className="job-progress">
+          <ScanProgressTrack
+            moving={value === undefined}
+            label="Face scan progress"
+            value={value}
+            descriptionId={descriptionId}
+            description={description}
+          />
+        </Box>
+      }
+      actions={<Button onClick={cancel}>Cancel scan</Button>}
+    >
+      <Text id={descriptionId} className="preparation-detail">
+        {description}
+      </Text>
+    </ScanBanner>
   );
 }

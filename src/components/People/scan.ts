@@ -3,10 +3,11 @@ import { libraryData, nextThumbnailGeneration, errorMessage } from '../../ipc';
 import { defaultQuery } from '../../library/model';
 import type { Matches } from './face-groups';
 
-export type Face = Pick<AssetSummary, 'id' | 'name' | 'revision' | 'rotation'> & {
+export type Face = Pick<AssetSummary, 'id' | 'name' | 'revision' | 'rotation' | 'tags'> & {
   portrait: string;
+  match: number;
 };
-export type Group = { id: number; faces: Face[]; name?: string };
+export type Group = { id: number | string; faces: Face[]; name?: string };
 export type Progress = {
   checked: number;
   total: number;
@@ -15,7 +16,53 @@ export type Progress = {
   omitted: number;
   issue: string;
 };
-export type Results = { groups: Group[]; next: string | null; progress: Progress };
+export type Results = { next: string | null; progress: Progress };
+export type PersonEdit = { faces: Face[]; previous?: string; name: string | null };
+
+// Numeric IDs belong to the matcher. Saved groups use exact tag labels,
+// so a later detection can never inherit a previously confirmed name.
+export function addFaces(groups: Group[], faces: Face[]): Group[] {
+  if (!faces.length) return groups;
+  const next = groups.slice();
+  for (const face of faces) {
+    const id = face.match;
+    const index = next.findIndex((group) => group.id === id);
+    if (index < 0) next.push({ id, faces: [face] });
+    else {
+      const group = next[index]!;
+      if (!group.faces.some((item) => item.id === face.id)) {
+        next[index] = { ...group, faces: [...group.faces, face] };
+      }
+    }
+  }
+  return next;
+}
+
+export function applyEdit(groups: Group[], { faces, previous, name }: PersonEdit) {
+  const selected = new Set(faces);
+  const photos = new Set(faces.map((face) => face.id));
+  function updateTags(face: Face) {
+    if (!photos.has(face.id)) return face;
+    const tags = face.tags.filter((tag) => tag !== previous);
+    if (name && !tags.includes(name)) tags.push(name);
+    return { ...face, tags };
+  }
+  const remaining = groups.map((group) => ({
+    ...group,
+    faces: group.faces.filter((face) => !selected.has(face)).map(updateTags),
+  }));
+  const updated = faces.map(updateTags);
+  if (!name) return addFaces(remaining, updated).filter((group) => group.faces.length);
+  const destination = remaining.find((group) => group.name === name);
+  if (destination) destination.faces.push(...updated);
+  else {
+    // Keep the new card in place and put unconfirmed matches at the end.
+    const first = groups.findIndex((group) => group.faces.some((face) => selected.has(face)));
+    const [source] = remaining.splice(first, 1, { id: name, name, faces: updated });
+    if (source) remaining.push(source);
+  }
+  return remaining.filter((group) => group.faces.length);
+}
 
 export function photoCount(n: number) {
   return `${n.toLocaleString()} ${n === 1 ? 'photo' : 'photos'}`;
@@ -79,7 +126,7 @@ export async function scanPeople(
   rootId: string | null,
   cursor: string | null,
   signal: AbortSignal,
-  update: (progress: Progress) => void,
+  update: (progress: Progress, faces: Face[]) => void,
 ): Promise<Results> {
   const progress: Progress = {
     checked: 0,
@@ -89,9 +136,43 @@ export async function scanPeople(
     omitted: 0,
     issue: '',
   };
-  const groups: Group[] = [];
+
   const generation = nextThumbnailGeneration();
   const worker = new Worker(new URL('./people.worker.ts', import.meta.url), { type: 'module' });
+  async function scanPhoto(asset: AssetSummary): Promise<Face[]> {
+    if (!STILL_EXTENSIONS.includes(asset.extension.toLowerCase())) return [];
+    if (asset.detectedFormat && !STILL_EXTENSIONS.includes(asset.detectedFormat.toLowerCase())) {
+      progress.skipped++;
+      progress.issue ||= 'Some files have a different or unknown format.';
+      return [];
+    }
+
+    let png: string;
+    try {
+      if (asset.presence !== 'present') throw new Error('Some photos are unavailable.');
+      png = await preview(asset, generation, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      progress.skipped++;
+      progress.issue ||= errorMessage(error);
+      return [];
+    }
+    signal.throwIfAborted();
+    const matches = await analyze(worker, png, signal);
+    if (matches === 'ready') throw new Error('Unexpected response from the face matcher.');
+    progress.scanned++;
+    progress.omitted += matches.omitted;
+    const { id, name, revision, rotation, tags } = asset;
+    return matches.faces.map(({ group, portrait }) => ({
+      id,
+      name,
+      revision,
+      tags,
+      portrait,
+      match: group,
+      ...(rotation && { rotation }),
+    }));
+  }
   try {
     await analyze(worker, null, signal);
     let count = 0;
@@ -102,46 +183,18 @@ export async function scanPeople(
         'page',
       );
       progress.total = page.total;
+      update({ ...progress }, []);
       for (const asset of page.assets) {
         signal.throwIfAborted();
+        const found = await scanPhoto(asset);
+        count += found.length;
         progress.checked++;
-        if (!STILL_EXTENSIONS.includes(asset.extension.toLowerCase())) continue;
-        if (
-          asset.detectedFormat &&
-          !STILL_EXTENSIONS.includes(asset.detectedFormat.toLowerCase())
-        ) {
-          progress.skipped++;
-          progress.issue ||= 'Some files have a different or unknown format.';
-          continue;
-        }
-        update({ ...progress });
-        let png: string;
-        try {
-          if (asset.presence !== 'present') throw new Error('Some photos are unavailable.');
-          png = await preview(asset, generation, signal);
-        } catch (error) {
-          signal.throwIfAborted();
-          progress.skipped++;
-          progress.issue ||= errorMessage(error);
-          continue;
-        }
-        signal.throwIfAborted();
-        const matches = await analyze(worker, png, signal);
-        if (matches === 'ready') throw new Error('Unexpected response from the face matcher.');
-        progress.scanned++;
-        progress.omitted += matches.omitted;
-        for (const { group, portrait } of matches.faces) {
-          const result = (groups[group] ??= { id: group, faces: [] });
-          const { id, name, revision, rotation } = asset;
-          result.faces.push({ id, name, revision, portrait, ...(rotation && { rotation }) });
-          count++;
-        }
+        update({ ...progress }, found);
       }
       cursor = page.nextCursor;
       // Leave room for one complete page of 32 photos with up to 16 faces each.
     } while (cursor && count <= 5000 - 32 * 16);
-    groups.sort((a, b) => b.faces.length - a.faces.length);
-    return { groups, next: cursor, progress };
+    return { next: cursor, progress };
   } finally {
     worker.terminate();
   }

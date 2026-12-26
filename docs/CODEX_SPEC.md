@@ -24,7 +24,7 @@ Stillharbour logo and product illustrations keep their original artwork.
 | Catalog organization    | Favourites, ratings, tags, captions, reject flags, virtual albums, tag-derived albums, saved searches and reviewed tag-history operations                                                               |
 | Exports                 | Reviewed new portable SQLite catalog and XMP outputs with native destination checks; no original media in a catalog export and no source-sidecar rewrite                                                |
 | Map                     | Bundled offline world geometry, themed zoom controls, local city/country search, indexed GPS clusters, explicit transfer to Photos and optional NASA satellite overview                                 |
-| People                  | Opt-in local face grouping for photos, review of matches and additive catalog name tags shared with Photos and Albums / Tags                                                                            |
+| People                  | Live local face grouping, reviewed merges and per-photo name tag edits shared with Photos and Albums / Tags                                                                                             |
 | Utilities               | Read-only duplicate evidence, integrity inspections, storage accounting and source/destination Sync comparison, with retained reports and explicit retry/error states                                   |
 | Structure               | Whole-library paged preview using the setup layout (Year → Month by default), date/location/tag/camera/custom rules, session presets, review filters and a revalidated simulation that changes no files |
 | Selected-photo planning | Bounded template previews, companion/destination review, retained template versions and immutable plan drafts; saving or exporting a draft grants no execution authority                                |
@@ -479,12 +479,19 @@ photo previews only. Keep face descriptors in a dedicated worker and discard
 them after each scan. Show paged groups with face crops, full-photo context
 and selection controls. A photo can appear in multiple groups but only once
 per group. Keep unmatched single faces available. Report failed previews,
-omissions and incomplete batches. Allow cancellation without tagging.
+omissions and incomplete batches. Use the Photos preparation banner with
+indeterminate progress during startup and library items checked once the
+total is known. Show groups as faces arrive. Keep review, merge and editing
+available during scanning. Arrivals during review start unselected. Cancelling
+stops discovery and keeps partial groups and committed tags.
 
 Apply one explicitly confirmed name as an exact catalog tag to all selected
 photo revisions in a single transaction. Preserve other tags. Group leftovers
-for separate review. Reusing a tag shares the existing tag album. Store no
-person identity or face index. See [People](decisions/ADR-0104-people.md).
+for separate review. Merge selected matches under one name. Reusing an exact
+name joins the same group and tag album. Allow replacement or removal of a
+specified existing tag on selected photos only. Reject the entire edit if
+any selected photo has lost that tag. Store no person identity or face index.
+See [People](decisions/ADR-0104-people.md).
 
 ## Closed execution gates
 

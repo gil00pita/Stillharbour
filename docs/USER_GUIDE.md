@@ -325,20 +325,28 @@ manual membership.
 Open **Utilities → People**. Choose all library folders or one folder and
 select **Scan photos**. Stillharbour looks for similar faces on this device.
 It uses photo previews, including available cached previews of offline photos.
-Videos are skipped. Leave People or choose **Cancel scan** to stop.
+Videos are skipped. The progress bar counts library items checked, including
+videos. **Cancel scan** stops the search and keeps the groups found so far.
 
-1. Open a group. Larger groups come first. A face seen once gets its own group.
+1. Open a group as soon as its thumbnail appears. You can work while the
+   scan continues. New matches arrive unchecked during review.
 2. Check each match. Switch between **Show photos** and **Show faces** to see
    the setting or the face crop. Click a wrong match to deselect it.
-3. Type a name or choose an existing tag. Check the selected count, including
-   other pages, then choose **Tag**. Unselected faces form a separate group.
-4. Repeat for other people. A group photo can have several names. Reuse
-   the same spelling and case to bring separate groups together in one album.
-   Use distinct labels for people with the same name.
+3. If another group shows the same person, choose **Merge groups** and
+   pick it. An unnamed group adds faces to review. A named group fills in
+   its name. Select at most one face per photo for each person.
+4. Type a name or choose an existing tag. Check the count across all pages,
+   then choose **Tag** or **Merge**. Unchecked matches stay available.
+5. To correct a name, open the named group and select the affected photos.
+   Enter a new name and choose **Replace** or choose **Remove person** to
+   clear the name. The faces return to review when you remove their tag.
+   After a fresh scan, select just one photo and choose the name from
+   **Existing tag on this photo** to edit it.
 
 Find saved names under **Albums / Tags** or filter Photos by tag. These are
 ordinary catalog tags. An existing tag can already include other media.
-Remove an incorrect tag in the photo details. Original files and sidecars
+A group photo can have several names. Use distinct labels for people who
+share a name. You can also edit tags in photo details. Original files and sidecars
 stay unchanged. Names can appear in catalog copies and metadata exports.
 
 Small or obscured faces can be missed and similar people can be grouped

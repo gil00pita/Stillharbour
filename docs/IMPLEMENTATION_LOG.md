@@ -2780,3 +2780,24 @@ same navigation control disappears during catalog switching. On Windows,
 three generated catalog launches. Focused ESLint, Prettier and whitespace
 checks passed. GitHub reported no hosted runner for three macOS jobs.
 Both platforms still require passing CI before merge.
+
+## 2026-12-26 — Review and correct people while scanning
+
+People now shares the Photos banner and progress track, streams matches into
+the paged gallery and keeps review available during scanning. The scan and
+review components separate pending faces from saved names. Users can merge
+groups, replace a name or remove it from selected photos. New arrivals stay
+unchecked during review. The Rust library model, service, store, Tauri handler
+and generated bindings support atomic edits of the exact prior photo tag.
+Only confirmed names persist. Updated the guide, specification, acceptance
+criteria, ADR 0104 and frontend, catalog and desktop tests.
+
+On Windows, 133 focused frontend tests and 25 catalog tests passed. The
+generated People desktop test passed with the real matcher, per-photo
+correction, removal, merge, tag albums and original-file verification.
+Concurrent builds hit Windows memory limits. The final catalog rerun passed
+with one Cargo job and 32 core test codegen units. The isolated desktop
+build, production build and release preflight passed. TypeScript, focused
+ESLint, Prettier, Rust formatting, core and desktop Clippy, IPC binding drift
+and whitespace checks passed. Both platforms still require CI before merge.
+No release or original-file execution gate changed.

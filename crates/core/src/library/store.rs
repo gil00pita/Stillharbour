@@ -1519,6 +1519,44 @@ fn reviewed_photos(db: &Connection, photos: Vec<(String, String)>) -> Result<(St
     ))
 }
 
+pub(super) fn edit_person(
+    catalog: &Catalog,
+    photos: Vec<(String, String)>,
+    previous: String,
+    name: Option<String>,
+) -> Result<u32> {
+    let invalid_name =
+        |s: &str| s.is_empty() || s.trim() != s || s.len() > 128 || s.chars().any(char::is_control);
+    if invalid_name(&previous) || name.as_deref().is_some_and(invalid_name) {
+        return Err(invalid("Use a nonempty person name of up to 128 bytes."));
+    }
+    catalog.call(move |db| {
+        let tx = db.transaction()?;
+        let expected = photos.len();
+        let (scope, values) = reviewed_photos(&tx, photos)?;
+        // The old tag must still exist on every photo. Removing it first also
+        // makes replacement safe at the tag limit, including an existing name.
+        let sql = format!(
+            "UPDATE assets SET tags=(SELECT json_group_array(value) FROM (
+                SELECT value FROM json_each(assets.tags) WHERE value<>?1
+                UNION SELECT ?2 WHERE ?2 IS NOT NULL
+             )) WHERE {scope} AND EXISTS(SELECT 1 FROM json_each(assets.tags) WHERE value=?1)"
+        );
+        let mut parameters = vec![Value::Text(previous), Value::from(name)];
+        parameters.extend(values);
+        let count = tx.execute(&sql, params_from_iter(parameters))?;
+        if count != expected {
+            return Err(AppError::new(
+                ErrorCode::Conflict,
+                "A person tag changed. Check the photos again before editing.",
+            ));
+        }
+        bump(&tx)?;
+        tx.commit()?;
+        Ok(count as u32)
+    })
+}
+
 pub(super) fn add_tags(catalog: &Catalog, target: TagTarget, tags: Vec<String>) -> Result<u32> {
     if tags.is_empty()
         || tags.len() > 64

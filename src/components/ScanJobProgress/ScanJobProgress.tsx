@@ -39,42 +39,16 @@ export function ScanJobProgress({
   const description = processedCount ? `${title} · ${processedCount} · ${percentage}%` : title;
   return (
     <Box className="job-progress" mt={showLibrary ? '3' : '4'}>
-      <Box
+      <ScanProgressTrack
         hidden={showLibrary && !showProgress}
-        className={`job-progress-track${moving ? ' is-active' : ''}`}
-        css={{
-          height: '6px',
-          overflow: 'hidden',
-          borderRadius: '4px',
-          background: '{colors.border}',
-          '&.is-active .job-progress-fill': {
-            width: '32%',
-            animation: 'scan-activity 1.8s ease-in-out infinite alternate',
-          },
-          '@media (prefers-reduced-motion: reduce)': {
-            '&.is-active .job-progress-fill': { animation: 'none', transform: 'translateX(106%)' },
-          },
-        }}
-        role={showProgress ? 'progressbar' : undefined}
-        aria-hidden={showProgress ? undefined : true}
-        aria-label={`${thumbnails ? 'Thumbnail' : 'Scan'} progress for ${label}`}
-        aria-describedby={descriptionId}
-        aria-valuetext={description}
-        aria-valuenow={value}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        {showProgress && !queued && (
-          <Text
-            as="span"
-            className="job-progress-fill"
-            display="block"
-            h="full"
-            bg="brand.solid"
-            style={moving ? undefined : { width: `${value ?? 0}%` }}
-          />
-        )}
-      </Box>
+        showProgress={showProgress}
+        moving={moving}
+        queued={queued}
+        label={`${thumbnails ? 'Thumbnail' : 'Scan'} progress for ${label}`}
+        descriptionId={descriptionId}
+        description={description}
+        value={value}
+      />
       {showLibrary ? (
         <Flex
           id={descriptionId}
@@ -113,6 +87,65 @@ export function ScanJobProgress({
         >
           {description}
         </Text>
+      )}
+    </Box>
+  );
+}
+
+export function ScanProgressTrack({
+  hidden = false,
+  showProgress = true,
+  moving,
+  queued = false,
+  label,
+  descriptionId,
+  description,
+  value,
+}: {
+  hidden?: boolean;
+  showProgress?: boolean;
+  moving: boolean;
+  queued?: boolean;
+  label: string;
+  descriptionId: string;
+  description: string;
+  value: number | undefined;
+}) {
+  return (
+    <Box
+      hidden={hidden}
+      className={`job-progress-track${moving ? ' is-active' : ''}`}
+      css={{
+        height: '6px',
+        overflow: 'hidden',
+        borderRadius: '4px',
+        background: '{colors.border}',
+        '&.is-active .job-progress-fill': {
+          width: '32%',
+          animation: 'scan-activity 1.8s ease-in-out infinite alternate',
+        },
+        '@media (prefers-reduced-motion: reduce)': {
+          '&.is-active .job-progress-fill': { animation: 'none', transform: 'translateX(106%)' },
+        },
+      }}
+      role={showProgress ? 'progressbar' : undefined}
+      aria-hidden={showProgress ? undefined : true}
+      aria-label={label}
+      aria-describedby={descriptionId}
+      aria-valuetext={description}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {showProgress && !queued && (
+        <Text
+          as="span"
+          className="job-progress-fill"
+          display="block"
+          h="full"
+          bg="brand.solid"
+          style={moving ? undefined : { width: `${value ?? 0}%` }}
+        />
       )}
     </Box>
   );
