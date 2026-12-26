@@ -1,6 +1,5 @@
 import { Heading, Text, chakra } from '@chakra-ui/react';
 import type { AppPreferences } from '../../../bindings';
-import { Switch } from '@/components/Switch';
 import { ScanOptions } from '@/components/ScanOptions';
 
 export function FolderDefaults({
@@ -44,13 +43,8 @@ export function FolderDefaults({
         className="help"
         css={{ fontSize: '13px', color: '{colors.fg.muted}', lineHeight: '20px', margin: '8px 0' }}
       >
-        Used for folders you add next. Existing folders keep their saved mode and scan filters.
+        These scan filters apply to future imports. Imported folders start as read only.
       </Text>
-      <Switch
-        label="Read only by default"
-        checked={draft.rootMode === 'referenced'}
-        onChange={(readOnly) => update({ rootMode: readOnly ? 'referenced' : 'managed' })}
-      />
       <ScanOptions
         key={scanRevision}
         filter={draft.scanFilter}

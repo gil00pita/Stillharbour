@@ -176,6 +176,23 @@ pub(super) fn open_with_security(
     create: bool,
     security: *const std::ffi::c_void,
 ) -> Result<File> {
+    open_native(parent, leaf, directory, create, security, false)
+}
+
+#[cfg(windows)]
+pub(super) fn create_hidden_directory(parent: &File, leaf: &str) -> Result<File> {
+    open_native(parent, leaf, true, true, std::ptr::null(), true)
+}
+
+#[cfg(windows)]
+fn open_native(
+    parent: &File,
+    leaf: &str,
+    directory: bool,
+    create: bool,
+    security: *const std::ffi::c_void,
+    hidden: bool,
+) -> Result<File> {
     use std::{
         mem::size_of,
         os::windows::{
@@ -228,7 +245,9 @@ pub(super) fn open_with_security(
             &attributes,
             &mut io,
             std::ptr::null(),
-            if directory {
+            if hidden {
+                FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN
+            } else if directory {
                 FILE_ATTRIBUTE_DIRECTORY
             } else {
                 FILE_ATTRIBUTE_NORMAL

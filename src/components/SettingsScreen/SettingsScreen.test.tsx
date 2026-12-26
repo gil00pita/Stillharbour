@@ -176,7 +176,7 @@ it('shows scan settings inline and uses existing library IDs without saving defa
   ).not.toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Library to configure' })).toHaveValue('root');
   expect(c.onRescan).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Add photo folder' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import photo folder' }));
   expect(c.onAddFolder).toHaveBeenCalledOnce();
   expect(c.onSave).not.toHaveBeenCalled();
 });
@@ -254,7 +254,7 @@ it('keeps view choices as a draft and saves pending tags with new-folder default
   const c = setup();
   fireEvent.click(screen.getByRole('button', { name: 'Uniform grid' }));
   expect(c.onSave).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('switch', { name: 'Read only by default' }));
+  expect(screen.queryByRole('switch', { name: 'Read only by default' })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('combobox', { name: 'Default library' }), {
     target: { value: 'root' },
   });
@@ -269,7 +269,7 @@ it('keeps view choices as a draft and saves pending tags with new-folder default
     expect(c.onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         galleryView: 'grid',
-        rootMode: 'referenced',
+        rootMode: 'managed',
         defaultRootId: 'root',
         scanFilter: expect.objectContaining({ extensions: ['jpg', 'png'] }),
       }),
@@ -285,10 +285,12 @@ it('retains unsaved values and reports a failed native save without success', as
       throw new Error('Settings disk is unavailable');
     }),
   );
-  fireEvent.click(screen.getByRole('switch', { name: 'Read only by default' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Default library' }), {
+    target: { value: 'root' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Save defaults' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Settings disk is unavailable');
-  expect(screen.getByRole('switch', { name: 'Read only by default' })).toBeChecked();
+  expect(screen.getByRole('combobox', { name: 'Default library' })).toHaveValue('root');
   expect(
     screen.queryByText('Defaults saved. Existing photo folders are unchanged.'),
   ).not.toBeInTheDocument();
@@ -357,7 +359,7 @@ it('explains Windows defaults before editing and leaves library controls availab
     expect(screen.getByRole('button', { name: 'Save defaults' })).toBeDisabled();
     fireEvent.submit(screen.getByRole('form', { name: 'Application defaults' }));
     expect(c.onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Add photo folder' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Import photo folder' })).toBeEnabled();
   } finally {
     agent.mockRestore();
   }

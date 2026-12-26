@@ -46,12 +46,12 @@ async function chooseTheme(theme, width) {
       `.context/redesign-native/screenshots/settings-${theme}-${width}.png`,
     );
   if (width === 1180) {
-    // The same action colour must survive navigation in and out of Utilities.
+    // The same action colour must survive navigation into Structure Formatter.
     const selected = await browser.execute(() => {
       const current = document.querySelector('.sidebar button[aria-current="page"]');
       return getComputedStyle(current).color;
     });
-    await $('.sidebar button[aria-label="Structure Formatter"]').click();
+    await $('button=Structure Formatter').click();
     await $('.structure-flow-footer button.primary').waitForDisplayed();
     const preview = await browser.execute(() => {
       const action = document.querySelector('.structure-flow-footer button.primary');

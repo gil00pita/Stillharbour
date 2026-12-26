@@ -8,6 +8,8 @@ import type { AlbumSummary, AssetQuery, LibraryStatus, ScanJob } from '../../bin
 import { mapPhotoQuery, type MapBrowseState } from '../../map/state';
 import { fixturePreferences } from '../../library/__tests__/fixtures';
 import {
+  createLibrary,
+  importLibrary,
   checkMobileHost,
   openImportLink,
   getStatus,
@@ -82,6 +84,8 @@ vi.mock('@/components/AlbumsPage', () => ({
 }));
 vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
+  createLibrary: vi.fn(),
+  importLibrary: vi.fn(),
   checkMobileHost: vi.fn(),
   openImportLink: vi.fn(),
   getStatus: vi.fn(),
@@ -99,6 +103,10 @@ beforeEach(() => {
   };
 
   localStorage.removeItem('stillharbour.setup.v1.fixture');
+  localStorage.removeItem('stillharbour.structure.v1.fixture');
+  localStorage.removeItem('stillharbour.open-backup.fixture');
+  vi.mocked(createLibrary).mockReset().mockResolvedValue('fixture');
+  vi.mocked(importLibrary).mockReset().mockResolvedValue(null);
   vi.mocked(getPreferences).mockReset().mockResolvedValue(fixturePreferences());
   vi.mocked(getStatus).mockReset().mockResolvedValue({
     name: 'Stillharbour',
@@ -120,6 +128,14 @@ beforeEach(() => {
   vi.mocked(library).mockReset().mockResolvedValue({ kind: 'done' });
   vi.mocked(pickDirectory).mockReset();
 });
+async function startCreation() {
+  const status = await getStatus();
+  vi.mocked(getStatus).mockResolvedValue({ ...status, librarySetupRequired: true });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose an empty folder' }));
+  await screen.findByText('Selected folder');
+  expect(screen.queryByRole('switch', { name: 'Read only' })).not.toBeInTheDocument();
+}
 async function ready() {
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Choose a folder' })).toBeEnabled(),
@@ -189,7 +205,7 @@ describe('native library onboarding', () => {
     expect(document.querySelector('.folder-mark')).toBeVisible();
     expect(document.querySelector('.empty-library-art')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
-    await screen.findByText('Selected folder');
+    await screen.findByText('Review import');
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Library name' })).toHaveFocus(),
     );
@@ -211,7 +227,7 @@ describe('native library onboarding', () => {
         expect.objectContaining({
           kind: 'save_and_scan',
           selection_id: 'native-id',
-          mode: 'managed',
+          mode: 'referenced',
         }),
       ),
     );
@@ -470,6 +486,35 @@ function registerLibraryForNavigation(jobs: ScanJob[] = [], active = false) {
   });
 }
 
+it('adds an existing library from first run without scanning or creating a new one', async () => {
+  vi.mocked(getStatus).mockResolvedValue({ ...(await getStatus()), librarySetupRequired: true });
+  render(<App />);
+  const add = await screen.findByRole('button', { name: 'Import existing library' });
+  fireEvent.click(add);
+  await waitFor(() => expect(add).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Choose an empty folder' })).toBeVisible();
+  registerLibraryForNavigation();
+  vi.mocked(importLibrary).mockResolvedValueOnce('generated');
+  fireEvent.click(add);
+  expect(await screen.findByText(/Library added\. Use Scan settings/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Import photo folder' })).toBeEnabled();
+  expect(screen.getByRole('heading', { name: 'Library locations' })).toBeVisible();
+  expect(createLibrary).not.toHaveBeenCalled();
+  expect(library).not.toHaveBeenCalled();
+  expect(pickDirectory).not.toHaveBeenCalled();
+});
+
+it('keeps the active list intact if an existing library cannot be imported', async () => {
+  registerLibraryForNavigation();
+  vi.mocked(importLibrary).mockRejectedValueOnce(new Error('Already registered.'));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import existing library' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Already registered.');
+  expect(screen.getByRole('button', { name: 'Remove library Generated' })).toBeVisible();
+  expect(library).not.toHaveBeenCalled();
+});
+
 it.each(['map', 'album'] as const)(
   'opens whole-library rules independently of the active %s query',
   async (scope) => {
@@ -486,6 +531,8 @@ it.each(['map', 'album'] as const)(
     expect(screen.getByLabelText('Photo query')).toHaveTextContent(
       scope === 'map' ? 'Map area' : 'Album photos',
     );
+    expect(screen.queryByRole('button', { name: 'Structure Formatter' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Structure Formatter' }));
     expect(screen.getByRole('heading', { name: 'Structure Formatter' })).toBeVisible();
     expect(screen.getByRole('radio', { name: 'Year → Month' })).toBeChecked();
@@ -516,9 +563,13 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   vi.mocked(pickDirectory).mockResolvedValue(selectedDirectory());
   vi.mocked(checkMobileHost).mockResolvedValue(true);
   vi.mocked(openImportLink).mockResolvedValue(true);
-  render(<App />);
-  await ready();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
+  await startCreation();
+  expect(pickDirectory).toHaveBeenCalledWith(true);
+  expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Create library' })).toBeDisabled();
+  fireEvent.submit(document.querySelector('.root-setup')!);
+  expect(createLibrary).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText('Year → Month → Day'));
   await waitFor(() =>
     expect(screen.getByRole('radio', { name: 'Year → Month → Day' })).toBeChecked(),
@@ -543,15 +594,22 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   fireEvent.click(screen.getByText('Set up'));
-  await screen.findByText(/After the scan starts/);
+  await screen.findByText(/When you reopen Stillharbour/);
   expect(library).not.toHaveBeenCalled();
   expect(localStorage.getItem('stillharbour.setup.v1.fixture')).toBeNull();
-  registerLibraryForNavigation();
-  fireEvent.click(screen.getByRole('button', { name: 'Save & Start scanning' }));
-  expect(await screen.findByRole('tab', { name: 'Backups', selected: true })).toBeVisible();
-  expect(library).toHaveBeenCalledWith(
-    expect.objectContaining({ kind: 'save_and_scan', selection_id: 'generated' }),
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+  expect(await screen.findByText('Library created')).toBeVisible();
+  expect(createLibrary).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'create_library',
+      selection_id: 'generated',
+      layout: expect.stringContaining('capture:%d'),
+    }),
   );
+  expect(library).not.toHaveBeenCalled();
+  registerLibraryForNavigation();
+  render(<App />);
+  expect(await screen.findByRole('tab', { name: 'Backups', selected: true })).toBeVisible();
   expect(localStorage.getItem('stillharbour.setup.v1.fixture')).toContain('capture:%d');
   fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
@@ -575,16 +633,30 @@ it('lets first-run users skip mobile and backup without contacting providers', a
   vi.mocked(checkMobileHost).mockClear();
   vi.mocked(openImportLink).mockClear();
   vi.mocked(pickDirectory).mockResolvedValue(selectedDirectory());
-  render(<App />);
-  await ready();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a folder' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  registerLibraryForNavigation();
-  fireEvent.click(screen.getByRole('button', { name: 'Save & Start scanning' }));
-  expect(await screen.findByLabelText('Photo query')).toBeVisible();
+  await startCreation();
+  fireEvent.click(screen.getByText('Year'));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Create library' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+  expect(await screen.findByText('Library created')).toBeVisible();
+  expect(createLibrary).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(createLibrary).mock.calls[0]?.[0]).not.toHaveProperty('mode');
   expect(checkMobileHost).not.toHaveBeenCalled();
   expect(openImportLink).not.toHaveBeenCalled();
+});
+
+it('retains the setup draft when the folder becomes occupied before confirmation', async () => {
+  vi.mocked(pickDirectory).mockResolvedValue(selectedDirectory());
+  vi.mocked(createLibrary).mockRejectedValueOnce(new Error('Use Import for existing photos.'));
+  await startCreation();
+  fireEvent.click(screen.getByText('Year'));
+  const create = screen.getByRole('button', { name: 'Create library' });
+  await waitFor(() => expect(create).toBeEnabled());
+  fireEvent.click(create);
+  expect(await screen.findByText('Use Import for existing photos.')).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Year' })).toBeChecked();
+  expect(screen.queryByText('Library created')).not.toBeInTheDocument();
+  expect(localStorage.getItem('stillharbour.setup.v1.fixture')).toBeNull();
+  expect(library).not.toHaveBeenCalled();
 });
 
 it('guides No-IP setup without sending credentials or implying an active connection', async () => {
@@ -614,4 +686,23 @@ it('guides No-IP setup without sending credentials or implying an active connect
   fireEvent.click(screen.getByText('Custom'));
   await waitFor(() => expect(host).toHaveValue(''));
   expect(screen.queryByRole('button', { name: 'Open No-IP' })).toBeNull();
+});
+
+it('blocks navigation away from an unfinished structure change until discarded', async () => {
+  registerLibraryForNavigation();
+  render(<App />);
+  await screen.findByRole('button', { name: 'Photos' });
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Structure Formatter' }));
+  const photos = screen.getByRole('button', { name: 'Photos' });
+  fireEvent.change(screen.getByLabelText('Path template'), {
+    target: { value: '{event}/{original_stem}.{ext}' },
+  });
+  expect(document.querySelector('#app-sidebar')).toHaveAttribute('inert');
+  fireEvent.click(photos);
+  expect(screen.getByRole('heading', { name: 'Structure Formatter' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(document.querySelector('#app-sidebar')).not.toHaveAttribute('inert');
+  fireEvent.click(photos);
+  expect(screen.getByLabelText('Photo query')).toBeVisible();
 });

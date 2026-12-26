@@ -730,6 +730,34 @@ impl Library {
         mode: RootMode,
         filter: ScanFilter,
     ) -> Result<ScanJob> {
+        let (id, permit) = self.register_location(path, expected, label, mode, filter.clone())?;
+        self.start_with_permit(id, filter, permit)
+    }
+
+    /// Append a reviewed library in place. No scan or catalog activation is implied.
+    pub fn import_library(
+        &self,
+        source: crate::catalog_restore::activation::library_home::Import,
+    ) -> Result<String> {
+        source.revalidate()?;
+        let (id, _permit) = self.register_location(
+            source.photos,
+            Some((source.expected.0, Some(source.expected.1))),
+            source.label,
+            RootMode::Referenced,
+            ScanFilter::default(),
+        )?;
+        Ok(id)
+    }
+
+    fn register_location(
+        &self,
+        path: PathBuf,
+        expected: Option<(FileIdentity, Option<String>)>,
+        label: String,
+        mode: RootMode,
+        filter: ScanFilter,
+    ) -> Result<(String, crate::jobs::JobPermit)> {
         CompiledFilter::new(filter.clone())?;
         if label.len() > 128 || label.chars().any(char::is_control) {
             return Err(invalid(
@@ -774,16 +802,8 @@ impl Library {
         let permit = self.scan_gate.try_start()?;
         self.ensure_work_admission()?;
         self.check_overlap(&path, &identity, None)?;
-        let id = store::add_root(
-            &self.catalog,
-            path,
-            identity,
-            volume,
-            label,
-            mode,
-            filter.clone(),
-        )?;
-        self.start_with_permit(id, filter, permit)
+        let id = store::add_root(&self.catalog, path, identity, volume, label, mode, filter)?;
+        Ok((id, permit))
     }
 
     // Keep a read lease through the catalog change. A running utility with

@@ -1,5 +1,15 @@
 # Import sources in Stillharbour
 
+Create a new library in an empty local folder or use **Import existing
+library** on the welcome screen or in Settings. Existing library import
+adds the chosen library's Photos folder in place and waits for an explicit
+scan. It leaves its database and any linked external folders alone.
+See [the transfer instructions](USER_GUIDE.md#add-a-stillharbour-library-from-another-computer).
+
+For ordinary photo folders, use
+**Settings → Import photo folder** for a folder or **Photos → Import** for
+all source choices. Imported data stays outside the new Photos folder.
+
 The **Import** button in Photos adds a folder to the open catalog in place.
 Stillharbour reads the folder after review. It never copies the selection into
 the current library. Keep the source available and maintain a separate backup.

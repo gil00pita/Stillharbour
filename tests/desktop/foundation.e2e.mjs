@@ -2645,6 +2645,9 @@ describe('native read-only library', () => {
           },
           { timeout: 25000, timeoutMsg: 'Generated Windows scan/previews did not settle' },
         );
+        assert.equal(retainedRoot.mode, 'referenced');
+        // The later managed-destination fixtures require an explicit permission change.
+        await native({ kind: 'update_mode', root_id: retainedRoot.id, mode: 'managed' });
         await browser.waitUntil(
           async () =>
             browser.execute(() =>
@@ -3364,10 +3367,8 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       );
       await $('input[name="excludedFolders"]').setValue('Private');
       await browser.keys('Enter');
-      assert.equal(await $('.mode-field input[role="switch"]').isSelected(), false);
-      await $('.mode-field input[role="switch"]').click();
       assert.equal(await $('.mode-field input[role="switch"]').isSelected(), true);
-      await $('.mode-field input[role="switch"]').click();
+      assert.equal(await $('.mode-field input[role="switch"]').isEnabled(), false);
       assert.equal((await $$('input[type="date"]')).length, 0);
       await $('button[aria-label="Remove Private from Excluded folder names"]').waitForDisplayed();
       await $('input[name="extensions"]').setValue('.JPG');
@@ -3707,7 +3708,9 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     );
     assert.equal(thumbnailJob.errors, 2); // Deliberate malformed JPEG/HEIC fixtures remain explicit.
     assert.equal(status.data.roots[0].fileCount, 20);
-    assert.equal(status.data.roots[0].mode, 'managed');
+    assert.equal(status.data.roots[0].mode, 'referenced');
+    // Explicitly opt this generated source into the managed-operation fixtures below.
+    await native({ kind: 'update_mode', root_id: status.data.roots[0].id, mode: 'managed' });
     assert.equal(status.data.roots[0].filter.fromDate, null);
     assert.equal(status.data.roots[0].filter.throughDate, null);
     assert.equal(status.data.roots[0].filter.minBytes, '0');
@@ -5528,12 +5531,6 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await changeSizeUnit('Default library', before.id);
     await changeSizeUnit('Thumbnail size', 'large');
     await $('.settings-defaults-form input[role="switch"]', { strict: false }).click();
-    await browser.execute(() => {
-      const toggle = [...document.querySelectorAll('.settings-defaults-form label')]
-        .find((label) => label.textContent.includes('Read only by default'))
-        .querySelector('input');
-      toggle.click();
-    });
     await $('.settings-defaults-form .scan-options summary').click();
     await browser.execute(() => {
       const toggle = [...document.querySelectorAll('.settings-defaults-form label')]
@@ -5550,7 +5547,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     assert.equal(saved.data.thumbnailSize, 'large');
     assert.equal(saved.data.sort, 'added');
     assert.equal(saved.data.defaultRootId, before.id);
-    assert.equal(saved.data.rootMode, 'referenced');
+    assert.equal(saved.data.rootMode, 'managed');
     assert.equal(saved.data.scanFilter.includeHiddenFiles, true);
     const invalidRootRejected = await browser.tauri.execute(async ({ core }, preferences) => {
       try {
@@ -5632,7 +5629,7 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     const addPicker = await browser.tauri.mock('foundation_request');
     try {
       await addPicker.mockReturnValue({ kind: 'directory', data: generatedSelection });
-      await $('button=Add photo folder').click();
+      await $('button=Import photo folder').click();
       await $('.selected-folder.root-setup').waitForDisplayed();
       assert.equal(await $('.mode-field input').isSelected(), true);
       await $('.root-setup .scan-options summary').click();

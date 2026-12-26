@@ -117,6 +117,13 @@ pub(crate) fn make_directory(parent: &Root, leaf: &str) -> Result<Root> {
         return Err(failed("Unsafe snapshot namespace name."));
     }
     let chain = parent.output()?;
+    #[cfg(windows)]
+    let directory = if leaf == ".stillharbour" {
+        native::create_hidden_directory(chain.leaf(), leaf)?
+    } else {
+        native::create_directory(chain.leaf(), leaf)?
+    };
+    #[cfg(not(windows))]
     let directory = native::create_directory(chain.leaf(), leaf)?;
     let path = parent.path.join(leaf);
     let current = source::open_root(&path, None)?;

@@ -44,7 +44,13 @@ switching worktrees. The catalog allows one owner at a time.
 - Windows uses `%LOCALAPPDATA%\local.stillharbour.foundation.dev`.
 - macOS uses `~/Library/Application Support/local.stillharbour.foundation.dev`.
 
-Add and scan a folder once in the new location. Earlier worktree catalogs in
+These directories retain existing catalogs and the startup link for new ones.
+For new setup choose an empty generated local folder and a layout, confirm
+creation, reopen the app and import generated sources. The live catalog and
+cache are under `.stillharbour` beside Photos. Exercise **Import existing
+library** with a generated container using another path. Check that only
+Photos joins the local list, then request a scan separately. Desktop automation starts
+with an isolated provisioned catalog for import tests. Earlier worktree catalogs in
 `.context/native-data` stay in place. Their native identity checks bind them
 to the original location, so the app does not move or import them. Packaged
 release builds keep their existing data directory and desktop automation
