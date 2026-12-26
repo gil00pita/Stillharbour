@@ -43,7 +43,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - [Desktop fixture](../tests/desktop/people.e2e.mjs) runs the real worker
   on two different generated portraits and skips the video. Confirm the
   folder picker is compact and both portraits fit side by side in the group
-  and review grids at the default window size. Confirm the recurring face
+  and review grids at the default window size. Check that face crops stay
+  square on Windows and macOS, including after switching from full photos
+  back to faces with one photo deselected. Confirm the recurring face
   matches across both pictures, the shared photo is in both
   groups, full-photo previews load, selection toggles change the count, the
   solo portrait can be renamed, untagged and merged back, the two tag

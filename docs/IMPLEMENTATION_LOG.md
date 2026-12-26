@@ -2830,3 +2830,17 @@ Merged `origin/main` at `0d3034d`. Its tree matched the Utilities commit
 Before adding this entry, the index and working tree matched `c2c3ad3`
 and both whitespace checks passed. Application files were unchanged,
 so no application tests were rerun. Full CI remains required before merge.
+
+## 2026-12-26 — Fix the macOS People desktop check on PR #47
+
+After three attempts without a hosted macOS runner, the desktop suite
+reported a non-square review crop. Reproduced a 136 × 140 image inside
+a 140 × 140 frame in WebKit. In `Review.tsx`, derive the portrait height
+from its width with a square aspect ratio. The People desktop test now
+reports measured dimensions and repeats the check after switching back
+from photos with one item deselected. Updated the acceptance criteria.
+
+WebKit and Chromium browser fixtures passed at seven widths from 420 to
+1480 pixels, including the view switch. The isolated Windows native People
+test, 15 People component tests, typecheck, focused ESLint, Prettier and
+whitespace checks passed. Native macOS and full CI remain required.

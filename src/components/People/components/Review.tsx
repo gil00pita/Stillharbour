@@ -347,7 +347,7 @@ export function Review({
                       src={face.portrait}
                       alt=""
                       width="full"
-                      height="full"
+                      aspectRatio="1"
                       objectFit="cover"
                       display="block"
                     />

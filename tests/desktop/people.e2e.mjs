@@ -51,7 +51,10 @@ describe('People · generated portraits only', () => {
       assert.ok(Math.abs(tiles[0].top - tiles[1].top) < 2, 'Both portraits share the first row');
       for (const { width, height } of tiles) {
         assert.ok(width >= 80 && width <= 220, 'Portraits have a bounded, readable size');
-        assert.ok(Math.abs(width - height) < 2, 'Face crops stay square');
+        assert.ok(
+          Math.abs(width - height) < 2,
+          `Expected a square face crop, got ${width} × ${height}`,
+        );
       }
     };
     await checkGrid();
@@ -67,6 +70,8 @@ describe('People · generated portraits only', () => {
     );
     await $('button[aria-label="Solo.jpg"]').click();
     await $('button=Tag 1 photo').waitForDisplayed();
+    await $('button=Show faces').click();
+    await checkGrid();
     await $('button[aria-label="Solo.jpg"]').click();
     await $('main input[placeholder="Enter a name or reuse a tag"]').setValue('Sam');
     await $('button=Tag 2 photos').waitForEnabled();
