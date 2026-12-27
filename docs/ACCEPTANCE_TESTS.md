@@ -36,12 +36,19 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Check the folder picker on first use and after an empty scan. Verify that
   switching All, Unnamed and Named preserves group numbers and that returning
   from review keeps the selected filter.
+- In the [app navigation tests](../src/components/App/App.test.tsx), leave
+  People while the worker starts and return after it finds a face. Leave
+  again with a draft name and finish the scan on Photos. Verify one worker
+  run, the retained draft and an unchecked new match. Check that a superseded
+  preview retries on the current queue and closing the catalog stops the
+  worker and releases the temporary results.
 - [Catalog tests](../crates/core/src/library/catalog_metadata/tests.rs)
   require idempotent additive tags, exact Unicode labels and rejection of a
   whole selection containing a duplicate ID, stale revision or video. Check
   rollback for a missing old tag, replacement with an existing tag and removal.
 - [Desktop fixture](../tests/desktop/people.e2e.mjs) runs the real worker
   on two different generated portraits and skips the video. Confirm the
+  scan survives a trip to Photos without a second start. Confirm the
   folder picker is compact and both portraits fit side by side in the group
   and review grids at the default window size. Check that face crops stay
   square on Windows and macOS, including after switching from full photos

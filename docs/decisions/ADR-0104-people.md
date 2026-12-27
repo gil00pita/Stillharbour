@@ -46,13 +46,25 @@ does not infer identity from existing tags or edit them automatically.
 Publish each photo's matches once. Keep worker group numbers separate from
 confirmed name labels. A save moves only the reviewed faces into the named
 group, even if more results arrived while the write was pending. New matches
-remain available for explicit review. Cancelling preserves partial results
-until the user clears them or leaves People.
+remain available for explicit review. Cancelling preserves partial results.
 
 For corrections, validate the same photo references and require the exact old
 label on every selected photo. Replace or remove that label in one transaction
 using the existing tag history and override triggers. No global rename occurs.
 The user can explicitly identify a prior tag on a single photo after a rescan.
+
+### Navigation during a scan (2026-12-27)
+
+Keep the scan owner mounted within the open catalog. Hide the People view
+on navigation while retaining its review draft and selection. The worker
+continues until completion, cancellation, failure or catalog teardown.
+Keep the bounded batch in memory until cleared, replaced or closed.
+Only confirmed tags persist across sessions.
+
+Request each preview against the current gallery generation. If a new
+viewport supersedes an in-flight request, retry that photo within the
+existing attempt limit. Background matching never advances the generation
+or cancels the visible gallery's pending previews.
 
 ## Evidence and limits
 

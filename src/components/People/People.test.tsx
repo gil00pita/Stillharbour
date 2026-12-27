@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
-import { libraryData } from '../../ipc';
+import { currentThumbnailGeneration, libraryData, nextThumbnailGeneration } from '../../ipc';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
 import { People } from '@/components/People';
 import { FaceGroups } from './face-groups';
@@ -87,6 +87,65 @@ function holdLastPhoto() {
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const enterName = (value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), { target: { value } });
+
+it('joins the latest Photos preview queue when navigation supersedes an in-flight request', async () => {
+  const first = currentThumbnailGeneration();
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({
+      assets: [fixtureAsset('a')],
+      total: 1,
+      nextCursor: null,
+      revision: '1',
+    })
+    .mockImplementationOnce(async () => {
+      nextThumbnailGeneration();
+      throw { code: 'BUSY', message: 'Preview request superseded.' };
+    });
+  start();
+  expect(await screen.findByRole('button', { name: 'Group 1 1 photo' })).toBeVisible();
+  expect(screen.getByText(/1 photo scanned · 0 skipped/)).toBeVisible();
+  const generations = vi
+    .mocked(libraryData)
+    .mock.calls.flatMap(([request]) => (request.kind === 'thumbnails' ? [request.generation] : []));
+  expect(generations).toEqual([first, String(BigInt(first) + 1n)]);
+  expect(currentThumbnailGeneration()).toBe(generations[1]);
+});
+
+it('reports a busy preview without retrying when the gallery has not changed', async () => {
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({
+      assets: [fixtureAsset('a')],
+      total: 1,
+      nextCursor: null,
+      revision: '1',
+    })
+    .mockRejectedValueOnce({ code: 'BUSY', message: 'Preview cache maintenance is running.' });
+  start();
+  expect(
+    await screen.findByText(/0 photos scanned · 1 skipped · Preview cache maintenance/),
+  ).toBeVisible();
+  expect(libraryData).toHaveBeenCalledTimes(2);
+});
+
+it('stops the worker and drops temporary groups when the catalog closes', async () => {
+  vi.stubGlobal(
+    'Worker',
+    class extends WorkerFixture {
+      postMessage(png: string | null) {
+        if (png !== 'b') super.postMessage(png);
+      }
+    },
+  );
+  const view = start();
+  await screen.findByRole('button', { name: 'Group 1 1 photo' });
+  view.rerender(<People roots={[]} onRefresh={refresh} active={false} />);
+  expect(terminate).not.toHaveBeenCalled();
+  view.unmount();
+  await waitFor(() => expect(terminate).toHaveBeenCalledOnce());
+  render(<People roots={[]} onRefresh={refresh} />);
+  expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Group 1 1 photo' })).toBeNull();
+});
 
 it('presents the folder chooser without starting a scan and keeps it available after empty results', async () => {
   vi.mocked(libraryData).mockResolvedValueOnce({

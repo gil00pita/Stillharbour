@@ -2945,3 +2945,21 @@ before the merge.
 Typecheck, binding verification, 122 UI tests, the Rust person-tag
 transaction test, documentation formatting and whitespace checks passed.
 The merged commit requires fresh Windows and macOS CI.
+
+## 2026-12-27 — Keep People scanning across page changes
+
+Moved the People scan owner into the catalog scope in App. The view can
+hide while one worker continues. Returning restores progress, results,
+the selected group, draft name and checked photos. Closing the catalog
+stops the worker. People now shares the current thumbnail generation
+through IPC and retries a request superseded by gallery navigation within
+the existing limit. Updated the specification, user guide, acceptance
+criteria and ADR 0104.
+
+All 78 focused frontend tests passed, including navigation during startup,
+completion while away, preview queue changes and catalog teardown. The
+Windows desktop People fixture passed after navigating to Photos during
+the scan and back, editing tags and verifying the three generated files.
+Typecheck, focused ESLint, production build and release preflight passed.
+The existing bundle size warning remains. PR #47 passed all 12 checks
+and merged before this follow-up. Fresh CI is required for these changes.

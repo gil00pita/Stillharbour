@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '../../test/render';
+import { act, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/components/App';
 import type { ReactNode } from 'react';
@@ -6,7 +6,7 @@ import { defaultQuery } from '../../library/model';
 import { PreparationBanner } from '@/components/PreparationBanner';
 import type { AlbumSummary, AssetQuery, LibraryStatus, ScanJob } from '../../bindings';
 import { mapPhotoQuery, type MapBrowseState } from '../../map/state';
-import { fixturePreferences } from '../../library/__tests__/fixtures';
+import { fixtureAsset, fixturePreferences } from '../../library/__tests__/fixtures';
 import {
   createLibrary,
   importLibrary,
@@ -439,6 +439,77 @@ it('opens People without starting a scan', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'People' }));
   expect(screen.getByRole('heading', { name: 'People' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();
+});
+
+it('keeps one People scan and its review draft through Photos navigation', async ({
+  onTestFinished,
+}) => {
+  registerLibraryForNavigation();
+  const status = await libraryData({ kind: 'status' }, 'status');
+  vi.mocked(libraryData).mockImplementation(async (request) => {
+    if (request.kind === 'status') return status;
+    if (request.kind === 'query')
+      return {
+        assets: [fixtureAsset('a'), fixtureAsset('b')],
+        total: 2,
+        nextCursor: null,
+        revision: '1',
+      };
+    if (request.kind === 'thumbnails')
+      return [{ ...request.keys[0]!, state: 'ready', error: null }];
+    if (request.kind === 'viewer_action') return request.key.assetId;
+    throw new Error('Unexpected request');
+  });
+  const terminate = vi.fn();
+  const posted = vi.fn();
+  let respond: (data: unknown) => void;
+  vi.stubGlobal(
+    'Worker',
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      terminate = terminate;
+      postMessage(data: unknown) {
+        posted(data);
+        respond = (data) => this.onmessage?.({ data });
+      }
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  render(<App />);
+  const people = await screen.findByRole('button', { name: 'People' });
+  const photos = screen.getByRole('button', { name: 'Photos' });
+  fireEvent.click(people);
+  fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
+  fireEvent.click(photos);
+  expect(screen.queryByRole('progressbar', { name: 'Face scan progress' })).toBeNull();
+  expect(terminate).not.toHaveBeenCalled();
+  const match = { faces: [{ group: 0, portrait: 'data:image/jpeg;base64,AA==' }], omitted: 0 };
+  await act(async () => respond('ready'));
+  await act(async () => respond(match));
+  fireEvent.click(people);
+  expect(screen.getByRole('progressbar', { name: 'Face scan progress' })).toHaveAttribute(
+    'aria-valuenow',
+    '50',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Group 1 1 photo' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), {
+    target: { value: 'Sam' },
+  });
+  fireEvent.click(photos);
+  expect(screen.queryByRole('textbox', { name: 'Person’s name' })).toBeNull();
+  await act(async () => respond(match));
+  expect(terminate).toHaveBeenCalledOnce();
+  fireEvent.click(people);
+  expect(screen.getByRole('textbox', { name: 'Person’s name' })).toHaveValue('Sam');
+  expect(screen.getByRole('button', { name: 'Generated b.jpg' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'All groups' }));
+  expect(screen.getByRole('button', { name: 'Group 1 2 photos' })).toBeVisible();
+  expect(posted.mock.calls).toEqual([[null], ['a'], ['b']]);
 });
 
 it('applies the map query only through Show in photos and drops it on ordinary Photos navigation', async () => {

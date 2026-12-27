@@ -497,6 +497,11 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
+Keep one face scan per open catalog. Changing pages leaves the worker
+running. On return, show current progress or completed results and retain
+the active review, draft name and selection. Keep temporary face groups in
+memory until cleared, replaced by a new batch or discarded on catalog close.
+
 Use a compact folder picker and an explicit scan action on first use. Present
 groups in a responsive portrait grid. When a group has a confirmed name,
 offer All, Unnamed and Named filters for this batch. Preserve group numbers

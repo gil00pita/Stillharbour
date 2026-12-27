@@ -282,6 +282,13 @@ function ConnectedApplication() {
               }}
               onDefaultsSaved={() => setNavigationOverride(null)}
             />
+            {status && hasLibrary && (
+              <People
+                active={section === 'People' && !configuring}
+                roots={status.roots}
+                onRefresh={refresh}
+              />
+            )}
           </NotesDraftScope>
         </Box>
         {activity && (
@@ -1023,8 +1030,8 @@ function WorkspaceContent({
         onError={showError}
       />
     );
-  if (section === 'People')
-    return status ? <People roots={status.roots} onRefresh={refresh} /> : null;
+  // People stays mounted alongside the routed pages for the lifetime of this catalog.
+  if (section === 'People') return null;
   if (section === 'Structure Formatter')
     return status ? (
       <StructureFormatter
