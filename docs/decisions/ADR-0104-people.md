@@ -41,6 +41,19 @@ the same transaction as the additive tag merge and 64-tag check. Existing
 source observations, originals and sidecars remain unchanged. This operation
 does not infer identity from existing tags or edit them automatically.
 
+### Live review and corrections (2026-12-26)
+
+Publish each photo's matches once. Keep worker group numbers separate from
+confirmed name labels. A save moves only the reviewed faces into the named
+group, even if more results arrived while the write was pending. New matches
+remain available for explicit review. Cancelling preserves partial results
+until the user clears them or leaves People.
+
+For corrections, validate the same photo references and require the exact old
+label on every selected photo. Replace or remove that label in one transaction
+using the existing tag history and override triggers. No global rename occurs.
+The user can explicitly identify a prior tag on a single photo after a rescan.
+
 ## Evidence and limits
 
 See the [People checks](../ACCEPTANCE_TESTS.md#people) and dated

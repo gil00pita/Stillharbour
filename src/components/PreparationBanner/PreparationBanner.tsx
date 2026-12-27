@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Box, Flex, Grid, IconButton, Text, chakra } from '@chakra-ui/react';
 import { ChevronDown, ChevronUp, CircleAlert, Pause, Play, Square } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
@@ -114,59 +115,32 @@ function PreparationStatus({
     }
   }
   return (
-    <chakra.section
-      className="preparation-banner"
-      css={{
-        flex: 'none',
-        padding: '8px 16px',
-        borderBottom: '1px solid {colors.border}',
-        '& p': {
-          margin: '4px 0 0',
-          fontSize: '13px',
-          color: '{colors.fg.muted}',
-          overflowWrap: 'anywhere',
-        },
-        '& .job-progress': { margin: '0' },
-      }}
-      aria-label="Library preparation"
+    <ScanBanner
+      label="Library preparation"
       title={root.label}
-    >
-      {showLabel && (
-        <Text fontWeight="medium" truncate>
-          {root.label}
-        </Text>
-      )}
-      <Grid
-        className="preparation-row"
-        templateColumns="minmax(0, auto) minmax(2rem, 1fr) auto"
-        css={{
-          '@media (max-width: 600px)': {
-            gridTemplateColumns: 'minmax(0, 1fr) auto',
-            '& .job-progress': { gridColumn: '1 / -1', gridRow: '2' },
-          },
-        }}
-        gap="3"
-        alignItems="center"
-      >
-        <Text
-          as="span"
-          className="preparation-summary"
-          css={{ fontSize: '13px', color: '{colors.fg.secondary}' }}
-        >
-          {job?.state === 'queued'
-            ? thumbnails
-              ? 'Previews queued'
-              : 'Scan queued'
-            : job?.state === 'paused'
-              ? 'Preparation paused'
-              : !job
-                ? 'Preview preparation paused'
-                : thumbnails
-                  ? `${thumbnails.processed.toLocaleString()} previews processed`
-                  : `${job.discovered.toLocaleString()} files scanned`}
-        </Text>
-        {job ? <ScanJobProgress job={job} label={root.label} compact /> : <Text as="span" />}
-        <Flex className="preparation-actions" gap="2" align="center">
+      heading={
+        showLabel && (
+          <Text fontWeight="medium" truncate>
+            {root.label}
+          </Text>
+        )
+      }
+      summary={
+        job?.state === 'queued'
+          ? thumbnails
+            ? 'Previews queued'
+            : 'Scan queued'
+          : job?.state === 'paused'
+            ? 'Preparation paused'
+            : !job
+              ? 'Preview preparation paused'
+              : thumbnails
+                ? `${thumbnails.processed.toLocaleString()} previews processed`
+                : `${job.discovered.toLocaleString()} files scanned`
+      }
+      progress={job ? <ScanJobProgress job={job} label={root.label} compact /> : <Text as="span" />}
+      actions={
+        <>
           {job && job.errors > 0 && (
             <Button
               type="button"
@@ -220,8 +194,9 @@ function PreparationStatus({
               <AppIcon icon={Square} filled size={15} />
             </IconButton>
           )}
-        </Flex>
-      </Grid>
+        </>
+      }
+    >
       {job?.state === 'running' && !thumbnails && job.totalFiles && job.totalFiles > 0 ? (
         <Text className="preparation-detail">
           {job.processedFiles?.toLocaleString() ?? '0'} of {job.totalFiles.toLocaleString()}{' '}
@@ -239,6 +214,71 @@ function PreparationStatus({
         )}
       {!job && pausedMessage && <Text className="preparation-detail">{pausedMessage}</Text>}
       {error && <Text role="alert">{error}</Text>}
+    </ScanBanner>
+  );
+}
+
+export function ScanBanner({
+  label,
+  title,
+  heading,
+  summary,
+  progress,
+  actions,
+  children,
+}: {
+  label: string;
+  title?: string;
+  heading?: ReactNode;
+  summary: string;
+  progress: ReactNode;
+  actions: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <chakra.section
+      className="preparation-banner"
+      css={{
+        flex: 'none',
+        padding: '8px 16px',
+        borderBottom: '1px solid {colors.border}',
+        '& p': {
+          margin: '4px 0 0',
+          fontSize: '13px',
+          color: '{colors.fg.muted}',
+          overflowWrap: 'anywhere',
+        },
+        '& .job-progress': { margin: '0' },
+      }}
+      aria-label={label}
+      title={title}
+    >
+      {heading}
+      <Grid
+        className="preparation-row"
+        templateColumns="minmax(0, auto) minmax(2rem, 1fr) auto"
+        css={{
+          '@media (max-width: 600px)': {
+            gridTemplateColumns: 'minmax(0, 1fr) auto',
+            '& .job-progress': { gridColumn: '1 / -1', gridRow: '2' },
+          },
+        }}
+        gap="3"
+        alignItems="center"
+      >
+        <Text
+          as="span"
+          className="preparation-summary"
+          css={{ fontSize: '13px', color: '{colors.fg.secondary}' }}
+        >
+          {summary}
+        </Text>
+        {progress}
+        <Flex className="preparation-actions" gap="2" align="center">
+          {actions}
+        </Flex>
+      </Grid>
+      {children}
     </chakra.section>
   );
 }

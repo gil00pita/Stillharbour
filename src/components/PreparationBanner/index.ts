@@ -1,1 +1,1 @@
-export { PreparationBanner } from './PreparationBanner';
+export { PreparationBanner, ScanBanner } from './PreparationBanner';

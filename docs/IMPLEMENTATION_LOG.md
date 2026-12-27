@@ -2857,3 +2857,91 @@ The previous head passed Windows Foundation and transport checks and
 the macOS workspace suite. GitHub cancelled the remaining macOS jobs
 because hosted runners were unavailable. Fresh checks on the merged
 branch are required before merging the PR.
+
+## 2026-12-26 — Review and correct people while scanning
+
+People now shares the Photos banner and progress track, streams matches into
+the paged gallery and keeps review available during scanning. The scan and
+review components separate pending faces from saved names. Users can merge
+groups, replace a name or remove it from selected photos. New arrivals stay
+unchecked during review. The Rust library model, service, store, Tauri handler
+and generated bindings support atomic edits of the exact prior photo tag.
+Only confirmed names persist. Updated the guide, specification, acceptance
+criteria, ADR 0104 and frontend, catalog and desktop tests.
+
+On Windows, 133 focused frontend tests and 25 catalog tests passed. The
+generated People desktop test passed with the real matcher, per-photo
+correction, removal, merge, tag albums and original-file verification.
+Concurrent builds hit Windows memory limits. The final catalog rerun passed
+with one Cargo job and 32 core test codegen units. The isolated desktop
+build, production build and release preflight passed. TypeScript, focused
+ESLint, Prettier, Rust formatting, core and desktop Clippy, IPC binding drift
+and whitespace checks passed. Both platforms still require CI before merge.
+No release or original-file execution gate changed.
+
+## 2026-12-26 — Redesign People for scan setup and review
+
+Replaced the oversized folder picker and single-column face rows with a
+compact selector, original portrait illustration and responsive gallery.
+People, Gallery, PeopleSelect and Review now show named and unnamed filters,
+bounded portraits and a naming panel that moves above the photos in narrow
+workspaces. Existing scan, merge and catalog operations are unchanged.
+Updated the guide, specification, acceptance criteria and People tests.
+
+On Windows, 56 focused frontend tests passed. The 15 People tests passed
+again after adjusting filename truncation. An isolated browser fixture
+checked setup, groups, review and merge at seven widths from 420 to 1480
+pixels in both appearances. No horizontal overflow was detected.
+The first isolated executable disappeared before launch. After rebuilding
+in the worktree, the Windows People desktop test passed, including picker
+and portrait dimensions, tag edits and original-file verification. A second
+run captured the generated fixture screens. TypeScript, focused ESLint
+and Prettier, production build, release preflight and whitespace checks
+passed. macOS and full CI remain pending before merge.
+
+## 2026-12-26 — Merge latest main into the People branch
+
+Merged `origin/main` at `0d3034d`. Its tree matched the Utilities commit
+`a2405cf` that the People work builds on. Kept the People additions in
+`docs/CODEX_SPEC.md` and this log when resolving both conflicts.
+Before adding this entry, the index and working tree matched `c2c3ad3`
+and both whitespace checks passed. Application files were unchanged,
+so no application tests were rerun. Full CI remains required before merge.
+
+## 2026-12-26 — Fix the macOS People desktop check on PR #47
+
+After three attempts without a hosted macOS runner, the desktop suite
+reported a non-square review crop. Reproduced a 136 × 140 image inside
+a 140 × 140 frame in WebKit. In `Review.tsx`, derive the portrait height
+from its width with a square aspect ratio. The People desktop test now
+reports measured dimensions and repeats the check after switching back
+from photos with one item deselected. Updated the acceptance criteria.
+
+WebKit and Chromium browser fixtures passed at seven widths from 420 to
+1480 pixels, including the view switch. The isolated Windows native People
+test, 15 People component tests, typecheck, focused ESLint, Prettier and
+whitespace checks passed. Native macOS and full CI remain required.
+
+## 2026-12-26 — Stabilize the Windows filter check on PR #47
+
+The Windows quality job showed the Favorites click restoring the previous
+review flag in the FilterPanel test. A checked input can precede the
+controlled query update. The test now waits for each active filter button,
+checks that the panel stays open and verifies the last submitted query.
+Updated the acceptance checks. No application or workflow code changed.
+
+All 29 FilterPanel cases passed. The affected case passed three additional
+focused runs. Typecheck, focused ESLint, Prettier and whitespace checks
+passed. Both platforms still require full CI.
+
+## 2026-12-26 — Merge the library setup and import changes from main
+
+Merged `origin/main` at `2f8b83e` into the People branch. Resolved the
+capabilities table in `docs/CODEX_SPEC.md` with the updated Structure
+description and live People review. Retained both implementation histories.
+The code and test changes relative to main have the same Git patch ID as
+before the merge.
+
+Typecheck, binding verification, 122 UI tests, the Rust person-tag
+transaction test, documentation formatting and whitespace checks passed.
+The merged commit requires fresh Windows and macOS CI.

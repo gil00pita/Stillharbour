@@ -1,1 +1,1 @@
-export { ScanJobProgress } from './ScanJobProgress';
+export { ScanJobProgress, ScanProgressTrack } from './ScanJobProgress';
