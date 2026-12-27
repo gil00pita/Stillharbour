@@ -122,6 +122,48 @@ const result = (edge: number, state: string): ThumbnailResult => ({
   error: state === 'unavailable' ? 'Decode budget reached' : null,
 });
 const props = { asset, imageHeight: 180, edge: 256, fit: 'contain' as const, offline: false };
+it('retries a failed compact preview without submitting its form or carrying the error to another size', () => {
+  const retry = vi.fn();
+  const submit = vi.fn();
+  const tile = (edge: number) => (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <AssetTile
+        {...props}
+        edge={edge}
+        mode="gallery"
+        columns={[]}
+        width={96}
+        imageHeight={144}
+        selected={false}
+        selectionActive
+        frozen={false}
+        preview={result(edge, 'ready')}
+        onSelect={vi.fn()}
+        onOpen={vi.fn()}
+        onNavigate={vi.fn()}
+        onRetry={retry}
+      />
+    </form>
+  );
+  const { container, rerender } = render(tile(256));
+  fireEvent.error(container.querySelector('img')!);
+  fireEvent.error(container.querySelector('img')!);
+  expect(screen.getByText('Preview failed')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: `Retry preview for ${asset.name}` }));
+  expect(retry).toHaveBeenCalledOnce();
+  expect(submit).not.toHaveBeenCalled();
+  rerender(tile(512));
+  expect(screen.queryByRole('button', { name: /Retry preview/ })).not.toBeInTheDocument();
+  fireEvent.load(container.querySelector('img')!);
+  rerender(tile(256));
+  expect(screen.queryByRole('button', { name: /Retry preview/ })).not.toBeInTheDocument();
+});
+
 it('displays the prepared thumbnail without a blur or transition until a larger version loads', () => {
   const preview = { ...result(512, 'pending'), fallbackEdge: 256 };
   const { container, rerender } = render(<TileImage {...props} edge={512} preview={preview} />);

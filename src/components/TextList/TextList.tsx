@@ -326,7 +326,7 @@ export function TextListRow({
       <Text as="span" role="cell" className="text-list-name">
         <Button
           unstyled
-          type="submit"
+          type="button"
           className="asset-open"
           css={{
             border: '0',
@@ -340,7 +340,9 @@ export function TextListRow({
             display: 'flex',
             flexDirection: 'column',
           }}
-          aria-label={`Open ${asset.name}`}
+          aria-label={`${selecting ? 'Select' : 'Open'} ${asset.name}`}
+          aria-pressed={selecting ? selected : undefined}
+          aria-disabled={selecting && frozen}
           title={asset.name}
           onKeyDown={onNavigate}
           onClick={(event) => {

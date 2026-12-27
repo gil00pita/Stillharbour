@@ -1,5 +1,5 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
-import { Box, Field, useRecipe, Text, chakra } from '@chakra-ui/react';
+import { Box, Field, SimpleGrid, useRecipe, Text, chakra } from '@chakra-ui/react';
 import type { AssetQuery, CatalogCollection, LibraryStatus } from '../../bindings';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -25,6 +25,7 @@ export function AlbumEditor({
   onSaved: () => void;
 }) {
   const formId = useId();
+  const firstField = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(initialIds));
@@ -90,10 +91,12 @@ export function AlbumEditor({
   return (
     <InspectionDialog
       busy={busy}
+      initialFocus={firstField}
       footer={
         <>
           <Text as="span" role="status">
-            {selected.size} photos selected <small>· up to 500 per save</small>
+            {selected.size} {selected.size === 1 ? 'photo' : 'photos'} selected{' '}
+            <small>· up to 500 per save</small>
           </Text>
           <Button type="button" disabled={busy} onClick={onClose}>
             Cancel
@@ -122,30 +125,37 @@ export function AlbumEditor({
               : 'Give it a name, then choose the photos that belong.'}{' '}
             Originals stay in place.
           </Text>
-          {!album && (
-            <Field.Root required invalid={Boolean(error)}>
-              <Field.Label>Album name</Field.Label>
+          <SimpleGrid minChildWidth="16rem" gap="4">
+            {!album && (
+              <Field.Root required invalid={Boolean(error)}>
+                <Field.Label>Album name</Field.Label>
+                <Input
+                  ref={firstField}
+                  required
+                  maxLength={128}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  disabled={busy}
+                  placeholder="e.g. A day in the wild"
+                />
+                <Field.HelperText>Choose a unique name, including tag albums.</Field.HelperText>
+              </Field.Root>
+            )}
+            <Field.Root>
+              <Field.Label>Search library photos</Field.Label>
               <Input
-                autoFocus
-                required
-                maxLength={128}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                type="search"
+                ref={album ? firstField : undefined}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                    event.preventDefault();
+                }}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
                 disabled={busy}
-                placeholder="e.g. A day in the wild"
               />
-              <Field.HelperText>Choose a unique name, including tag albums.</Field.HelperText>
             </Field.Root>
-          )}
-          <Field.Root>
-            <Field.Label>Search library photos</Field.Label>
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              disabled={busy}
-            />
-          </Field.Root>
+          </SimpleGrid>
           {(limitReached || selected.size > 500) && (
             <Text role="alert" color="fg.error">
               Choose up to 500 photos. Deselect a photo before adding another.
@@ -182,7 +192,7 @@ export function AlbumEditor({
             )}
           </Box>
           {error && (
-            <Text role="alert" overflowWrap="anywhere">
+            <Text role="alert" color="fg.error" overflowWrap="anywhere">
               {error}
             </Text>
           )}

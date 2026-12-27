@@ -68,7 +68,8 @@ opening the app. Existing libraries stay in place. If creation fails after
 writing starts, retain the partial folder and choose a separate empty one.
 
 The layout and optional address stay on this computer for the current catalog.
-You can change or forget the address under **Utilities → Devices**. A public
+Under **Utilities → Devices**, choose **Forget address** to clear the saved
+address and the last DNS result. A public
 dynamic DNS record alone does not connect a phone. On your home network,
 configure local DNS to resolve the name to the desktop’s private IPv4 address.
 Keep router port forwarding off. **Check DNS** asks before sending the name
@@ -339,7 +340,8 @@ an icon to see its name.
 **From tags** marks collections gathered from observed photo tags. A photo can
 belong to several albums; membership never moves it.
 
-Choose **New album**, enter a unique name, select photos and choose **Create album**.
+Choose **New album** and enter a unique name. Search for photos and select
+each thumbnail or its checkbox. Review the count and choose **Create album**.
 Empty albums are allowed. In a custom album, **Add photos** adds up to 500 selected
 members per save and retains existing members. Picker checkboxes stay visible
 even when no photo is selected. Tag-derived albums follow their tags rather than

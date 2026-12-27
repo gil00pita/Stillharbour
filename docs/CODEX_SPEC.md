@@ -280,6 +280,8 @@ The [mobile target](decisions/ADR-0107-immich-server.md) is Stillharbour as
 the server for existing Immich and Pixels clients. The seven HTTP routes
 are isolated Rust tests. The opt-in HTTPS probe is absent from normal builds.
 Allow a proposed DuckDNS, No-IP or custom hostname and port 1024–65535.
+Enable Forget address only for a stored address. Forgetting clears the
+form and any DNS feedback, including a lookup that finishes later.
 Require native confirmation for a provider handoff or DNS lookup. A private
 DNS answer grants no network or filesystem authority. Never claim pairing or
 authorize freeing phone storage from these results.
@@ -341,7 +343,13 @@ in comparison captions and preserve the complete name on truncation.
 
 Use the width left after navigation for Albums / Tags and viewer layout.
 Keep the album search usable by folding secondary labels before the primary
-label. The photo viewer's full-width bars above and below the canvas match
+label. Focus the name when creating an album and search when adding photos.
+Searching, toggling a photo or retrying a preview must preserve the draft
+without submitting it. Keep retry controls clear of selection and error text.
+Reserve enough space for the controls on very wide or tall gallery tiles.
+Fit the entire image inside the padded tile without distorting the original
+aspect ratio. Include the padding in virtual row measurements.
+The photo viewer's full-width bars above and below the canvas match
 the navigation sidebar background in both themes.
 The header shows the filename, Full screen, Open with, More options and Close.
 The bottom bar groups thumbnails, slideshow and file facts on the left,
@@ -407,6 +415,8 @@ Appending matches updates the count without replacing that cell's preview.
 Catalog revision changes refresh markers and the selected photo strip in place.
 Only matching map and photo revisions enable handoff. Filter changes invalidate
 previous results and a different asset revision uses a new preview URL.
+In Photos, keep the map area visible alongside a usable search field. Separate
+the return and clear actions and focus search when clearing the location.
 
 Play slideshow advances through the filtered neighbours every four seconds
 until the end, a video, manual navigation or pause. Preserve native video

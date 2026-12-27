@@ -1,5 +1,6 @@
 // Document defaults and native element semantics; component styles live with their owners.
 import type { SystemStyleObject } from '@chakra-ui/react';
+import { focusRing } from './focus-ring';
 export const globalCss: Record<string, SystemStyleObject> = {
   ':root': {
     fontFamily: 'body',
@@ -81,6 +82,7 @@ export const globalCss: Record<string, SystemStyleObject> = {
     outline: '2px solid {colors.brand.solid}',
     outlineOffset: '5px',
   },
+  ':where(h1, h2, h3, h4)[tabindex="-1"]:focus-visible': focusRing,
   main: {
     minWidth: '0',
     minHeight: '0',

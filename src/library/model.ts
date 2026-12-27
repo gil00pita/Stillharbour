@@ -118,7 +118,7 @@ function computePhotoRows(
         assets: current,
         height: layout.height + (headings.length ? DATE_HEADING_HEIGHT : 0),
         imageHeight: layout.height,
-        widths: current.map((asset) => layout.height * ratio(asset)),
+        widths: layout.widths,
         headings,
       });
     }

@@ -59,7 +59,9 @@ describe('Albums and photo menus · generated library only', () => {
       'Album picker selection marks must be visible before choosing any photo.',
     );
     const checks = await $$('dialog[open] .asset-check');
-    await checks[0].click();
+    await $('dialog[open] .asset-open', { strict: false }).click();
+    assert((await $('dialog[open] footer').getText()).includes('1 photo selected'));
+    assert(!(await metadata({ kind: 'collections' })).some((c) => c.name === 'Weekends'));
     await checks[1].click();
     assert(
       await browser.execute(() => {
@@ -144,7 +146,7 @@ describe('Albums and photo menus · generated library only', () => {
     await $('[role="menuitem"][data-value="add-to-album"]').click();
     await $('dialog[open]').$('button=+ Create new album').click();
     await $('dialog[open] input[required]').setValue('Little moments');
-    assert((await $('dialog[open] footer').getText()).includes('1 photos selected'));
+    assert((await $('dialog[open] footer').getText()).includes('1 photo selected'));
     await $('dialog[open]').$('button=Create album').click();
     await browser.waitUntil(async () =>
       (await metadata({ kind: 'collections' })).some(

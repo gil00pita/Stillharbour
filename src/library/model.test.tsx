@@ -42,6 +42,22 @@ describe('aspect-preserving chronological rows', () => {
       expect(row.widths.every((value) => value > 0 && Number.isFinite(value))).toBe(true);
     }
   });
+  it.each([160, 404, 816])('keeps gallery controls inside extreme photo tiles at %spx', (width) => {
+    const assets = [20, 20, 0.05, 0.05, 1.5, 20].map((ratio, index) => ({
+      ...fixtureAsset(String(index)),
+      width: 100 * ratio,
+      height: 100,
+    }));
+    const rows = photoRows(assets, width, 'gallery', 150);
+    expect(rows.flatMap((row) => row.assets)).toEqual(assets);
+    for (const row of rows) {
+      expect(row.imageHeight).toBeGreaterThanOrEqual(110 - 0.001);
+      expect(Math.min(...row.widths)).toBeGreaterThanOrEqual(90 - 0.001);
+      const occupied =
+        row.widths.reduce((sum, w) => sum + w, 0) + PHOTO_GUTTER * (row.assets.length - 1);
+      expect(occupied).toBeLessThanOrEqual(width + 0.001);
+    }
+  });
   it('bounds missing or extreme dimensions and a single final image', () => {
     const assets = [
       { ...fixtureAsset('unknown'), width: null, height: null },

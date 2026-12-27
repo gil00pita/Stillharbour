@@ -29,6 +29,7 @@ export function LibraryLocations({
     <chakra.section
       className="settings-section"
       css={{
+        containerType: 'inline-size',
         padding: '32px 0',
         borderBottom: '1px solid {colors.border}',
         '& h2': {
@@ -53,7 +54,7 @@ export function LibraryLocations({
           justifyContent: 'space-between',
           gap: '16px',
           alignItems: 'start',
-          '@media (max-width: 760px)': { flexWrap: 'wrap' },
+          '@container (max-width: 640px)': { flexWrap: 'wrap' },
         }}
       >
         <Box>
@@ -110,7 +111,7 @@ export function LibraryLocations({
                 borderRadius: 'panel',
                 alignItems: 'start',
               },
-              '@media (max-width: 760px)': {
+              '@container (max-width: 640px)': {
                 '& li': { gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' },
               },
             }}

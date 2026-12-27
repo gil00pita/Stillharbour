@@ -78,13 +78,26 @@ it('renders quiet Timeline captions with separate hover selection and photo cont
   expect(callbacks.onInspect).toHaveBeenCalledWith('0', photo);
   await waitFor(() => expect(libraryData).toHaveBeenCalled());
 });
-it('keeps an empty picker in selection mode before the first photo is chosen', () => {
+it('keeps the album picker open when the first photo is chosen by thumbnail or checkbox', () => {
   const callbacks = props();
-  const { container } = render(<AssetBrowser {...callbacks} selectionActive />);
+  const submit = vi.fn();
+  const { container } = render(
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <AssetBrowser {...callbacks} mode="grid" selectionActive />
+    </form>,
+  );
   const mark = container.querySelector('.thumbnail-selection')!;
   expect(getComputedStyle(mark).opacity).toBe('1');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Generated 0.jpg' }));
   expect(callbacks.onSelect).toHaveBeenCalledWith('0', false);
+  fireEvent.click(screen.getByRole('button', { name: 'Select Generated 0.jpg', pressed: false }));
+  expect(callbacks.onSelect).toHaveBeenCalledTimes(2);
+  expect(submit).not.toHaveBeenCalled();
 });
 it('reports the first actually visible row rather than an overscan row', async () => {
   const callbacks = props();
@@ -158,7 +171,9 @@ it('looks up only visible caches while scrolling and schedules one tier per phot
 it('toggles a photo instead of opening it when selection is active, and supports Shift ranges', async () => {
   const callbacks = props();
   render(<AssetBrowser {...callbacks} selected={new Set(['0'])} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Open Generated 1.jpg' }), { shiftKey: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Select Generated 1.jpg', pressed: false }), {
+    shiftKey: true,
+  });
   expect(callbacks.onSelect).toHaveBeenCalledWith('1', true);
   expect(callbacks.onInspect).not.toHaveBeenCalled();
   await waitFor(() => expect(libraryData).toHaveBeenCalled());

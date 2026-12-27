@@ -167,7 +167,7 @@ export function StructureFormatter({
                 type="button"
                 aria-label="Back to Settings"
                 title="Back to Settings"
-                variant="ghost"
+                boxSize="control"
                 disabled={locked}
                 onClick={onBack}
               >
@@ -196,7 +196,7 @@ export function StructureFormatter({
           align="center"
           wrap="wrap"
           bg="bg.subtle"
-          borderBottomWidth="1px"
+          borderBottom="1px solid {colors.border}"
         >
           <Text role={saveError ? 'alert' : 'status'} fontSize="sm" flex="1" m="0">
             {saveError ??

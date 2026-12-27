@@ -453,8 +453,7 @@ export function InspectionScreen({
       flexWrap="wrap"
       pb="3"
       mb="4"
-      borderBottomWidth="1px"
-      borderColor="border"
+      borderBottom="1px solid {colors.border}"
     >
       <Box flex="1 1 16rem" minW="0">
         <Text role="status" fontWeight="medium" m="0" overflowWrap="anywhere">

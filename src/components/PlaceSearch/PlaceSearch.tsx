@@ -77,6 +77,7 @@ export function PlaceSearch({
             flex: '1',
             minWidth: '80px',
             maxWidth: '360px',
+            containerType: 'inline-size',
             position: 'relative',
             '& > svg': {
               position: 'absolute',
@@ -140,6 +141,20 @@ export function PlaceSearch({
                   outlineOffset: '2px',
                 },
                 '& .search-text-input:focus-visible': { outline: 'none' },
+                '& .search-scope-tag button': {
+                  minWidth: '6',
+                  minHeight: '6',
+                  width: '6',
+                  height: '6',
+                  _focusVisible: { outlineOffset: '-2px' },
+                },
+                '@container (max-width: 250px)': {
+                  '&:has(.search-scope-tag)': {
+                    gap: '1',
+                    paddingInline: '1',
+                    '& > svg': { display: 'none' },
+                  },
+                },
               }}
               display="flex"
               alignItems="center"
@@ -182,10 +197,8 @@ export function PlaceSearch({
                         disabled={disabled}
                         aria-label={`Clear ${filterScope.label} filter`}
                         title={`Remove ${filterScope.label} filter`}
-                        minH="0"
                         px="0"
                         py="0"
-                        boxSize="calc({sizes.control} - {spacing.3})"
                         bg="transparent"
                         onClick={() => {
                           filterScope.onClear();
@@ -213,7 +226,7 @@ export function PlaceSearch({
                 maxLength={256}
                 value={text}
                 disabled={disabled}
-                placeholder="File, date or place"
+                placeholder={filterScope ? 'Search' : 'File, date or place'}
                 title="Search a filename, DD-MM-YYYY / YYYY-MM-DD, city or country"
                 aria-expanded={showSuggestions}
                 aria-controls={showSuggestions ? id : undefined}

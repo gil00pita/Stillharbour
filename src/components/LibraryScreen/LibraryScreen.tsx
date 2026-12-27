@@ -23,6 +23,19 @@ import { CatalogOrganizer } from '@/components/CatalogOrganizer';
 import { type ViewMode, type Section } from '../../library/model';
 
 export type { Section } from '../../library/model';
+
+const scopeBar = {
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: '3',
+  padding: '10px 24px',
+  borderBottom: '1px solid {colors.border}',
+  fontSize: 'sm',
+  '& > span': { marginInlineEnd: 'auto' },
+  '@media (max-width: 760px)': { paddingInline: '16px' },
+} as const;
+
 export function LibraryScreen({
   onImport,
   albumControls,
@@ -193,30 +206,35 @@ export function LibraryScreen({
           {header}
           {albumControls}
           {!albumControls && query.albumId && (
-            <Box
-              className="catalog-collection-scope"
-              css={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px',
-                alignItems: 'center',
-                padding: '10px 24px',
-                borderBottom: '1px solid {colors.border}',
-              }}
-            >
+            <Box className="catalog-collection-scope" css={scopeBar}>
               <Text as="span">Virtual album filter active</Text>
               <Button onClick={() => filter({ albumId: null })}>Clear album filter</Button>
             </Box>
           )}
           {mapScope && (
-            <Box className="map-filters">
+            <Box className="map-filters" role="group" aria-label="Location filter" css={scopeBar}>
               <Text as="span">
                 {query.location === 'unavailable'
                   ? 'Photos with no usable location'
                   : 'Photos from the selected map area'}
               </Text>
-              {onReturnToMap && <Button onClick={onReturnToMap}>Return to map</Button>}
-              <Button onClick={clearMapScope}>Clear location filter</Button>
+              <Box display="flex" gap="2" flexWrap="wrap">
+                {onReturnToMap && (
+                  <Button type="button" onClick={onReturnToMap}>
+                    Return to map
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  disabled={batchBusy}
+                  onClick={() => {
+                    clearMapScope();
+                    searchRef.current?.focus();
+                  }}
+                >
+                  Clear location filter
+                </Button>
+              </Box>
             </Box>
           )}
           <Box

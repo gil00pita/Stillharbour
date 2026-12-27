@@ -52,6 +52,15 @@ function setup(
   );
   return { onSave, onRelink, onAddFolder, onRescan };
 }
+it('groups the formatter action with its folder structure heading and explanation', () => {
+  const onStructure = vi.fn();
+  setup(undefined, { onStructure });
+  const section = within(screen.getByRole('region', { name: 'Folder structure' }));
+  expect(section.getByText(/Originals stay in place/)).toBeVisible();
+  fireEvent.click(section.getByRole('button', { name: 'Structure Formatter' }));
+  expect(onStructure).toHaveBeenCalledOnce();
+});
+
 it('blocks a pending destination if the library becomes read-only before submission', () => {
   const onSave = vi.fn();
   const props = { catalogId: 'current-catalog', preference: null, onSave };

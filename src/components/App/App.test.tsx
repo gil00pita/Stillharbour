@@ -688,6 +688,25 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('');
 });
 
+it('clears the DNS result when forgetting a saved device address', async () => {
+  registerLibraryForNavigation();
+  vi.mocked(checkMobileHost).mockResolvedValueOnce(true);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Devices' }));
+  const forget = screen.getByRole('button', { name: 'Forget address' });
+  expect(forget).toBeDisabled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Hostname' }), {
+    target: { value: 'family.duckdns.org' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check DNS' }));
+  expect(await screen.findByText(/DNS returned one private/)).toBeVisible();
+  fireEvent.click(forget);
+  expect(screen.queryByText(/DNS returned one private/)).not.toBeInTheDocument();
+  expect(forget).toBeDisabled();
+  expect(screen.getByText(/Address removed/)).toBeVisible();
+});
+
 it('shows native utility activity independently from saved configuration', async () => {
   registerLibraryForNavigation([], true);
   render(<App />);

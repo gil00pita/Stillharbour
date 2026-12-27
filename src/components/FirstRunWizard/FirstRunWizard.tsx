@@ -113,14 +113,7 @@ export function FirstRunWizard({
             setStep(1);
           }}
           extraSettings={
-            <Stack
-              flexBasis="100%"
-              gap="2"
-              minW="0"
-              borderTopWidth="1px"
-              borderColor="border"
-              pt="4"
-            >
+            <Stack flexBasis="100%" gap="2" minW="0" borderTop="1px solid {colors.border}" pt="4">
               <SegmentedControl
                 label="Folder structure"
                 value={layout}
