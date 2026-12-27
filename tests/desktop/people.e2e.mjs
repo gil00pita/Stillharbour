@@ -36,6 +36,9 @@ describe('People · generated portraits only', () => {
     assert.ok(picker.height < 64 && picker.width > picker.height, 'Compact folder picker');
     await $('button=Scan photos').click();
     await $('[aria-label="Face scan progress"]').waitForDisplayed();
+    await $('button[aria-label="Photos"]').click();
+    await $('.asset-open', { strict: false }).waitForDisplayed();
+    await $('button[aria-label="People"]').click();
     await $('button*=Group 1').waitForDisplayed({ timeout: 65000 });
     await $('button=Clear results').waitForDisplayed({ timeout: 65000 });
     assert.match(await $('main').getText(), /2 photos scanned · 0 skipped/);

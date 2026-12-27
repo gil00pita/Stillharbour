@@ -353,6 +353,11 @@ It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.
 
+You can switch to Photos or any other page while the scan runs. Return
+to **People** to see the latest matches or the finished results. If you
+were reviewing a group, your selection and draft name are still there.
+New matches stay unchecked.
+
 1. Open a group as soon as its thumbnail appears. You can work while the
    scan continues. New matches arrive unchecked during review. After saving
    a name, choose **Unnamed** to see the groups left to review, **Named**
@@ -381,7 +386,7 @@ Small or obscured faces can be missed and similar people can be grouped
 together. The matcher considers up to 16 faces per photo. Check skipped
 photos and omitted faces in the results. If a photo changed, rescan before
 tagging. For large scans, review each batch before choosing **Scan next batch**.
-That replaces the current groups. **Clear results** or leaving People also
+That replaces the current groups. **Clear results** or closing the library
 discards temporary groups. Saved tags remain. A later scan starts fresh
 and never assigns a remembered name automatically.
 

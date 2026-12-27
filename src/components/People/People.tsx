@@ -2,7 +2,7 @@ import { Box, Flex, Heading, Text, Image, Stack } from '@chakra-ui/react';
 import { ArrowLeft, CircleCheck, RotateCcw, ScanFace, ShieldCheck } from 'lucide-react';
 import { ScanBanner } from '@/components/PreparationBanner';
 import { ScanProgressTrack } from '@/components/ScanJobProgress';
-import { useId, useEffect, useRef, useState } from 'react';
+import { Activity, useId, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { PageHeader } from '@/components/PageHeader';
 import { AppIcon } from '@/components/AppIcon';
@@ -27,9 +27,11 @@ const filters = ['All', 'Unnamed', 'Named'] as const;
 type GroupFilter = (typeof filters)[number];
 
 export function People({
+  active = true,
   roots,
   onRefresh,
 }: {
+  active?: boolean;
   roots: LibraryRoot[];
   onRefresh: () => Promise<void>;
 }) {
@@ -49,6 +51,7 @@ export function People({
   useEffect(() => () => scan.current?.abort(), []);
 
   async function start(cursor: string | null) {
+    if (scan.current) return;
     const controller = new AbortController();
     scan.current = controller;
     setError('');
@@ -94,7 +97,9 @@ export function People({
     );
   }
 
-  return (
+  // Only hide the view. The scan and its cleanup belong to the open catalog.
+  if (!active && !results) return null;
+  const page = (
     <Flex
       direction="column"
       flex="1"
@@ -241,6 +246,7 @@ export function People({
       </Box>
     </Flex>
   );
+  return <Activity mode={active ? 'visible' : 'hidden'}>{page}</Activity>;
 }
 
 function GroupGallery({

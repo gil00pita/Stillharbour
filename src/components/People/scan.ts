@@ -1,5 +1,5 @@
 import { STILL_EXTENSIONS, type AssetSummary } from '../../bindings';
-import { libraryData, nextThumbnailGeneration, errorMessage } from '../../ipc';
+import { libraryData, currentThumbnailGeneration, errorMessage } from '../../ipc';
 import { defaultQuery } from '../../library/model';
 import type { Matches } from './face-groups';
 
@@ -96,14 +96,27 @@ function analyze(worker: Worker, png: string | null, signal: AbortSignal) {
   });
 }
 
-async function preview(asset: AssetSummary, generation: string, signal: AbortSignal) {
+async function preview(asset: AssetSummary, signal: AbortSignal) {
   const key = { assetId: asset.id, revision: asset.revision, edge: 512 };
   for (let attempt = 0; attempt < 60; attempt++) {
     signal.throwIfAborted();
-    const [result] = await libraryData(
-      { kind: 'thumbnails', keys: [key], generation },
-      'thumbnails',
-    );
+    // Share the current viewport queue without superseding its visible thumbnails.
+    const generation = currentThumbnailGeneration();
+    let result;
+    try {
+      [result] = await libraryData({ kind: 'thumbnails', keys: [key], generation }, 'thumbnails');
+    } catch (cause) {
+      if (
+        generation !== currentThumbnailGeneration() &&
+        typeof cause === 'object' &&
+        cause !== null &&
+        'code' in cause &&
+        cause.code === 'BUSY'
+      ) {
+        continue;
+      }
+      throw cause;
+    }
     signal.throwIfAborted();
     if (result?.state === 'ready') {
       return libraryData(
@@ -137,7 +150,6 @@ export async function scanPeople(
     issue: '',
   };
 
-  const generation = nextThumbnailGeneration();
   const worker = new Worker(new URL('./people.worker.ts', import.meta.url), { type: 'module' });
   async function scanPhoto(asset: AssetSummary): Promise<Face[]> {
     if (!STILL_EXTENSIONS.includes(asset.extension.toLowerCase())) return [];
@@ -150,7 +162,7 @@ export async function scanPeople(
     let png: string;
     try {
       if (asset.presence !== 'present') throw new Error('Some photos are unavailable.');
-      png = await preview(asset, generation, signal);
+      png = await preview(asset, signal);
     } catch (error) {
       signal.throwIfAborted();
       progress.skipped++;

@@ -83,9 +83,13 @@ type LibraryResponse =
   Exclude<NativeLibraryResponse, { kind: 'page' }> | { kind: 'page'; data: AssetPage };
 
 let thumbnailGeneration = 0n;
+export function currentThumbnailGeneration(): string {
+  return String(thumbnailGeneration);
+}
+
 export function nextThumbnailGeneration(): string {
   thumbnailGeneration += 1n;
-  return String(thumbnailGeneration);
+  return currentThumbnailGeneration();
 }
 
 export async function library(request: LibraryRequest): Promise<LibraryResponse> {
