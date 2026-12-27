@@ -2990,3 +2990,20 @@ checking the same geometry and click targets, it passed twice. Restored
 the production frontend with `npm run build` and passed `npm run release:check`.
 The existing bundle size warning remains. Full Windows and macOS CI is
 required before merge. Packaged release and preservation gates remain closed.
+
+## 2026-12-27 — Fix PR 50 gallery checks on macOS
+
+After GitHub retried jobs that could not acquire a hosted Mac, the desktop
+fixture showed the correct leap-day result in selection mode. The test was
+waiting for an Open action, then its remaining query left the timeline test
+with only one photo. In `tests/desktop/foundation.e2e.mjs`, check the cleared
+thumbnail, finish selection before date search and restore a scrollable
+gallery before testing the wheel. Documented these steps in `DEVELOPMENT.md`.
+Application behaviour and CI requirements are unchanged.
+
+Syntax, ESLint, Prettier, whitespace checks and 49 focused frontend tests
+passed. An isolated Windows run of the affected steps passed both date
+formats and the wheel check starting from a single result. All 31 generated
+files verified unchanged. Restored the production build and passed release
+preflight. The existing bundle warning remains. The full macOS fixture and
+both platforms' CI must pass on the new commit before merge.

@@ -3867,6 +3867,9 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await assertPhotoCheckboxOnTop(selectedPhoto);
     await browser.saveScreenshot('.context/screenshots/gallery-checkbox-on-top.png');
     await $('button=Clear selection').click();
+    // Clearing the batch keeps thumbnails in Select mode. Date search checks the Open action.
+    await $(`[data-asset-id="${selectedPhoto}"] .asset-open[aria-pressed="false"]`).waitForExist();
+    await $('button[aria-label="Done selecting"]').click();
 
     assert.ok((await $$('.date-heading')).length > 0);
     assert.equal((await $$('.gallery .asset-name')).length, 0);
@@ -4330,6 +4333,17 @@ describeMac('macOS M1 library — generated native fixtures', () => {
 
   it('scrolls the gallery from the timeline and completes a drag outside the narrow handle without a container outline', async () => {
     await browser.setWindowSize(1180, 780);
+    // A failed date search can leave the previous test on a single, non-scrollable result.
+    const search = await $('input[aria-label="Search filenames, dates or places"]');
+    if (await search.getValue()) await search.setValue('');
+    await browser.waitUntil(
+      () =>
+        browser.execute(() => {
+          const viewport = document.querySelector('.asset-viewport');
+          return viewport && viewport.scrollHeight > viewport.clientHeight;
+        }),
+      { timeoutMsg: 'The timeline needs a scrollable gallery before the wheel gesture' },
+    );
     await browser.execute(() => {
       const viewport = document.querySelector('.asset-viewport');
       viewport.scrollTop = 0;

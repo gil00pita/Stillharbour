@@ -315,6 +315,10 @@ The instrumented `desktop-test` window and webview document both use
 `[Testing] Stillharbour`. WDIO compares these titles to identify the active
 window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 
+- In the gallery, **Clear selection** empties the batch but leaves thumbnails
+  in selection mode. Use **Done selecting** before checking an **Open** action.
+  Start timeline wheel tests with an empty search and a scrollable viewport so
+  a failed search assertion cannot leave the next test on one photo.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
 - The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
