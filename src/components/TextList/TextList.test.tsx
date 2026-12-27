@@ -130,7 +130,9 @@ it('renders optional metadata and explicit offline status without images, retain
   fireEvent.click(opener);
   expect(c.onOpen).toHaveBeenCalledWith(asset.id, opener);
   rerender(<TextListRow {...c} asset={asset} columns={columns} selected selectionActive />);
-  fireEvent.click(screen.getByRole('button', { name: 'Open Generated 2.jpg' }), { shiftKey: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Select Generated 2.jpg', pressed: true }), {
+    shiftKey: true,
+  });
   expect(c.onSelect).toHaveBeenCalledWith(asset.id, true);
   expect(screen.getByRole('checkbox', { name: 'Select Generated 2.jpg' })).toBeChecked();
 });

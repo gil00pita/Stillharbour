@@ -70,7 +70,11 @@ it('explains the limit and lets a user swap photos without losing the other choi
 it('creates an album with a distinct selection, including the preselected context photo', async () => {
   const onSaved = vi.fn();
   render(<AlbumEditor status={status} initialIds={['a']} onClose={vi.fn()} onSaved={onSaved} />);
+  expect(screen.getByLabelText(/Album name/)).toHaveFocus();
   fireEvent.change(screen.getByLabelText(/Album name/), { target: { value: '  Weekends  ' } });
+  expect(screen.getByRole('status')).toHaveTextContent('1 photo selected');
+  expect(fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' })).toBe(false);
+  expect(metadata).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Select a' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByText('Select b'));
   fireEvent.click(screen.getByText('Select a'));
@@ -111,6 +115,7 @@ it('adds photos to a custom album using its current version and never replaces m
     />,
   );
   expect(screen.getByRole('button', { name: 'Add photos' })).toBeDisabled();
+  expect(screen.getByRole('searchbox')).toHaveFocus();
   fireEvent.click(screen.getByText('Select b'));
   fireEvent.click(screen.getByRole('button', { name: 'Add photos' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());

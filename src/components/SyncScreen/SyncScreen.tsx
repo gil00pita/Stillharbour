@@ -891,8 +891,7 @@ function BackupWorkspace({
                 alignItems="center"
                 flexWrap="wrap"
                 py="3"
-                borderBottomWidth="1px"
-                borderColor="border"
+                borderBottom="1px solid {colors.border}"
               >
                 <Box flex="1 1 15rem">
                   <Text role="status" m="0">

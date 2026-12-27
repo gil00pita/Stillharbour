@@ -161,7 +161,7 @@ function ConnectedApplication() {
         gridTemplateRows: 'minmax(0, 1fr)',
         '&.has-library main:not(.setup-page, .settings-main)': { overflow: 'hidden' },
         '&.navigation-collapsed': {
-          '--collapsed-navigation-padding': '12px',
+          '--collapsed-navigation-padding': '14px',
           '& .brand': { justifyContent: 'center', padding: '0' },
           '& .brand > span': { display: 'none' },
           '& .nav-label': { display: 'none' },
@@ -172,7 +172,9 @@ function ConnectedApplication() {
           },
           '& .sidebar .sidebar-footer .jobs-count': { position: 'absolute', top: '0', right: '0' },
           '& .sidebar > nav': {
-            paddingInline: 'var(--collapsed-navigation-padding)',
+            // Leave the scrollbar gutter outside the centred button and its focus ring.
+            paddingInlineStart: 'var(--collapsed-navigation-padding)',
+            paddingInlineEnd: '0',
             overflowX: 'hidden',
           },
           '& .sidebar-footer': { paddingInline: 'var(--collapsed-navigation-padding)' },

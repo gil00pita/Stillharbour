@@ -130,6 +130,20 @@ describe('Screenshot feedback control consistency — generated native fixture',
         () => document.querySelector('.date-rail').getBoundingClientRect().width,
       );
       assert.equal(rail, 32);
+      for (const action of ['Collapse navigation', 'Expand navigation']) {
+        const dots = await browser.execute(() =>
+          [...document.querySelectorAll('.sidebar [data-activity]')].map((dot) => {
+            const rect = dot.getBoundingClientRect();
+            const icon = dot.closest('button').querySelector('svg').getBoundingClientRect();
+            return { width: rect.width, height: rect.height, clear: rect.left >= icon.right };
+          }),
+        );
+        assert.equal(dots.length, 3);
+        for (const dot of dots) {
+          assert.ok(dot.width >= 8 && dot.width === dot.height && dot.clear, JSON.stringify(dot));
+        }
+        await $(`.sidebar button[aria-label="${action}"]`).click();
+      }
       for (const section of [
         'Photos',
         'Folders',

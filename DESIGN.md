@@ -71,6 +71,8 @@ typography:
     fontFamily: '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 12px
 rounded:
+  sm: 4px
+  full: 9999px
   control: 0.8rem
   panel: 1.2rem
   pill: 2rem
@@ -79,11 +81,13 @@ spacing:
   '1': 0.25rem
   '1.5': 6px
   '2': 0.5rem
+  '2.5': 0.625rem
   '3': 0.75rem
   '4': 1rem
   '5': 1.25rem
   '6': 1.5rem
   '8': 2rem
+  '10': 2.5rem
 components:
   button-primary:
     backgroundColor: '{colors.harbour-action}'
@@ -197,14 +201,17 @@ Limit long explanations to about 72ch where space allows. Use 1.55–1.6 line sp
 The native window opens at 1180 × 780 with a 660 × 560 outer minimum. Windows decorations can reduce the content area further. Align the brand and page headers at 64 px. Keep errors inside the workspace so navigation stays available.
 
 - **Window width.** The 240 px sidebar narrows to 184 px at 850 px or below. The collapsed rail is 72 px. At 600 px or below the rail is the default unless toggled during the session. Navigation and footer share an inset.
-- **Workspace width.** Albums / Tags condenses toolbar labels at 760 and 560 px of available space. Keep search usable. At 740 px or less in the viewer, move the 320 px Info panel below the photo and let it scroll within 45% of the available height.
+- **Workspace width.** Albums / Tags condenses toolbar labels at 760 and 560 px of available space. Wrap album fields and library location actions to fit their container. Keep the viewer's independently scrolling Info panel to the right of the photo.
+- **Activity.** Reserve an 8 px circle beside Backup, Folder Sync and Devices in both navigation sizes. Keep it clear of the icon and expose the same state as text.
 - **Spacing.** Use the [theme scale](src/theme/index.ts) for control groups. The root is 14 px, so spacing token `3` (0.75rem) gives 10.5 px. Fixed gallery and header measurements stay in pixels.
 
 ### Layout and controls
 
-Match the gallery's 6 px gutters to its virtual extents. Keep aspect ratio, chronology, bounded feeds and the visible photo anchor when rows change. Reserve 32 px for the date rail above thumbnail controls. Hide the floating month label at rest and keep drag and keyboard navigation available.
+Match the gallery's 6 px gutters to its virtual extents. Keep aspect ratio, chronology, bounded feeds and the visible photo anchor when rows change. Reserve at least 90 × 110 px per gallery tile for the controls. Fit very tall portraits and panoramas inside the tile without cropping. Reserve 32 px for the date rail above thumbnail controls. Hide the floating month label at rest and keep drag and keyboard navigation available.
 
-Display options owns view mode, thumbnail size and grid fit. Filter owns query state. Both preserve drafts until Apply or Cancel. Keep each size unit inside its minimum or maximum amount control, with validation and busy states intact.
+Display options controls view mode, thumbnail size and grid fit. Filters update the query as the user edits. Keep each size unit inside its minimum or maximum amount control, with validation and busy states intact. Give map and album filters a separate row for context and actions. Leave room to type next to the map area in search.
+
+In the album picker, keep the count and save action visible while the photo list scrolls. A thumbnail toggles selection. Place preview retry in the lower corner, away from the selection marker and failure text.
 
 ## Elevation & Depth
 

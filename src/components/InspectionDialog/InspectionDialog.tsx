@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { Box, useRecipe, Heading, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { inspectionDialogRecipe } from './InspectionDialog.recipe';
@@ -8,20 +8,25 @@ export function InspectionDialog({
   children,
   onClose,
   footer,
+  initialFocus,
   busy = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  initialFocus?: RefObject<HTMLElement | null>;
   busy?: boolean;
 }) {
   const [element, setElement] = useState<HTMLDialogElement | null>(null);
   const styles = useRecipe({ recipe: inspectionDialogRecipe })();
   useEffect(() => {
-    if (element && !element.open) element.showModal();
+    if (element && !element.open) {
+      element.showModal();
+      initialFocus?.current?.focus();
+    }
     return () => element?.close();
-  }, [element]);
+  }, [element, initialFocus]);
   function close() {
     if (busy) return;
     element?.close();
@@ -65,10 +70,10 @@ export function InspectionDialog({
               margin: '24px 0 12px',
             },
             '& h3:not(:where(.duplicate-studio *, .storage-explorer *))': { fontSize: '16px' },
-            '& p:not(:where(.duplicate-studio *, .storage-explorer *))': {
+            '& p:not([role=alert]):not(:where(.duplicate-studio *, .storage-explorer *))': {
               color: '{colors.fg.muted}',
             },
-            '&\n  label:not(:where(.duplicate-studio *, .storage-explorer *, .inspection-roots *)):not(.inspection-choice-card):not(\n    .inspection-choice-label\n  )':
+            '& label:not(:where([data-scope=field], .duplicate-studio *, .storage-explorer *, .inspection-roots *, .inspection-choice-card, .inspection-choice-label))':
               {
                 display: 'flex',
                 flexDirection: 'column',
@@ -79,7 +84,7 @@ export function InspectionDialog({
               },
             "&\n  label:not(:where(.duplicate-studio *, .storage-explorer *)):has(> input[type='checkbox'])":
               { flexDirection: 'row', alignItems: 'center' },
-            "&\n  input:not([type='checkbox']):not([type='radio']):not(\n    :where(.duplicate-studio *, .storage-explorer *)\n  )":
+            "& input:not([type='checkbox']):not([type='radio']):not(:where(.chakra-input, .duplicate-studio *, .storage-explorer *))":
               {
                 padding: '7px 10px',
                 maxWidth: '100%',

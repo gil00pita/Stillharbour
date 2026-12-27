@@ -156,22 +156,28 @@ export function MobileSetup({
 }
 
 export function DevicePreferences({ catalogId }: { catalogId: string | null }) {
-  const [value, setValue] = useState(() => readSetup(catalogId).mobile ?? emptyMobile);
+  const [stored, setStored] = useState(() => readSetup(catalogId).mobile);
+  const [value, setValue] = useState(stored ?? emptyMobile);
+  const [addressRevision, setAddressRevision] = useState(0);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   function persist(mobile: MobileAddress | null) {
     try {
       saveSetup(catalogId, { ...readSetup(catalogId), mobile });
+      setStored(mobile);
       setValue(mobile ?? emptyMobile);
+      if (!mobile) setAddressRevision((revision) => revision + 1);
       setError('');
       setSaved(true);
     } catch (e) {
+      setSaved(false);
       setError(errorMessage(e));
     }
   }
   return (
     <Stack gap="4" mt="6">
       <MobileSetup
+        key={addressRevision}
         value={value}
         onChange={(next) => {
           setValue(next);
@@ -183,7 +189,9 @@ export function DevicePreferences({ catalogId }: { catalogId: string | null }) {
         <Button className="primary" disabled={!validAddress(value)} onClick={() => persist(value)}>
           Save address
         </Button>
-        <Button onClick={() => persist(null)}>Forget address</Button>
+        <Button disabled={!stored} onClick={() => persist(null)}>
+          Forget address
+        </Button>
       </Flex>
       {saved && (
         <Text m="0" role="status">
@@ -193,7 +201,7 @@ export function DevicePreferences({ catalogId }: { catalogId: string | null }) {
         </Text>
       )}
       {error && (
-        <Text m="0" role="alert">
+        <Text m="0" role="alert" color="fg.error">
           {error}
         </Text>
       )}

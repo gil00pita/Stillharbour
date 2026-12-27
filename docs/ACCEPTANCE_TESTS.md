@@ -122,8 +122,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   ports and malformed labels. Cancel native browser and DNS prompts before
   dispatch. Test failed, public, mixed and private answers. Check Devices
   editing, forgetting, catalog isolation and inactive status after saving.
+  Forget a saved address after a lookup. Verify the hostname and lookup
+  result clear and Forget address is disabled until another address is saved.
   Compare the expanded and collapsed sidebar during a generated comparison,
-  backup, completion and failed status refresh. Verify textual status and
+  backup, completion and failed status refresh. Verify visible 8 px circles
+  clear of the icons, matching textual status and
   that inactive profiles do not turn a badge green.
 - In [Backup](../src/components/BackupScreen/BackupScreen.test.tsx),
   verify separate Backup, Folder Sync and Devices entries, a passive Overview with offline locations retained,
@@ -248,6 +251,17 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   In Albums / Tags, verify the search frame stays at least 140 px wide and
   Catalog, Saved plans and New album remain individually reachable. Keep the
   header at 64 px. Open a long album name and check both navigation and Add photos.
+  Check initial focus on Album name for creation and Search library photos for
+  additions. Enter a name, press Enter in search and toggle a thumbnail. Check
+  that the picker stays open, reports “1 photo selected” and saves only on
+  confirmation. Retry a failed compact preview without covering the message,
+  changing the selection or submitting the picker.
+  Mix 20:1 panoramas, 1:20 portraits and ordinary photos in a compact gallery.
+  Check that selection, favourite and retry controls stay in their own tiles,
+  the full images fit, and row widths including gutters stay within the gallery.
+  Transfer a map area to Photos at minimum width. Check usable search space,
+  separate Return to map and Clear location filter actions, and focus in
+  search after clearing the location.
   With Info open at all widths, check that details scroll independently on
   the right and leave usable canvas space. Both bars span the viewer without
   overlapping the canvas. Check both bars against the navigation sidebar

@@ -2963,3 +2963,47 @@ the scan and back, editing tags and verifying the three generated files.
 Typecheck, focused ESLint, production build and release preflight passed.
 The existing bundle size warning remains. PR #47 passed all 12 checks
 and merged before this follow-up. Fresh CI is required for these changes.
+
+## 2026-12-27 — Review all Stillharbour screens and fix UI errors
+
+Reviewed the 13 navigation destinations with generated browser fixtures
+at 660 × 560 in light mode and 1180 × 780 in dark mode, plus first run,
+the viewer, filters, album editing and Structure Formatter. Checked long
+labels, failed previews, extreme aspect ratios and collapsed navigation.
+No real library was used.
+
+Updated the Chakra theme and shared controls, sidebar, setup, inspection
+and settings screens. Restored activity dots, focus indicators, dividers
+and overlay backdrops. Fixed Map to Photos search and actions, stale DNS
+feedback in Devices and unintended album submissions from photo controls.
+AssetTile, AssetBrowser, TextList and the gallery layout now keep selection,
+failure text and retry actions separate. Extreme shapes fit inside padded
+tiles. Updated tests, design references, specification, acceptance criteria
+and user guide. Native file operations and preservation gates are unchanged.
+
+Chakra type generation, formatting, lint, typecheck, 864 frontend tests,
+20 release policy tests and whitespace checks passed. Built the Windows
+media worker and desktop test app. Albums, appearance, control consistency,
+viewer controls and Map passed on generated native fixtures. Map to Photos
+failed once during resize. After waiting for the requested viewport and
+checking the same geometry and click targets, it passed twice. Restored
+the production frontend with `npm run build` and passed `npm run release:check`.
+The existing bundle size warning remains. Full Windows and macOS CI is
+required before merge. Packaged release and preservation gates remain closed.
+
+## 2026-12-27 — Fix PR 50 gallery checks on macOS
+
+After GitHub retried jobs that could not acquire a hosted Mac, the desktop
+fixture showed the correct leap-day result in selection mode. The test was
+waiting for an Open action, then its remaining query left the timeline test
+with only one photo. In `tests/desktop/foundation.e2e.mjs`, check the cleared
+thumbnail, finish selection before date search and restore a scrollable
+gallery before testing the wheel. Documented these steps in `DEVELOPMENT.md`.
+Application behaviour and CI requirements are unchanged.
+
+Syntax, ESLint, Prettier, whitespace checks and 49 focused frontend tests
+passed. An isolated Windows run of the affected steps passed both date
+formats and the wheel check starting from a single result. All 31 generated
+files verified unchanged. Restored the production build and passed release
+preflight. The existing bundle warning remains. The full macOS fixture and
+both platforms' CI must pass on the new commit before merge.

@@ -76,37 +76,51 @@ describe('Map to Photos navigation — generated geographic fixture', () => {
       [660, 560],
     ]) {
       await browser.setWindowSize(width, height);
-      assert.equal(
-        await browser.execute(() => {
-          const chip = document.querySelector(
-            '.unified-search button[aria-label="Clear Map area filter"]',
-          );
-          const rect = chip.getBoundingClientRect();
-          const tag = chip.closest('.search-scope-tag');
-          const frame = chip.closest('.search-input-frame');
-          const input = frame?.querySelector('input');
-          if (!tag || !frame || !input) return false;
-          const tagRect = tag.getBoundingClientRect();
-          const frameRect = frame.getBoundingClientRect();
-          const inputRect = input.getBoundingClientRect();
-          return (
-            tagRect.left >= frameRect.left &&
-            tagRect.right <= frameRect.right &&
-            tagRect.top >= frameRect.top &&
-            tagRect.bottom <= frameRect.bottom &&
-            inputRect.width > 0 &&
-            inputRect.left >= tagRect.right &&
-            inputRect.right <= frameRect.right &&
-            getComputedStyle(frame).borderTopWidth !== '0px' &&
-            getComputedStyle(input).borderTopWidth === '0px' &&
-            rect.width > 0 &&
-            rect.right <= innerWidth &&
-            chip.contains(
-              document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
-            )
-          );
-        }),
-        true,
+      // The WebView can still be laying out the previous viewport after a native resize.
+      await browser.waitUntil(
+        () =>
+          browser.execute((compact) => {
+            if (matchMedia('(max-width: 760px)').matches !== compact) return false;
+            const chip = document.querySelector(
+              '.unified-search button[aria-label="Clear Map area filter"]',
+            );
+            if (!chip) return false;
+            const rect = chip.getBoundingClientRect();
+            const tag = chip.closest('.search-scope-tag');
+            const frame = chip.closest('.search-input-frame');
+            const input = frame?.querySelector('input');
+            if (!tag || !frame || !input) return false;
+            const tagRect = tag.getBoundingClientRect();
+            const frameRect = frame.getBoundingClientRect();
+            const inputRect = input.getBoundingClientRect();
+            const scope = document.querySelector('.map-filters');
+            const actions = scope?.querySelectorAll('button');
+            if (actions?.length !== 2) return false;
+            const [back, clear] = [...actions].map((button) => button.getBoundingClientRect());
+            return (
+              scope.scrollWidth <= scope.clientWidth &&
+              back.right < clear.left &&
+              clear.right < innerWidth &&
+              tagRect.left >= frameRect.left &&
+              tagRect.right <= frameRect.right &&
+              tagRect.top >= frameRect.top &&
+              tagRect.bottom <= frameRect.bottom &&
+              inputRect.width >= 32 &&
+              inputRect.left >= tagRect.right &&
+              inputRect.right <= frameRect.right &&
+              getComputedStyle(frame).borderTopWidth !== '0px' &&
+              getComputedStyle(input).borderTopWidth === '0px' &&
+              rect.width > 0 &&
+              rect.right <= innerWidth &&
+              chip.contains(
+                document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+              )
+            );
+          }, width <= 760),
+        {
+          timeout: 5000,
+          timeoutMsg: `Map filter controls did not fit or accept clicks at ${width}px`,
+        },
       );
       await browser.saveScreenshot(`.context/map-photos/filtered-${width}.png`);
     }

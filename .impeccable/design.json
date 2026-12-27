@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-20T14:08:55Z",
+  "generatedAt": "2026-12-27T01:47:53Z",
   "title": "Design System: Stillharbour",
   "extensions": {
     "colorMeta": {
@@ -474,9 +474,9 @@
       "name": "Current destination",
       "kind": "nav",
       "refersTo": "navigation-current",
-      "description": "Blue navigation state with semantic current page.",
-      "html": "<nav aria-label=\"Main navigation\"><button class=\"ds-nav\" aria-current=\"page\">Photos</button></nav>",
-      "css": ".ds-nav{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;font-weight:600;padding:8px 12px;min-height:36px;border:0;border-radius:0.8rem;background:var(--stillharbour-colors-bg-navigation,#e9f2ff);color:var(--stillharbour-colors-brand-solid,#195ed9);cursor:pointer}.ds-nav:hover,.ds-nav:active{background:var(--stillharbour-colors-bg-navigation,#e9f2ff)}.ds-nav:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:2px}"
+      "description": "Current page with a visible activity indicator and matching text description.",
+      "html": "<nav aria-label=\"Main navigation\"><button type=\"button\" class=\"ds-nav\" aria-current=\"page\" aria-description=\"Inactive\">Backup<span aria-hidden=\"true\" data-activity=\"Inactive\"></span></button></nav>",
+      "css": ".ds-nav{font-family:\"Inter Variable\",-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;box-sizing:border-box;font-weight:600;padding:8px 12px;min-height:36px;border:0;border-radius:0.8rem;background:var(--stillharbour-colors-bg-navigation,#e9f2ff);color:var(--stillharbour-colors-brand-solid,#195ed9);cursor:pointer}.ds-nav:hover,.ds-nav:active{background:var(--stillharbour-colors-bg-navigation,#e9f2ff)}.ds-nav:focus-visible{outline:2px solid var(--stillharbour-colors-brand-focus-ring,#195ed9);outline-offset:2px}.ds-nav [data-activity]{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--stillharbour-colors-fg-muted,#52627b);margin-inline-start:12px}"
     },
     {
       "name": "Active filter",

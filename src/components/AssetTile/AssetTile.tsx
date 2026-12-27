@@ -1,7 +1,7 @@
-import { Film, Heart, Square, SquareCheck } from 'lucide-react';
+import { Film, Heart, RefreshCw, Square, SquareCheck } from 'lucide-react';
 import { isVideo } from '../../library/media-details';
 import { AppIcon } from '@/components/AppIcon';
-import { Box, Text, chakra, Button } from '@chakra-ui/react';
+import { Box, Text, chakra, Button, IconButton } from '@chakra-ui/react';
 import {
   usePhotoAlbumMenu,
   usePhotoAlbumKeys,
@@ -72,7 +72,9 @@ function ImageTile({
   const contextKeys = usePhotoAlbumKeys(asset);
   const selection = usePhotoSelection();
   const selecting = selectionActive || Boolean(selection?.active);
-  const [imageFailure, setImageFailure] = useState(false);
+  const [failedEdge, setFailedEdge] = useState<number | null>(null);
+  const retry = failedEdge === edge ? onRetry : undefined;
+  const compactRetry = (width ?? imageHeight) < 150 || imageHeight < 150;
   return (
     <chakra.article
       onContextMenu={contextMenu}
@@ -172,7 +174,7 @@ function ImageTile({
       </Box>
       <Button
         unstyled
-        type="submit"
+        type="button"
         className="asset-open"
         css={{
           border: '0',
@@ -186,7 +188,9 @@ function ImageTile({
           display: 'flex',
           flexDirection: 'column',
         }}
-        aria-label={`Open ${asset.name}`}
+        aria-label={`${selecting ? 'Select' : 'Open'} ${asset.name}`}
+        aria-pressed={selecting ? selected : undefined}
+        aria-disabled={selecting && frozen}
         aria-description={isVideo(asset) ? 'Video preview' : undefined}
         onKeyDown={onNavigate}
         onClick={(event) => {
@@ -204,7 +208,9 @@ function ImageTile({
           edge={edge}
           fit={fit}
           offline={offline}
-          onFailure={() => setImageFailure(true)}
+          compactRetry={compactRetry}
+          onFailure={() => setFailedEdge(edge)}
+          onRecovery={() => setFailedEdge(null)}
         />
         {mode !== 'gallery' && (
           <Text
@@ -227,24 +233,29 @@ function ImageTile({
       {onFavorite && (
         <ThumbnailFavorite asset={asset} disabled={frozen || favoriteBusy} onSave={onFavorite} />
       )}
-      {imageFailure && onRetry && (
-        <Button
-          unstyled
-          type="submit"
+      {retry && (
+        <IconButton
+          type="button"
           className="asset-preview-retry"
+          boxSize="control"
+          p="0"
+          bg="bg.canvas"
+          color="brand.solid"
+          title={`Retry preview for ${asset.name}`}
+          style={{
+            top: `calc(${imageHeight}px - var(--control-height) - var(--stillharbour-spacing-2))`,
+          }}
           css={{
             position: 'absolute',
             zIndex: '3',
-            right: '6px',
-            bottom: '6px',
-            padding: '6px 9px',
-            fontSize: 'xs',
+            right: '2',
+            _focusVisible: { outlineOffset: '1px' },
           }}
-          onClick={onRetry}
+          onClick={retry}
           aria-label={`Retry preview for ${asset.name}`}
         >
-          Retry preview
-        </Button>
+          <AppIcon icon={RefreshCw} />
+        </IconButton>
       )}
     </chakra.article>
   );
@@ -258,7 +269,9 @@ export function TileImage({
   edge,
   fit,
   offline,
+  compactRetry = false,
   onFailure,
+  onRecovery,
 }: {
   asset: AssetSummary;
   imageHeight: number;
@@ -267,7 +280,9 @@ export function TileImage({
   edge: number;
   fit: 'contain' | 'cover';
   offline: boolean;
+  compactRetry?: boolean;
   onFailure?: () => void;
+  onRecovery?: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [failedFallbacks, setFailedFallbacks] = useState<ReadonlySet<number>>(new Set());
@@ -357,7 +372,7 @@ export function TileImage({
                 lineHeight: '1.4',
                 color: 'fg.secondary',
                 textAlign: 'center',
-                padding: '12px',
+                padding: compactRetry && imageFailed ? '1' : '12px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '6px',
@@ -366,9 +381,11 @@ export function TileImage({
                 overflow: 'hidden',
                 '& bdi': { fontWeight: '500', lineClamp: 2, maxWidth: '100%' },
               }}
-              title={status}
+              title={`${asset.name} · ${status}`}
             >
-              {unavailable && smallerPreview?.state !== 'pending' ? (
+              {imageFailed && compactRetry ? (
+                'Preview failed'
+              ) : unavailable && smallerPreview?.state !== 'pending' ? (
                 <>
                   <bdi title={asset.name}>{asset.name}</bdi>
                   <Text as="span">{status}</Text>
@@ -392,7 +409,10 @@ export function TileImage({
             alt=""
             decoding="async"
             style={{ objectFit: fit }}
-            onLoad={() => setClearLoaded(true)}
+            onLoad={() => {
+              setClearLoaded(true);
+              onRecovery?.();
+            }}
             onError={() => {
               setImageFailed(true);
               setClearLoaded(false);

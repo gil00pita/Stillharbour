@@ -323,7 +323,10 @@ export function AssetBrowser({
     >
       {previews.error && (
         <Box className="preview-error" css={{ fontSize: '12px', padding: '8px 0' }} role="status">
-          Previews couldn’t be loaded. <Button onClick={previews.retry}>Retry previews</Button>
+          Previews couldn’t be loaded.{' '}
+          <Button type="button" onClick={previews.retry}>
+            Retry previews
+          </Button>
         </Box>
       )}
       <Box

@@ -1,4 +1,9 @@
 export const colors = {
+  blackAlpha: {
+    200: { value: 'rgba(0, 0, 0, 0.08)' },
+    300: { value: 'rgba(0, 0, 0, 0.16)' },
+    400: { value: 'rgba(0, 0, 0, 0.24)' },
+  },
   harbour: {
     paper: { light: { value: '#ffffff' }, dark: { value: '#141923' } },
     sidebar: { light: { value: '#f7f9fe' }, dark: { value: '#10151e' } },

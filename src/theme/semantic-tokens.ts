@@ -42,6 +42,7 @@ export const semanticTokens = {
       },
     },
     fg: {
+      error: { value: '{colors.danger.fg}' },
       DEFAULT: {
         value: { base: '{colors.harbour.text.light}', _dark: '{colors.harbour.text.dark}' },
       },

@@ -149,17 +149,23 @@ export function SettingsScreen({
           <Box
             as="section"
             className="settings-section"
-            py="6"
-            borderBottomWidth="1px"
-            borderColor="border"
+            aria-labelledby="folder-structure-title"
+            py="8"
+            borderBottom="1px solid {colors.border}"
           >
-            <Heading as="h2" size="md">
+            <Heading
+              as="h2"
+              id="folder-structure-title"
+              fontSize="md"
+              fontWeight="semibold"
+              letterSpacing="-0.01em"
+            >
               Folder structure
             </Heading>
             <Text color="fg.muted" fontSize="sm" my="2">
               Choose folder and filename rules and preview their effect. Originals stay in place.
             </Text>
-            <Button disabled={formsBusy} onClick={onStructure}>
+            <Button type="button" disabled={formsBusy} onClick={onStructure}>
               Structure Formatter
             </Button>
           </Box>
