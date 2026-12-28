@@ -27,6 +27,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "app_reset.rs"]
+mod app_reset;
 #[path = "catalog_quiescence.rs"]
 mod catalog_quiescence;
 #[path = "original.rs"]

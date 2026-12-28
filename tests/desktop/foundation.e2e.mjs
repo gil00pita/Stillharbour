@@ -5358,7 +5358,9 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await browser.waitUntil(
       async () => (await native({ kind: 'detail', asset_id: opening.id })).data.asset.rating === 4,
     );
-    await inspector.$('form[aria-label="Edit photo metadata"] input[type="text"][name="tags"]').setValue('Generated fixture, 家族');
+    await inspector
+      .$('form[aria-label="Edit photo metadata"] input[type="text"][name="tags"]')
+      .setValue('Generated fixture, 家族');
     await browser.saveScreenshot('.context/screenshots/m1-inspector.png');
     await inspector.$('button=Save metadata').click();
     await browser.waitUntil(async () => {

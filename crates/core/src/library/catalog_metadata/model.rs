@@ -88,11 +88,20 @@ pub enum RotationDirection {
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, PartialEq)]
-#[serde(rename_all="snake_case")]
-pub enum MetadataIssue { Location, Capture, Camera, Tags, Creator, Copyright, Invalid, Unknown }
+#[serde(rename_all = "snake_case")]
+pub enum MetadataIssue {
+    Location,
+    Capture,
+    Camera,
+    Tags,
+    Creator,
+    Copyright,
+    Invalid,
+    Unknown,
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all="camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PhotoCorrections {
     pub captured_at: Option<String>,
     pub camera: Option<String>,
@@ -103,21 +112,27 @@ pub struct PhotoCorrections {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all="camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct PhotoTagChange {
     pub expected: Vec<String>,
     pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(tag="kind",rename_all="snake_case",deny_unknown_fields)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PhotoAlbumChange {
-    Create { name: String },
-    Membership { id: String, expected_version: u32, remove: bool },
+    Create {
+        name: String,
+    },
+    Membership {
+        id: String,
+        expected_version: u32,
+        remove: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all="camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct CorrectionDetail {
     pub version: u32,
     pub values: PhotoCorrections,
@@ -129,7 +144,9 @@ pub struct CorrectionDetail {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CatalogMetadataRequest {
     SaveCorrections {
-        asset_id: String, expected_revision: String, expected_version: u32,
+        asset_id: String,
+        expected_revision: String,
+        expected_version: u32,
         values: PhotoCorrections,
         tags: Option<PhotoTagChange>,
         album: Option<PhotoAlbumChange>,

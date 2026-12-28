@@ -240,6 +240,17 @@ plan after a failed confirmation. Removal forgets the selected catalog
 records and their indexed previews. Cache-only cleanup spans all libraries
 and retains their catalog records. Neither action changes originals or sidecars.
 
+At the bottom of Settings, **Danger zone** offers a separate
+[app reset](decisions/ADR-0112-app-data-reset.md). Show the affected data
+and exclusions. Require an exact `RESET` and a native confirmation for the
+current catalog ID and revision. Refuse active scans, transfers and
+unresolved operation recovery. Recheck native identity, stop sharing and
+drain work before clearing indexed previews, active catalog contents,
+preferences, the local library link and WebView settings. Preserve the OS
+binding and empty catalog shell, originals, sidecars, unrelated files,
+backup repositories, recovery copies and OS credentials. Quit after cleanup
+and report incomplete cleanup explicitly. Reopening starts library setup.
+
 On Windows, validate the app-owned local NTFS cache and exact indexed PNG
 names. Check file identity, type, size, signature and single-link ownership.
 Request deletion on the validated handle and verify absence after close
@@ -390,7 +401,12 @@ Windows shows application defaults as read-only. Settings warns before a
 removal review stops jobs and explains when jobs block preview cleanup.
 Maintenance confirmation requires a valid review for the requested target.
 
-The Photos toolbar uses a funnel icon for Filter. Show the formatted total
+Place the Filter funnel immediately beside search, then the compact Display
+options menu with a sliders icon. Keep Import last on the right. Anchor the
+display draft to its button, size it to its contents and keep Apply, cancel,
+Escape, outside dismissal and focus return independent of live filters.
+
+The Photos toolbar shows the formatted total
 of photos and videos matching the applied query beside the Photos title.
 Include zero when known. Omit the count while unavailable and from Filters.
 Update the gallery, thumbnails and count as valid filters change, keeping
@@ -399,6 +415,23 @@ the panel open. Coalesce rapid typing and slider movements. The X labelled
 value. Keep the previous valid dates during incomplete or reversed edits.
 Keep library availability controls in Settings and selection on the toolbar.
 Storage Explorer retains its own draft and Apply action.
+
+Combine a metadata issue and camera text with the normal query across counts,
+paging, albums, saved searches, navigation, dates and maps. Review missing
+capture time, GPS, camera, catalog tags, creator or copyright separately.
+A filesystem date is not a recorded capture date. Reserve invalid for
+observations that fail the supported checks. Keep incomplete reads and
+unverified attribution separately discoverable. Do not infer conflicts
+from differing creation and capture times.
+
+Open issue results with Info visible and retain its scroll offset between
+photos. Save a single photo’s local time, paired coordinates, camera, creator,
+copyright, tags including user-entered names, and optional album change in
+one version-checked catalog transaction. Refresh the original result set,
+retaining its filters and position where possible. Keep scanned evidence
+and correction history. Clearing an override restores the recorded value.
+Never write the file, sidecar or a guessed face association. See
+[ADR 0111](decisions/ADR-0111-photo-metadata.md).
 In photo filters, show Library and Sort as separate vertical lists
 of radio cards. Keep All libraries, individual library file counts and all
 five sort orders. Changing libraries clears the folder.

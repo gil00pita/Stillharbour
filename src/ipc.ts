@@ -34,6 +34,22 @@ async function request(request: FoundationRequest): Promise<FoundationResponse> 
   return invoke<FoundationResponse>(FOUNDATION_COMMAND, { request });
 }
 
+export async function resetAppData(
+  catalogId: string,
+  revision: string,
+  confirmation: string,
+): Promise<boolean> {
+  const response = await request({
+    kind: 'reset_app_data',
+    catalog_id: catalogId,
+    revision,
+    confirmation,
+  });
+  if (response.kind !== 'app_data_reset')
+    throw new Error('The reset could not be confirmed. Reopen Stillharbour to check the catalog.');
+  return response.data;
+}
+
 export async function getStatus(): Promise<FoundationStatus> {
   const response = await request({ kind: 'status' });
   if (response.kind !== 'status') throw new Error('Unexpected native response. Reopen the app.');

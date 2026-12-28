@@ -1071,7 +1071,9 @@ fn query_hash(query: &AssetQuery) -> Result<String> {
 }
 
 fn inventory_query(query: &AssetQuery) -> bool {
-    query.metadata_issue.is_none() && query.camera.as_deref().is_none_or(str::is_empty) && query.place_id.is_none()
+    query.metadata_issue.is_none()
+        && query.camera.as_deref().is_none_or(str::is_empty)
+        && query.place_id.is_none()
         && query.album_id.is_none()
         && query.rejected.is_none()
         && query.min_rating.is_none()
@@ -1593,17 +1595,17 @@ pub(super) fn add_tags(
 }
 
 pub(super) fn encode_tags(tags: Vec<String>) -> Result<String> {
-            if tags.len() > 64
-                || tags.iter().any(|t| {
-                    t.trim().is_empty() || t.len() > 128 || t.chars().any(char::is_control)
-                })
-            {
-                return Err(invalid("Use at most 64 nonempty tags of 128 bytes each."));
-            }
-            let mut tags: Vec<_> = tags.into_iter().map(|t| t.trim().to_owned()).collect();
-            tags.sort();
-            tags.dedup();
-            serde_json::to_string(&tags).map_err(|e| invalid("Invalid tags.").caused_by(e))
+    if tags.len() > 64
+        || tags
+            .iter()
+            .any(|t| t.trim().is_empty() || t.len() > 128 || t.chars().any(char::is_control))
+    {
+        return Err(invalid("Use at most 64 nonempty tags of 128 bytes each."));
+    }
+    let mut tags: Vec<_> = tags.into_iter().map(|t| t.trim().to_owned()).collect();
+    tags.sort();
+    tags.dedup();
+    serde_json::to_string(&tags).map_err(|e| invalid("Invalid tags.").caused_by(e))
 }
 
 pub fn annotate(

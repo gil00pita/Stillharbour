@@ -1,6 +1,6 @@
 import { Funnel, SlidersHorizontal, SquareCheck } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
-import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
+import { Box, Heading, HStack, IconButton, chakra } from '@chakra-ui/react';
 import { FilterButton } from '@/components/FilterButton';
 import { PageHeader } from '@/components/PageHeader';
 import { PhotoImport } from '@/components/PhotoImport';
@@ -107,23 +107,25 @@ export function LibraryHeader({
             </>
           )}
         </Heading>
-        <PlaceSearch
-          inputRef={searchRef}
-          value={value}
-          onSearch={onSearch}
-          selectedId={placeId}
-          onChange={onPlace}
-          disabled={busy}
-          filterScope={mapScope}
-        />
+        <HStack gap="2" flex="1" minWidth="0">
+          <PlaceSearch
+            inputRef={searchRef}
+            value={value}
+            onSearch={onSearch}
+            selectedId={placeId}
+            onChange={onPlace}
+            disabled={busy}
+            filterScope={mapScope}
+          />
           <FilterButton
-            icon={section === 'Photos' ? Funnel : undefined}
+            icon={Funnel}
             panelId="library-filter-panel"
             disabled={busy}
             open={filterOpen}
             onClick={onFilter}
             activeCount={activeCount}
           />
+        </HStack>
         <Box className="header-actions" css={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {onDisplay && (
             <IconButton

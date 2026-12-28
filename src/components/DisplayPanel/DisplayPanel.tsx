@@ -33,7 +33,8 @@ export function DisplayPanel({
       if (!element || !trigger) return;
       const rect = trigger.getBoundingClientRect();
       element.style.top = Math.min(rect.bottom + 8, window.innerHeight / 3) + 'px';
-      element.style.right = Math.max(8, Math.min(innerWidth - rect.right, innerWidth - element.offsetWidth - 8)) + 'px';
+      element.style.right =
+        Math.max(8, Math.min(innerWidth - rect.right, innerWidth - element.offsetWidth - 8)) + 'px';
     }
     if (!element.open) element.showModal();
     position();
@@ -58,7 +59,13 @@ export function DisplayPanel({
       onClick={(event) => {
         if (busy || event.target !== event.currentTarget) return;
         const rect = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+        if (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        )
+          onClose();
       }}
       onCancel={(event) => {
         event.preventDefault();
@@ -98,7 +105,9 @@ export function DisplayPanel({
           <Heading as="h2" id="display-panel-title" fontSize="md">
             Display options
           </Heading>
-          <IconButton variant="ghost" size="sm"
+          <IconButton
+            variant="ghost"
+            size="sm"
             type="button"
             aria-label="Close display options"
             disabled={busy}
@@ -117,7 +126,11 @@ export function DisplayPanel({
           margin="0"
           p="4"
           css={{
-            '& .view-switch': { margin: 0, gap: '2', '& > button': {flex: '1', px: '2', fontSize: 'sm', whiteSpace: 'nowrap'} },
+            '& .view-switch': {
+              margin: 0,
+              gap: '2',
+              '& > button': { flex: '1', px: '2', fontSize: 'sm', whiteSpace: 'nowrap' },
+            },
             '& .thumbnail-control': { width: 'full', margin: 0 },
           }}
         >

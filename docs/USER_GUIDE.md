@@ -159,6 +159,11 @@ unavailable. For photos, **Info** includes the camera, lens, focal length,
 aperture, exposure, ISO and color profile when recorded. Compatible profiles
 are converted to sRGB for previews. The embedded profile stays in the original.
 
+On Windows, compatible Canon **.CR2** files up to 32 MiB can display their
+embedded JPEG preview and available EXIF details. If a preview is missing
+or unsupported, the original stays in the library. This does not develop
+the RAW image. Rescan the folder to refresh older metadata.
+
 ## Remove a library or clear previews
 
 In **Settings**, select **Remove library** beside the folder. Opening the
@@ -177,10 +182,33 @@ This clears indexed previews across all libraries. Previews regenerate when
 you view accessible photos. If cleanup fails, read the message in the dialog,
 resolve the problem and select **Review again**.
 
+## Reset Stillharbour
+
+To start again, open **Settings → Danger zone → Review reset**.
+Save the recovery information for any backups and export the edits you want
+to keep first. This removes the active catalog’s folder list, albums, edits,
+people, tags, activity, saved backup profiles and schedules. It also clears
+indexed previews and app settings. You cannot undo a reset in the app.
+
+Finish or cancel scans and transfers in **Activity** and resolve any
+outstanding recovery work. Type `RESET`, select **Clear all app data**,
+then check the folder and item counts in the system prompt. You can still
+choose **Cancel**. After confirmation, Stillharbour quits. Open it again
+to set up a library. If cleanup was interrupted, read the error and check
+what remains before trying again.
+
+Photos, sidecars, exports, backup repositories, OS credentials and retained
+recovery copies stay in place. The empty catalog and hidden library folder
+can remain on disk. This reset does not securely erase a drive. To use your
+existing photos again, create a library in an empty folder and import your
+existing **Photos** folder.
+
 ## Browse and select photos
 
 Use **Photos** for the chronological canvas and **Folders** for indexed immediate
-children. **Display options** contains Timeline, Uniform grid, Text list,
+children. **Filter** sits beside the search box and **Import** is at the far
+right. The sliders button opens a compact **Display options** menu with
+Timeline, Uniform grid, Text list,
 thumbnail size and grid fit. **Apply display** commits a draft; Cancel, Close and
 Escape discard it. Text list mounts no photo previews.
 
@@ -207,6 +235,37 @@ Active filters appear beside **Reset filters** at the bottom of the panel.
 Choose the X on a chip to remove that filter. **Reset filters** clears
 the search and filters and restores the default sort order. For library
 availability and folder locations, open **Settings → Library locations**.
+
+### Review one photo’s metadata
+
+In **Filter**, choose **Metadata issue**. Combine it with folder, dates,
+camera make or model, extension or search. Missing location, capture date,
+camera, creator and copyright refer to fields the scanner checked. **Missing
+keywords or tags** means the photo has no catalog tags. Dates used to sort
+files can come from the filesystem even when the capture date is missing.
+
+**Invalid date or coordinates** flags a recorded date the scanner could not
+interpret or unusable coordinates. **Unknown or incomplete metadata** includes
+failed or partial reads and older scans that did not check attribution.
+Rescan an available folder to refresh older observations. Stillharbour
+doesn't try to decide which of two different dates is correct.
+
+Open a result to see **Info**. When browsing other photos, select **Info**
+to open the same editor. The panel keeps its scroll position between photos.
+Compare the recorded values with the editable catalog corrections. Only enter
+values you know. Enter local capture time without a time zone and specify
+both latitude and longitude in decimal degrees. **Add a person** adds a name
+to the photo’s tags. Use **People** to identify a face. **Edit albums** lets
+you create an album or add or remove this photo from an existing album.
+
+Choose **Save metadata** before switching photos. You return to your results
+with the same filters. A photo drops out when it stops matching. To reverse
+a correction, clear that field or choose **Restore recorded values**, then
+save. Edit tags and album membership separately to reverse those changes.
+Original files and sidecars stay unchanged, including for RAW files.
+Other apps won't see your catalog edits.
+
+### File size and dates
 
 On the **File size** slider, drag the left handle
 for the minimum and the right handle for the maximum. Move either handle to
@@ -455,7 +514,7 @@ Originals and sidecars stay unchanged. Full catalog copies include saved
 positions. Metadata exports can include names as tags.
 
 When you open an older catalog, Stillharbour keeps a pre-migration copy
-before upgrading it to schema 19. Older builds cannot open the upgraded
+before upgrading it to schema 20. Older builds cannot open the upgraded
 catalog. The copy only contains changes made before the upgrade.
 
 Small or obscured faces can be missed and similar people can be grouped
@@ -723,7 +782,8 @@ For selected media, choose **Add to album** in the batch actions to open
 Catalog, then **Export**. Opening the export section starts no file operation.
 
 Portable catalog export creates a consistent SQLite copy in a separately chosen
-folder. It contains catalog organization, not original media, credentials,
+folder. It includes corrections and their history, which can contain private
+locations, names and attribution. It excludes original media, credentials,
 schedules or live root permissions. Keep the writable catalog local; placing it
 on network/cloud-sync storage is unsupported. General import/open of arbitrary
 portable catalogs is not an enabled workflow.

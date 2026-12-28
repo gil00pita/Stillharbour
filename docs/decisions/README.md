@@ -17,8 +17,10 @@ ADRs 0001–0098 are preserved in the
 - [0108 — Local library home](ADR-0108-library-home.md)
 - [0109 — Confirmed face positions](ADR-0109-face-positions.md)
 - [0110 — Desktop-hosted photo galleries](ADR-0110-desktop-sharing.md)
+- [0111 — Catalog photo corrections](ADR-0111-photo-metadata.md)
+- [0112 — Reset active app data](ADR-0112-app-data-reset.md)
 
-Add material new decisions here, starting with the next unused number, 0111.
+Add material new decisions here, starting with the next unused number, 0113.
 Record context, alternatives, safety/packaging effects, actual validation and
 remaining limitations. A proposed decision is not an implemented feature or
 permission to enable a closed operation gate.

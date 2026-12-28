@@ -21,6 +21,11 @@ pub enum FoundationRequest {
     OpenImportLink {
         url: String,
     },
+    ResetAppData {
+        catalog_id: String,
+        revision: String,
+        confirmation: String,
+    },
     GetPreferences {},
     SavePreferences {
         preferences: Box<crate::preferences::AppPreferences>,
@@ -61,6 +66,7 @@ pub enum FoundationResponse {
     Directory(Option<DirectorySelection>),
     LibraryCreated(String),
     LibraryImported(Option<String>),
+    AppDataReset(bool),
     ImportLinkOpened(bool),
     MobileHostPrivate(bool),
     Preferences(crate::preferences::AppPreferences),

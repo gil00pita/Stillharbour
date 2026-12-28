@@ -443,12 +443,19 @@ fn members(
     remove: bool,
 ) -> Result<CollectionMembership> {
     let tx = db.transaction()?;
-    let result = members_in(&tx,id,expected,expected_count,selection,remove)?;
+    let result = members_in(&tx, id, expected, expected_count, selection, remove)?;
     tx.commit()?;
     Ok(result)
 }
 
-fn members_in(tx:&Connection,id:&str,expected:u32,expected_count:u32,selection:AssetSelection, remove:bool) -> Result<CollectionMembership> {
+fn members_in(
+    tx: &Connection,
+    id: &str,
+    expected: u32,
+    expected_count: u32,
+    selection: AssetSelection,
+    remove: bool,
+) -> Result<CollectionMembership> {
     if expected_count == 0 || expected_count > 50000 {
         return Err(invalid(
             "Select between one and 50,000 catalog media items.",
@@ -515,7 +522,7 @@ fn members_in(tx:&Connection,id:&str,expected:u32,expected_count:u32,selection:A
             "UPDATE catalog_collections SET version=? WHERE id=?",
             params![next(expected)?, id],
         )?;
-        bump(&tx)?;
+        bump(tx)?;
     }
     let result = CollectionMembership {
         collection: collection(tx, id)?,
@@ -624,7 +631,7 @@ pub(super) fn query_filter(
     sql: &mut String,
     values: &mut Vec<Value>,
 ) -> Result<()> {
-    corrections::filter(query,sql,values)?;
+    corrections::filter(query, sql, values)?;
     if let Some(id) = &query.album_id {
         identity(id)?;
         sql.push_str(" AND id IN(SELECT m.asset_id FROM catalog_collection_members m JOIN catalog_collections c ON c.id=m.collection_id WHERE c.id=? AND c.kind='album' AND c.archived=0)");

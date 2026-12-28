@@ -56,6 +56,10 @@ describe('native read failure states', () => {
     vi.mocked(libraryData).mockRejectedValue(new Error('Photo is unavailable.'));
     render(
       <Inspector
+        reviewing={false}
+        onScrollPosition={vi.fn()}
+        scrollPosition={{ current: 0 }}
+        onSaved={vi.fn()}
         id="generated"
         revision="1"
         onError={vi.fn()}

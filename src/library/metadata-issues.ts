@@ -1,6 +1,6 @@
 import type { MetadataIssue } from '@/bindings';
 
-export const metadataIssues: Record<MetadataIssue,string> = {
+export const metadataIssues: Record<MetadataIssue, string> = {
   location: 'Missing location',
   capture: 'Missing capture date',
   camera: 'Missing camera information',

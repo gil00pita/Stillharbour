@@ -19,6 +19,7 @@ export function Inspector({
   onClose,
   onSaved,
   scrollPosition,
+  onScrollPosition,
   reviewing,
   onAnnotate,
   onError,
@@ -30,6 +31,7 @@ export function Inspector({
   onSaved: () => Promise<void>;
   reviewing: boolean;
   scrollPosition: RefObject<number>;
+  onScrollPosition: (offset: number) => void;
   onAnnotate: (patch: AnnotationPatch, id?: string) => Promise<void>;
   onError: (error: unknown) => void;
 }) {
@@ -38,7 +40,7 @@ export function Inspector({
   const loaded = !!detail;
   useLayoutEffect(() => {
     if (loaded && panel.current) panel.current.scrollTop = scrollPosition.current;
-  }, [loaded,scrollPosition]);
+  }, [loaded, scrollPosition]);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -79,14 +81,22 @@ export function Inspector({
   }
   const asset = detail?.asset;
   const editor = detail?.corrections && asset && (
-    <MetadataEditor key={asset.revision} asset={asset} corrections={detail.corrections} raw={detail.rawMetadata} onSaved={onSaved} />
+    <MetadataEditor
+      key={asset.revision}
+      asset={asset}
+      corrections={detail.corrections}
+      raw={detail.rawMetadata}
+      onSaved={onSaved}
+    />
   );
   const title = (asset ? isVideo(asset) : video) ? 'Video details' : 'Photo details';
   return (
     <chakra.aside
       className="inspector"
       ref={panel}
-      onScroll={event=>{if (loaded) scrollPosition.current = event.currentTarget.scrollTop;}}
+      onScroll={(event) => {
+        if (loaded) onScrollPosition(event.currentTarget.scrollTop);
+      }}
       css={{
         borderLeft: '1px solid {colors.border}',
         padding: '0 0 20px 18px',
@@ -98,8 +108,8 @@ export function Inspector({
         '& dl': { fontSize: '13px', lineHeight: '20px', margin: '24px 0' },
         '& dt': { color: '{colors.fg.muted}', marginTop: '12px' },
         '& dd': { margin: '3px 0 0', overflowWrap: 'anywhere' },
-        '& form label': { margin: '12px 0' },
         '& details': { marginTop: '20px', fontSize: '12px' },
+        '& [data-part=helper-text]': { fontSize: 'xs', color: 'fg.muted', lineHeight: 'short' },
         '& pre': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'xs' },
         '& li': { overflowWrap: 'anywhere' },
         '@media (max-width: 760px)': { borderLeft: '0', padding: '0 0 20px', flex: '1' },

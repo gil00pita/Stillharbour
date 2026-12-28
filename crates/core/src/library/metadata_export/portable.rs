@@ -139,7 +139,12 @@ pub(super) fn build(source: &Connection, folder: &Path, destination: &Path) -> R
     tx.execute("UPDATE assets SET native_file='',seen_scan='',preview_state='unavailable',preview_error=NULL,metadata_error=NULL",[])?;
     {
         const FIELDS: &[&str] = &[
-            "Artist","Creator","Copyright","Rights","StillharbourMetadataPolicy","ExifPartial",
+            "Artist",
+            "Creator",
+            "Copyright",
+            "Rights",
+            "StillharbourMetadataPolicy",
+            "ExifPartial",
             "Keywords",
             "Subject",
             "GPSLatitude",

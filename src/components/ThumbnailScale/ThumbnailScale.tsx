@@ -16,9 +16,15 @@ export function ThumbnailScale({
   disabled?: boolean;
 }) {
   return (
-    <Field.Root width="full" disabled={disabled}>
+    <Field.Root
+      width="full"
+      disabled={disabled}
+      display="grid"
+      gridTemplateColumns="1fr auto"
+      gap="1"
+    >
       <Field.Label>Thumbnail size</Field.Label>
-      <Flex align="center" gap="2" width="full" color="fg.muted">
+      <Flex gridColumn="1 / -1" align="center" gap="2" width="full" color="fg.muted">
         <AppIcon icon={LayoutGrid} size={14} />
         <Input
           type="range"
@@ -42,7 +48,9 @@ export function ThumbnailScale({
           }}
         />
       </Flex>
-      <Field.HelperText>{size.charAt(0).toUpperCase() + size.slice(1)}</Field.HelperText>
+      <Field.HelperText gridColumn="2" gridRow="1" textStyle="xs" color="fg.muted">
+        {size.charAt(0).toUpperCase() + size.slice(1)}
+      </Field.HelperText>
     </Field.Root>
   );
 }

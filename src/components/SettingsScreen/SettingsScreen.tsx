@@ -1,6 +1,7 @@
 import { Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { DevicePreferences } from '@/components/MobileSetup';
 import { SharedLinks } from '@/components/ShareDialog';
+import { DangerZone } from './components/DangerZone';
 import { ThemeSettings } from './components/ThemeSettings';
 import { LibraryLocations } from './components/LibraryLocations';
 import { PreviewCacheSettings } from './components/PreviewCacheSettings';
@@ -341,6 +342,12 @@ export function SettingsScreen({
             </Text>
           )}
         </chakra.form>
+        <DangerZone
+          key={catalogId}
+          catalogId={catalogId ?? null}
+          status={status}
+          disabled={formsBusy}
+        />
       </Box>
     </Box>
   );

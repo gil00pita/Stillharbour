@@ -520,6 +520,9 @@ export function PhotoViewer({
             onClose={closeInfo}
             reviewing={Boolean(query.metadataIssue)}
             scrollPosition={inspectorScroll}
+            onScrollPosition={(offset) => {
+              inspectorScroll.current = offset;
+            }}
             onSaved={async () => {
               await onRotated().catch(onError);
               if (dialog.current && currentAssetIdRef.current === asset.id) requestClose();

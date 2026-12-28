@@ -2,10 +2,13 @@ import { Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { AssetQuery, CatalogCollection, LibraryRoot } from '../../bindings';
 import { Button } from '@/components/Button';
+import { metadataIssues } from '@/library/metadata-issues';
 import { libraryData } from '../../ipc';
 
 const labels: Record<keyof AssetQuery, string> = {
   placeId: 'Place',
+  camera: 'Camera',
+  metadataIssue: 'Metadata issue',
   rootId: 'Library',
   directoryId: 'Indexed folder',
   folder: 'Folder path',
@@ -58,6 +61,8 @@ function FilterSummary({
         .filter(([, value]) => value !== null && value !== undefined && value !== '')
         .map(([key, value]) => {
           let display = String(value);
+          if (key === 'metadataIssue' && query.metadataIssue)
+            display = metadataIssues[query.metadataIssue];
           if (key === 'mapBounds' && query.mapBounds) {
             const { west, east, south, north } = query.mapBounds;
             display = `Longitude ${west}° to ${east}°; latitude ${south}° to ${north}°`;

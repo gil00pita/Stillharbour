@@ -451,3 +451,42 @@ it('shows active library work alongside preview actions and opens the matching i
   fireEvent.click(cache.getByRole('button', { name: 'View 1 thumbnail issue in Activity' }));
   expect(onShowIssues).toHaveBeenCalledWith('thumbs');
 });
+
+it('requires the exact reset phrase, scopes it to the reviewed catalog and handles native cancellation', async () => {
+  const reset = vi
+    .spyOn(ipc, 'resetAppData')
+    .mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new Error('Backup recovery required.'));
+  setup(undefined, { catalogId: 'catalog-a' });
+  const zone = within(screen.getByRole('region', { name: 'Danger zone' }));
+  const review = () => fireEvent.click(zone.getByRole('button', { name: 'Review reset' }));
+  const type = (value: string) =>
+    fireEvent.change(zone.getByLabelText('Type RESET to confirm'), { target: { value } });
+  const submit = () => zone.getByRole('button', { name: 'Clear all app data' });
+  review();
+  expect(zone.getByText(/OS credentials/)).toBeVisible();
+  type('reset');
+  expect(submit()).toBeDisabled();
+  type('RESET');
+  fireEvent.click(zone.getByRole('button', { name: 'Cancel' }));
+  expect(reset).not.toHaveBeenCalled();
+  review();
+  expect(submit()).toBeDisabled();
+  type('RESET');
+  fireEvent.click(submit());
+  await zone.findByRole('button', { name: 'Review reset' });
+  expect(reset).toHaveBeenCalledWith('catalog-a', '1', 'RESET');
+  review();
+  type('RESET');
+  fireEvent.click(submit());
+  expect(await zone.findByRole('alert')).toHaveTextContent('Backup recovery required.');
+  expect(submit()).toBeDisabled();
+  reset.mockRestore();
+});
+
+it('keeps reset unavailable during a transfer and explains how to proceed', () => {
+  setup(undefined, { catalogId: 'catalog-a', status: { ...status, folderSyncActive: true } });
+  const zone = within(screen.getByRole('region', { name: 'Danger zone' }));
+  expect(zone.getByRole('button', { name: 'Review reset' })).toBeDisabled();
+  expect(zone.getByRole('status')).toHaveTextContent('Activity');
+});

@@ -134,7 +134,33 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   and macOS, the native [utility lifecycle](../tests/desktop/utilities-scans.e2e.mjs)
   saves a referenced root while retaining read-only inspections. Check the
   [Photos toolbar](../tests/desktop/photo-toolbar.mjs) after the scan for
-  Import, Display options, Filter and Select in that order.
+  Filter next to search, then Display options, Select and Import at far right.
+  Verify the compact display menu fits at both window sizes, retains keyboard
+  focus on dismissal and changes layout only on Apply.
+- In the [reset review](../tests/desktop/settings-reset.e2e.mjs), verify
+  the exclusions, exact phrase, keyboard cancellation and unchanged catalog
+  after native rejection. Check busy and stale reviews. With disposable
+  [catalog fixtures](../crates/core/src/catalog_restore/activation/library_home.rs)
+  verify linked and local resets, pending operation refusal, private file
+  replacement and hard link refusal, clean reopen, retained catalog identity
+  and unchanged originals and unknown files. Verify cache cleanup failures.
+  In a disposable OS profile, also check native cancel, native confirmation,
+  cleared settings, quit and relaunch to setup on both platforms. Simulate
+  a late failure and require a partial cleanup warning.
+- Use the [generated metadata review](../tests/desktop/metadata-issues.e2e.mjs)
+  to open an issue result with Info visible. Scroll and switch photos. Save a
+  correction and tags on the second photo. Check that it leaves the list,
+  the first photo and query remain, and the fixture still verifies.
+- Exercise [catalog corrections](../crates/core/src/library/catalog_metadata/corrections.rs)
+  with missing, unreadable, incomplete and invalid observations. A fallback
+  file date must not satisfy capture time. Zero coordinates are valid. Combine
+  an issue with filename, extension, date, folder and camera. Correct and
+  clear values, check map and search, and reject mismatched versions, invalid
+  dates and unpaired coordinates. A failed album change rolls back the tags
+  too. Migrate an exact schema 19 copy and preserve the previous catalog.
+- For [Canon CR2](../crates/core/src/media/cr2.rs) check a bounded oriented
+  embedded JPEG, truncated strips, wrong offsets and the pinned sample digest.
+  Do not treat a valid preview as verification of the RAW payload.
 - Use generated directories to check [read-only protection](../crates/core/src/library/metadata_export/tests.rs).
   Refuse output at, below or above a protected root, including one target among
   multiple destinations. Refuse app-data ancestors on registration and relink.

@@ -4,6 +4,16 @@ Read [build capabilities](CODEX_SPEC.md), [architecture](ARCHITECTURE.md), the
 [preservation contract](PRESERVATION_CONTRACT.md) and [AGENTS.md](../AGENTS.md)
 before changing native behavior. Use disposable generated media for tests.
 
+## Project skills
+
+The 13 versioned directories under [`.agents/skills`](../.agents/skills/)
+cover Chakra UI, accessibility, responsive layout, React, TypeScript, Rust,
+SQLite migration practices, testing, debugging, code review and GitHub
+Actions. They are optional development references. The application and its
+build do not load them. Previous project skills remain in Git history.
+Personal, system and plugin skills are managed separately, so the full
+skill picker may list additional entries even in a new session.
+
 ## Setup
 
 CI uses Node.js 24 and Python 3.13. The repository requires Node.js
@@ -343,6 +353,13 @@ The instrumented `desktop-test` window and webview document both use
 `[Testing] Stillharbour`. WDIO compares these titles to identify the active
 window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 
+- Exercise the reset review with
+  `npm run desktop:test -- --spec tests/desktop/settings-reset.e2e.mjs`.
+  The isolated app cancels the review and rejects an incorrect phrase.
+  Run `cargo test --locked -p stillharbour-core --lib -- reset_app_data catalog_quiescence cache_cleanup`
+  for the destructive portion on generated storage. Use a disposable OS
+  profile with its own WebView data for any manual confirmation and relaunch
+  test. Never confirm a reset against a personal or shared development catalog.
 - In the gallery, **Clear selection** empties the batch but leaves thumbnails
   in selection mode. Use **Done selecting** before checking an **Open** action.
   Start timeline wheel tests with an empty search and a scrollable viewport so
@@ -373,9 +390,15 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   same native process. A development rebuild can restart the entire native
   process and clear its memory. Clear results and rescan the generated
   pair to verify saved names independently of the worker and checkpoint.
-  Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+  Exercise schema 20 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
+- For issue filters and the compact display menu, build with
+  `npm run desktop:test:build`, then run
+  `npm run desktop:test -- --spec tests/desktop/metadata-issues.e2e.mjs --spec tests/desktop/display-menu.e2e.mjs --spec tests/desktop/utilities-scans.e2e.mjs`.
+  Use the generated fixtures only. Include the media worker, geography and
+  catalog tests above for changes to observations or corrections. Rebuild
+  production assets with `npm run build` and run `npm run release:check`.
 - The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default

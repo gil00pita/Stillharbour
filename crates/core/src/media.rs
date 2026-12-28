@@ -37,10 +37,10 @@ const ICC_POLICY_UNSUPPORTED: &str = "The embedded ICC color profile is invalid,
 pub(crate) const EMPTY_FILE: &str =
     "This file is empty (0 bytes). Check that it finished copying or downloading.";
 pub(crate) const INPUT_TOO_LARGE: &str = "This file is larger than the 32 MiB limit for reading metadata or creating previews here. Try a smaller copy.";
-const UNKNOWN_FORMAT: &str = "The file header does not match JPEG, PNG or WebP. Check the file type and try opening it in another app.";
+const UNKNOWN_FORMAT: &str = "The file header does not match a supported image format. Check the file type and try opening it in another app.";
 const UNSUPPORTED_FORMAT: &str =
     "Stillharbour cannot read this image format here. Try a JPEG, PNG or WebP copy.";
-const HEIF_HEADER: &str = "The file has a HEIF or HEIC header. Stillharbour can read only JPEG, PNG and WebP images here. Try an exported JPEG copy.";
+const HEIF_HEADER: &str = "The file has a HEIF or HEIC header. This reader cannot open HEIF or HEIC. Try an exported JPEG copy.";
 const VIDEO_HEADER: &str = "The file has an MP4 or QuickTime header but no readable video track. Check that it opens in a video player.";
 // File-backed JPEG previews on macOS have a different side limit.
 #[cfg(target_os = "macos")]
@@ -271,7 +271,10 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
     }
     #[cfg(not(target_os = "macos"))]
     let profile = color::embedded(&mut decoder)?;
-    let orientation = match outer_orientation { Some(value) => value, None => decoder.orientation().map_err(decode_error)? };
+    let orientation = match outer_orientation {
+        Some(value) => value,
+        None => decoder.orientation().map_err(decode_error)?,
+    };
     let image = image::DynamicImage::from_decoder(decoder).map_err(decode_error)?;
     crate::performance::since(
         crate::performance::Metric::Decode,
@@ -712,7 +715,8 @@ mod tests {
                 ImageReader::new(Cursor::new(&bytes))
                     .with_guessed_format()
                     .unwrap(),
-                256, None,
+                256,
+                None,
             )
             .unwrap();
             let native = crate::native_preview::decode(&bytes, 256, PreviewFormat::Auto).unwrap();

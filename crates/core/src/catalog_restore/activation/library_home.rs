@@ -223,6 +223,147 @@ pub fn resolve(data: &Path) -> Result<Option<(PathBuf, String)>> {
     Ok(Some((path, home.layout)))
 }
 
+/// The reset has authority over two fixed private file names. No paths
+/// or directory entries supplied by the renderer participate in cleanup.
+pub(crate) struct ResetFiles(Vec<ResetFile>);
+struct ResetFile {
+    parent: DirectoryChain,
+    name: &'static str,
+    path: PathBuf,
+    identity: FileIdentity,
+    contents: Vec<u8>,
+}
+impl ResetFiles {
+    pub(crate) fn review(bootstrap: &Path, data: &Path) -> Result<Self> {
+        let linked = resolve(bootstrap)?;
+        if linked
+            .as_ref()
+            .map(|(path, _)| path.as_path())
+            .unwrap_or(bootstrap)
+            != data
+        {
+            return Err(blocked());
+        }
+        let mut files = Vec::new();
+        for folder in [Some(data), linked.as_ref().map(|_| bootstrap)]
+            .into_iter()
+            .flatten()
+        {
+            let path = folder.join("preferences.json");
+            if present(&path)? {
+                let (contents, file, parent) = read_bytes(&path, 65536)?;
+                let settings: crate::preferences::AppPreferences =
+                    serde_json::from_slice(&contents).map_err(|_| blocked())?;
+                settings.validate()?;
+                files.push(ResetFile {
+                    parent,
+                    path,
+                    name: "preferences.json",
+                    identity: filesystem::identity(&file)?,
+                    contents,
+                });
+            }
+        }
+        if linked.is_some() {
+            let path = bootstrap.join(LINK);
+            let (contents, file, parent) = read_bytes(&path, 512 * 1024)?;
+            if contents != read_bytes(&data.join(LINK), 512 * 1024)?.0 {
+                return Err(blocked());
+            }
+            files.push(ResetFile {
+                parent,
+                path,
+                name: LINK,
+                identity: filesystem::identity(&file)?,
+                contents,
+            });
+        }
+        Ok(Self(files))
+    }
+
+    pub(crate) fn clear(self) -> Result<()> {
+        for file in self.0 {
+            file.clear()?;
+        }
+        Ok(())
+    }
+}
+impl ResetFile {
+    fn clear(self) -> Result<()> {
+        let parent = self.path.parent().ok_or_else(blocked)?;
+        if !same(root(parent)?.identity(), self.parent.identity())
+            || self.path.file_name() != Some(self.name.as_ref())
+        {
+            return Err(blocked());
+        }
+        #[cfg(windows)]
+        let mut file = {
+            use std::os::windows::fs::OpenOptionsExt;
+            use windows_sys::Win32::Storage::FileSystem::*;
+            filesystem::windows::checked(
+                OpenOptions::new()
+                    .access_mode(FILE_GENERIC_READ | DELETE)
+                    .share_mode(0)
+                    .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_OPEN_NO_RECALL)
+                    .open(&self.path)?,
+            )?
+        };
+        #[cfg(not(windows))]
+        let mut file = filesystem::open_readonly(&self.path)?;
+        let mut current = Vec::new();
+        if filesystem::identity(&file)? != self.identity
+            || self.identity.links != 1
+            || !file.metadata()?.is_file()
+        {
+            return Err(blocked());
+        }
+        std::io::Read::by_ref(&mut file)
+            .take(self.contents.len() as u64 + 1)
+            .read_to_end(&mut current)?;
+        if current != self.contents {
+            return Err(blocked());
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            use windows_sys::Win32::Storage::FileSystem::*;
+            let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+            // SAFETY: same exclusive regular-file handle, validated above.
+            if unsafe {
+                SetFileInformationByHandle(
+                    file.as_raw_handle(),
+                    FileDispositionInfo,
+                    (&raw const disposition).cast(),
+                    size_of::<FILE_DISPOSITION_INFO>() as u32,
+                )
+            } == 0
+            {
+                return Err(std::io::Error::last_os_error().into());
+            }
+        }
+        #[cfg(unix)]
+        {
+            use rustix::fs::{AtFlags, statat, unlinkat};
+            let now = statat(self.parent.leaf(), self.name, AtFlags::SYMLINK_NOFOLLOW)
+                .map_err(std::io::Error::from)?;
+            if now.st_ino != self.identity.file
+                || now.st_dev as u64 != self.identity.volume
+                || now.st_nlink != 1
+            {
+                return Err(blocked());
+            }
+            unlinkat(self.parent.leaf(), self.name, AtFlags::empty())
+                .map_err(std::io::Error::from)?;
+            self.parent.leaf().sync_all()?;
+        }
+        drop(file);
+        if present(&self.path)? {
+            return Err(blocked());
+        }
+        Ok(())
+    }
+}
+
 pub struct Creation {
     pub label: String,
     pub layout: String,
@@ -452,6 +593,161 @@ mod tests {
         assert_eq!(fs::read(home.join(LINK)).unwrap(), marker);
         assert_eq!(fs::read_dir(&home).unwrap().count(), 2);
         assert!(!base.join("must-never-be-opened").exists());
+    }
+
+    #[test]
+    fn reset_app_data_reopens_pristine_preserves_media_and_detaches_only_the_verified_link() {
+        use crate::library::{Library, LibraryOptions, WorkerPaths};
+        use std::sync::Arc;
+        #[cfg(windows)]
+        let _guard = authority::windows_fixture_guard();
+        for linked in [false, true] {
+            let run = tempfile::tempdir().unwrap();
+            let base = run.path().canonicalize().unwrap();
+            let bootstrap = base.join("app");
+            let folder = base.join("library");
+            fs::create_dir(&bootstrap).unwrap();
+            fs::create_dir(&folder).unwrap();
+            let data = if linked {
+                create(&bootstrap, &folder, selection(&folder), draft()).unwrap();
+                resolve(&bootstrap).unwrap().unwrap().0
+            } else {
+                bootstrap.clone()
+            };
+            let original = if linked {
+                folder.join("Photos")
+            } else {
+                folder.clone()
+            }
+            .join("keep.jpg");
+            fs::write(&original, b"keep original").unwrap();
+            let other = data.join("unrecognized.file");
+            fs::write(&other, b"preserve").unwrap();
+            let settings = data.join("preferences.json");
+            fs::write(
+                &settings,
+                serde_json::to_vec(&crate::preferences::AppPreferences::default()).unwrap(),
+            )
+            .unwrap();
+            let activation = ActivationStore::open(&data).unwrap();
+            let scope = activation.scope.clone();
+            let selected = activation.startup_selection().unwrap();
+            let db = Arc::new(
+                Catalog::open_bound_seed(
+                    selected.path.clone(),
+                    selected.identity.clone(),
+                    selected.volume.clone(),
+                )
+                .unwrap(),
+            );
+            activation.confirm_initialized(&selected).unwrap();
+            let id = db.summary().unwrap().id;
+            let library = Library::new(
+                db.clone(),
+                LibraryOptions {
+                    data_directory: data.clone(),
+                    workers: WorkerPaths {
+                        executable: data.join("missing-worker"),
+                        exiftool: None,
+                        working_directory: data.join("worker"),
+                    },
+                },
+            )
+            .unwrap();
+            if !linked {
+                let (identity, volume) = selection(&folder);
+                store::add_root(
+                    &db,
+                    folder.clone(),
+                    identity,
+                    volume,
+                    "fixture".into(),
+                    RootMode::Referenced,
+                    ScanFilter::default(),
+                )
+                .unwrap();
+            }
+            let revision = store::revision(&db).unwrap();
+            assert!(
+                library
+                    .review_app_reset(id.clone(), "stale".into())
+                    .is_err()
+            );
+            assert!(
+                library
+                    .review_app_reset("wrong".into(), revision.clone())
+                    .is_err()
+            );
+            db.call(|db| {
+                db.execute_batch(
+                    "INSERT INTO original_operation_plans VALUES(
+                        'p','catalog','root','rename',NULL,printf('%064d',1),1,'generated_fixture','now','{}');
+                     INSERT INTO original_operation_jobs VALUES('j','p','running','{}','now','now');",
+                )?;
+                Ok(())
+            }).unwrap();
+            assert_eq!(
+                library
+                    .review_app_reset(id.clone(), revision.clone())
+                    .unwrap_err()
+                    .code,
+                ErrorCode::Busy
+            );
+            db.call(|db| {
+                db.execute(
+                    "UPDATE original_operation_jobs SET state='completed_verified' WHERE id='j'",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+            assert!(settings.exists());
+            assert_eq!(store::roots(&db).unwrap().len(), 1);
+            library
+                .reset_app_data(&bootstrap, &selected, id.clone(), revision)
+                .unwrap();
+            assert!(pristine(&db).unwrap());
+            assert!(!settings.exists());
+            assert!(resolve(&bootstrap).unwrap().is_none());
+            assert_eq!(fs::read(&original).unwrap(), b"keep original");
+            assert_eq!(fs::read(&other).unwrap(), b"preserve");
+            drop((library, db, selected, activation));
+            let activation = ActivationStore::open(&data).unwrap();
+            let selected = activation.existing_selection().unwrap();
+            let db = Catalog::open_bound_existing(
+                selected.path.clone(),
+                selected.identity.clone(),
+                selected.volume.clone(),
+            )
+            .unwrap();
+            assert_eq!(db.summary().unwrap().id, id);
+            assert!(pristine(&db).unwrap());
+            assert_eq!(
+                db.schema_fingerprint().unwrap(),
+                current_schema_fingerprint().unwrap()
+            );
+            drop((db, selected, activation));
+            authority::delete_owned_fixture(&scope).unwrap();
+        }
+    }
+
+    #[test]
+    fn reset_app_data_rejects_changed_and_hardlinked_private_files() {
+        let run = tempfile::tempdir().unwrap();
+        let dir = run.path().canonicalize().unwrap();
+        let path = dir.join("preferences.json");
+        fs::write(
+            &path,
+            serde_json::to_vec(&crate::preferences::AppPreferences::default()).unwrap(),
+        )
+        .unwrap();
+        let review = ResetFiles::review(&dir, &dir).unwrap();
+        fs::write(&path, b"other content").unwrap();
+        assert!(review.clear().is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"other content");
+        fs::hard_link(&path, dir.join("original.jpg")).unwrap();
+        assert!(ResetFiles::review(&dir, &dir).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"other content");
     }
 
     #[test]

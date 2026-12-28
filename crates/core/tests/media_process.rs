@@ -170,6 +170,7 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
     if !cfg!(target_os = "macos") {
         failures.extend_from_slice(&[
             (b"private-test-data", "file header"),
+            (b"II*\0\x10\0\0\0CR\x02\0", "Canon CR2"),
             (b"\x00\x00\x00\x18ftypheic", "HEIF or HEIC"),
             (b"\x00\x00\x00\x18ftypmp42", "MP4 or QuickTime"),
             (b"GIF89aprivate-test-data", "JPEG, PNG or WebP copy"),

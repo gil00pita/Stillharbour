@@ -20,16 +20,23 @@ notarization or every codec combination. See [release status](RELEASE_STATUS.md)
 
 ## Media paths
 
-| Media                                        | Capability boundary                                                                                                             |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| JPEG, PNG, WebP                              | Rust baseline decoder and bounded previews; admitted originals can be served through the guarded original protocol              |
-| HEIC/HEIF                                    | macOS native previews; detected still-image originals on compatible macOS WebKit within the original-route limits               |
-| TIFF, GIF, BMP                               | Bounded macOS native preview evidence; no every-frame or multipage validation claim                                             |
-| Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim |
-| MP4, MOV, M4V, 3GP, 3G2                      | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                        |
-| AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                 |
-| Other video codecs                           | Track details can remain available when the desktop media engine cannot play a codec                                            |
-| Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                    |
+| Media                                        | Capability boundary                                                                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| JPEG, PNG, WebP                              | Rust baseline decoder and bounded previews; admitted originals can be served through the guarded original protocol                           |
+| HEIC/HEIF                                    | macOS native previews; detected still-image originals on compatible macOS WebKit within the original-route limits                            |
+| TIFF, GIF, BMP                               | Bounded macOS native preview evidence; no every-frame or multipage validation claim                                                          |
+| Canon CR2 on Windows                         | Reads EXIF and a single embedded JPEG strip in IFD0 of compatible little-endian CR2 v2 files under the worker limits. No sensor development. |
+| Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim              |
+| MP4, MOV, M4V, 3GP, 3G2                      | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                                     |
+| AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                              |
+| Other video codecs                           | Track details can remain available when the desktop media engine cannot play a codec                                                         |
+| Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                                 |
+
+The Windows CR2 worker uses the embedded JPEG dimensions and IFD0 orientation.
+The 32 MiB input budget applies to the entire file. Missing, malformed or
+unsupported previews can leave a catalog entry without an image. A readable
+preview says nothing about the integrity of the RAW sensor data. macOS keeps
+its existing ImageIO path. Packaged camera coverage remains a separate gate.
 
 The direct-original route admits supported static media only within 32 MiB and
 32 million pixels, with native root/identity/revision checks and explicit fallback.
@@ -81,8 +88,11 @@ edit lists and exact color reproduction are outside this scope. Metadata
 includes coded dimensions, available duration, average frame rate, codec
 and available movie creation time. A container timestamp may reflect an export.
 
-On Windows the JPEG, PNG and WebP worker collects available EXIF camera and
-lens fields, ISO, aperture, focal length, exposure and capture time details.
+On Windows the JPEG, PNG, WebP and compatible CR2 worker collects available
+EXIF camera and lens fields, ISO, aperture, focal length, exposure, capture
+time, Artist and Copyright. Other metadata namespaces or separate sidecars
+may still contain additional attribution. The macOS reader also requests
+Creator and Rights from ExifTool.
 The scanner refreshes earlier Windows metadata policies on rescan. It can
 retain readable fields with a partial EXIF warning. A malformed ICC profile
 can prevent preview generation while the camera tags remain available.

@@ -64,6 +64,7 @@ struct Foundation {
     activation: Arc<stillharbour_core::catalog_restore::activation::ActivationStore>,
     _catalog_selection: Arc<stillharbour_core::catalog_restore::activation::StartupSelection>,
     appdata: PathBuf,
+    bootstrap: PathBuf,
     #[cfg(feature = "desktop-test")]
     backup_application_fixture: Mutex<Option<backup_fixture::ApplicationFixture>>,
     #[cfg(feature = "desktop-test")]
@@ -107,6 +108,31 @@ struct Foundation {
     shutdown: Arc<AtomicU8>,
     #[cfg(feature = "desktop-test")]
     _test_data: catalog_test_session::NativeTestData,
+}
+
+// WebView profile cleanup can return before storage is cleared. Confirm the
+// app origin's own settings synchronously before requesting shutdown. Only
+// fixed code is evaluated and the worker waits for a bounded time.
+fn clear_window_settings(window: &tauri::WebviewWindow) -> Result<()> {
+    let failed = || {
+        AppError::new(
+            ErrorCode::Io,
+            "The catalog was cleared, but the window could not confirm clearing local settings.",
+        )
+    };
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    window.eval_with_callback(
+        "(() => { localStorage.clear(); sessionStorage.clear(); return localStorage.length === 0 && sessionStorage.length === 0; })()",
+        move |result| { let _ = send.try_send(result); },
+    ).map_err(|_| failed())?;
+    if receive
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .as_deref()
+        != Ok("true")
+    {
+        return Err(failed());
+    }
+    window.clear_all_browsing_data().map_err(|_| failed())
 }
 
 fn request_shutdown(app: &tauri::AppHandle, code: i32) {
@@ -226,6 +252,72 @@ async fn foundation_request(
         ));
     }
     match request {
+        FoundationRequest::ResetAppData {
+            catalog_id,
+            revision,
+            confirmation,
+        } => {
+            if catalog_id != state.status.catalog_id || confirmation != "RESET" {
+                return Err(AppError::new(
+                    ErrorCode::InvalidInput,
+                    "Review this library and type RESET to clear app data.",
+                ));
+            }
+            let picker = state.picker.clone();
+            let cancel = state.credential_cancel.clone();
+            let library = state.library.clone();
+            let admission = state.catalog_admission.clone();
+            let selection = state._catalog_selection.clone();
+            let bootstrap = state.bootstrap.clone();
+            let sharing = state.sharing.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let picker_guard = picker.try_lock().map_err(|_| {
+                    AppError::new(ErrorCode::Busy, "Close other native dialogs first.")
+                })?;
+                let (libraries, items) = library.review_app_reset(catalog_id.clone(), revision.clone())?;
+                selection.revalidate()?;
+                let message = format!(
+                    "Permanently clear the local catalog for {libraries} folders and {items} items?\n\n\
+                     This removes edits, tags, albums, face names, job history, backup profiles, \
+                     schedules, indexed previews and settings. Save your backup recovery information first.\n\n\
+                     Photos, sidecars, backup repositories, OS credentials and retained recovery \
+                     copies stay in place. Stillharbour will quit. This cannot be undone."
+                );
+                if cancel.load(Ordering::Acquire)
+                    || !app.dialog().message(message)
+                        .title("Stillharbour — clear all app data")
+                        .parent(&window)
+                        .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom(
+                            "Clear app data".into(), "Cancel".into(),
+                        ))
+                        .blocking_show()
+                    || cancel.load(Ordering::Acquire)
+                {
+                    return Ok(FoundationResponse::AppDataReset(false));
+                }
+                library.review_app_reset(catalog_id.clone(), revision.clone())?;
+                drop(catalog_admission);
+                let result = (|| -> Result<()> {
+                    let _requests = admission.close_and_drain()?;
+                    sharing.stop();
+                    library.reset_app_data(&bootstrap, &selection, catalog_id, revision)?;
+                    clear_window_settings(&window)
+                })();
+                drop(picker_guard);
+                if let Err(error) = result {
+                    app.dialog().message(format!(
+                        "Reset could not finish. Some local data may already be cleared. \
+                         Reopen Stillharbour to check before trying again.\n\n{}", error.message
+                    )).title("Stillharbour — reset incomplete").parent(&window).blocking_show();
+                    request_shutdown(&app, 0);
+                    return Err(error);
+                }
+                request_shutdown(&app, 0);
+                Ok(FoundationResponse::AppDataReset(true))
+            }).await.map_err(|_| AppError::new(
+                ErrorCode::WorkerFailed, "Reset stopped. Reopen Stillharbour to check the catalog.",
+            ))?
+        }
         FoundationRequest::CheckMobileHost { hostname } => {
             let picker = state.picker.clone();
             let cancel = state.credential_cancel.clone();
@@ -3104,6 +3196,7 @@ fn main() {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o700))?;
             }
+            let bootstrap = data.clone();
             let (data, initial_layout) = match library_home::resolve(&data) {
                 Ok(Some((home, layout))) => (home, Some(layout)),
                 Ok(None) => (data, None),
@@ -3194,6 +3287,7 @@ fn main() {
                 activation,
                 _catalog_selection: catalog_selection,
                 appdata: data.clone(),
+                bootstrap,
                 #[cfg(feature = "desktop-test")]
                 backup_application_fixture: Mutex::new(None),
                 #[cfg(feature = "desktop-test")]
