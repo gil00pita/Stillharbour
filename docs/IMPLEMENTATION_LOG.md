@@ -3120,3 +3120,17 @@ Passed 103 focused frontend tests, six Rust cases, 22 release tests, binding
 drift, Clippy, rustfmt, whitespace checks, the frontend build and release preflight.
 The existing bundle size warning remains. No new native desktop or macOS
 run for this integration. Both platforms’ CI is still required before merge.
+
+## 2026-12-28 — Let large catalogs finish the startup snapshot
+
+Reproduced the reported startup timeout on a generated schema 18 catalog
+larger than 25,600 pages. In `crates/core/src/catalog.rs`, each new low in
+remaining pages now resets the 200-step retry limit. Busy steps and repeated
+copies of the same pages still count toward it. Kept the pre-upgrade copy,
+validation and no-replace publication. Updated the guide and acceptance tests.
+
+After correcting a fixture parameter type, 102 focused Windows tests passed
+with 12 opt-in cases skipped. The large catalog upgraded to schema 19 and
+both versions reopened with matching identity and records. A locked source
+returned busy without publishing a copy. Migration interruption tests,
+rustfmt and core Clippy passed. No user catalog or media was opened.
