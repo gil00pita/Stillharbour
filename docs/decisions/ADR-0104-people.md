@@ -84,6 +84,16 @@ those vectors inside the worker. Confirmation remains separate from recovery.
 Photo tags alone hold no face positions. Confirming a name, correction or removal
 writes only the reviewed selection. Cancel returns to editing.
 
+### File scan coordination (2026-12-28)
+
+Use the library's single native scan permit for the lifetime of a People
+worker. The open People view owns one cancellable request and retries
+admission once a second while the permit is busy. Waiting consumes no
+worker thread and leaves the prior batch or recovery point intact. The
+shell releases the permit when its owner finishes or the WebView reloads.
+A late completion from a former owner cannot release a newer worker.
+The separate preview queue remains available to the gallery and matcher.
+
 ## Evidence and limits
 
 See the [People checks](../ACCEPTANCE_TESTS.md#people) and dated

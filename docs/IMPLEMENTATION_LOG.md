@@ -3153,3 +3153,23 @@ selection change. Rebuilt the Windows debug app without test automation and
 passed its SQLite and media worker smoke checks. The existing frontend chunk
 warning remains. Used disposable catalogs only. Real-library startup, macOS,
 full CI and packaged acceptance remain unverified.
+
+## 2026-12-28 — Queue face scans and avoid the first-use reload
+
+The first People worker triggered late dependency optimization in Vite.
+With an isolated cache and browser profile, the first worker launch caused
+one full reload. Including face-api at startup in `vite.config.ts` let the
+same worker reach ready with zero reloads. The unsaved-work warning remains
+available for deliberate reloads during a scan.
+
+The Rust library and Tauri People handler now reserve the file scanner
+before starting the matcher. Updated the request schema, generated bindings,
+People UI, tests, guide, development notes, specification, acceptance checks
+and ADR 0104. Waiting can be cancelled without clearing an earlier batch
+or recovery point. A WebView reload releases the old worker's slot.
+The queue stays in memory. A new file scan must wait until People finishes
+or is cancelled.
+
+Passed four core scheduling tests, two native shell tests and the focused
+People and App suites. TypeScript, ESLint, bindings, Clippy, rustfmt and
+Prettier passed. Generated fixtures only. Both platforms' CI remains required.

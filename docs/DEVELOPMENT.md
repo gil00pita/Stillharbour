@@ -351,7 +351,13 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   After the isolated test build, run
   `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
   Keep the fixture separate from real libraries. The matcher runs in the
-  WebView worker with the bundled weights. The fixture blocks the second
+  WebView worker with the bundled weights. Keep the worker-only face-api
+  dependency in [Vite's initial optimization list](../vite.config.ts).
+  With an isolated cold Vite cache, start the matcher once and check that
+  Vite sends no full reload. Check admission with
+  `cargo test --locked -p stillharbour-core --lib people_and_file_scans`
+  and `cargo test --locked -p stillharbour --bin stillharbour people_scan`.
+  The fixture blocks the second
   worker image, reloads the WebView and checks explicit resume inside the
   same native process. A development rebuild can restart the entire native
   process and clear its memory. Clear results and rescan the generated

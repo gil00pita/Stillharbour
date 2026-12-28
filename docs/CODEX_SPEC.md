@@ -510,7 +510,13 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
-Keep one face scan per open catalog. Changing pages leaves the worker
+Queue one requested face scan per open catalog while file discovery owns
+the scanner, including during a pause. Show the wait and allow cancellation.
+Start automatically when the scanner becomes available. Apply the same rule
+to resume and subsequent batches. Never run file discovery and face matching
+together. Loading the local matcher must not reload the window.
+
+Changing pages leaves the worker
 running. On return, show current progress or completed results and retain
 the active review, draft name and selection. Keep temporary face groups in
 memory until cleared, replaced by a new batch or discarded on catalog close.

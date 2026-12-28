@@ -24,6 +24,15 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## People
 
+- While a file scan owns the [native scanner](../crates/core/src/library/service.rs),
+  queue a face scan. Check that no matcher, preview request or checkpoint
+  change occurs while waiting. Leave People and finish the file scan. Verify
+  one automatic start. Cancelling a queued resume must preserve recovery.
+  Release the scanner on completion, error, cancellation and WebView reload.
+  A late release must not stop a newer scan.
+- With a cold development cache, the first scan must load the worker without
+  a document reload or a reload confirmation. Test an intentional reload
+  separately for checkpoint recovery.
 - [People tests](../src/components/People/People.test.tsx) cover matching,
   separate faces in a shared photo, paging, video and unavailable previews,
   cancellation, retry, existing names, partial selection and UTF-8 limits.

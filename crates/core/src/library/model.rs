@@ -739,6 +739,10 @@ impl std::fmt::Debug for SharedLink {
 #[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    BeginPeopleScan {},
+    EndPeopleScan {
+        id: String,
+    },
     ReadPeopleScan {},
     SavePeopleScan {
         checkpoint: Option<Box<PeopleCheckpoint>>,
@@ -1254,6 +1258,7 @@ pub enum LibraryRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
+    PeopleScanSlot(Option<String>),
     PeopleScan(Option<Box<PeopleCheckpoint>>),
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),

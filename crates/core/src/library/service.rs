@@ -210,6 +210,18 @@ impl Library {
     pub(super) fn scan_idle(&self) -> bool {
         self.active.lock().is_ok_and(|active| active.is_none())
     }
+    /// Hold the same slot as discovery, including while a file scan is paused.
+    /// Waiting in the renderer must not occupy a native worker thread.
+    pub fn try_start_people_scan(&self) -> Result<Option<crate::jobs::JobPermit>> {
+        match self.scan_gate.try_start() {
+            Ok(permit) => {
+                self.ensure_work_admission()?;
+                Ok(Some(permit))
+            }
+            Err(error) if error.code == ErrorCode::Busy => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
     pub fn start_monitoring(self: &Arc<Self>) -> Result<()> {
         let mut state = self.monitor.lock().map_err(|_| lock_error())?;
         if state.is_none() {
@@ -2143,6 +2155,22 @@ mod maintenance_tests {
         });
         (job.id, worker)
     }
+    #[test]
+    fn people_and_file_scans_share_one_slot_until_released() {
+        let (_data, library, root) = removal_fixture();
+        let file_scan = library.scan_gate.try_start().unwrap();
+        assert!(library.try_start_people_scan().unwrap().is_none());
+        drop(file_scan);
+        let people = library.try_start_people_scan().unwrap().unwrap();
+        assert!(library.try_start_people_scan().unwrap().is_none());
+        assert_eq!(
+            library.scan(root, ScanFilter::default()).unwrap_err().code,
+            ErrorCode::Busy
+        );
+        drop(people);
+        assert!(library.scan_gate.try_start().is_ok());
+    }
+
     #[test]
     fn paused_job_resumes_in_place_and_cancellation_wakes_it() {
         let (_data, library, root) = removal_fixture();

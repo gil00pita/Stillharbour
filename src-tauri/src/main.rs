@@ -867,18 +867,29 @@ async fn library_request(
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
         let _catalog_admission = catalog_admission;
         Ok(match request {
-            LibraryRequest::ReadPeopleScan {} | LibraryRequest::SavePeopleScan { .. } => {
+            LibraryRequest::BeginPeopleScan {}
+            | LibraryRequest::EndPeopleScan { .. }
+            | LibraryRequest::ReadPeopleScan {}
+            | LibraryRequest::SavePeopleScan { .. } => {
                 let mut scan = people_scan.lock().map_err(|_| {
                     AppError::new(
                         ErrorCode::WorkerFailed,
                         "Face scan recovery is unavailable.",
                     )
                 })?;
-                if let LibraryRequest::SavePeopleScan { checkpoint } = request {
-                    scan.update(checkpoint)?;
-                    LibraryResponse::Done
-                } else {
-                    LibraryResponse::PeopleScan(scan.snapshot())
+                match request {
+                    LibraryRequest::BeginPeopleScan {} => {
+                        LibraryResponse::PeopleScanSlot(scan.begin(&library)?)
+                    }
+                    LibraryRequest::EndPeopleScan { id } => {
+                        scan.end(&id);
+                        LibraryResponse::Done
+                    }
+                    LibraryRequest::SavePeopleScan { checkpoint } => {
+                        scan.update(checkpoint)?;
+                        LibraryResponse::Done
+                    }
+                    _ => LibraryResponse::PeopleScan(scan.snapshot()),
                 }
             }
             LibraryRequest::SharePrepare { source } => {
@@ -3223,6 +3234,13 @@ fn main() {
             #[cfg(feature = "desktop-test")]
             let main_window = main_window.title(format!("[Testing] {}", config.title));
             main_window
+                .on_page_load(|window, payload| {
+                    if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+                        && let Ok(mut scan) = window.state::<Foundation>().people_scan.lock()
+                    {
+                        scan.page_loading();
+                    }
+                })
                 .on_navigation(move |url| {
                     (url.scheme() == "tauri" && url.host_str() == Some("localhost"))
                         || matches!(

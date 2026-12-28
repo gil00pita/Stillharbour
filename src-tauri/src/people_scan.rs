@@ -1,21 +1,51 @@
 use stillharbour_core::{
     domain::{AppError, ErrorCode, Result},
-    library::model::PeopleCheckpoint,
+    jobs::JobPermit,
+    library::{Library, model::PeopleCheckpoint},
 };
 
 /// Owned by the open catalog, outside the WebView. Writes append only the
 /// current photo's detections so a long scan never resends the whole batch.
 #[derive(Default)]
-pub struct Scan(Option<Box<PeopleCheckpoint>>);
+pub struct Scan {
+    checkpoint: Option<Box<PeopleCheckpoint>>,
+    slot: Option<(String, JobPermit)>,
+}
 
 impl Scan {
+    pub fn begin(&mut self, library: &Library) -> Result<Option<String>> {
+        if self.slot.is_some() {
+            return Err(AppError::new(
+                ErrorCode::Busy,
+                "A face scan is already running.",
+            ));
+        }
+        Ok(library.try_start_people_scan()?.map(|permit| {
+            let id = uuid::Uuid::new_v4().to_string();
+            self.slot = Some((id.clone(), permit));
+            id
+        }))
+    }
+
+    pub fn end(&mut self, id: &str) {
+        if self.slot.as_ref().is_some_and(|(owner, _)| owner == id) {
+            self.slot = None;
+        }
+    }
+
+    // A replaced WebView loses its worker and cannot run its JS cleanup.
+    // Keep the checkpoint so the next document can offer explicit resume.
+    pub fn page_loading(&mut self) {
+        self.slot = None;
+    }
+
     pub fn snapshot(&self) -> Option<Box<PeopleCheckpoint>> {
-        self.0.clone()
+        self.checkpoint.clone()
     }
 
     pub fn update(&mut self, checkpoint: Option<Box<PeopleCheckpoint>>) -> Result<()> {
         let Some(mut next) = checkpoint else {
-            self.0 = None;
+            self.checkpoint = None;
             return Ok(());
         };
         if next.root_id.as_ref().is_some_and(|id| id.len() > 128)
@@ -37,7 +67,7 @@ impl Scan {
                 "Invalid face scan checkpoint.",
             ));
         }
-        let previous = self.0.as_mut();
+        let previous = self.checkpoint.as_mut();
         if next.checked != previous.as_ref().map_or(1, |p| p.checked.saturating_add(1))
             || previous.as_ref().is_some_and(|p| {
                 p.root_id != next.root_id
@@ -51,7 +81,7 @@ impl Scan {
             previous.detections.append(&mut next.detections);
             next.detections = std::mem::take(&mut previous.detections);
         }
-        self.0 = Some(next);
+        self.checkpoint = Some(next);
         Ok(())
     }
 }
@@ -80,6 +110,21 @@ mod tests {
                 region: [0.2, 0.3, 0.4, 0.4],
             }],
         })
+    }
+
+    #[test]
+    fn reload_releases_only_the_old_worker_and_keeps_recovery() {
+        let gate = stillharbour_core::jobs::JobScheduler::new(1).unwrap();
+        let mut scan = Scan::default();
+        scan.update(Some(step(1))).unwrap();
+        scan.slot = Some(("old".into(), gate.try_start().unwrap()));
+        scan.page_loading();
+        assert_eq!(scan.snapshot().unwrap().checked, 1);
+        scan.slot = Some(("new".into(), gate.try_start().unwrap()));
+        scan.end("old");
+        assert!(gate.try_start().is_err());
+        scan.end("new");
+        assert!(gate.try_start().is_ok());
     }
 
     #[test]

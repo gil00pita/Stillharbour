@@ -382,7 +382,13 @@ It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.
 
-You can switch to Photos or any other page while the scan runs. Return
+If a file scan is running, **Face scan queued** means People will start
+automatically when the file scan ends. If the file scan is paused, resume
+or stop it in Activity. **Cancel scan** in People cancels only the face
+scan request. To start a new file scan while People is working, first
+finish or cancel the face scan.
+
+You can switch to Photos or any other page while the scan waits or runs. Return
 to **People** to see the latest matches or the finished results. If you
 were reviewing a group, your selection and draft name are still there.
 New matches stay unchecked.

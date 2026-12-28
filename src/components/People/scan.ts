@@ -86,6 +86,34 @@ export function photoCount(n: number) {
   return `${n.toLocaleString()} ${n === 1 ? 'photo' : 'photos'}`;
 }
 
+// Native admission is authoritative even when a file scan has started since
+// the last Activity refresh. Keep at most one request outstanding while queued.
+export async function waitForScanSlot(signal: AbortSignal, queued: () => void) {
+  for (;;) {
+    signal.throwIfAborted();
+    const response = await library({ kind: 'begin_people_scan' });
+    if (response.kind !== 'people_scan_slot') throw new Error('Could not start the face scan.');
+    // Return even a late grant so the caller can release it after cancellation.
+    if (response.data) return response.data;
+    signal.throwIfAborted();
+    queued();
+    await new Promise<void>((resolve) => {
+      function wake() {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', wake);
+        resolve();
+      }
+      const timer = setTimeout(wake, 1000);
+      signal.addEventListener('abort', wake, { once: true });
+    });
+  }
+}
+
+export async function releaseScanSlot(id: string) {
+  const response = await library({ kind: 'end_people_scan', id });
+  if (response.kind !== 'done') throw new Error('Could not release the face scan slot.');
+}
+
 export async function checkpointScan(checkpoint: PeopleCheckpoint | null) {
   const response = await library({ kind: 'save_people_scan', checkpoint });
   if (response.kind !== 'done') throw new Error('Could not checkpoint the face scan.');
