@@ -98,7 +98,8 @@ export function PhotoViewer({
   useLayoutEffect(() => {
     currentAssetIdRef.current = asset.id;
   }, [asset.id]);
-  const [info, setInfo] = useState(false);
+  const [info, setInfo] = useState(Boolean(query.metadataIssue));
+  const inspectorScroll = useRef(0);
   const [filmstrip, setFilmstrip] = useState(false);
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState<string | null>(null);
@@ -517,6 +518,12 @@ export function PhotoViewer({
             video={video}
             revision={status.revision}
             onClose={closeInfo}
+            reviewing={Boolean(query.metadataIssue)}
+            scrollPosition={inspectorScroll}
+            onSaved={async () => {
+              await onRotated().catch(onError);
+              if (dialog.current && currentAssetIdRef.current === asset.id) requestClose();
+            }}
             onAnnotate={onAnnotate}
             onError={onError}
           />

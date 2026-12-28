@@ -5358,19 +5358,15 @@ describeMac('macOS M1 library — generated native fixtures', () => {
     await browser.waitUntil(
       async () => (await native({ kind: 'detail', asset_id: opening.id })).data.asset.rating === 4,
     );
-    await inspector
-      .$('label=Tags, separated by commas')
-      .$('input')
-      .setValue('Generated fixture, 家族');
-    await inspector.$('button=Save tags').click();
+    await inspector.$('form[aria-label="Edit photo metadata"] input[type="text"][name="tags"]').setValue('Generated fixture, 家族');
+    await browser.saveScreenshot('.context/screenshots/m1-inspector.png');
+    await inspector.$('button=Save metadata').click();
     await browser.waitUntil(async () => {
       const tags = await native({ kind: 'tags' });
       return tags.data.includes('家族');
     });
     console.info('Native viewer catalog notes saved');
-    await browser.saveScreenshot('.context/screenshots/m1-inspector.png');
-    await $('.inspector .section-heading button').click();
-    await $('.viewer-back').click();
+
     await browser.waitUntil(async () =>
       browser.execute(() => !document.querySelector('.photo-viewer[open]')),
     );

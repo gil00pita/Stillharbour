@@ -137,7 +137,7 @@ export function MetadataEditor({asset, raw, corrections, onSaved}: {
         {Object.values(previous).some(Boolean) && <Button alignSelf="start" type="button" onClick={()=>setDraft(fields({capturedAt:null,latitude:null,longitude:null,camera:null,creator:null,copyright:null}))}>Restore recorded values</Button>}
         <Field.Root>
           <Field.Label>Tags, separated by commas</Field.Label>
-          <Input value={tags} maxLength={8192} onChange={event=>setTags(event.target.value)} />
+          <Input name="tags" type="text" value={tags} maxLength={8192} onChange={event=>setTags(event.target.value)} />
           <Field.HelperText>Keywords and people share the same list of photo tags.</Field.HelperText>
         </Field.Root>
         <Field.Root>
