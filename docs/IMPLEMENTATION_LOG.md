@@ -3607,3 +3607,22 @@ Checked local documentation links and the skill inventory. Trimmed a
 trailing blank line from the retained database migration skill so that
 Git whitespace checks pass against both branches. A fresh fetch confirmed
 the source tip was still `bd8e87e`.
+
+## 2026-12-28 — Restore the Windows taskbar icon
+
+The main window supplied a small title-bar icon but returned no large
+icon to Windows. Setting the large icon after showing the window still
+left a generic taskbar button in development. Updated `src-tauri/src/main.rs`
+and added `src-tauri/src/taskbar_icon.rs` to attach the executable's
+existing icon before the window first appears. Windows manages the shared
+icon. A missing resource does not prevent launch. Added a hidden-window
+regression test and updated `CODEX_SPEC.md` and `ACCEPTANCE_TESTS.md`.
+
+Verified the actual Windows taskbar button before and after the startup
+change. The development app now shows the Stillharbour logo.
+An isolated Windows desktop-test launch also showed the logo after
+minimize and restore. The native WebDriver probe confirmed both icon
+sizes in all three states. All 24 shell tests, shell Clippy, Rust formatting,
+documentation formatting and Git whitespace checks passed. Restored the
+production frontend and passed release preflight with the existing Vite
+chunk size warning. Packaged installer verification and full CI remain open.

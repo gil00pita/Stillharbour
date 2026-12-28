@@ -17,6 +17,8 @@ mod open_folder;
 mod people_scan;
 mod playback;
 mod sharing;
+#[cfg(windows)]
+mod taskbar_icon;
 mod viewer_actions;
 
 use std::{
@@ -3433,7 +3435,10 @@ fn main() {
             let main_window = tauri::WebviewWindowBuilder::from_config(app, config)?;
             #[cfg(feature = "desktop-test")]
             let main_window = main_window.title(format!("[Testing] {}", config.title));
-            main_window
+            // Let Explorer see the large icon when it creates the taskbar button.
+            #[cfg(windows)]
+            let main_window = main_window.visible(false);
+            let _window = main_window
                 .on_page_load(|window, payload| {
                     if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
                         && let Ok(mut scan) = window.state::<Foundation>().people_scan.lock()
@@ -3453,6 +3458,15 @@ fn main() {
                             }))
                 })
                 .build()?;
+            #[cfg(windows)]
+            {
+                if let Err(error) = taskbar_icon::install(&_window) {
+                    eprintln!("Stillharbour could not set its taskbar icon: {error}");
+                }
+                if config.visible {
+                    _window.show()?;
+                }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

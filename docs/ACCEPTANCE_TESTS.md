@@ -22,6 +22,14 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Recovery and experimental workflows | Generated-scope authority, durable records, byte/version/neighbor survival and separate process/transport evidence                                    | [Catalog suite](../wdio.catalog.conf.mjs), [native CI](../.github/workflows/check.yml), [transport CI](../.github/workflows/m4-transports.yml)                                                          |
 | Production exclusion                | Empty/missing inventory refusal, default feature graph, reviewed helper resources and no fixture/test server in production                            | [Release policy regressions](../scripts/tests/release-policy.test.mjs), [production preflight](../scripts/release-check.mjs)                                                                            |
 
+## Windows application icon
+
+Run the [native icon test](../src-tauri/src/taskbar_icon.rs) with
+`cargo test --locked -p stillharbour --bin stillharbour -- taskbar_icon::`.
+On a fresh Windows launch, verify that the main window supplies both small
+and large icons. Check the Stillharbour logo in the title bar and on the
+taskbar before and after minimizing and restoring the packaged app.
+
 ## People
 
 - Scan generated portraits and a no-face picture. Close and reopen the catalog.

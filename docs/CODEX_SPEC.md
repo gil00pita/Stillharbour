@@ -14,6 +14,8 @@ source roots. No account, telemetry or cloud library integration is enabled.
 Navigation, standard controls and Storage file categories use bundled Lucide
 icons. Interactive controls retain accessible names in both themes. The
 Stillharbour logo and product illustrations keep their original artwork.
+On Windows, the main window uses the bundled Stillharbour icon for both the
+title bar and the taskbar.
 The displayed version comes from the Tauri package. [Tagged test builds](DEVELOPMENT.md#tagged-test-installers)
 use the tag without the leading `v` for both the app and installer.
 
