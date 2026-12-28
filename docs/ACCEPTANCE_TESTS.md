@@ -97,8 +97,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - [Dialog cases](../src/components/ShareDialog/ShareDialog.test.tsx) cover
   cancel, repeat warning, per-catalog opt-out on Continue, reset, preview
   failure, missing or mismatched origin, publication and revocation.
-- [Native albums](../tests/desktop/albums.e2e.mjs) must show both generated
-  album previews, remember the warning opt-out on reopening, cancel before
+- [Native albums](../tests/desktop/albums.e2e.mjs) must keep the same dialog
+  open from Continue through both generated album previews, remember the
+  warning opt-out on reopening, cancel before
   publication and retain source verification. In the [opt-in loopback run](DEVELOPMENT.md#desktop-sharing),
   prepare a single photo, publish two selected previews behind a passcode,
   retrieve only authorized bytes, revoke and confirm access stops.

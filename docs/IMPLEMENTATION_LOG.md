@@ -3173,3 +3173,25 @@ or is cancelled.
 Passed four core scheduling tests, two native shell tests and the focused
 People and App suites. TypeScript, ESLint, bindings, Clippy, rustfmt and
 Prettier passed. Generated fixtures only. Both platforms' CI remains required.
+
+## 2026-12-28 — Repair PR 52's Windows Albums check and reconcile main
+
+The Windows desktop job timed out after Continue. Its screenshot showed
+the album with no sharing dialog. The aggregate Windows check failed on
+that job. ShareDialog now keeps the same dialog mounted from warning to
+review and ignores outside clicks. Cancel and Escape still dismiss it.
+Added a dialog identity regression and updated acceptance criteria. The
+Albums desktop test verifies the checkbox and the same dialog before
+checking the generated previews. A local run also hit the initial folder
+button before it was enabled, so the fixture now waits for readiness.
+
+Verified that main's squash `80f5b5e` and the integrated `666a516` have
+identical trees. Merge `d725a6a` recorded main as a parent with no file
+changes. No CI job, assertion about publication or release gate was skipped.
+
+All 105 focused frontend tests passed. Isolated Windows People passed a
+mid-scan WebView reload and resume. Albums passed with and without loopback
+sharing, including the warning preference, both previews and unchanged
+bytes for all 31 generated sources. The loopback run also verified the
+passcode, JPEG and revocation. WDIO still logged its execute shim and
+null-to-u32 diagnostics. macOS and full CI remain pending.

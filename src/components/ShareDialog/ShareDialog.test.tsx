@@ -58,9 +58,12 @@ it('requires Continue before remembering the warning, scoped to this catalog and
   first.unmount();
   expect(libraryData).not.toHaveBeenCalled();
   const second = open();
+  const warningDialog = screen.getByRole('dialog');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Don’t show again' }));
   click('Continue');
   await screen.findByText(/2 photos/);
+  expect(screen.getByRole('dialog')).toBe(warningDialog);
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('Share album');
   expect(libraryData).toHaveBeenCalledExactlyOnceWith(
     { kind: 'share_prepare', source },
     'share_draft',

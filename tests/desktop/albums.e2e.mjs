@@ -81,6 +81,7 @@ describe('Albums and photo menus · generated library only', () => {
     const metadata = async (request) =>
       (await invoke('library_request', { request: { kind: 'catalog_metadata', request } })).data
         .data;
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await invoke('test_library_fixture', { verify: false, tagged: true });
     await browser.execute((selection) => {
       window.__wdio_mocks__ ??= {};
@@ -116,18 +117,26 @@ describe('Albums and photo menus · generated library only', () => {
     // This tag contains exactly two valid generated JPEGs. The unfiltered picker also contains malformed files.
     await $('button[aria-label="Outdoors, 2 photos, From tags"]').click();
     await $('button=Share album').click();
-    await $('button=Continue').waitForDisplayed();
-    await $('[role="dialog"] input[type="checkbox"]').click();
-    await $('button=Continue').click();
+    const review = await $('[role="dialog"]');
+    await review.waitForDisplayed();
+    const remember = await review.$('input[type="checkbox"]');
+    await remember.click();
+    await browser.waitUntil(() => remember.isSelected(), {
+      timeoutMsg: 'The sharing warning preference was not checked.',
+    });
+    await review.$('button=Continue').click();
     await browser.waitUntil(
       async () =>
         browser.execute(() => {
           const review = document.querySelector('[role="dialog"]');
           return Boolean(review?.querySelector('[role="alert"], img[alt="Photo 2"]'));
         }),
-      { timeout: 15000 },
+      {
+        timeout: 15000,
+        timeoutMsg: 'The album review did not show its second preview or an error.',
+      },
     );
-    const review = await $('[role="dialog"]');
+    assert(await review.isDisplayed(), 'Continue must keep the sharing dialog open.');
     assert.equal(await review.$('[role="alert"]').isExisting(), false, await review.getText());
     await review.$('img[alt="Photo 2"]').waitForDisplayed();
     assert.equal(await $('[role="dialog"] img[alt="Photo 3"]').isExisting(), false);

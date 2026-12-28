@@ -47,6 +47,7 @@ function Panel({
       open
       // The exiting viewer menu can request dismissal of its newly opened child layer.
       onRequestDismiss={(event) => event.preventDefault()}
+      closeOnInteractOutside={false}
       placement="center"
       scrollBehavior="inside"
       size="md"
@@ -106,54 +107,6 @@ function Option({
   );
 }
 
-export function ShareDialog({
-  catalogId,
-  source,
-  onClose,
-}: {
-  catalogId: string | null;
-  source: ShareSource;
-  onClose: () => void;
-}) {
-  const [warning, setWarning] = useState(() => needsWarning(catalogId));
-  const [remember, setRemember] = useState(false);
-  const [scope] = useState(source);
-  function proceed() {
-    if (remember && catalogId) {
-      try {
-        localStorage.setItem(warningKey(catalogId), 'dismissed');
-      } catch {
-        /* Show the warning again next time if preferences are unavailable. */
-      }
-    }
-    setWarning(false);
-  }
-
-  if (warning)
-    return (
-      <Panel
-        title="Before you share"
-        onClose={onClose}
-        action={
-          <Button type="button" className="primary" onClick={proceed}>
-            Continue
-          </Button>
-        }
-      >
-        <Text>
-          Anyone with the link and any required passcode can view and forward it. People can save
-          photos or take screenshots. Revoking the link can’t remove copies they already have.
-        </Text>
-        <Text>
-          This computer hosts the gallery. Keep it awake, online and running Stillharbour. Closing
-          the app ends all shared links.
-        </Text>
-        {catalogId && <Option label="Don’t show again" value={remember} change={setRemember} />}
-      </Panel>
-    );
-  return <ShareReview catalogId={catalogId} scope={scope} onClose={onClose} />;
-}
-
 function ReviewedPhotos({ draft }: { draft: ShareDraft }) {
   return (
     <>
@@ -202,15 +155,29 @@ function HostStatus({ origin, ready }: { origin: string | null; ready: boolean }
   );
 }
 
-function ShareReview({
+export function ShareDialog({
   catalogId,
-  scope,
+  source,
   onClose,
 }: {
   catalogId: string | null;
-  scope: ShareSource;
+  source: ShareSource;
   onClose: () => void;
 }) {
+  const [warning, setWarning] = useState(() => needsWarning(catalogId));
+  const [remember, setRemember] = useState(false);
+  const [scope] = useState(source);
+  function proceed() {
+    if (remember && catalogId) {
+      try {
+        localStorage.setItem(warningKey(catalogId), 'dismissed');
+      } catch {
+        /* Show the warning again next time if preferences are unavailable. */
+      }
+    }
+    setWarning(false);
+  }
+
   const [title, setTitle] = useState(scope.kind === 'photo' ? 'Shared photo' : 'Shared photos');
   const [days, setDays] = useState('7');
   const [protectedLink, setProtected] = useState(false);
@@ -223,6 +190,7 @@ function ShareReview({
   const origin = address ? 'https://' + address.hostname.toLowerCase() + ':' + address.port : null;
 
   useEffect(() => {
+    if (warning) return;
     let current = true;
     let id: string | undefined;
     function discard(value: string) {
@@ -245,7 +213,7 @@ function ShareReview({
       current = false;
       if (id) discard(id);
     };
-  }, [scope]);
+  }, [scope, warning]);
 
   async function publish() {
     if (!origin || draft?.origin !== origin || publishing.current) return;
@@ -273,6 +241,29 @@ function ShareReview({
       setBusy(false);
     }
   }
+
+  if (warning)
+    return (
+      <Panel
+        title="Before you share"
+        onClose={onClose}
+        action={
+          <Button type="button" className="primary" onClick={proceed}>
+            Continue
+          </Button>
+        }
+      >
+        <Text>
+          Anyone with the link and any required passcode can view and forward it. People can save
+          photos or take screenshots. Revoking the link can’t remove copies they already have.
+        </Text>
+        <Text>
+          This computer hosts the gallery. Keep it awake, online and running Stillharbour. Closing
+          the app ends all shared links.
+        </Text>
+        {catalogId && <Option label="Don’t show again" value={remember} change={setRemember} />}
+      </Panel>
+    );
 
   if (link)
     return (
