@@ -14,6 +14,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [react()],
+  // The matcher is first imported inside a worker. Discover it before Vite
+  // serves the page so the first scan doesn't trigger a full reload.
+  optimizeDeps: { include: ['@vladmandic/face-api'] },
   server: {
     host: '127.0.0.1',
     port: Number(process.env.STILLHARBOUR_PORT ?? 1420),

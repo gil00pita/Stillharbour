@@ -210,6 +210,18 @@ impl Library {
     pub(super) fn scan_idle(&self) -> bool {
         self.active.lock().is_ok_and(|active| active.is_none())
     }
+    /// Hold the same slot as discovery, including while a file scan is paused.
+    /// Waiting in the renderer must not occupy a native worker thread.
+    pub fn try_start_people_scan(&self) -> Result<Option<crate::jobs::JobPermit>> {
+        match self.scan_gate.try_start() {
+            Ok(permit) => {
+                self.ensure_work_admission()?;
+                Ok(Some(permit))
+            }
+            Err(error) if error.code == ErrorCode::Busy => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
     pub fn start_monitoring(self: &Arc<Self>) -> Result<()> {
         let mut state = self.monitor.lock().map_err(|_| lock_error())?;
         if state.is_none() {
@@ -1358,6 +1370,11 @@ impl Library {
     pub fn detail(&self, id: String) -> Result<AssetDetail> {
         store::detail(&self.catalog, id)
     }
+    /// Freeze exactly the requested rows. The caller reviews the rendered pixels
+    /// before publication, so later tag, album and rotation edits cannot leak in.
+    pub fn share_assets(&self, source: ShareSource) -> Result<Vec<AssetSummary>> {
+        self.catalog.call(move |db| store::share_assets(db, source))
+    }
     pub fn catalog_metadata(
         &self,
         request: super::catalog_metadata::model::CatalogMetadataRequest,
@@ -1798,6 +1815,10 @@ impl Library {
         store::preview_state_for_edge(&self.catalog, key.clone(), None)
     }
     pub fn cached_thumbnail(&self, key: ThumbnailKey, policy: &str) -> Result<Vec<u8>> {
+        self.try_cached_thumbnail(key, policy)?
+            .ok_or_else(|| AppError::new(ErrorCode::Io, "Preview is not cached."))
+    }
+    pub fn try_cached_thumbnail(&self, key: ThumbnailKey, policy: &str) -> Result<Option<Vec<u8>>> {
         let _perf_span = Span::new(Metric::Read, Endpoint::Cache);
         let _cache = self.cache_gate.read().map_err(|_| lock_error())?;
         if policy != THUMBNAIL_POLICY {
@@ -1805,9 +1826,9 @@ impl Library {
         }
         // The viewport batch already recorded recency. Recheck ownership for
         // every image without committing another catalog write per tile.
-        let hash = self
-            .existing_preview(&key, store::CacheAccess::ReadOnly)?
-            .ok_or_else(|| AppError::new(ErrorCode::Io, "Preview is not cached."))?;
+        let Some(hash) = self.existing_preview(&key, store::CacheAccess::ReadOnly)? else {
+            return Ok(None);
+        };
         let file = filesystem::open_readonly(&self.cache_path(&hash)?)?;
         let metadata = file.metadata()?;
         let budget = crate::rendition::png_budget(key.edge)?;
@@ -1824,7 +1845,7 @@ impl Library {
             return Err(invalid("Invalid cached preview format."));
         }
         performance::record_at(Metric::Read, Endpoint::Cache, volume, 0, bytes.len() as u64);
-        Ok(bytes)
+        Ok(Some(bytes))
     }
 }
 impl Drop for Library {
@@ -2134,6 +2155,22 @@ mod maintenance_tests {
         });
         (job.id, worker)
     }
+    #[test]
+    fn people_and_file_scans_share_one_slot_until_released() {
+        let (_data, library, root) = removal_fixture();
+        let file_scan = library.scan_gate.try_start().unwrap();
+        assert!(library.try_start_people_scan().unwrap().is_none());
+        drop(file_scan);
+        let people = library.try_start_people_scan().unwrap().unwrap();
+        assert!(library.try_start_people_scan().unwrap().is_none());
+        assert_eq!(
+            library.scan(root, ScanFilter::default()).unwrap_err().code,
+            ErrorCode::Busy
+        );
+        drop(people);
+        assert!(library.scan_gate.try_start().is_ok());
+    }
+
     #[test]
     fn paused_job_resumes_in_place_and_cancellation_wakes_it() {
         let (_data, library, root) = removal_fixture();

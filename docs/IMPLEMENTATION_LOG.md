@@ -3081,3 +3081,117 @@ null-to-u32 diagnostics. TypeScript, bindings, Clippy, rustfmt, ESLint,
 Prettier, whitespace checks, the normal build and release preflight passed
 with the existing chunk warning. Older builds reject upgraded catalogs.
 macOS, full CI and packaged acceptance remain pending.
+
+## 2026-12-28 — Desktop sharing and first-use warning
+
+Added Share link to the viewer and selection toolbar, Share album for custom
+and tag albums, and link management in Devices. ShareDialog remembers the
+warning opt-out after Continue for this catalog and computer, with a reset
+in Devices. Updated Rust selection and cache access, IPC bindings, Tauri
+sharing and viewer adapters, gallery assets, dependencies, lint configuration,
+tests, guides, specification, acceptance criteria and ADR 0110. Only reviewed,
+re-encoded previews are available. Grants end on expiry, revocation or exit.
+The saved hostname must match a separately configured HTTPS proxy origin.
+
+Verified pinned helpers after the initial missing-resource failure. Fixed
+checkbox association and menu dismissal, then passed 95 focused frontend
+tests, two gallery tests, four focused Rust cases, 20 release tests, bindings
+drift, lint, typecheck, changed-scope React Doctor, formatting, Clippy,
+documentation link and whitespace checks. The first native selection had an
+uncached photo and correctly refused sharing. Used the two known tagged JPEGs
+for the success case. Windows Albums passed with the loopback option, including
+the warning preference, one-photo review, protected selection, JPEG delivery
+and revocation. All 31 generated sources verified unchanged. The WDIO service
+logged a patchBrowserExecute hook error despite the passing assertions and
+receipt. Restored the production build and passed release preflight. The
+bundle size warning remains. No external proxy or recipient device was tested.
+Private HTTPS integration, macOS, both platforms’ CI and existing release
+and preservation gates remain open.
+
+## 2026-12-28 — Integrate roasted-mole into desktop sharing
+
+Fast-forwarded add-photo-album-sharing to `666a516` and restored the pending
+sharing work. Combined People and sharing in the Rust library model, store
+and Tauri dispatcher. Regenerated TypeScript bindings. Kept the face position
+decision at 0109, moved desktop sharing to 0110 and updated the decision
+index and references. Both implementation histories are retained.
+
+Passed 103 focused frontend tests, six Rust cases, 22 release tests, binding
+drift, Clippy, rustfmt, whitespace checks, the frontend build and release preflight.
+The existing bundle size warning remains. No new native desktop or macOS
+run for this integration. Both platforms’ CI is still required before merge.
+
+## 2026-12-28 — Let large catalogs finish the startup snapshot
+
+Reproduced the reported startup timeout on a generated schema 18 catalog
+larger than 25,600 pages. In `crates/core/src/catalog.rs`, each new low in
+remaining pages now resets the 200-step retry limit. Busy steps and repeated
+copies of the same pages still count toward it. Kept the pre-upgrade copy,
+validation and no-replace publication. Updated the guide and acceptance tests.
+
+After correcting a fixture parameter type, 102 focused Windows tests passed
+with 12 opt-in cases skipped. The large catalog upgraded to schema 19 and
+both versions reopened with matching identity and records. A locked source
+returned busy without publishing a copy. Migration interruption tests,
+rustfmt and core Clippy passed. No user catalog or media was opened.
+
+## 2026-12-28 — Allow Windows to publish the startup backup
+
+Reproduced the follow-up publication error (Windows sharing violation 32)
+with the activation store and selection held through a schema 18 upgrade.
+The first regression had opened the catalog without the selection guard.
+In `catalog_restore/activation.rs` the guard now uses the existing app-owned
+directory opener. Only the catalog directory allows write sharing. It still
+denies rename and deletion. Ancestors, scanned roots, catalog identity checks
+and no-replace publication are unchanged. Added the activation regression in
+`activation/tests.rs` and updated the specification and acceptance tests.
+
+Passed 107 focused Windows tests (12 opt-in skips), all 26 feature-enabled
+catalog restore tests, rustfmt, core Clippy, Prettier and whitespace checks.
+The two generated snapshot process interruption tests passed before the
+selection change. Rebuilt the Windows debug app without test automation and
+passed its SQLite and media worker smoke checks. The existing frontend chunk
+warning remains. Used disposable catalogs only. Real-library startup, macOS,
+full CI and packaged acceptance remain unverified.
+
+## 2026-12-28 — Queue face scans and avoid the first-use reload
+
+The first People worker triggered late dependency optimization in Vite.
+With an isolated cache and browser profile, the first worker launch caused
+one full reload. Including face-api at startup in `vite.config.ts` let the
+same worker reach ready with zero reloads. The unsaved-work warning remains
+available for deliberate reloads during a scan.
+
+The Rust library and Tauri People handler now reserve the file scanner
+before starting the matcher. Updated the request schema, generated bindings,
+People UI, tests, guide, development notes, specification, acceptance checks
+and ADR 0104. Waiting can be cancelled without clearing an earlier batch
+or recovery point. A WebView reload releases the old worker's slot.
+The queue stays in memory. A new file scan must wait until People finishes
+or is cancelled.
+
+Passed four core scheduling tests, two native shell tests and the focused
+People and App suites. TypeScript, ESLint, bindings, Clippy, rustfmt and
+Prettier passed. Generated fixtures only. Both platforms' CI remains required.
+
+## 2026-12-28 — Repair PR 52's Windows Albums check and reconcile main
+
+The Windows desktop job timed out after Continue. Its screenshot showed
+the album with no sharing dialog. The aggregate Windows check failed on
+that job. ShareDialog now keeps the same dialog mounted from warning to
+review and ignores outside clicks. Cancel and Escape still dismiss it.
+Added a dialog identity regression and updated acceptance criteria. The
+Albums desktop test verifies the checkbox and the same dialog before
+checking the generated previews. A local run also hit the initial folder
+button before it was enabled, so the fixture now waits for readiness.
+
+Verified that main's squash `80f5b5e` and the integrated `666a516` have
+identical trees. Merge `d725a6a` recorded main as a parent with no file
+changes. No CI job, assertion about publication or release gate was skipped.
+
+All 105 focused frontend tests passed. Isolated Windows People passed a
+mid-scan WebView reload and resume. Albums passed with and without loopback
+sharing, including the warning preference, both previews and unchanged
+bytes for all 31 generated sources. The loopback run also verified the
+passcode, JPEG and revocation. WDIO still logged its execute shim and
+null-to-u32 diagnostics. macOS and full CI remain pending.

@@ -1,6 +1,45 @@
 use super::super::model::{ReviewedFace, ScanFilter};
 use super::*;
 
+#[test]
+fn sharing_requires_exact_available_stills_and_a_current_viewer_revision() {
+    use crate::library::model::ShareSource;
+    let (_temp, catalog, ids) = fixture();
+    let run = |source| catalog.call(move |db| store::share_assets(db, source));
+    let photo = |version| ShareSource::Photo {
+        id: ids[0].clone(),
+        revision: "original-revision".into(),
+        rotation_version: version,
+    };
+    assert!(run(photo(0)).is_err());
+    catalog
+        .call(|db| {
+            db.execute("UPDATE roots SET availability='online'", [])?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(run(photo(0)).unwrap()[0].id, ids[0]);
+    assert!(run(photo(1)).is_err());
+    let album = |tag: &str, count| ShareSource::Album {
+        query: Box::new(AssetQuery {
+            tag: tag.into(),
+            include_missing: true,
+            ..Default::default()
+        }),
+        count,
+    };
+    assert_eq!(run(album("Family", 1)).unwrap()[0].id, ids[0]);
+    assert!(run(album("Family", 2)).is_err());
+    assert!(run(album("Travel", 2)).is_err());
+    let selected = |ids: Vec<String>| ShareSource::Selection {
+        count: ids.len() as u32,
+        selection: AssetSelection::Ids { ids },
+    };
+    assert_eq!(run(selected(ids[..2].to_vec())).unwrap().len(), 2);
+    assert!(run(selected(vec![ids[0].clone(); 2])).is_err());
+    assert!(run(selected(ids)).is_err());
+}
+
 pub(super) fn fixture() -> (tempfile::TempDir, Catalog, Vec<String>) {
     let temp = tempfile::tempdir().unwrap();
     let catalog = Catalog::open(temp.path().join("Catalog.stillharbour")).unwrap();

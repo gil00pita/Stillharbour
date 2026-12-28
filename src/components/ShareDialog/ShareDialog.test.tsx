@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '../../test/render';
+import { library, libraryData } from '../../ipc';
+import { ShareDialog, SharedLinks } from '@/components/ShareDialog';
+import { readSetup, saveSetup } from '@/utils/setup-preferences';
+import { defaultQuery } from '../../library/model';
+
+vi.mock('../../ipc', async (original) => ({
+  ...(await original<typeof import('../../ipc')>()),
+  library: vi.fn(),
+  libraryData: vi.fn(),
+}));
+
+const origin = 'https://photos.example:8443';
+const link = {
+  id: 'link',
+  title: 'Shared photos',
+  count: 2,
+  url: origin + '/s/#test',
+  passcode: 'test123',
+  expires: '2000000000000',
+};
+const source = {
+  kind: 'album' as const,
+  query: { ...defaultQuery, tag: 'Private name' },
+  count: 2,
+};
+const draft = { id: 'review', previews: ['AA==', 'AQ=='], origin };
+const open = (catalogId = 'one') =>
+  render(<ShareDialog catalogId={catalogId} source={source} onClose={vi.fn()} />);
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+beforeEach(() => {
+  vi.mocked(library).mockResolvedValue({ kind: 'done' });
+  vi.mocked(libraryData).mockImplementation(async (request) => {
+    if (request.kind === 'share_prepare') return draft;
+    if (request.kind === 'share_publish') return link;
+    if (request.kind === 'share_list') return [link];
+    if (request.kind === 'share_revoke') return [];
+    throw new Error('Unexpected request');
+  });
+  saveSetup('one', {
+    ...readSetup('one'),
+    mobile: { provider: 'custom', hostname: 'photos.example', port: '8443' },
+  });
+});
+afterEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+it('requires Continue before remembering the warning, scoped to this catalog and resettable', async () => {
+  const first = open();
+  expect(screen.getByText(/take screenshots/)).toBeVisible();
+  expect(screen.getByText(/Closing the app ends/)).toBeVisible();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Don’t show again' }));
+  click('Cancel');
+  first.unmount();
+  expect(libraryData).not.toHaveBeenCalled();
+  const second = open();
+  const warningDialog = screen.getByRole('dialog');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Don’t show again' }));
+  click('Continue');
+  await screen.findByText(/2 photos/);
+  expect(screen.getByRole('dialog')).toBe(warningDialog);
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('Share album');
+  expect(libraryData).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'share_prepare', source },
+    'share_draft',
+  );
+  second.unmount();
+  expect(library).toHaveBeenCalledWith({ kind: 'share_discard', id: 'review' });
+  const again = open();
+  expect(await screen.findByText(/2 photos/)).toBeVisible();
+  again.unmount();
+  const other = open('two');
+  expect(screen.getByText('Before you share')).toBeVisible();
+  other.unmount();
+  const manage = render(<SharedLinks catalogId="one" />);
+  click('Show sharing warning again');
+  manage.unmount();
+  open();
+  expect(screen.getByText('Before you share')).toBeVisible();
+});
+
+it('keeps warning by default and publishes only the reviewed draft on explicit action', async () => {
+  const first = open();
+  click('Continue');
+  expect(await screen.findByRole('textbox', { name: /Gallery title/ })).toHaveValue(
+    'Shared photos',
+  );
+  expect(screen.getAllByRole('img')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Require a generated passcode' }));
+  click('Create link');
+  expect(await screen.findByDisplayValue(link.url)).toBeVisible();
+  expect(screen.getByText(link.passcode)).toBeVisible();
+  expect(libraryData).toHaveBeenLastCalledWith(
+    {
+      kind: 'share_publish',
+      id: 'review',
+      title: 'Shared photos',
+      days: 7,
+      origin,
+      protected: true,
+    },
+    'shared_link',
+  );
+  first.unmount();
+  open();
+  expect(screen.getByText('Before you share')).toBeVisible();
+});
+
+it('blocks publication for missing or different host settings', async () => {
+  const initial = open('two');
+  click('Continue');
+  expect(await screen.findByText(/Save a hostname/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+  initial.unmount();
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: 'https://other.example:8443' });
+  open();
+  click('Continue');
+  expect(await screen.findByText(/Hosting is off/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+});
+
+it('does not publish when preview preparation fails', async () => {
+  vi.mocked(libraryData).mockRejectedValueOnce(new Error('Photo unavailable'));
+  open();
+  click('Continue');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Photo unavailable');
+  expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+});
+
+it('shows the warning again if the preference cannot be stored', async () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Storage unavailable');
+  });
+  const first = open();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Don’t show again' }));
+  click('Continue');
+  await screen.findByText(/2 photos/);
+  first.unmount();
+  open();
+  expect(screen.getByText('Before you share')).toBeVisible();
+});
+
+it('lists and revokes the chosen link', async () => {
+  render(<SharedLinks catalogId="one" />);
+  click('Shared links');
+  await screen.findByDisplayValue(link.url);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Revoke link' })).toBeEnabled());
+  click('Revoke link');
+  expect(await screen.findByText(/No active links/)).toBeVisible();
+  expect(libraryData).toHaveBeenLastCalledWith(
+    { kind: 'share_revoke', id: link.id },
+    'shared_links',
+  );
+});

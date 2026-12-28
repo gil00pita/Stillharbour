@@ -331,6 +331,33 @@ Use **Albums & searches**, **Tag categories** or **Export** to jump to a section
 Existing collection and category lists appear once you have entries to choose.
 An edit made against an older catalog version needs a fresh review.
 
+## Share photos from this computer
+
+Use **More options → Share link** in the viewer, **Share link** on a
+selection, or **Share album** in an open album. The existing **Share**
+action still sends a single preview to the system share sheet.
+
+The first warning explains that anyone with the link and required passcode
+can view and forward it. Recipients can save copies or take screenshots.
+Select **Don’t show again** and **Continue** to skip this warning for this
+library on this computer. Cancel leaves it enabled. Restore it with
+**Utilities → Devices → Show sharing warning again**.
+
+Review up to 100 available photos, give the gallery a title and choose a
+time limit. Album sharing includes the whole album even when filters hide
+some photos. If previews are unavailable, open those photos first. Select
+photos separately to exclude videos or unavailable items. Only the reviewed
+previews are included. They may be smaller than the originals. Later additions
+and changes stay private. If you require a passcode, send it separately.
+
+**Create link** requires a saved address in **Utilities → Devices** and a
+[configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
+Check the link on the intended network before sending it. Leave Stillharbour
+running and the computer awake and online. Closing the app ends all links
+even before their time limit. Use **Utilities → Devices → Shared links** to
+copy or revoke a link. Changing the saved address does not revoke a link.
+Revocation stops new requests and cannot recall copies already sent.
+
 ## Organize albums
 
 **Albums / Tags** shows custom albums and tag-derived collections together.
@@ -355,7 +382,13 @@ It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.
 
-You can switch to Photos or any other page while the scan runs. Return
+If a file scan is running, **Face scan queued** means People will start
+automatically when the file scan ends. If the file scan is paused, resume
+or stop it in Activity. **Cancel scan** in People cancels only the face
+scan request. To start a new file scan while People is working, first
+finish or cancel the face scan.
+
+You can switch to Photos or any other page while the scan waits or runs. Return
 to **People** to see the latest matches or the finished results. If you
 were reviewing a group, your selection and draft name are still there.
 New matches stay unchecked.
@@ -681,6 +714,12 @@ sidecars and destination files are not overwritten. Unsupported or ambiguous
 packets block export. Changed sources or destinations require a new preview.
 
 ## Handle errors and closed capabilities
+
+The first launch after an update can take longer while Stillharbour saves
+and checks a copy of your catalog before upgrading it. If the app reports
+that the snapshot stopped making progress, close any other apps using the
+catalog and reopen Stillharbour. Leave the catalog, its companion files
+and all restore copies and candidates in place.
 
 If the workspace cannot connect at startup, **Reconnect** retries the catalog
 connection and any failed settings load. If only settings failed, use **Retry

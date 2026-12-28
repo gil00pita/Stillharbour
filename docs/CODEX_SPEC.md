@@ -229,9 +229,10 @@ names. Check file identity, type, size, signature and single-link ownership.
 Request deletion on the validated handle and verify absence after close
 before committing catalog changes. Missing previews are already clear.
 Unverified files or a substituted directory block completion. Never sweep
-unindexed files or use a source path for cache cleanup. Holding the cache
-open must allow independent catalog snapshots to be published in the
-app data directory without replacing any existing file.
+unindexed files or use a source path for cache cleanup. While the cache or
+startup selection is open, Stillharbour must be able to save an independent
+snapshot beside the catalog without replacing an existing file. Keep the
+catalog directory protected against rename and deletion during the upgrade.
 
 The native window title starts with `[Testing]` in desktop-test builds.
 Ordinary development and production windows retain the configured title.
@@ -509,7 +510,13 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
-Keep one face scan per open catalog. Changing pages leaves the worker
+Queue one requested face scan per open catalog while file discovery owns
+the scanner, including during a pause. Show the wait and allow cancellation.
+Start automatically when the scanner becomes available. Apply the same rule
+to resume and subsequent batches. Never run file discovery and face matching
+together. Loading the local matcher must not reload the window.
+
+Changing pages leaves the worker
 running. On return, show current progress or completed results and retain
 the active review, draft name and selection. Keep temporary face groups in
 memory until cleared, replaced by a new batch or discarded on catalog close.
@@ -549,6 +556,20 @@ the same photo revision. Never propagate it to similar faces on other photos.
 Do not persist crops, face descriptors or unconfirmed detections. See
 [People](decisions/ADR-0104-people.md) and
 [confirmed face positions](decisions/ADR-0109-face-positions.md).
+
+## Desktop sharing
+
+Offer Share link in the photo viewer and selection toolbar, Share album for
+custom and tag albums, and Shared links in Utilities → Devices. Preserve
+the separate system Share action. Before review explain forwarding, saved
+copies and desktop availability. Remember Don’t show again only on Continue
+for this catalog and computer. Allow re-enabling the warning in Devices.
+
+Review all 1–100 available still previews or reject the entire request.
+Freeze re-encoded pixels with catalog rotation. Require explicit publication,
+a matching configured HTTPS origin and a valid draft. Default to seven days
+with one and thirty days available, an optional generated passcode and
+revocation. Closing the app ends every link. See [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
 
 ## Closed execution gates
 

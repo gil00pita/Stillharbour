@@ -11,6 +11,7 @@ import { PhotoCollection } from '@/components/PhotoCollection';
 import { useLibraryController } from '@/hooks/use-library-controller';
 import { LibraryHeader } from '@/components/LibraryHeader';
 import { PhotoViewer } from '@/components/PhotoViewer';
+import { ShareDialog } from '@/components/ShareDialog';
 import { ComparisonViewer } from '@/components/ComparisonViewer';
 import { OrganizationPreview } from '@/components/OrganizationPreview';
 import { BatchToolbar } from '@/components/BatchToolbar';
@@ -90,6 +91,7 @@ export function LibraryScreen({
   const { ids: selected, frozen, busy: batchBusy, count: selectionCount } = c.selection;
   const [columns, setColumns] = useState([...DEFAULT_TEXT_COLUMNS]);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [displayOverride, setDisplay] = useState<Partial<GalleryDisplay>>({});
   const display: GalleryDisplay = {
@@ -276,6 +278,7 @@ export function LibraryScreen({
                   onCompare={() => void openComparison()}
                   onOrganization={() => setOrganizationIds([...selected])}
                   onAlbum={() => setCatalogOpen(true)}
+                  onShare={() => setSharing(true)}
                   onTags={c.addTags}
                   onFreeze={c.freeze}
                   onFavorite={() =>
@@ -339,6 +342,13 @@ export function LibraryScreen({
             </Box>
           </Box>
         </Box>
+        {sharing && c.selection.scope && (
+          <ShareDialog
+            catalogId={catalogId}
+            source={{ kind: 'selection', selection: c.selection.scope, count: selectionCount }}
+            onClose={() => setSharing(false)}
+          />
+        )}
         {catalogOpen && (
           <CatalogOrganizer
             roots={status.roots}
@@ -377,6 +387,7 @@ export function LibraryScreen({
         )}
         {viewerInitial && (
           <PhotoViewer
+            catalogId={catalogId}
             wheelAction={defaults.photoWheelAction}
             key={viewerInitial.id}
             initial={viewerInitial}

@@ -39,6 +39,7 @@ import { OriginalPhoto } from '@/components/OriginalPhoto';
 import { FavoriteHeart } from '@/components/FavoriteHeart';
 import { ViewerControls } from '@/components/ViewerControls';
 import { ViewerHeader } from './components/ViewerHeader';
+import { ShareDialog } from '@/components/ShareDialog';
 import { useViewerActions, useViewerFullscreen } from './use-viewer-actions';
 import { PhotoMinimap } from './components/PhotoMinimap';
 import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library/previews';
@@ -46,6 +47,7 @@ import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library
 type ViewerMenu = 'options' | 'open-with' | 'zoom';
 
 export function PhotoViewer({
+  catalogId = null,
   initial,
   wheelAction = 'zoom',
   pageAssets,
@@ -58,6 +60,7 @@ export function PhotoViewer({
   origin,
 }: {
   initial: AssetSummary;
+  catalogId?: string | null;
   wheelAction?: PhotoWheelAction;
   origin?: PhotoOrigin | undefined;
   pageAssets: AssetSummary[];
@@ -77,6 +80,7 @@ export function PhotoViewer({
   }
   const infoButton = useRef<HTMLButtonElement>(null);
   const [asset, setAsset] = useState(initial);
+  const [sharing, setSharing] = useState(false);
   const video = isVideo(asset);
   const assetKey = `${asset.id}:${asset.revision}`;
   const zoom = usePhotoZoom(assetKey);
@@ -169,6 +173,7 @@ export function PhotoViewer({
     infoButton.current?.focus();
   }
   function keyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (sharing) return;
     if (document.fullscreenElement) return;
     if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
     // The menu can be open before the portal has taken focus or installed
@@ -335,7 +340,23 @@ export function PhotoViewer({
       aria-label={video ? 'Video player' : 'Photo viewer'}
       onKeyDown={keyDown}
     >
+      {sharing && (
+        <ShareDialog
+          catalogId={catalogId}
+          source={{
+            kind: 'photo',
+            id: asset.id,
+            revision: asset.revision,
+            rotation_version: asset.rotation?.version ?? 0,
+          }}
+          onClose={() => setSharing(false)}
+        />
+      )}
       <ViewerHeader
+        onShare={() => {
+          setActiveMenu(null);
+          setSharing(true);
+        }}
         video={video}
         name={asset.name}
         status={actions.notice && !actions.notice.error ? actions.notice.message : rotationStatus}

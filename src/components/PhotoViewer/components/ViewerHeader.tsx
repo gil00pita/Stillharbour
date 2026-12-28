@@ -13,6 +13,7 @@ import {
   Maximize2,
   Minimize2,
   Share2,
+  Link,
   X,
   Pencil,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import { AppIcon } from '@/components/AppIcon';
 import type { useViewerActions, useViewerFullscreen } from '../use-viewer-actions';
 
 export function ViewerHeader({
+  onShare,
   name,
   video,
   status,
@@ -34,6 +36,7 @@ export function ViewerHeader({
   optionsMenu,
 }: {
   name: string;
+  onShare: () => void;
   video: boolean;
   status: string | null;
   closeButton: RefObject<HTMLButtonElement | null>;
@@ -164,6 +167,10 @@ export function ViewerHeader({
                   >
                     <AppIcon icon={Printer} />
                     Print
+                  </Menu.Item>
+                  <Menu.Item value="share-link" disabled={!!actions.pending} onClick={onShare}>
+                    <AppIcon icon={Link} />
+                    Share link
                   </Menu.Item>
                   <Menu.Item
                     value="share"

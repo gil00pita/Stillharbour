@@ -46,6 +46,11 @@ class WorkerFixture {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(library).mockImplementation(async (request) =>
+    request.kind === 'begin_people_scan'
+      ? { kind: 'people_scan_slot', data: 'fixture-slot' }
+      : { kind: 'done' },
+  );
   vi.mocked(isTauri).mockReturnValue(false);
   vi.stubGlobal('Worker', WorkerFixture);
   vi.mocked(libraryData).mockImplementation(async (request) => {
@@ -114,6 +119,64 @@ function holdLastPhoto() {
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const enterName = (value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), { target: { value } });
+
+it('queues a single face scan behind discovery and starts it even after navigation', async () => {
+  vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: null });
+  const worker = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  const view = start();
+  expect(await screen.findByText('Face scan queued')).toBeVisible();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(worker).not.toHaveBeenCalled();
+  expect(libraryData).not.toHaveBeenCalled();
+  expect(library).toHaveBeenCalledTimes(1);
+  view.rerender(<People active={false} roots={[]} onRefresh={refresh} />);
+  await waitFor(() => expect(terminate).toHaveBeenCalledOnce(), { timeout: 3000 });
+  expect(library).toHaveBeenLastCalledWith({ kind: 'end_people_scan', id: 'fixture-slot' });
+  view.rerender(<People roots={[]} onRefresh={refresh} />);
+  expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+  worker.mockRestore();
+});
+
+it('cancels a queued resume without dropping the checkpoint or starting a worker', async () => {
+  vi.mocked(isTauri).mockReturnValue(true);
+  vi.mocked(libraryData).mockResolvedValueOnce({
+    rootId: null,
+    cursor: null,
+    offset: 0,
+    checked: 1,
+    total: 5,
+    scanned: 1,
+    skipped: 0,
+    omitted: 0,
+    processed: ['a'],
+    detections: [],
+  });
+  vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: null });
+  render(<People roots={[]} onRefresh={refresh} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume scan' }));
+  await screen.findByText('Face scan queued');
+  click('Cancel scan');
+  expect(await screen.findByRole('button', { name: 'Resume scan' })).toBeEnabled();
+  expect(library).toHaveBeenCalledTimes(1);
+  expect(libraryData).toHaveBeenCalledTimes(1);
+  expect(terminate).not.toHaveBeenCalled();
+});
+
+it('releases a late grant if the catalog closes before admission', async () => {
+  let grant!: () => void;
+  vi.mocked(library).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        grant = () => resolve({ kind: 'people_scan_slot', data: 'late' });
+      }),
+  );
+  const view = start();
+  view.unmount();
+  await act(async () => grant());
+  expect(library).toHaveBeenLastCalledWith({ kind: 'end_people_scan', id: 'late' });
+  expect(libraryData).not.toHaveBeenCalled();
+  expect(terminate).not.toHaveBeenCalled();
+});
 
 it('joins the latest Photos preview queue when navigation supersedes an in-flight request', async () => {
   const first = currentThumbnailGeneration();
@@ -350,7 +413,8 @@ it('restores reviewed regions and continues after the checked prefix without tag
     { png: 'a', restore: point.detections },
     'b',
   ]);
-  expect(library).toHaveBeenLastCalledWith({ kind: 'save_people_scan', checkpoint: null });
+  expect(library).toHaveBeenCalledWith({ kind: 'save_people_scan', checkpoint: null });
+  expect(library).toHaveBeenLastCalledWith({ kind: 'end_people_scan', id: 'fixture-slot' });
   expect(refresh).not.toHaveBeenCalled();
   posts.mockRestore();
 });
@@ -381,7 +445,7 @@ it('refuses to skip a changed page prefix after interruption and allows discardi
   render(<People roots={[]} onRefresh={refresh} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Resume scan' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('library order changed');
-  expect(library).not.toHaveBeenCalled();
+  expect(library).not.toHaveBeenCalledWith({ kind: 'save_people_scan', checkpoint: null });
   fireEvent.click(await screen.findByRole('button', { name: 'Discard scan' }));
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   expect(library).toHaveBeenCalledWith({ kind: 'save_people_scan', checkpoint: null });
@@ -419,8 +483,7 @@ it('filters named and unnamed groups without changing their identity or losing t
 
 it('shows the Photos progress bar, saves mid-scan and keeps later matches untagged', async () => {
   const finish = holdLastPhoto();
-  const bar = screen.getByRole('progressbar', { name: 'Face scan progress' });
-  expect(bar).not.toHaveAttribute('aria-valuenow');
+  const bar = await screen.findByRole('progressbar', { name: 'Face scan progress' });
   await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '80'));
   click('Person 1 1 photo');
   enterName('Sam');
@@ -648,6 +711,8 @@ it('shows errors and lets the user retry or cancel without tagging', async () =>
     },
   );
   fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
+  const loading = await screen.findByRole('progressbar', { name: 'Face scan progress' });
+  expect(loading).not.toHaveAttribute('aria-valuenow');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
   await waitFor(() => expect(terminate).toHaveBeenCalledTimes(2));
   expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();

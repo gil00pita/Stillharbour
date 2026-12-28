@@ -1,6 +1,72 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { get } from 'node:http';
 import { browser, $, $$ } from '@wdio/globals';
+
+const testOrigin = 'https://photos.invalid:8443';
+
+// Generated media only. No DNS, TLS, public interface or external proxy.
+async function checkSharing(invoke, album) {
+  const request = async (request) => (await invoke('library_request', { request })).data;
+  const [first, second] = album.covers;
+  const single = await request({
+    kind: 'share_prepare',
+    source: {
+      kind: 'photo',
+      id: first.id,
+      revision: first.revision,
+      rotation_version: first.rotation?.version ?? 0,
+    },
+  });
+  assert.equal(single.previews.length, 1);
+  await request({ kind: 'share_discard', id: single.id });
+  const draft = await request({
+    kind: 'share_prepare',
+    source: { kind: 'selection', selection: { kind: 'ids', ids: [first.id, second.id] }, count: 2 },
+  });
+  assert.equal(draft.origin, testOrigin);
+  const link = await request({
+    kind: 'share_publish',
+    id: draft.id,
+    origin: testOrigin,
+    title: 'Generated gallery',
+    days: 1,
+    protected: true,
+  });
+  const read = (path, passcode) =>
+    new Promise((resolve, reject) => {
+      const headers = {
+        Host: 'photos.invalid:8443',
+        Authorization: 'Bearer ' + new URL(link.url).hash.slice(1),
+      };
+      if (passcode) headers['X-Gallery-Code'] = passcode;
+      const req = get({ host: '127.0.0.1', port: 47831, path, headers, agent: false }, (res) => {
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks) }));
+        res.on('error', reject);
+      });
+      req.setTimeout(5000, () => req.destroy(new Error('Local gallery timed out.')));
+      req.on('error', reject);
+    });
+  try {
+    assert.equal((await read('/s/gallery')).status, 401);
+    const manifest = await read('/s/gallery', link.passcode);
+    assert.deepEqual(JSON.parse(manifest.body), { title: 'Generated gallery', count: 2 });
+    const image = await read('/s/photo/0', link.passcode);
+    assert.equal(image.status, 200);
+    assert.equal(image.body.readUInt16BE(0), 0xffd8);
+    assert.equal(image.body.includes(Buffer.from('Exif\0\0')), false);
+  } finally {
+    const remaining = await request({ kind: 'share_revoke', id: link.id });
+    assert.equal(remaining.length, 0);
+  }
+  try {
+    assert.equal((await read('/s/photo/0', link.passcode)).status, 404);
+  } catch (error) {
+    if (error.code !== 'ECONNREFUSED') throw error;
+  }
+}
 
 describe('Albums and photo menus · generated library only', () => {
   it('groups scanned tags, creates persistent albums, adds photos and preserves originals', async function () {
@@ -15,6 +81,7 @@ describe('Albums and photo menus · generated library only', () => {
     const metadata = async (request) =>
       (await invoke('library_request', { request: { kind: 'catalog_metadata', request } })).data
         .data;
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await invoke('test_library_fixture', { verify: false, tagged: true });
     await browser.execute((selection) => {
       window.__wdio_mocks__ ??= {};
@@ -47,6 +114,45 @@ describe('Albums and photo menus · generated library only', () => {
     const sourceAlbums = await metadata({ kind: 'albums', search: '', offset: 0 });
     assert.equal(sourceAlbums.items.find((a) => a.name === 'Coast').photoCount, 1);
     assert.equal(sourceAlbums.items.find((a) => a.name === 'Outdoors').photoCount, 2);
+    // This tag contains exactly two valid generated JPEGs. The unfiltered picker also contains malformed files.
+    await $('button[aria-label="Outdoors, 2 photos, From tags"]').click();
+    await $('button=Share album').click();
+    const review = await $('[role="dialog"]');
+    await review.waitForDisplayed();
+    const remember = await review.$('input[type="checkbox"]');
+    await remember.click();
+    await browser.waitUntil(() => remember.isSelected(), {
+      timeoutMsg: 'The sharing warning preference was not checked.',
+    });
+    await review.$('button=Continue').click();
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() => {
+          const review = document.querySelector('[role="dialog"]');
+          return Boolean(review?.querySelector('[role="alert"], img[alt="Photo 2"]'));
+        }),
+      {
+        timeout: 15000,
+        timeoutMsg: 'The album review did not show its second preview or an error.',
+      },
+    );
+    assert(await review.isDisplayed(), 'Continue must keep the sharing dialog open.');
+    assert.equal(await review.$('[role="alert"]').isExisting(), false, await review.getText());
+    await review.$('img[alt="Photo 2"]').waitForDisplayed();
+    assert.equal(await $('[role="dialog"] img[alt="Photo 3"]').isExisting(), false);
+    await $('[role="dialog"]').$('button=Cancel').click();
+    await $('[role="dialog"]').waitForExist({ reverse: true });
+    await $('button=Share album').click();
+    await $('[role="dialog"] img[alt="Photo 2"]').waitForDisplayed();
+    await $('[role="dialog"]').$('button=Cancel').click();
+    await $('[role="dialog"]').waitForExist({ reverse: true });
+    if (process.env.STILLHARBOUR_SHARING_ORIGIN === testOrigin) {
+      await checkSharing(
+        invoke,
+        sourceAlbums.items.find((a) => a.name === 'Outdoors'),
+      );
+    }
+    await $('button=All albums').click();
     await $('button[aria-label="New album"]').click();
     await $('dialog[open] input[required]').setValue('Weekends');
     await $('dialog[open] .asset-check', { strict: false }).waitForDisplayed();
@@ -192,6 +298,7 @@ describe('Albums and photo menus · generated library only', () => {
       JSON.stringify(
         {
           platform: process.platform,
+          sharingLoopbackChecked: process.env.STILLHARBOUR_SHARING_ORIGIN === testOrigin,
           generatedSourcesVerifiedUnchanged: originals.verifiedFiles,
           originalMutationsEnabled: foundation.data.originalMutationsEnabled,
           customAlbums: (await metadata({ kind: 'collections' }))

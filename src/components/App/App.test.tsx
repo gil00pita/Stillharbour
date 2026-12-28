@@ -445,6 +445,7 @@ it('keeps one People scan and its review draft through Photos navigation', async
   onTestFinished,
 }) => {
   registerLibraryForNavigation();
+  vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: 'fixture-slot' });
   const status = await libraryData({ kind: 'status' }, 'status');
   vi.mocked(libraryData).mockImplementation(async (request) => {
     if (request.kind === 'status') return status;

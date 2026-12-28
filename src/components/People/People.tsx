@@ -11,6 +11,8 @@ import type { LibraryRoot, PeopleCheckpoint } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
 import {
   scanPeople,
+  waitForScanSlot,
+  releaseScanSlot,
   checkpointScan,
   photoCount,
   type Progress,
@@ -39,7 +41,9 @@ export function People({
 }) {
   const [filter, setFilter] = useState<GroupFilter>('All');
   const [scope, setScope] = useState('');
-  const [scanning, setScanning] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'requesting' | 'queued' | 'running'>('idle');
+  const scanning = phase !== 'idle';
+  const waiting = phase === 'requesting' || phase === 'queued';
   const [results, setResults] = useState<Results | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedId, setSelected] = useState<Group['id'] | null>(null);
@@ -52,7 +56,7 @@ export function People({
   const scan = useRef<AbortController | null>(null);
   const [recovery, setRecovery] = useState<PeopleCheckpoint | null>(null);
   const [checking, setChecking] = useState(isTauri);
-  const protectReview = scanning || saving;
+  const protectReview = phase === 'running' || saving;
   useEffect(() => {
     if (!checking) return;
     let current = true;
@@ -100,16 +104,22 @@ export function People({
     scan.current = controller;
     setError('');
     setNotice('');
-    setScanning(true);
+    setPhase('requesting');
     const startOffset = resume?.offset ?? (cursor ? offset + (results?.progress.checked ?? 0) : 0);
-    setOffset(startOffset);
-    if (resume) setScope(resume.rootId ?? '');
-    setRecovery(null);
-    setLastIndex(0);
-    setFilter('All');
-    setResults(null);
-    setGroups([]);
+    let slot: string | undefined;
+    let started = false;
     try {
+      slot = await waitForScanSlot(controller.signal, () => setPhase('queued'));
+      if (controller.signal.aborted) return;
+      started = true;
+      setPhase('running');
+      setOffset(startOffset);
+      if (resume) setScope(resume.rootId ?? '');
+      setRecovery(null);
+      setLastIndex(0);
+      setFilter('All');
+      setResults(null);
+      setGroups([]);
       const data = await scanPeople(
         resume ? resume.rootId : scope || null,
         cursor,
@@ -132,13 +142,14 @@ export function People({
         setChecking(isTauri());
       }
     } finally {
-      if (controller.signal.reason === 'cancelled') {
+      if (started && controller.signal.reason === 'cancelled') {
         await checkpointScan(null).catch((cause) => setError(errorMessage(cause)));
       }
+      if (slot) await releaseScanSlot(slot).catch((cause) => setError(errorMessage(cause)));
       if (scan.current === controller) {
         scan.current = null;
-        setScanning(false);
-        if (controller.signal.aborted) setNotice('Scan cancelled.');
+        setPhase('idle');
+        if (started && controller.signal.aborted) setNotice('Scan cancelled.');
       }
     }
   }
@@ -192,7 +203,7 @@ export function People({
           Back to people
         </Button>
       )}
-      {scanning && (
+      {phase === 'running' && (
         <FaceScanBanner
           progress={results?.progress ?? 'loading'}
           offset={offset}
@@ -204,7 +215,7 @@ export function People({
           {error}
         </Text>
       )}
-      {recovery && !selected && (
+      {recovery && !selected && !waiting && (
         <Flex gap="3" align="center" wrap="wrap" bg="bg.panel" px="6" py="4">
           <Stack gap="1" flex="1" minW="40">
             <Text fontWeight={600}>
@@ -217,6 +228,7 @@ export function People({
           <Button onClick={() => void discard()}>Discard scan</Button>
           <Button
             className="primary"
+            type="button"
             disabled={checking}
             onClick={() => void start(recovery.cursor, recovery)}
           >
@@ -225,7 +237,22 @@ export function People({
         </Flex>
       )}
       <Box flex="1" minH="0" overflowY="auto" key={selected ? 'review' : 'groups'}>
-        {selected ? (
+        {waiting ? (
+          <Stack gap="3" minH="full" align="center" justify="center" p="6" textAlign="center">
+            <Heading as="h2" fontSize="xl" role="status">
+              {phase === 'queued' ? 'Face scan queued' : 'Preparing face scan…'}
+            </Heading>
+            {phase === 'queued' && (
+              <Text color="fg.muted" maxW="sm">
+                Your face scan will start automatically when the file scan finishes. You can leave
+                this page.
+              </Text>
+            )}
+            <Button type="button" onClick={() => scan.current?.abort('cancelled')}>
+              Cancel scan
+            </Button>
+          </Stack>
+        ) : selected ? (
           <Review
             group={selected}
             scanning={scanning}
@@ -291,6 +318,7 @@ export function People({
                     </Box>
                     <Button
                       className="primary"
+                      type="button"
                       disabled={
                         checking ||
                         !!recovery ||
@@ -443,7 +471,7 @@ function NextBatch({
       <Text flex="1" minW="16" fontSize="sm">
         The next batch replaces these results and keeps saved tags.
       </Text>
-      <Button bg="bg.canvas" onClick={() => onContinue(results.next)}>
+      <Button type="button" bg="bg.canvas" onClick={() => onContinue(results.next)}>
         Scan next batch
       </Button>
     </Flex>

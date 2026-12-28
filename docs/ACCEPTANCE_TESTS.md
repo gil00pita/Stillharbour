@@ -24,6 +24,15 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## People
 
+- While a file scan owns the [native scanner](../crates/core/src/library/service.rs),
+  queue a face scan. Check that no matcher, preview request or checkpoint
+  change occurs while waiting. Leave People and finish the file scan. Verify
+  one automatic start. Cancelling a queued resume must preserve recovery.
+  Release the scanner on completion, error, cancellation and WebView reload.
+  A late release must not stop a newer scan.
+- With a cold development cache, the first scan must load the worker without
+  a document reload or a reload confirmation. Test an intentional reload
+  separately for checkpoint recovery.
 - [People tests](../src/components/People/People.test.tsx) cover matching,
   separate faces in a shared photo, paging, video and unavailable previews,
   cancellation, retry, existing names, partial selection and UTF-8 limits.
@@ -82,6 +91,28 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   does not establish recovery after native process exit.
   Generated artwork tests the integration. It does not establish
   recognition accuracy across people, ages, poses or lighting conditions.
+
+## Desktop sharing
+
+- [Dialog cases](../src/components/ShareDialog/ShareDialog.test.tsx) cover
+  cancel, repeat warning, per-catalog opt-out on Continue, reset, preview
+  failure, missing or mismatched origin, publication and revocation.
+- [Native albums](../tests/desktop/albums.e2e.mjs) must keep the same dialog
+  open from Continue through both generated album previews, remember the
+  warning opt-out on reopening, cancel before
+  publication and retain source verification. In the [opt-in loopback run](DEVELOPMENT.md#desktop-sharing),
+  prepare a single photo, publish two selected previews behind a passcode,
+  retrieve only authorized bytes, revoke and confirm access stops.
+  Check viewer Share link alongside the existing system Share action.
+- [Catalog tests](../crates/core/src/library/catalog_metadata/tests.rs) must
+  refuse offline, mixed, stale, duplicate and count-mismatched scopes.
+  [HTTP tests](../src-tauri/src/sharing/server.rs) cover authorization,
+  wrong host, invalid image index, passcode, expiry, revocation and loopback shutdown.
+  [Browser tests](../scripts/tests/sharing-gallery.test.mjs) cover credential
+  placement, text rendering, navigation and an interrupted gallery.
+- Before wider exposure verify real HTTPS and browser access on a private
+  network, host replacement, certificate failures, restart and revocation on
+  both platforms. Use only disposable generated images.
 
 ## Scope of a pass
 
@@ -378,6 +409,16 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the filtered library count, clear a search in place and expose paging when
   another page is available. Verify Back still works from the library list.
 
+- Open a [generated schema 18 catalog](../crates/core/src/catalog.rs) with
+  more than 25,600 pages through the bound startup path. Verify that the
+  upgraded catalog and the retained schema 18 copy both open independently,
+  pass integrity checks and keep the same catalog ID and records. Hold an
+  exclusive lock in a separate test and verify that the blocked snapshot
+  returns a busy error without publishing a partial copy.
+- On Windows, keep the [startup selection](../crates/core/src/catalog_restore/activation/tests.rs)
+  and activation store open throughout a generated schema 18 upgrade. Verify
+  that the snapshot appears beside the live catalog, opens read-only with the
+  previous schema and ID, and that the same selection still validates.
 - For [catalog startup](../crates/core/src/catalog_restore/activation/tests.rs)
   on macOS, simulate a device renumbering with a disposable catalog. Verify
   the same catalog ID opens using live handles, with unchanged owner marker
