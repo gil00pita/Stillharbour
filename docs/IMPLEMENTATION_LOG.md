@@ -3572,3 +3572,28 @@ core and shell Clippy, binding drift, changed-file ESLint and Prettier,
 local documentation links and Git whitespace checks passed. The production
 frontend built with the existing large chunk warning. Release preflight
 passed. Full GitHub CI on both platforms remains the merge gate.
+
+## 2026-12-28 — Merge AVI playback and People updates
+
+Merged `avi-playback-and-people-ui` at `bd8e87e` after checkpointing local
+changes at `9182897`. The two histories share an identical tree at `3288b18`
+and `1f15ed4`. Used that common content to distinguish squashed work from
+new edits. The merge commit was created while resolution was in progress.
+The follow-up resolves the remaining documentation and integration changes.
+
+Combined the People cache and photo corrections in catalog schema 21.
+Updated catalog startup, migrations, activation and regression fixtures,
+incremental metadata refresh and generated bindings. Both version 20
+layouts require a full schema match and an independent pre-upgrade copy.
+Kept first-run opt-ins in App and People. A running scan uses the ordinary
+Activity entry once. Kept sharing and received uploads in Settings, link
+management on Shared and a reset warning about temporary uploads. Preserved
+the 13 project skills, reconciled SKILLS.md and assigned the local metadata
+and reset decisions numbers 0114 and 0115 to avoid duplicate IDs.
+
+TypeScript, affected ESLint and Prettier, Rust formatting and core Clippy
+passed. The affected frontend run passed 256 tests and a subsequent focused
+run passed 111. The Windows Rust run passed 165 tests with two ignored.
+Generated catalogs retained history, corrections and saved matches across
+both version 20 upgrades. Tampered layouts were rejected. No real library
+was opened. Full Windows and macOS CI and packaged acceptance remain open.

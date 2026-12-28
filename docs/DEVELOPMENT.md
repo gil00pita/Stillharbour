@@ -404,7 +404,7 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   and `npx vitest run src/components/ActivityDrawer src/components/People src/components/App/App.test.tsx src/components/PreparationBanner src/components/InspectionScreen`.
   The desktop library-maintenance fixture checks ordering and handoff.
 
-- Exercise schema 21 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+- Exercise schema 21 and both version 20 layouts with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export both_v20_catalogs`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
 

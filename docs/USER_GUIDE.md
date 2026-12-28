@@ -73,7 +73,8 @@ writing starts, retain the partial folder and choose a separate empty one.
 
 Open **Activity → Library setup** to cancel a queued scan or dismiss a
 reminder. The scans wait for indexed media, online folders and file discovery
-to finish. Each runs once across the library. Review matches in **People**
+to finish. Each runs once across the library. Once a scan starts, its progress
+and controls move to the regular Activity queue. Review matches in **People**
 and **Duplicates**. Continue face scanning in batches if offered. In **Backups**,
 choose a repository and save a snapshot profile. This clears the backup
 reminder. No backup, schedule, pairing or upload starts from setup.

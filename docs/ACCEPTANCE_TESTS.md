@@ -255,7 +255,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   through an empty catalog, offline roots and discovery. Cancel one before
   import. Check each remaining scan starts once after indexing, People retains
   review results, existing checkpoints survive and restart does not replay
-  consumed work. Confirm duplicate results change no files.
+  consumed work. Count each face scan once in Activity. On reopening, check
+  that People reuses the saved results without starting a new scan. Confirm duplicate results change no files.
 - Test DuckDNS, No-IP and custom names. Reject URLs, credentials, invalid
   ports and malformed labels. Cancel native browser and DNS prompts before
   dispatch. Test failed, public, mixed and private answers. Verify Devices

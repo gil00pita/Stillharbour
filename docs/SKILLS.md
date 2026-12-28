@@ -16,19 +16,19 @@ of getting that work right.
 | [`rust-async-patterns`](../.agents/skills/rust-async-patterns/SKILL.md)                 | Keep file scans, face detection and preview work bounded, cancellable and off the UI thread.              |
 | [`chakra-ui-builder`](../.agents/skills/chakra-ui-builder/SKILL.md)                     | Build accessible Chakra UI v3 pages, forms and dialogs with the existing Stillharbour tokens.             |
 | [`javascript-testing-patterns`](../.agents/skills/javascript-testing-patterns/SKILL.md) | Cover user flows and failure states with Vitest and Testing Library.                                      |
-| [`database-migration`](../.agents/skills/database-migration/SKILL.md) | Review SQLite migrations, retained copies and rollback tests. |
+| [`database-migration`](../.agents/skills/database-migration/SKILL.md)                   | Review SQLite migrations, retained copies and rollback tests.                                             |
 | [`vercel-react-best-practices`](../.agents/skills/vercel-react-best-practices/SKILL.md) | Reduce unnecessary renders and expensive work in photo grids and viewers.                                 |
 | [`accessibility-compliance`](../.agents/skills/accessibility-compliance/SKILL.md)       | Check keyboard navigation, focus, labels and contrast in galleries and dialogs.                           |
 
 ## More specific tasks
 
-| Skill                                                                                       | When to use it                                                                                   |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [`chakra-ui-refactor`](../.agents/skills/chakra-ui-refactor/SKILL.md)                       | Bring existing controls and layouts into line with the project’s Chakra v3 conventions.          |
-| [`responsive-design`](../.agents/skills/responsive-design/SKILL.md)                         | Check narrow desktop windows and the guest gallery on smaller screens.                           |
-| [`typescript-advanced-types`](../.agents/skills/typescript-advanced-types/SKILL.md)         | Type IPC responses and asynchronous UI states using the generated bindings.                      |
-| [`github-actions-templates`](../.agents/skills/github-actions-templates/SKILL.md)           | Maintain the Windows and macOS checks and isolate CI failures.                                   |
-| [`code-review-excellence`](../.agents/skills/code-review-excellence/SKILL.md)               | Review changes for regressions, missing tests and risks to originals.                            |
+| Skill                                                                               | When to use it                                                                          |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [`chakra-ui-refactor`](../.agents/skills/chakra-ui-refactor/SKILL.md)               | Bring existing controls and layouts into line with the project’s Chakra v3 conventions. |
+| [`responsive-design`](../.agents/skills/responsive-design/SKILL.md)                 | Check narrow desktop windows and the guest gallery on smaller screens.                  |
+| [`typescript-advanced-types`](../.agents/skills/typescript-advanced-types/SKILL.md) | Type IPC responses and asynchronous UI states using the generated bindings.             |
+| [`github-actions-templates`](../.agents/skills/github-actions-templates/SKILL.md)   | Maintain the Windows and macOS checks and isolate CI failures.                          |
+| [`code-review-excellence`](../.agents/skills/code-review-excellence/SKILL.md)       | Review changes for regressions, missing tests and risks to originals.                   |
 
 ## Project boundaries
 

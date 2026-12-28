@@ -45,7 +45,9 @@ skips services. Show queued tasks and setup reminders in Activity with cancellat
 or dismissal. Once media is indexed, folders are online and discovery is idle,
 hand off one local face scan to People and one exact-content inspection of indexed
 media and companions to Duplicates, only as selected. Preserve scan admission,
-review, checkpoint and batch limits. Never replay consumed requests on restart.
+review, checkpoint and batch limits. Hand off to the catalog Activity queue
+without duplicate cards or counts. Reuse saved face results on reopen.
+Never replay consumed requests on restart.
 Mobile sync requires a valid address in the next step. Hostname is optional
 otherwise. Backup offers profile setup on reopen or from Activity. Clear the
 backup reminder on profile creation. Neither choice authorizes schedules,
