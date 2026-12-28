@@ -60,7 +60,11 @@ fn matches_compiled_schema(db: &Connection, version: u32) -> Result<bool> {
     }
     for object in &mut metadata_only {
         if object.kind == "view" && object.name == "photo_metadata_issues" {
-            object.sql = Some(include_str!("catalog_v20_metadata_view.sql").trim().replace("\r\n", "\n"));
+            object.sql = Some(
+                include_str!("catalog_v20_metadata_view.sql")
+                    .trim()
+                    .replace("\r\n", "\n"),
+            );
         }
     }
     Ok(actual == metadata_only)

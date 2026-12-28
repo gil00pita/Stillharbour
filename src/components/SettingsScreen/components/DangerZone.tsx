@@ -26,7 +26,10 @@ export function DangerZone({
     if (review !== null) reviewPanel.current?.scrollIntoView?.({ block: 'nearest' });
   }, [review]);
   const active =
-    status?.backupActive || status?.folderSyncActive || status?.jobs.some(activeScanJob);
+    status?.backupActive ||
+    status?.folderSyncActive ||
+    Boolean(status?.activityQueue?.length) ||
+    status?.jobs.some(activeScanJob);
   const unavailable = disabled || busy || !status || !catalogId || active;
   const changed = review !== null && review !== status?.revision;
   function cancel() {
@@ -67,8 +70,8 @@ export function DangerZone({
         </Heading>
         <Text textStyle="sm">
           Clear the local catalog, edits, albums, people, activity, saved backup profiles,
-          schedules, indexed previews and settings. Stillharbour will quit and show setup the next
-          time you open it.
+          schedules, indexed previews and settings. Shared links will stop and unsaved guest uploads
+          will be lost. Stillharbour will quit and show setup the next time you open it.
         </Text>
         <Text textStyle="sm">
           Your photos, sidecars, backup repositories, OS credentials and retained recovery copies
@@ -76,7 +79,7 @@ export function DangerZone({
         </Text>
         {active && (
           <Text role="status" textStyle="sm">
-            Finish or cancel scanning, backup and sync in Activity first.
+            Finish or cancel queued and running jobs in Activity first.
           </Text>
         )}
         {done ? (

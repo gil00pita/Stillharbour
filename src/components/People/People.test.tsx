@@ -135,7 +135,9 @@ it('starts the first-run scan in the background once eligible and retains result
       onRefresh={refresh}
     />,
   );
-  await waitFor(() => expect(library).toHaveBeenCalledWith(expect.objectContaining({kind:'end_people_scan'})));
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith(expect.objectContaining({ kind: 'end_people_scan' })),
+  );
   expect(setupScan.take).toHaveBeenCalledTimes(1);
   expect(setupScan.onError).not.toHaveBeenCalled();
   expect(library).toHaveBeenCalledWith({ kind: 'begin_people_scan' });

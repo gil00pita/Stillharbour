@@ -26,8 +26,7 @@ export function SetupTasks({
         Library setup ({pending.length})
       </Heading>
       {pending.map((task) => {
-        const page =
-          task === 'backup' ? 'Backups' : task === 'mobile' ? 'Devices' : null;
+        const page = task === 'backup' ? 'Backups' : task === 'mobile' ? 'Devices' : null;
         return (
           <Box
             key={task}
@@ -54,9 +53,9 @@ export function SetupTasks({
                   Open {page}
                 </Button>
               )}
-                <Button onClick={() => onRemove(task)}>
-                  {page ? 'Dismiss reminder' : 'Cancel scan'}
-                </Button>
+              <Button onClick={() => onRemove(task)}>
+                {page ? 'Dismiss reminder' : 'Cancel scan'}
+              </Button>
             </Flex>
           </Box>
         );

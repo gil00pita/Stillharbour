@@ -197,7 +197,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   an issue with filename, extension, date, folder and camera. Correct and
   clear values, check map and search, and reject mismatched versions, invalid
   dates and unpaired coordinates. A failed album change rolls back the tags
-  too. Migrate an exact schema 19 copy and preserve the previous catalog.
+  too. Migrate schema 19 and both known schema 20 layouts to 21. Verify
+  the pre-migration copy, corrections, history and saved matches. Reject
+  modified schema definitions before migration.
 - For [Canon CR2](../crates/core/src/media/cr2.rs) check a bounded oriented
   embedded JPEG, truncated strips, wrong offsets and the pinned sample digest.
   Do not treat a valid preview as verification of the RAW payload.

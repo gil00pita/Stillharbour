@@ -3245,98 +3245,6 @@ passed in the subsequent default run. TypeScript, changed file lint and
 formatting, 22 release tests and `git diff --check` passed. Remote checks
 on the earlier revision do not qualify these later local changes.
 
-<<<<<<< HEAD
-## 2026-12-28 — First-run services and hostname settings
-
-Moved hostname preferences and desktop link management from Devices to
-Settings. Devices now opens the hostname section directly. Updated App,
-SettingsScreen, BackupScreen, ShareDialog, RootSetup and FirstRunWizard,
-plus the guide, spec, acceptance, development, release and ADR 0110 text.
-
-Added four opt-in switches and a catalog-local queue in setup preferences,
-useFoundation, useSetupQueue and Activity. People and Duplicates use the
-existing read-only scanners after indexing. Shared the exact-match defaults
-with InspectionScreen. Backup and mobile sync queue setup reminders only.
-SnapshotWorkflow clears the backup reminder after profile creation. No new
-transfer authority, listener, schedule or original-file operation.
-
-All 194 focused frontend tests passed after correcting an empty-preference
-assertion. TypeScript, ESLint, Prettier and git diff --check passed.
-React Doctor flagged one lookup in the fixed four-switch list. Kept the
-bounded array. Prepared the pinned helpers and built the Windows test app.
-The first queue smoke timed out on Photos. After waiting for the generated
-gallery and isolating the driver port, setup-queue and utilities-scans both
-passed. The native queue test seeds the saved requests, checks both scans
-and reload, and verifies three generated originals. Component tests cover
-the wizard itself. Production build and release preflight passed with the
-existing Vite chunk warning. Both-platform CI and release gates remain open.
-
-## 2026-12-28 — Photo metadata, toolbar and Canon CR2
-
-Added a metadata issue and camera filter to the ordinary photo query,
-saved searches and chips. Schema 20 stores reversible corrections and
-history by photo revision. Updated catalog migration, metadata, indexing,
-places, portable validation, IPC, the viewer and Inspector. Save checks
-versions, updates tags and album assignment atomically, then returns to the
-filtered list. Blank or partial reads stay distinct from confirmed missing
-fields. Person names use photo tags. Face assignment stays in People.
-See ADR 0111, the guide, specification and acceptance criteria.
-
-Reviewed Dropbox and Wix layouts in Mobbin. Moved Filter beside search
-and Import to the far right. Condensed DisplayPanel, ThumbnailScale and
-LibraryHeader into an anchored layout with a sliders button. Added
-bounded Windows CR2 embedded JPEG previews and EXIF extraction to the media
-workers and documented the limit in FORMAT_SUPPORT.md. The pinned Canon
-EOS 5D Mark III sample returned a 256 × 171 PNG and camera details. Its
-digest was unchanged. No full RAW development or packaged qualification.
-
-Earlier in this work the full frontend suite passed 895 tests. After UI
-refinements 120 affected tests passed. Core catalog, migration, metadata,
-location, worker, media and backup checks passed 149 tests with two ignored.
-Media process and Windows library checks passed 14 with two ignored.
-A follow-up core run passed 65 tests. The Windows desktop metadata-issues,
-display-menu, utilities-scans and media-previews specs passed. The metadata
-spec checked the same inspector scroll offset, one corrected result leaving
-the list and unchanged generated sources. Both-platform CI remains required.
-
-## 2026-12-28 — Project skills
-
-Reviewed 285 repository skill folders against the desktop stack. Removed
-272 under `.agents/skills` and retained 13 for UI, accessibility, Rust,
-database work, testing, review, debugging and CI. Updated DEVELOPMENT.md.
-Verified the tracked deletion set against Git and checked retained local
-skill references. No application code depends on the removed files.
-Personal and plugin installations were outside scope. No cost estimate
-was measured. Normal CI remains the merge gate.
-
-## 2026-12-28 — Settings reset
-
-Added DangerZone, the typed foundation request and bindings, native
-confirmation, application reset adapter, maintenance barrier and private
-file validation. Documented the scope and recovery exclusions in ADR 0112,
-the guide, specification, acceptance, development and release pages.
-A reviewed reset clears the active catalog through SQLite, removes indexed
-previews, clears settings and detaches a linked library. It retains the
-catalog binding, recovery copies, OS credentials, backup repositories and
-originals. Late failures warn that some cleanup may already have happened.
-
-On Windows, 75 focused frontend tests, 30 core tests and eight shell tests
-passed. Generated fixtures covered both catalog locations, refusal during
-an unfinished file operation, stale selection, changed or linked settings,
-preserved neighboring files and reopening the cleared catalog. The desktop
-test exercises review, cancellation and a rejected phrase. No reset was
-performed on a real library. Full native confirmation, failure injection
-after catalog cleanup and packaged relaunch remain to be checked in
-disposable Windows and macOS profiles before release.
-
-Final Windows checks passed for the desktop test build and the reset,
-metadata review and display menu specs. The reset review now scrolls the
-confirmation controls into view and supports Escape. Rust formatting,
-core and shell Clippy, binding drift, changed-file ESLint and Prettier,
-local documentation links and Git whitespace checks passed. The production
-frontend built with the existing large chunk warning. Release preflight
-passed. Full GitHub CI on both platforms remains the merge gate.
-=======
 ## 2026-12-28 — Show face scans in Activity
 
 People now publishes the current request, scope, counts and cancel action
@@ -3573,4 +3481,94 @@ GitHub reported no available hosted macOS arm64 workspace runner on
 both attempts for the previous head. Require passing Windows and macOS
 CI on the updated PR before merge. No real library, installed package or
 signed release was tested. Older builds cannot open the upgraded catalog.
->>>>>>> origin/avi-playback-and-people-ui
+
+## 2026-12-28 — First-run services and hostname settings
+
+Moved hostname preferences and desktop link management from Devices to
+Settings. Devices now opens the hostname section directly. Updated App,
+SettingsScreen, BackupScreen, ShareDialog, RootSetup and FirstRunWizard,
+plus the guide, spec, acceptance, development, release and ADR 0110 text.
+
+Added four opt-in switches and a catalog-local queue in setup preferences,
+useFoundation, useSetupQueue and Activity. People and Duplicates use the
+existing read-only scanners after indexing. Shared the exact-match defaults
+with InspectionScreen. Backup and mobile sync queue setup reminders only.
+SnapshotWorkflow clears the backup reminder after profile creation. No new
+transfer authority, listener, schedule or original-file operation.
+
+All 194 focused frontend tests passed after correcting an empty-preference
+assertion. TypeScript, ESLint, Prettier and git diff --check passed.
+React Doctor flagged one lookup in the fixed four-switch list. Kept the
+bounded array. Prepared the pinned helpers and built the Windows test app.
+The first queue smoke timed out on Photos. After waiting for the generated
+gallery and isolating the driver port, setup-queue and utilities-scans both
+passed. The native queue test seeds the saved requests, checks both scans
+and reload, and verifies three generated originals. Component tests cover
+the wizard itself. Production build and release preflight passed with the
+existing Vite chunk warning. Both-platform CI and release gates remain open.
+
+## 2026-12-28 — Photo metadata, toolbar and Canon CR2
+
+Added a metadata issue and camera filter to the ordinary photo query,
+saved searches and chips. Schema 20 stores reversible corrections and
+history by photo revision. Updated catalog migration, metadata, indexing,
+places, portable validation, IPC, the viewer and Inspector. Save checks
+versions, updates tags and album assignment atomically, then returns to the
+filtered list. Blank or partial reads stay distinct from confirmed missing
+fields. Person names use photo tags. Face assignment stays in People.
+See ADR 0114, the guide, specification and acceptance criteria.
+
+Reviewed Dropbox and Wix layouts in Mobbin. Moved Filter beside search
+and Import to the far right. Condensed DisplayPanel, ThumbnailScale and
+LibraryHeader into an anchored layout with a sliders button. Added
+bounded Windows CR2 embedded JPEG previews and EXIF extraction to the media
+workers and documented the limit in FORMAT_SUPPORT.md. The pinned Canon
+EOS 5D Mark III sample returned a 256 × 171 PNG and camera details. Its
+digest was unchanged. No full RAW development or packaged qualification.
+
+Earlier in this work the full frontend suite passed 895 tests. After UI
+refinements 120 affected tests passed. Core catalog, migration, metadata,
+location, worker, media and backup checks passed 149 tests with two ignored.
+Media process and Windows library checks passed 14 with two ignored.
+A follow-up core run passed 65 tests. The Windows desktop metadata-issues,
+display-menu, utilities-scans and media-previews specs passed. The metadata
+spec checked the same inspector scroll offset, one corrected result leaving
+the list and unchanged generated sources. Both-platform CI remains required.
+
+## 2026-12-28 — Project skills
+
+Reviewed 285 repository skill folders against the desktop stack. Removed
+272 under `.agents/skills` and retained 13 for UI, accessibility, Rust,
+database work, testing, review, debugging and CI. Updated DEVELOPMENT.md.
+Verified the tracked deletion set against Git and checked retained local
+skill references. No application code depends on the removed files.
+Personal and plugin installations were outside scope. No cost estimate
+was measured. Normal CI remains the merge gate.
+
+## 2026-12-28 — Settings reset
+
+Added DangerZone, the typed foundation request and bindings, native
+confirmation, application reset adapter, maintenance barrier and private
+file validation. Documented the scope and recovery exclusions in ADR 0115,
+the guide, specification, acceptance, development and release pages.
+A reviewed reset clears the active catalog through SQLite, removes indexed
+previews, clears settings and detaches a linked library. It retains the
+catalog binding, recovery copies, OS credentials, backup repositories and
+originals. Late failures warn that some cleanup may already have happened.
+
+On Windows, 75 focused frontend tests, 30 core tests and eight shell tests
+passed. Generated fixtures covered both catalog locations, refusal during
+an unfinished file operation, stale selection, changed or linked settings,
+preserved neighboring files and reopening the cleared catalog. The desktop
+test exercises review, cancellation and a rejected phrase. No reset was
+performed on a real library. Full native confirmation, failure injection
+after catalog cleanup and packaged relaunch remain to be checked in
+disposable Windows and macOS profiles before release.
+
+Final Windows checks passed for the desktop test build and the reset,
+metadata review and display menu specs. The reset review now scrolls the
+confirmation controls into view and supports Escape. Rust formatting,
+core and shell Clippy, binding drift, changed-file ESLint and Prettier,
+local documentation links and Git whitespace checks passed. The production
+frontend built with the existing large chunk warning. Release preflight
+passed. Full GitHub CI on both platforms remains the merge gate.

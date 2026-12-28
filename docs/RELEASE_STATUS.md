@@ -32,14 +32,10 @@ is limited to generated Windows fixtures. The ordinary viewer checks source
 availability on playback failure. FFmpeg, HDR conversion and temporary MP4
 preparation remain excluded from shipping builds.
 
-<<<<<<< HEAD
-[Confirmed face positions](decisions/ADR-0109-face-positions.md) and
-[photo corrections](decisions/ADR-0111-photo-metadata.md) use catalog
-=======
-[Saved face matches](decisions/ADR-0113-people-scan-cache.md) and
-[confirmed positions](decisions/ADR-0109-face-positions.md) use catalog
->>>>>>> origin/avi-playback-and-people-ui
-schema 20. Opening a supported older catalog retains a pre-migration copy.
+[Saved face matches](decisions/ADR-0113-people-scan-cache.md),
+[confirmed positions](decisions/ADR-0109-face-positions.md) and
+[photo corrections](decisions/ADR-0114-photo-metadata.md) use catalog
+schema 21. Opening a supported older catalog retains a pre-migration copy.
 Older builds cannot open the upgraded catalog. The separate restore validator
 requires the current schema. No original metadata writes are enabled.
 
@@ -47,7 +43,7 @@ Windows CR2 compatibility is limited to [bounded embedded previews](FORMAT_SUPPO
 and supported metadata. Packaged RAW support and full sensor decoding remain
 outside this evidence.
 
-[App reset](decisions/ADR-0112-app-data-reset.md) is a logical reset of
+[App reset](decisions/ADR-0115-app-data-reset.md) is a logical reset of
 the active catalog and settings. It retains recovery copies, OS credentials
 and backup repositories. Generated Windows catalog tests and a WebView
 cancellation check cover separate parts of the workflow. Packaged

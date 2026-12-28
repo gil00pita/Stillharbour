@@ -128,7 +128,8 @@ export function People({
   }, [protectReview]);
 
   // Wait for recovery checks and never replace a prior scan or review.
-  const canStart = setupScan?.ready && !checking && !recovery && !error && !results && !scanning && !loadingSaved;
+  const canStart =
+    setupScan?.ready && !checking && !recovery && !error && !results && !scanning && !loadingSaved;
   const runSetupScan = useEffectEvent(() => {
     if (!canStart || !setupScan?.take()) return;
     void start(null, null, true, true);

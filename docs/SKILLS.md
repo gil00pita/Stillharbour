@@ -16,7 +16,7 @@ of getting that work right.
 | [`rust-async-patterns`](../.agents/skills/rust-async-patterns/SKILL.md)                 | Keep file scans, face detection and preview work bounded, cancellable and off the UI thread.              |
 | [`chakra-ui-builder`](../.agents/skills/chakra-ui-builder/SKILL.md)                     | Build accessible Chakra UI v3 pages, forms and dialogs with the existing Stillharbour tokens.             |
 | [`javascript-testing-patterns`](../.agents/skills/javascript-testing-patterns/SKILL.md) | Cover user flows and failure states with Vitest and Testing Library.                                      |
-| [`sql-optimization-patterns`](../.agents/skills/sql-optimization-patterns/SKILL.md)     | Investigate slow SQLite catalog searches, album queries and pagination with query plans.                  |
+| [`database-migration`](../.agents/skills/database-migration/SKILL.md) | Review SQLite migrations, retained copies and rollback tests. |
 | [`vercel-react-best-practices`](../.agents/skills/vercel-react-best-practices/SKILL.md) | Reduce unnecessary renders and expensive work in photo grids and viewers.                                 |
 | [`accessibility-compliance`](../.agents/skills/accessibility-compliance/SKILL.md)       | Check keyboard navigation, focus, labels and contrast in galleries and dialogs.                           |
 
@@ -25,17 +25,10 @@ of getting that work right.
 | Skill                                                                                       | When to use it                                                                                   |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | [`chakra-ui-refactor`](../.agents/skills/chakra-ui-refactor/SKILL.md)                       | Bring existing controls and layouts into line with the project’s Chakra v3 conventions.          |
-| [`refactoring-ui`](../.agents/skills/refactoring-ui/SKILL.md)                               | Improve visual hierarchy and spacing in dense panels such as People and Activity.                |
 | [`responsive-design`](../.agents/skills/responsive-design/SKILL.md)                         | Check narrow desktop windows and the guest gallery on smaller screens.                           |
-| [`screen-reader-testing`](../.agents/skills/screen-reader-testing/SKILL.md)                 | Check navigation, dialog announcements and progress updates with NVDA and VoiceOver.             |
 | [`typescript-advanced-types`](../.agents/skills/typescript-advanced-types/SKILL.md)         | Type IPC responses and asynchronous UI states using the generated bindings.                      |
-| [`stride-analysis-patterns`](../.agents/skills/stride-analysis-patterns/SKILL.md)           | Review trust boundaries around sharing, uploads, helper processes and local credentials.         |
 | [`github-actions-templates`](../.agents/skills/github-actions-templates/SKILL.md)           | Maintain the Windows and macOS checks and isolate CI failures.                                   |
-| [`dependency-upgrade`](../.agents/skills/dependency-upgrade/SKILL.md)                       | Plan pinned dependency upgrades and check compatibility with the native adapters.                |
-| [`git-advanced-workflows`](../.agents/skills/git-advanced-workflows/SKILL.md)               | Recover commits, work across worktrees and resolve merge conflicts.                              |
 | [`code-review-excellence`](../.agents/skills/code-review-excellence/SKILL.md)               | Review changes for regressions, missing tests and risks to originals.                            |
-| [`architecture-decision-records`](../.agents/skills/architecture-decision-records/SKILL.md) | Record design decisions and alternatives in the existing ADR series.                             |
-| [`technical-documentation`](../.agents/skills/technical-documentation/SKILL.md)             | Keep the user guide, validation steps and release limitations aligned with implemented behavior. |
 
 ## Project boundaries
 

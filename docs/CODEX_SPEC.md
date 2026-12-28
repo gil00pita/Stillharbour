@@ -259,10 +259,11 @@ records and their indexed previews. Cache-only cleanup spans all libraries
 and retains their catalog records. Neither action changes originals or sidecars.
 
 At the bottom of Settings, **Danger zone** offers a separate
-[app reset](decisions/ADR-0112-app-data-reset.md). Show the affected data
+[app reset](decisions/ADR-0115-app-data-reset.md). Show the affected data
 and exclusions. Require an exact `RESET` and a native confirmation for the
 current catalog ID and revision. Refuse active scans, transfers and
-unresolved operation recovery. Recheck native identity, stop sharing and
+unresolved operation recovery. Warn that links and unsaved guest uploads
+expire on quit. Recheck native identity, stop sharing and
 drain work before clearing indexed previews, active catalog contents,
 preferences, the local library link and WebView settings. Preserve the OS
 binding and empty catalog shell, originals, sidecars, unrelated files,
@@ -449,7 +450,7 @@ one version-checked catalog transaction. Refresh the original result set,
 retaining its filters and position where possible. Keep scanned evidence
 and correction history. Clearing an override restores the recorded value.
 Never write the file, sidecar or a guessed face association. See
-[ADR 0111](decisions/ADR-0111-photo-metadata.md).
+[ADR 0114](decisions/ADR-0114-photo-metadata.md).
 In photo filters, show Library and Sort as separate vertical lists
 of radio cards. Keep All libraries, individual library file counts and all
 five sort orders. Changing libraries clears the folder.
@@ -657,15 +658,10 @@ positions and group IDs as described in [ADR 0113](decisions/ADR-0113-people-sca
 ## Desktop sharing
 
 Offer Share link in the photo viewer and selection toolbar, Share album for
-<<<<<<< HEAD
-custom and tag albums, and Shared links in Settings → Desktop sharing. Preserve
-the separate system Share action. Before review explain forwarding, saved
-=======
-custom and tag albums, and Shared links in Utilities → Devices. Preserve
+custom and tag albums, and link management on Shared. Preserve
 the separate **Share image file** action. Give each publication its own
 `/s/<gallery-id>#<secret>` address. Copy or share the whole URL and keep the
 secret out of request paths. Before review explain forwarding, saved
->>>>>>> origin/avi-playback-and-people-ui
 copies and desktop availability. Remember Don’t show again only on Continue
 for this catalog and computer. Allow re-enabling the warning in Settings.
 

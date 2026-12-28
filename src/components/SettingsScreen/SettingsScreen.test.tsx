@@ -465,6 +465,7 @@ it('requires the exact reset phrase, scopes it to the reviewed catalog and handl
   const submit = () => zone.getByRole('button', { name: 'Clear all app data' });
   review();
   expect(zone.getByText(/OS credentials/)).toBeVisible();
+  expect(zone.getByText(/unsaved guest uploads/)).toBeVisible();
   type('reset');
   expect(submit()).toBeDisabled();
   type('RESET');

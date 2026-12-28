@@ -713,7 +713,12 @@ pub fn legacy_metadata(catalog: &Catalog, id: String, revision: String) -> Resul
     catalog.call(move |db| {
         Ok(db.query_row(
             &format!("SELECT {LEGACY_METADATA} FROM assets WHERE id=?1 AND revision=?2"),
-            params![id, revision, cfg!(feature = "ffmpeg-probe"), cfg!(target_os="macos")],
+            params![
+                id,
+                revision,
+                cfg!(feature = "ffmpeg-probe"),
+                cfg!(target_os = "macos")
+            ],
             |r| r.get(0),
         )?)
     })
@@ -2099,6 +2104,91 @@ mod preview_policy_tests {
             Ok(())
         }).unwrap();
         catalog
+    }
+
+    #[test]
+    fn both_v20_catalogs_retain_photo_data_and_refuse_modified_layouts() {
+        for (people, old_view, tampered) in [
+            (true, false, false),
+            (false, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            let owned = tempfile::tempdir().unwrap();
+            let catalog = fixture_catalog(&owned);
+            let path = catalog.native_path().to_owned();
+            let id = catalog.summary().unwrap().id;
+            catalog.call(move |db| {
+                if people {
+                    db.execute_batch("DROP VIEW photo_locations; DROP VIEW photo_metadata_issues;
+                        DROP TABLE photo_corrections; DROP TABLE photo_correction_history;
+                        INSERT INTO people_scan_cache VALUES('fixture','revision',0,'saved-policy','[]');")?;
+                } else {
+                    db.execute_batch(r#"DROP TABLE people_scan_cache;
+                        INSERT INTO photo_corrections VALUES('fixture','revision',1,'{"creator":"Retained"}','','unavailable',NULL,NULL);
+                        INSERT INTO photo_correction_history VALUES('fixture','revision',1,'{"creator":"Retained"}','now');"#)?;
+                    if old_view || tampered {
+                        db.execute_batch("DROP VIEW photo_metadata_issues;")?;
+                        if tampered {
+                            db.execute_batch("CREATE VIEW photo_metadata_issues AS SELECT 1;")?;
+                        } else {
+                            db.execute_batch(&include_str!("../catalog_v20_metadata_view.sql").replace("\r\n","\n"))?;
+                        }
+                    }
+                }
+                db.pragma_update(None, "user_version", 20)?;
+                Ok(())
+            }).unwrap();
+            drop(catalog);
+            let file = crate::filesystem::open_readonly(&path).unwrap();
+            let identity = crate::filesystem::identity(&file).unwrap();
+            let volume = native::volume_token(&file).unwrap();
+            drop(file);
+            let result = Catalog::open_bound_existing(path.clone(), identity, volume);
+            let saved = std::fs::read_dir(owned.path())
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .find(|p| {
+                    p.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with("pre-migration-v20-")
+                });
+            if tampered {
+                assert!(matches!(result, Err(e) if e.code == ErrorCode::InvalidInput));
+                assert!(saved.is_none());
+                continue;
+            }
+            let catalog = result.unwrap();
+            assert_eq!(catalog.summary().unwrap().id, id);
+            assert_eq!(
+                catalog.schema_fingerprint().unwrap(),
+                crate::catalog::current_schema_fingerprint().unwrap()
+            );
+            let check = move |db: &Connection| -> Result<()> {
+                if people {
+                    let policy: String = db.query_row(
+                        "SELECT policy FROM people_scan_cache WHERE asset_id='fixture'",
+                        [],
+                        |r| r.get(0),
+                    )?;
+                    assert_eq!(policy, "saved-policy");
+                } else {
+                    for table in ["photo_corrections", "photo_correction_history"] {
+                        let creator: String = db.query_row(&format!("SELECT json_extract(edits,'$.creator') FROM {table} WHERE asset_id='fixture'"),[],|r|r.get(0))?;
+                        assert_eq!(creator, "Retained");
+                    }
+                }
+                Ok(())
+            };
+            let before = Connection::open_with_flags(
+                saved.unwrap(),
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
+            .unwrap();
+            check(&before).unwrap();
+            catalog.call(move |db| check(db)).unwrap();
+        }
     }
 
     #[test]

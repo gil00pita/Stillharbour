@@ -284,7 +284,7 @@ async fn foundation_request(
                 let message = format!(
                     "Permanently clear the local catalog for {libraries} folders and {items} items?\n\n\
                      This removes edits, tags, albums, face names, job history, backup profiles, \
-                     schedules, indexed previews and settings. Save your backup recovery information first.\n\n\
+                     schedules, indexed previews and settings. Shared links will stop. Save received photos and backup recovery information first.\n\n\
                      Photos, sidecars, backup repositories, OS credentials and retained recovery \
                      copies stay in place. Stillharbour will quit. This cannot be undone."
                 );

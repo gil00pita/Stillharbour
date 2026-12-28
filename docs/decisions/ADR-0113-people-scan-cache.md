@@ -7,7 +7,7 @@ face positions and group membership.
 
 ## Decision
 
-Use a derived table in catalog schema 20. A successful photo scan saves
+Use a derived table in catalog schema 21. A successful photo scan saves
 normalized rectangles and random group IDs, or an empty list for a photo with
 no detected faces. It records the asset ID, file revision, rotation version
 and processing policy. Query matching current records only. Omit missing,

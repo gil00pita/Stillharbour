@@ -195,6 +195,8 @@ resolve the problem and select **Review again**.
 ## Reset Stillharbour
 
 To start again, open **Settings → Danger zone → Review reset**.
+Save any guest uploads in **Settings → Desktop sharing → Received photos**.
+Shared links end and the temporary inbox is cleared when Stillharbour quits.
 Save the recovery information for any backups and export the edits you want
 to keep first. This removes the active catalog’s folder list, albums, edits,
 people, tags, activity, saved backup profiles and schedules. It also clears
@@ -456,7 +458,7 @@ computer. They can send JPEG or PNG files up to 8 MiB and 20 megapixels.
 The desktop keeps only JPEG copies up to 4096 pixels on the long edge
 and drops embedded metadata. Other guests never see the uploads.
 
-Open **Utilities → Devices → Received photos** and choose **Refresh uploads**.
+Open **Settings → Desktop sharing → Received photos** and choose **Refresh uploads**.
 Use **Open copy**, then **Save As** in your photo app to keep a photo.
 Save before quitting or switching catalogs. This temporary inbox holds
 up to 24 photos and 48 MiB across all galleries. Revoking or expiring a link
@@ -467,11 +469,6 @@ The inbox never adds files to the photo library automatically.
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
-<<<<<<< HEAD
-even before their time limit. Use **Settings → Desktop sharing → Shared links** to
-copy or revoke a link. Changing the saved address does not revoke a link.
-Revocation stops new requests and cannot recall copies already sent.
-=======
 even before their time limit. Changing the saved address does not revoke a link.
 
 ## Manage shared photos and albums
@@ -490,7 +487,6 @@ has changed. You can also copy the link and see a generated passcode here.
 
 Expired and deleted links disappear. Closing Stillharbour or switching catalogs
 also ends all links. To share again, create a new link from the photo or album.
->>>>>>> origin/avi-playback-and-people-ui
 
 ## Organize albums
 
@@ -598,7 +594,7 @@ Originals and sidecars stay unchanged. Full catalog copies include saved
 positions. Metadata exports can include names as tags.
 
 When you open an older catalog, Stillharbour keeps a pre-migration copy
-before upgrading it to schema 20. Older builds cannot open the upgraded
+before upgrading it to schema 21. Older builds cannot open the upgraded
 catalog. The copy only contains changes made before the upgrade.
 
 Small or obscured faces can be missed and similar people can be grouped

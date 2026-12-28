@@ -29,6 +29,9 @@ separately so only new or changed photos need detection.
 to reviewed preview copies, session-only grants and an opt-in loopback service.
 [ADR 0111](decisions/ADR-0111-guest-permissions.md) separates guest permissions
 and incoming photos from catalog access and published previews.
+[ADR 0114](decisions/ADR-0114-photo-metadata.md) stores photo corrections
+alongside the People cache in schema 21. [ADR 0115](decisions/ADR-0115-app-data-reset.md)
+covers the confirmed reset of the active catalog and settings.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
