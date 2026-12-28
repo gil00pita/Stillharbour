@@ -189,6 +189,15 @@ pub struct PlaybackStatus {
     pub policy: Option<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AviFrames {
+    pub images: Vec<String>,
+    pub count: u32,
+    pub fps: f64,
+    pub has_audio: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryStatus {
@@ -768,6 +777,15 @@ pub enum LibraryRequest {
         asset_id: String,
         revision: String,
     },
+    AviFrames {
+        asset_id: String,
+        revision: String,
+        start: u32,
+    },
+    PlayAviInVlc {
+        asset_id: String,
+        revision: String,
+    },
     PreparePlayback {
         asset_id: String,
         revision: String,
@@ -1264,6 +1282,10 @@ pub enum LibraryResponse {
     SharedLink(SharedLink),
     SharedLinks(Vec<SharedLink>),
     Playback(PlaybackStatus),
+    AviPlayback {
+        frames: Option<AviFrames>,
+        vlc: bool,
+    },
     ViewerText(String),
     ViewerPng(String),
     ViewerFullscreen(bool),

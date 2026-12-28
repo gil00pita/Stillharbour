@@ -26,8 +26,8 @@ return an empty error for invalid requests. Disable response caching.
 
 ## Consequences
 
-The ordinary build adds no transcoder, general file service or external player
-permission. Playback and audio depend on the installed desktop media engine.
+The ordinary build adds no transcoder or general file service. Direct
+playback and audio depend on the installed desktop media engine.
 After a failed load, the viewer checks current source authorization again
 and explains whether the original is reachable. The separate
 [fixture evaluation](ADR-0103-video-compatibility.md) uses a different
@@ -43,3 +43,23 @@ showed its poster, details and retry action. The fixture check confirmed
 that the three original files remained unchanged. A second instrumented
 probe verified fullscreen entry and exit, volume adjustment and audio
 decoding. Audible output and macOS playback still require verification.
+
+## AVI fallback, 2026-12-28
+
+After a failed direct load and successful availability check, the default
+viewer can display individual JPEG samples from a complete single-RIFF AVI.
+Reuse the seekable RIFF reader with its 4,096 read limit. Cache offsets for
+one asset and revision, and recheck catalog identity, root, header and file
+revision on each request. Return at most 12 frames and 2 MiB of compressed
+JPEG data per batch. The viewer advances using the stream frame rate and
+discards its batch on navigation. No derived movie or persistent copy is
+created. This fallback is video only. Show a notice for audio chunks.
+
+For other codecs or sound on Windows, an explicit button can start the
+installed VLC in Program Files. The native adapter uses a fixed program
+and arguments, a read-only inherited file handle and the AVI demuxer.
+It ignores user configuration and disables network metadata lookup,
+subtitle discovery, recent items and reuse of another VLC instance.
+Allow one such player at a time. Its lifetime and decoding are independent
+of the viewer after handoff. No executable is bundled or downloaded.
+The FFmpeg experiment and packaged qualification gates remain separate.

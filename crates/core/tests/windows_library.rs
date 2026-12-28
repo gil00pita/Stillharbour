@@ -935,6 +935,7 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
         let tags = &raw[0];
         if asset.name == "Camera.jpg" {
             assert!(read(None, false).is_err());
+            assert!(library.avi_handle(&asset.id, &asset.revision).is_err());
             assert_eq!(asset.camera.as_deref(), Some("Canon Test"));
             assert_eq!(tags["ExposureTime"], 0.008);
             assert_eq!(tags["FNumber"], 2.8);
@@ -974,6 +975,12 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
             assert_eq!(tags["Duration"], 1.0);
             assert_eq!(tags["VideoFrameRate"], 2.0);
             if asset.name == "Pattern.MP4" {
+                assert!(library.avi_handle(&asset.id, &asset.revision).is_err());
+                assert!(
+                    library
+                        .avi_frames(&asset.id, &asset.revision, 0, |_| String::new())
+                        .is_err()
+                );
                 assert_eq!(end.mime, "video/mp4");
                 assert_eq!(
                     read(Some("bytes=0-"), false).unwrap().bytes,
@@ -984,6 +991,20 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
             } else {
                 assert_eq!(end.mime, "video/x-msvideo");
                 assert_eq!(tags["VideoCodec"], "Motion JPEG");
+                let encode = |bytes: &[u8]| blake3::hash(bytes).to_hex().to_string();
+                let frames = |start| library.avi_frames(&asset.id, &asset.revision, start, encode);
+                let batch = frames(0).unwrap().unwrap();
+                assert_eq!((batch.count, batch.fps, batch.images.len()), (2, 2., 2));
+                assert_ne!(batch.images[0], batch.images[1]);
+                assert_eq!(frames(1).unwrap().unwrap().images, batch.images[1..]);
+                assert!(frames(2).is_err());
+                let stale = "0".repeat(64);
+                assert!(library.avi_frames(&asset.id, &stale, 0, encode).is_err());
+                assert!(library.avi_handle(&asset.id, &stale).is_err());
+                let mut handle = library.avi_handle(&asset.id, &asset.revision).unwrap();
+                let mut bytes = Vec::new();
+                std::io::Read::read_to_end(&mut handle, &mut bytes).unwrap();
+                assert_eq!(bytes, file);
             }
         }
     }

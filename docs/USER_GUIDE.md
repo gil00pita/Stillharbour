@@ -132,8 +132,14 @@ Some videos can show a thumbnail even when your device cannot play them.
 Stillharbour can prepare frames from compatible H.264 clips in MP4, MOV,
 M4V, 3GP and 3G2 files and Motion JPEG clips in AVI files. Older phone
 videos can use other codecs and may have no thumbnail. If the original is offline,
-reconnect the drive and select **Retry playback**. For a codec your device
-doesn’t support, try another video player.
+reconnect the drive and select **Retry playback**.
+
+If your device can’t play an AVI directly, Stillharbour can show compatible
+Motion JPEG clips with play, pause and seek controls. This fallback shows
+video only. For sound, longer clips or other AVI codecs, select **Play in VLC**
+on Windows if VLC is installed in the standard Program Files location.
+VLC opens in a separate window with read-only access to the video. Close that
+window to stop playback before opening another video in VLC.
 
 Select **Info** in the viewer to see available dimensions, codec, duration
 and frame rate. The video may still have details even if its preview is
@@ -376,8 +382,9 @@ manual membership.
 
 ## Find people in photos
 
-Open **Utilities → People**. Select the card for all library folders or one folder and
-select **Scan photos**. Stillharbour looks for similar faces on this device.
+Open **Utilities → People**. If you have one folder, its name and item count
+appear above **Scan photos**. With several folders, choose **All library folders**
+or a single folder. Select **Scan photos** to look for similar faces on this device.
 It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.

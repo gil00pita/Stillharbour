@@ -1619,6 +1619,23 @@ async fn library_request(
             LibraryRequest::PlaybackStatus { asset_id, revision } => {
                 LibraryResponse::Playback(library.playback_status(&asset_id, &revision)?)
             }
+            LibraryRequest::AviFrames {
+                asset_id,
+                revision,
+                start,
+            } => {
+                use base64::{Engine, engine::general_purpose::STANDARD};
+                let frames = library
+                    .avi_frames(&asset_id, &revision, start, |bytes| STANDARD.encode(bytes))?;
+                LibraryResponse::AviPlayback {
+                    frames,
+                    vlc: playback::vlc_path().is_some(),
+                }
+            }
+            LibraryRequest::PlayAviInVlc { asset_id, revision } => {
+                playback::play_in_vlc(library.avi_handle(&asset_id, &revision)?)?;
+                LibraryResponse::Done
+            }
             LibraryRequest::PreparePlayback { asset_id, revision } => {
                 LibraryResponse::Playback(library.prepare_playback(&asset_id, &revision)?)
             }

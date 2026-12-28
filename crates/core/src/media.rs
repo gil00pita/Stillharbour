@@ -14,6 +14,7 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command};
 mod color;
 mod video;
+pub(crate) use video::MotionIndex;
 #[cfg(feature = "ffmpeg-probe")]
 pub(crate) use video::ffmpeg::COPY_LIMIT;
 #[cfg(feature = "ffmpeg-probe")]

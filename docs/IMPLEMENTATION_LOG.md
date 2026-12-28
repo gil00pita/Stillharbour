@@ -3195,3 +3195,52 @@ sharing, including the warning preference, both previews and unchanged
 bytes for all 31 generated sources. The loopback run also verified the
 passcode, JPEG and revocation. WDIO still logged its execute shim and
 null-to-u32 diagnostics. macOS and full CI remain pending.
+
+## 2026-12-28 — Play compatible AVI clips after webview decode failure
+
+The user reported a reachable AVI that the desktop decoder rejected. Extended
+the Rust RIFF reader, library playback, generated IPC, Tauri playback adapter
+and VideoPlayer. Play bounded Motion JPEG batches in the viewer, with pause,
+seek and a video-only notice for audio tracks. Offer an explicit Windows VLC
+handoff for AVI using a revalidated read-only handle. Keep FFmpeg out of
+the default app. Updated ADR 0100, format and dependency notes, user and
+development guides, spec, acceptance criteria and media tests.
+
+Passed 23 Rust media and playback tests, two Windows catalog cases, one
+Tauri playback test, bindings check, rustfmt, Clippy, TypeScript, changed
+file lint and formatting. Windows desktop media verification advanced
+between distinct AVI frames, sought back, played MP4 and verified three
+unchanged generated sources. The driver's Home event did not change the
+slider, so the test now dispatches native range input and verifies the
+actual frame. A separate headless VLC 3.0.23 probe decoded both generated
+AVI codecs. Interactive VLC sound, other installations, macOS and packaged
+builds remain unverified. No real library was accessed for testing.
+
+## 2026-12-28 — Finish the People setup and review screens
+
+Replaced the shared filter cards in People with a single-folder summary
+or aligned folder choices. Capture the displayed root when queuing.
+Updated the queue view, portrait gallery, filters, review header and
+navigation, component and desktop tests, spec, guides and acceptance criteria.
+
+Checked the setup in light and dark browser views, including a narrow pane.
+The full frontend suite passed 888 tests. After the final Back button
+styling change, all 106 focused tests and the isolated Windows People
+and media desktop cases passed. Verified the saved scope, reload and
+resume, grouping, merge and reviewed tag edits with generated sources.
+Production build and release preflight passed with the existing Vite
+chunk-size warning. Full CI and packaged checks remain separate gates.
+
+## 2026-12-28 — Verify desktop fixes and stabilize the tag test
+
+PR 52 at `5bc9343` passed both desktop jobs, including the previously
+failing Albums flow. GitHub reported hosted runner capacity cancellations
+for macOS transport and preservation. No check was removed or made optional.
+
+During local verification of the later People and AVI changes, one run
+observed the exact tag chip before the native combobox input cleared.
+The FilterPanel test now waits for both the empty and read-only states,
+retaining the tag value and removal assertions. All 888 frontend tests
+passed in the subsequent default run. TypeScript, changed file lint and
+formatting, 22 release tests and `git diff --check` passed. Remote checks
+on the earlier revision do not qualify these later local changes.

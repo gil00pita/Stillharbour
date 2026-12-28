@@ -196,6 +196,16 @@ prefixes in disposable child processes with a ten-second timeout. This bounds a
 regression's test hang; it is not a parser throughput or release-safety claim.
 See the implementation log for fresh installation/audit/check outcomes and CI limits.
 
+## Optional Windows AVI player
+
+The [AVI handoff](decisions/ADR-0100-video-playback.md) uses an existing
+VLC installation under the Windows Program Files known folder. Stillharbour
+does not install, bundle, link or update VLC. No downloaded executable,
+file association or PATH search is used. VLC 3.0.23 was exercised locally
+with the generated Motion JPEG and MPEG-4 Part 2 AVI fixtures using the
+read-only standard input handle, fixed AVI demuxer and dummy video and audio
+outputs. This is separate from the fixture SDK and packaged qualification.
+
 ## FFmpeg fixture SDK
 
 Only the [Windows fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe) uses

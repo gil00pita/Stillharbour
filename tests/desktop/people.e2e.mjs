@@ -32,9 +32,11 @@ describe('People · generated portraits only', () => {
       { timeout: 45000 },
     );
     await $('button[aria-label="People"]').click();
-    await $('label*=Generated portraits').waitForDisplayed();
-    await $('label*=Generated portraits').click();
+    await $('bdi=Generated portraits').waitForDisplayed();
+    assert.match(await $('main').getText(), /3 items/);
+    assert.equal(await $('main input[type="radio"]').isExisting(), false);
     await $('button=Scan photos').waitForEnabled();
+    await browser.saveScreenshot('.context/screenshots/people-scope.png');
     // Simulate a WebView interruption after the first real detection. The
     // replacement document will get an unmodified Worker prototype.
     await browser.execute(() => {
@@ -56,7 +58,8 @@ describe('People · generated portraits only', () => {
     await $('button*=Person 1').waitForDisplayed({ timeout: 65000 });
     const saved = await invoke('library_request', { request: { kind: 'read_people_scan' } });
     assert.equal(saved.data.scanned, 1);
-    assert.ok(saved.data.rootId);
+    const status = await invoke('library_request', { request: { kind: 'status' } });
+    assert.equal(saved.data.rootId, status.data.roots[0].id);
     assert.ok(saved.data.detections.length);
     await browser.refresh();
     await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
@@ -88,9 +91,11 @@ describe('People · generated portraits only', () => {
       }
     };
     await checkGrid();
+    await browser.saveScreenshot('.context/screenshots/people-groups.png');
     await $('button*=2 photos').click();
     await $('button=Show photos').waitForDisplayed();
     await checkGrid();
+    await browser.saveScreenshot('.context/screenshots/people-review.png');
     await $('button=Show photos').click();
     await browser.waitUntil(async () =>
       browser.execute(() => {

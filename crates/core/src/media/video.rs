@@ -10,6 +10,7 @@ use std::{
 };
 mod avc;
 mod avi;
+pub(crate) use avi::MotionIndex;
 #[cfg(feature = "ffmpeg-probe")]
 pub(super) mod ffmpeg;
 mod iso;
