@@ -6,10 +6,12 @@ import { Activity, useId, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { PageHeader } from '@/components/PageHeader';
 import { AppIcon } from '@/components/AppIcon';
-import type { LibraryRoot } from '../../bindings';
-import { errorMessage } from '../../ipc';
+import { isTauri } from '@tauri-apps/api/core';
+import type { LibraryRoot, PeopleCheckpoint } from '../../bindings';
+import { errorMessage, libraryData } from '../../ipc';
 import {
   scanPeople,
+  checkpointScan,
   photoCount,
   type Progress,
   type Results,
@@ -19,7 +21,7 @@ import {
   type PersonEdit,
 } from './scan';
 import portraits from './components/people-art.svg';
-import { PeopleSelect } from './components/PeopleSelect';
+import { FilterCardList } from '@/components/FilterFields';
 import { GroupPicker } from './components/Gallery';
 import { Review } from './components/Review';
 
@@ -48,32 +50,91 @@ export function People({
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const scan = useRef<AbortController | null>(null);
+  const [recovery, setRecovery] = useState<PeopleCheckpoint | null>(null);
+  const [checking, setChecking] = useState(isTauri);
+  const protectReview = scanning || saving;
+  useEffect(() => {
+    if (!checking) return;
+    let current = true;
+    void libraryData({ kind: 'read_people_scan' }, 'people_scan')
+      .then((point) => {
+        if (current) setRecovery(point);
+      })
+      .catch((cause) => {
+        if (current) setError(errorMessage(cause));
+      })
+      .finally(() => {
+        if (current) setChecking(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [checking]);
   useEffect(() => () => scan.current?.abort(), []);
+  useEffect(() => {
+    if (!protectReview) return;
+    const prevent = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', prevent);
+    return () => window.removeEventListener('beforeunload', prevent);
+  }, [protectReview]);
 
-  async function start(cursor: string | null) {
-    if (scan.current) return;
+  async function discard() {
+    try {
+      await checkpointScan(null);
+      setRecovery(null);
+      setResults(null);
+      setGroups([]);
+      setNotice('');
+      setError('');
+    } catch (cause) {
+      setError(errorMessage(cause));
+    }
+  }
+
+  async function start(cursor: string | null, resume: PeopleCheckpoint | null = null) {
+    if (scan.current || checking) return;
     const controller = new AbortController();
     scan.current = controller;
     setError('');
     setNotice('');
     setScanning(true);
-    setOffset(cursor ? offset + (results?.progress.checked ?? 0) : 0);
+    const startOffset = resume?.offset ?? (cursor ? offset + (results?.progress.checked ?? 0) : 0);
+    setOffset(startOffset);
+    if (resume) setScope(resume.rootId ?? '');
+    setRecovery(null);
     setLastIndex(0);
     setFilter('All');
     setResults(null);
     setGroups([]);
     try {
-      const data = await scanPeople(scope || null, cursor, controller.signal, (current, faces) => {
-        if (controller.signal.aborted) return;
-        setResults({ progress: current, next: null });
-        if (faces.length) setGroups((prior) => addFaces(prior, faces));
-      });
+      const data = await scanPeople(
+        resume ? resume.rootId : scope || null,
+        cursor,
+        controller.signal,
+        (current, faces) => {
+          if (controller.signal.aborted) return;
+          setResults({ progress: current, next: null });
+          if (faces.length) setGroups((prior) => addFaces(prior, faces));
+        },
+        startOffset,
+        resume,
+      );
       if (!controller.signal.aborted) {
         setResults(data);
+        await checkpointScan(null);
       }
     } catch (cause) {
-      if (!controller.signal.aborted) setError(errorMessage(cause));
+      if (!controller.signal.aborted) {
+        setError(errorMessage(cause));
+        setChecking(isTauri());
+      }
     } finally {
+      if (controller.signal.reason === 'cancelled') {
+        await checkpointScan(null).catch((cause) => setError(errorMessage(cause)));
+      }
       if (scan.current === controller) {
         scan.current = null;
         setScanning(false);
@@ -110,40 +171,58 @@ export function People({
       <PageHeader>
         <Flex as="header" className="toolbar" borderBottom="1px solid" borderColor="border">
           <Heading as="h1">People</Heading>
-          {selected ? (
-            <Button disabled={saving} onClick={() => setSelected(null)}>
-              <AppIcon icon={ArrowLeft} />
-              All groups
+          {!selected && !scanning && results && (
+            <Button disabled={checking} onClick={() => void discard()}>
+              <AppIcon icon={RotateCcw} size={16} />
+              Clear results
             </Button>
-          ) : (
-            !scanning &&
-            results && (
-              <Button
-                onClick={() => {
-                  setResults(null);
-                  setGroups([]);
-                  setNotice('');
-                  setError('');
-                }}
-              >
-                <AppIcon icon={RotateCcw} size={16} />
-                Clear results
-              </Button>
-            )
           )}
         </Flex>
       </PageHeader>
+      {selected && (
+        <Button
+          alignSelf="start"
+          variant="ghost"
+          mx="4"
+          my="2"
+          disabled={saving}
+          onClick={() => setSelected(null)}
+        >
+          <AppIcon icon={ArrowLeft} size={16} />
+          Back to people
+        </Button>
+      )}
       {scanning && (
         <FaceScanBanner
           progress={results?.progress ?? 'loading'}
           offset={offset}
-          cancel={() => scan.current?.abort()}
+          cancel={() => scan.current?.abort('cancelled')}
         />
       )}
       {error && (
         <Text role="alert" py="3" px="6" bg="danger.bg" color="danger.fg" overflowWrap="anywhere">
           {error}
         </Text>
+      )}
+      {recovery && !selected && (
+        <Flex gap="3" align="center" wrap="wrap" bg="bg.panel" px="6" py="4">
+          <Stack gap="1" flex="1" minW="40">
+            <Text fontWeight={600}>
+              Scan interrupted · {recovery.checked.toLocaleString()} items checked
+            </Text>
+            <Text fontSize="sm" color="fg.muted">
+              Restore earlier matches and continue scanning. Saved tags stay on the photos.
+            </Text>
+          </Stack>
+          <Button onClick={() => void discard()}>Discard scan</Button>
+          <Button
+            className="primary"
+            disabled={checking}
+            onClick={() => void start(recovery.cursor, recovery)}
+          >
+            Resume scan
+          </Button>
+        </Flex>
       )}
       <Box flex="1" minH="0" overflowY="auto" key={selected ? 'review' : 'groups'}>
         {selected ? (
@@ -192,30 +271,42 @@ export function People({
                     )}
                   </Stack>
                   {results?.next && <NextBatch results={results} onContinue={start} />}
-                  <Flex
-                    w="full"
-                    gap="3"
-                    align="center"
-                    justify="center"
-                    css={{ '@container people (max-width: 420px)': { flexDirection: 'column' } }}
-                  >
-                    <PeopleSelect label="Scan photos in" value={scope} onChange={setScope}>
-                      <option value="">All library folders</option>
-                      {roots.map((root) => (
-                        <option key={root.id} value={root.id}>
-                          {root.label}
-                          {root.availability === 'offline' ? ' · Offline' : ''}
-                        </option>
-                      ))}
-                    </PeopleSelect>
-                    <Button className="primary" onClick={() => void start(null)}>
+                  <Stack w="full" maxW="sm" gap="4" textAlign="start">
+                    <Box maxH="52" overflowY="auto" p="1">
+                      <FilterCardList
+                        label="Scan photos in"
+                        value={scope}
+                        onChange={setScope}
+                        disabled={false}
+                        choices={[
+                          { value: '', label: 'All library folders' },
+                          ...roots.map((root) => ({
+                            value: root.id,
+                            label:
+                              root.label + (root.availability === 'offline' ? ' · Offline' : ''),
+                            count: root.fileCount,
+                          })),
+                        ]}
+                      />
+                    </Box>
+                    <Button
+                      className="primary"
+                      disabled={
+                        checking ||
+                        !!recovery ||
+                        (!!scope && !roots.some((root) => root.id === scope))
+                      }
+                      onClick={() => void start(null)}
+                    >
                       <AppIcon icon={ScanFace} size={17} />
                       Scan photos
                     </Button>
-                  </Flex>
+                  </Stack>
                   <Flex gap="2" color="fg.muted" fontSize="xs" align="center" maxW="full">
                     <AppIcon icon={ShieldCheck} size={16} />
-                    <Text>Scans stay on this device. Only saved tags are kept.</Text>
+                    <Text>
+                      Scans stay on this device. Only confirmed names and face positions are saved.
+                    </Text>
                   </Flex>
                 </>
               )}
@@ -282,12 +373,12 @@ function GroupGallery({
       <Flex align="center" justify="space-between" wrap="wrap" gap="3">
         <Stack gap="1" minW="0">
           <Heading as="h2" fontSize="lg" fontWeight={600}>
-            {visible.length} {visible.length === 1 ? 'face group' : 'face groups'}
+            {visible.length} {visible.length === 1 ? 'person' : 'people'}
           </Heading>
           {!scanning && <ScanSummary results={results} />}
         </Stack>
         {named.length > 0 && (
-          <Flex role="group" aria-label="Filter face groups" gap="1">
+          <Flex role="group" aria-label="Filter people" gap="1">
             {filters.map((value) => {
               return (
                 <Button
@@ -322,15 +413,9 @@ function GroupGallery({
         </Flex>
       )}
       {visible.length ? (
-        <GroupPicker
-          key={filter}
-          groups={groups}
-          items={visible}
-          initialIndex={lastIndex}
-          onSelect={onSelect}
-        />
+        <GroupPicker key={filter} items={visible} initialIndex={lastIndex} onSelect={onSelect} />
       ) : (
-        <Text color="fg.muted">All groups have names.</Text>
+        <Text color="fg.muted">Everyone has a name.</Text>
       )}
     </Stack>
   );
@@ -356,7 +441,7 @@ function NextBatch({
   return (
     <Flex gap="3" align="center" wrap="wrap" bg="bg.panel" borderRadius="control" p="3">
       <Text flex="1" minW="16" fontSize="sm">
-        The next batch replaces these groups and keeps saved tags.
+        The next batch replaces these results and keeps saved tags.
       </Text>
       <Button bg="bg.canvas" onClick={() => onContinue(results.next)}>
         Scan next batch

@@ -21,6 +21,8 @@ manual import and the confirmed browser handoff.
 target and limits the HTTPS experiment to generated data in test builds.
 [ADR 0108](decisions/ADR-0108-library-home.md) records new local library
 creation, the startup link and separation of catalog and photo folders.
+[ADR 0109](decisions/ADR-0109-face-positions.md) links confirmed names to
+revision-bound face positions in the local catalog.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

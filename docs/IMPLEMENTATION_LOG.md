@@ -3007,3 +3007,77 @@ formats and the wheel check starting from a single result. All 31 generated
 files verified unchanged. Restored the production build and passed release
 preflight. The existing bundle warning remains. The full macOS fixture and
 both platforms' CI must pass on the new commit before merge.
+
+## 2026-12-28 — Build test installers on version tags
+
+Added `.github/workflows/installers.yml` for numeric `vMAJOR.MINOR.PATCH`
+tags. Windows x64 builds unsigned NSIS setup and Apple Silicon builds a DMG
+with ad-hoc app signing. Each job uploads only its installer after release
+preflight and worker smoke. No public release is created. The shell in
+`src-tauri/src/main.rs` reads Tauri's package version so the app matches
+the installer. Added `scripts/tests/installers-workflow.test.mjs` to the
+package.json release suite and updated development, dependency, capability,
+acceptance and release guidance.
+
+On Windows, a local Tauri build with version override 0.1.1 produced
+`Stillharbour_0.1.1_x64-setup.exe`. Both executable version resources
+matched. Release preflight, worker/SQLite smoke, 22 policy tests, 29 App
+tests, 12 shell tests, Clippy, rustfmt, actionlint, ESLint, Prettier and
+whitespace checks passed. The existing frontend chunk warning remains.
+Checked both Bash argument sets locally. No tag was pushed. The hosted
+upload, Mac build and installation tests still need verification.
+Both-platform CI, trusted signing and clean-machine acceptance remain open.
+
+## 2026-12-28 — Recover interrupted People scans and confirm names
+
+Updated People, the shared FilterFields cards, the worker, the Rust library
+schema and generated bindings, and the native shell's new `people_scan.rs`.
+Library selection uses radio cards. Person numbers stay stable across
+filters. Back to people sits below the header. Full photos outline the
+reviewed face. Tag, merge, replace and remove actions require confirmation
+of the exact selection. Names remain photo-level catalog tags.
+
+The native process holds a bounded recovery point during scanning. A new
+WebView can resume after validating the page prefix, photo revisions and
+rotation versions. The worker rebuilds crops and anchors. No descriptors,
+images, names or approvals enter the checkpoint. Updated People and App tests,
+the desktop fixture, ADR 0104, specification, guide, development and acceptance
+pages. The reported spontaneous restart was not reproduced. A browser probe
+with 32 generated pair scans showed stable live tensor counts. A separate
+worker replacement probe matched the original face and separated the second.
+
+After correcting test mocks and waiting for card and recovery state, 57
+frontend tests, 13 shell tests, the atomic person-tag catalog test, Clippy,
+rustfmt, bindings check, ESLint, Prettier and whitespace checks passed.
+Stopped the shared-target test build when a development app was active.
+Built the worker and desktop app separately in `target/people-check/target`.
+The isolated Windows People test passed a forced WebView reload, explicit
+resume, two names on one photo, corrections and unchanged source checks.
+WDIO logged an executeAsync shim error and JSON diagnostics during the
+passing run. Restored production output and passed release preflight with
+the existing chunk warning. A full native process restart loses temporary
+results. macOS and full both-platform CI remain pending.
+
+## 2026-12-28 — Keep confirmed names with their face positions
+
+Requested a durable link between each name and face in a shared photo.
+Added schema 19 and the catalog actor's reviewed face writes in
+`library/store/people.rs`, with migration fixtures, typed library requests,
+detail responses and regenerated bindings. Confirm saves the tag and
+revision-bound box together. Rotations transform the box. Changing the
+source revision or dropping its tag retires it. Existing tags gain no
+guessed positions. Updated People, the shared checked preview helper, Photo
+details, acceptance tests, the guide, specification, development and release
+notes, decision index and ADRs 0104 and 0109. Full catalog copies include
+positions. Portable metadata exports omit them.
+
+After fixing a test fixture borrow, 85 focused catalog, migration, recovery
+and metadata tests passed. The two ignored native cases ran in the separate
+25-test feature-enabled catalog restore suite, which passed. All 13 shell
+and 60 focused frontend tests passed. The isolated Windows People fixture
+rescanned the generated pair and verified Sam's left box and Lee's right
+box in Photo details, plus unchanged source bytes. WDIO still logged
+null-to-u32 diagnostics. TypeScript, bindings, Clippy, rustfmt, ESLint,
+Prettier, whitespace checks, the normal build and release preflight passed
+with the existing chunk warning. Older builds reject upgraded catalogs.
+macOS, full CI and packaged acceptance remain pending.

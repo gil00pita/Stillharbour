@@ -349,7 +349,7 @@ manual membership.
 
 ## Find people in photos
 
-Open **Utilities → People**. Choose all library folders or one folder and
+Open **Utilities → People**. Select the card for all library folders or one folder and
 select **Scan photos**. Stillharbour looks for similar faces on this device.
 It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
@@ -360,37 +360,61 @@ to **People** to see the latest matches or the finished results. If you
 were reviewing a group, your selection and draft name are still there.
 New matches stay unchecked.
 
-1. Open a group as soon as its thumbnail appears. You can work while the
+If the window reloads during a scan, reopen **People** and choose **Resume
+scan**. Stillharbour rebuilds the face previews and continues after the last
+checked item. This works while the same desktop process and catalog remain
+open. A full app restart clears the scan. Confirmed names and face positions
+survive a restart. A reload clears draft names and selections.
+If the library order has changed, discard the interrupted scan and start again.
+
+1. Open **Person 1**, **Person 2** or another portrait. You can work while the
    scan continues. New matches arrive unchecked during review. After saving
    a name, choose **Unnamed** to see the groups left to review, **Named**
    to see confirmed groups or **All** to return to the whole batch.
 2. Check each match. Switch between **Show photos** and **Show faces** to see
-   the setting or the face crop. Click a wrong match to deselect it.
-3. If another group shows the same person, choose **Merge groups** and
+   the setting or the face crop. The outline in **Show photos** marks the
+   face under review. Click a wrong match to deselect it. **Back to people**
+   at the top left returns to the list.
+3. If another portrait shows the same person, choose **Merge people** and
    pick it. An unnamed group adds faces to review. A named group fills in
    its name. Select at most one face per photo for each person.
 4. Type a name or choose an existing tag in the panel beside the photos
    (above them in narrow windows). Check the count across all pages,
-   then choose **Tag** or **Merge**. Unchecked matches stay available.
+   then choose **Tag** or **Merge**. Check the name and photo count and
+   choose **Confirm** to save or **Cancel** to keep editing. Unchecked
+   matches stay available.
 5. To correct a name, open the named group and select the affected photos.
    Enter a new name and choose **Replace** or choose **Remove person** to
-   clear the name. The faces return to review when you remove their tag.
-   After a fresh scan, select just one photo and choose the name from
-   **Existing tag on this photo** to edit it.
+   clear the name. Confirm the change. The faces return to review when you remove their tag.
+   For an older tag without a position, select one face and use **Existing
+   tag on this photo** to replace or remove it. To link the existing name,
+   leave **Add a name** selected and enter the same name, then confirm.
 
-Find saved names under **Albums / Tags** or filter Photos by tag. These are
-ordinary catalog tags. An existing tag can already include other media.
-A group photo can have several names. Use distinct labels for people who
-share a name. You can also edit tags in photo details. Original files and sidecars
-stay unchanged. Names can appear in catalog copies and metadata exports.
+For example, confirm Alex on the left face and Sam on the right. The photo
+appears under both names in **Albums / Tags** and in tag searches. Open
+the photo and select **Info → Show face positions** to see a numbered outline for each
+name without running a scan. Rotating the photo in Stillharbour moves the
+outlines with it. Use distinct labels for people who share a name.
+
+Use **People** to correct a name and keep its position. Removing or renaming
+the tag elsewhere clears its link. Adding the tag back won’t recreate the
+link. A change to the source file's revision clears the old positions too.
+Originals and sidecars stay unchanged. Full catalog copies include saved
+positions. Metadata exports can include names as tags.
+
+When you open an older catalog, Stillharbour keeps a pre-migration copy
+before upgrading it to schema 19. Older builds cannot open the upgraded
+catalog. The copy only contains changes made before the upgrade.
 
 Small or obscured faces can be missed and similar people can be grouped
 together. The matcher considers up to 16 faces per photo. Check skipped
 photos and omitted faces in the results. If a photo changed, rescan before
 tagging. For large scans, review each batch before choosing **Scan next batch**.
 That replaces the current groups. **Clear results** or closing the library
-discards temporary groups. Saved tags remain. A later scan starts fresh
-and never assigns a remembered name automatically.
+discards temporary groups. A later scan shows saved names when the face
+positions match clearly on the same photo. Missed faces still have their
+saved positions in Photo details. Similar faces in other photos need your
+confirmation.
 
 ## Explore locations
 

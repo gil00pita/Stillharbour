@@ -1,5 +1,7 @@
 import {
   DetectAllFaceLandmarksTask,
+  FaceDetection,
+  Rect,
   detectAllFaces,
   env,
   nets,
@@ -12,7 +14,8 @@ import landmarks from '@vladmandic/face-api/model/face_landmark_68_tiny_model.bi
 import landmarksManifest from '@vladmandic/face-api/model/face_landmark_68_tiny_model-weights_manifest.json';
 import recognition from '@vladmandic/face-api/model/face_recognition_model.bin?url&inline';
 import recognitionManifest from '@vladmandic/face-api/model/face_recognition_model-weights_manifest.json';
-import { FaceGroups, type Matches } from './face-groups';
+import { FaceGroups, faceRegion, type Matches } from './face-groups';
+import type { PeopleDetection } from '../../bindings';
 
 function bytes(encoded: string) {
   return Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
@@ -62,23 +65,64 @@ async function portrait(
   });
 }
 
-async function match(encoded: string): Promise<Matches> {
+async function match(encoded: string, restore?: PeopleDetection[]): Promise<Matches> {
   const image = await createImageBitmap(new Blob([bytes(encoded)], { type: 'image/png' }));
   try {
     const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
     context.drawImage(image, 0, 0);
     const input = tf.browser.fromPixels(context.getImageData(0, 0, image.width, image.height));
     try {
+      async function describe(detection: FaceDetection) {
+        const task = new DetectAllFaceLandmarksTask(Promise.resolve([{ detection }]), input, true);
+        const [face] = await task.withFaceDescriptors();
+        return face?.descriptor.every(Number.isFinite) ? face.descriptor : null;
+      }
+      if (restore) {
+        const side = Math.max(image.width, image.height);
+        const faces: Matches['faces'] = [];
+        for (const {
+          group,
+          region: [left, top, width, height],
+        } of restore) {
+          const box = {
+            x: left * side - (side - image.width) / 2,
+            y: top * side - (side - image.height) / 2,
+            width: width * side,
+            height: height * side,
+          };
+          if (!groups.hasAnchor(group)) {
+            const rect = new Rect(
+              box.x / image.width,
+              box.y / image.height,
+              box.width / image.width,
+              box.height / image.height,
+            );
+            const descriptor = await describe(new FaceDetection(1, rect, image));
+            if (descriptor) groups.restore(group, descriptor);
+          }
+          faces.push({
+            group,
+            region: { left, top, width, height },
+            portrait: await portrait(image, box),
+          });
+        }
+        return { faces, omitted: 0 };
+      }
       const detections = await detectAllFaces(input, options);
       const faces: Matches['faces'] = [];
       const descriptors: Float32Array[] = [];
       // Bound recognition memory even for crowd photos.
       for (const detection of detections.slice(0, 16)) {
-        const task = new DetectAllFaceLandmarksTask(Promise.resolve([{ detection }]), input, true);
-        const [face] = await task.withFaceDescriptors();
-        if (!face || !face.descriptor.every(Number.isFinite)) continue;
-        descriptors.push(face.descriptor);
-        faces.push({ group: 0, portrait: await portrait(image, detection.box) });
+        const region = faceRegion(image.width, image.height, detection.box);
+        if (region.width <= 0 || region.height <= 0) continue;
+        const descriptor = await describe(detection);
+        if (!descriptor) continue;
+        descriptors.push(descriptor);
+        faces.push({
+          group: 0,
+          portrait: await portrait(image, detection.box),
+          region,
+        });
       }
       groups.assign(descriptors).forEach((group, i) => {
         faces[i]!.group = group;
@@ -92,13 +136,18 @@ async function match(encoded: string): Promise<Matches> {
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<string | null>) => {
+self.onmessage = async ({
+  data,
+}: MessageEvent<string | null | number | { png: string; restore: PeopleDetection[] }>) => {
   try {
-    if (data === null) {
+    if (data === null || typeof data === 'number') {
+      groups.reserve(data ?? 0);
       await initialize();
       self.postMessage('ready');
     } else {
-      self.postMessage(await match(data));
+      self.postMessage(
+        await (typeof data === 'string' ? match(data) : match(data.png, data.restore)),
+      );
     }
   } catch {
     self.postMessage('failed');

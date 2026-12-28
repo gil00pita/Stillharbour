@@ -14,6 +14,9 @@ use crate::{
 use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter, types::Value};
 use std::path::{Path, PathBuf};
 
+mod people;
+pub(super) use people::save_person;
+
 // Return only display fields. Derive one flag inside SQLite from retained EXIF;
 // never send raw metadata or native path blobs through the page/neighbor reader.
 // Legacy rows contain sensor dimensions, while preview-only rows may already
@@ -179,6 +182,10 @@ fn migrate_to(db: &mut Connection, target: u32, _test_boundaries: bool) -> Resul
     if current < 18 && target >= 18 {
         super::catalog_metadata::migrate_rotations(&tx)?;
         tx.pragma_update(None, "user_version", 18)?;
+    }
+    if current < 19 && target >= 19 {
+        people::migrate(&tx)?;
+        tx.pragma_update(None, "user_version", 19)?;
     }
     #[cfg(test)]
     if _test_boundaries {
@@ -833,7 +840,8 @@ pub fn detail(catalog: &Catalog, id: String) -> Result<AssetDetail> {
     catalog.call(move|db|{
         let (raw,stem,folder):(Option<String>,String,Vec<u8>)=db.query_row("SELECT raw_metadata,stem,folder_native FROM assets WHERE id=?",[&id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
         let companions=db.prepare("SELECT name FROM assets WHERE root_id=? AND folder_native=? AND stem=? AND id<>? AND presence='present' ORDER BY name LIMIT 100")?.query_map(params![item.root_id,folder,stem,id],|r|r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(AssetDetail{asset:item,root,raw_metadata:raw,companions})
+        let faces = people::named_faces(db, &item)?;
+        Ok(AssetDetail{asset:item,root,raw_metadata:raw,companions,named_faces:(!faces.is_empty()).then_some(faces)})
     })
 }
 
@@ -1476,88 +1484,11 @@ pub(super) fn selection_scope(
     }
 }
 
-pub(super) enum TagTarget {
-    Selection(AssetSelection),
-    Photos(Vec<(String, String)>),
-}
-
-fn reviewed_photos(db: &Connection, photos: Vec<(String, String)>) -> Result<(String, Vec<Value>)> {
-    if photos.is_empty() || photos.len() > 5000 {
-        return Err(invalid("Select between one and 5,000 photos."));
-    }
-    let formats = still_extensions();
-    let mut check = db.prepare(
-        "SELECT extension, detected_format FROM assets
-         WHERE id=? AND revision=? AND is_media=1 AND presence='present'",
-    )?;
-    let mut ids = std::collections::HashSet::new();
-    for (id, revision) in photos {
-        if id.len() > 64 || revision.len() > 256 {
-            return Err(invalid("Invalid photo reference."));
-        }
-        let photo = check
-            .query_row(params![id, revision], |row| {
-                let ext: String = row.get(0)?;
-                let detected: Option<String> = row.get(1)?;
-                Ok(formats.contains(&ext.to_ascii_lowercase().as_str())
-                    && detected
-                        .is_none_or(|kind| formats.contains(&kind.to_ascii_lowercase().as_str())))
-            })
-            .optional()?;
-        if photo != Some(true) || !ids.insert(id) {
-            return Err(AppError::new(
-                ErrorCode::Conflict,
-                "The photo selection changed or is invalid. Scan again before tagging.",
-            ));
-        }
-    }
-    let json =
-        serde_json::to_string(&ids).map_err(|e| invalid("Invalid selection.").caused_by(e))?;
-    Ok((
-        "id IN (SELECT value FROM json_each(?))".into(),
-        vec![json.into()],
-    ))
-}
-
-pub(super) fn edit_person(
+pub(super) fn add_tags(
     catalog: &Catalog,
-    photos: Vec<(String, String)>,
-    previous: String,
-    name: Option<String>,
+    selection: AssetSelection,
+    tags: Vec<String>,
 ) -> Result<u32> {
-    let invalid_name =
-        |s: &str| s.is_empty() || s.trim() != s || s.len() > 128 || s.chars().any(char::is_control);
-    if invalid_name(&previous) || name.as_deref().is_some_and(invalid_name) {
-        return Err(invalid("Use a nonempty person name of up to 128 bytes."));
-    }
-    catalog.call(move |db| {
-        let tx = db.transaction()?;
-        let expected = photos.len();
-        let (scope, values) = reviewed_photos(&tx, photos)?;
-        // The old tag must still exist on every photo. Removing it first also
-        // makes replacement safe at the tag limit, including an existing name.
-        let sql = format!(
-            "UPDATE assets SET tags=(SELECT json_group_array(value) FROM (
-                SELECT value FROM json_each(assets.tags) WHERE value<>?1
-                UNION SELECT ?2 WHERE ?2 IS NOT NULL
-             )) WHERE {scope} AND EXISTS(SELECT 1 FROM json_each(assets.tags) WHERE value=?1)"
-        );
-        let mut parameters = vec![Value::Text(previous), Value::from(name)];
-        parameters.extend(values);
-        let count = tx.execute(&sql, params_from_iter(parameters))?;
-        if count != expected {
-            return Err(AppError::new(
-                ErrorCode::Conflict,
-                "A person tag changed. Check the photos again before editing.",
-            ));
-        }
-        bump(&tx)?;
-        tx.commit()?;
-        Ok(count as u32)
-    })
-}
-
-pub(super) fn add_tags(catalog: &Catalog, target: TagTarget, tags: Vec<String>) -> Result<u32> {
     if tags.is_empty()
         || tags.len() > 64
         || tags.iter().any(|tag| {
@@ -1572,10 +1503,7 @@ pub(super) fn add_tags(catalog: &Catalog, target: TagTarget, tags: Vec<String>) 
     let json = serde_json::to_string(&tags).map_err(|e| invalid("Invalid tags.").caused_by(e))?;
     catalog.call(move |db| {
         let tx = db.transaction()?;
-        let (scope, values) = match target {
-            TagTarget::Selection(selection) => selection_scope(&tx, selection)?,
-            TagTarget::Photos(photos) => reviewed_photos(&tx, photos)?,
-        };
+        let (scope, values) = selection_scope(&tx, selection)?;
         let mut parameters = vec![Value::Text(json)]; parameters.extend(values.clone());
         let count = tx.execute(&format!("UPDATE assets SET tags=(SELECT json_group_array(value) FROM (SELECT value FROM json_each(assets.tags) UNION SELECT value FROM json_each(?))) WHERE {scope}"), params_from_iter(parameters))?;
         if tx.prepare(&format!("SELECT 1 FROM assets WHERE {scope} AND json_array_length(tags)>64 LIMIT 1"))?.exists(params_from_iter(values))? {

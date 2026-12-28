@@ -9,6 +9,7 @@ import type { AnnotationPatch, AssetDetail, AssetSummary, LibraryRoot } from '..
 import { errorMessage, libraryData } from '../../ipc';
 import { displayDate, fileSize } from '../../library/model';
 import { AssetNotesPanel } from '@/components/AssetNotesPanel';
+import { FacePositions } from './components/FacePositions';
 import { KeywordImport } from '@/components/KeywordImport';
 
 export function Inspector({
@@ -122,6 +123,13 @@ export function Inspector({
           >
             <bdi>{asset.relativePath}</bdi>
           </Text>
+          {detail.namedFaces?.length ? (
+            <FacePositions
+              key={JSON.stringify([asset.id, asset.revision, asset.rotation?.version])}
+              asset={asset}
+              faces={detail.namedFaces}
+            />
+          ) : null}
           <AssetFields asset={asset} root={detail.root} raw={detail.rawMetadata} />
           {(asset.metadataError || asset.previewError) && (
             <Text

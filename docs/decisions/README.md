@@ -15,8 +15,9 @@ ADRs 0001–0098 are preserved in the
 - [0106 — Read-only libraries and manual import](ADR-0106-read-only-import.md)
 - [0107 — Stillharbour as a destination for Immich clients](ADR-0107-immich-server.md)
 - [0108 — Local library home](ADR-0108-library-home.md)
+- [0109 — Confirmed face positions](ADR-0109-face-positions.md)
 
-Add material new decisions here, starting with the next unused number, 0109.
+Add material new decisions here, starting with the next unused number, 0110.
 Record context, alternatives, safety/packaging effects, actual validation and
 remaining limitations. A proposed decision is not an implemented feature or
 permission to enable a closed operation gate.

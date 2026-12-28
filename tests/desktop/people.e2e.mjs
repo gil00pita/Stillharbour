@@ -32,17 +32,44 @@ describe('People · generated portraits only', () => {
       { timeout: 45000 },
     );
     await $('button[aria-label="People"]').click();
-    const picker = await $('main select').getSize();
-    assert.ok(picker.height < 64 && picker.width > picker.height, 'Compact folder picker');
+    await $('label*=Generated portraits').waitForDisplayed();
+    await $('label*=Generated portraits').click();
+    await $('button=Scan photos').waitForEnabled();
+    // Simulate a WebView interruption after the first real detection. The
+    // replacement document will get an unmodified Worker prototype.
+    await browser.execute(() => {
+      const post = Worker.prototype.postMessage;
+      let photos = 0;
+      Worker.prototype.postMessage = function (message, ...args) {
+        if (typeof message === 'string' && ++photos === 2) return;
+        return post.call(this, message, ...args);
+      };
+      window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), {
+        capture: true,
+      });
+    });
     await $('button=Scan photos').click();
     await $('[aria-label="Face scan progress"]').waitForDisplayed();
     await $('button[aria-label="Photos"]').click();
     await $('.asset-open', { strict: false }).waitForDisplayed();
     await $('button[aria-label="People"]').click();
-    await $('button*=Group 1').waitForDisplayed({ timeout: 65000 });
+    await $('button*=Person 1').waitForDisplayed({ timeout: 65000 });
+    const saved = await invoke('library_request', { request: { kind: 'read_people_scan' } });
+    assert.equal(saved.data.scanned, 1);
+    assert.ok(saved.data.rootId);
+    assert.ok(saved.data.detections.length);
+    await browser.refresh();
+    await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
+    await $('button[aria-label="People"]').click();
+    await $('button=Resume scan').waitForEnabled();
+    await $('button=Resume scan').click();
     await $('button=Clear results').waitForDisplayed({ timeout: 65000 });
+    assert.equal(
+      (await invoke('library_request', { request: { kind: 'read_people_scan' } })).data,
+      null,
+    );
     assert.match(await $('main').getText(), /2 photos scanned · 0 skipped/);
-    assert.match(await $('main').getText(), /2 face groups/);
+    assert.match(await $('main').getText(), /2 people/);
     const checkGrid = async () => {
       const tiles = await browser.execute(() =>
         Array.from(document.querySelectorAll('main button img'), (image) => {
@@ -79,30 +106,76 @@ describe('People · generated portraits only', () => {
     await $('main input[placeholder="Enter a name or reuse a tag"]').setValue('Sam');
     await $('button=Tag 2 photos').waitForEnabled();
     await $('button=Tag 2 photos').click();
+    await $('button=Cancel').click();
+    assert.equal(
+      await $('main input[placeholder="Enter a name or reuse a tag"]').getValue(),
+      'Sam',
+    );
+    await $('button=Tag 2 photos').click();
+    await $('button=Confirm').click();
     await browser.waitUntil(async () => (await $('main').getText()).includes('Tagged 2 photos'));
-    await $('button*=Group').click();
+    await $('button*=Person').click();
     await $('button[aria-label="Together.jpg"]').waitForDisplayed();
     await $('main input[placeholder="Enter a name or reuse a tag"]').setValue('Lee');
     await $('button=Tag 1 photo').waitForEnabled();
     await $('button=Tag 1 photo').click();
+    await $('button=Confirm').click();
     await browser.waitUntil(async () => (await $('main').getText()).includes('Tagged 1 photo'));
+    // A fresh worker has no saved identities. Recover both links from the
+    // catalog even though the shared photo has both whole-photo tags.
+    await $('button=Clear results').click();
+    await $('button=Scan photos').waitForEnabled();
+    await $('button=Scan photos').click();
+    await $('button=Clear results').waitForDisplayed({ timeout: 65000 });
+    await $('button*=Sam').waitForDisplayed();
+    assert.match(await $('button*=Sam').getText(), /2 photos/);
+    assert.match(await $('button*=Lee').getText(), /1 photo/);
+    await $('button*=Lee').click();
+    await $('button[aria-label="Together.jpg"]').waitForDisplayed();
+    await $('button=Back to people').click();
     await $('button*=Sam').click();
     await $('button[aria-label="Solo.jpg"]').click();
     await $('main input[placeholder="Enter a name or reuse a tag"]').setValue('Robin');
     await $('button=Replace on 1 photo').click();
+    await $('button=Confirm').click();
     await $('button*=Robin').waitForDisplayed();
     await $('button*=Robin').click();
     await $('button[aria-label="Solo.jpg"]').click();
     await $('button=Remove person from 1 photo').click();
-    await $('button*=Group').waitForDisplayed();
-    await $('button*=Group').click();
-    await $('button=Merge groups').click();
+    await $('button=Confirm').click();
+    await $('button*=Person').waitForDisplayed();
+    await $('button*=Person').click();
+    await $('button=Merge people').click();
     await $('button*=Sam').click();
     await $('button=Merge 1 photo').click();
+    await $('button=Confirm').click();
     await browser.waitUntil(async () => (await $('main').getText()).includes('Tagged 1 photo'));
     await $('button[aria-label="Albums / Tags"]').click();
     await $('button[aria-label="Sam, 2 photos, From tags"]').waitForDisplayed();
     await $('button[aria-label="Lee, 1 photo, From tags"]').waitForDisplayed();
+    await $('button[aria-label="Photos"]').click();
+    await $('button[aria-label="Open Together.jpg"]').waitForDisplayed();
+    await $('button[aria-label="Open Together.jpg"]').click();
+    await $('button[aria-label="Info"]').waitForDisplayed();
+    await $('button[aria-label="Info"]').click();
+    await $('button=Show face positions').waitForDisplayed();
+    await $('button=Show face positions').click();
+    await browser.waitUntil(async () =>
+      browser.execute(() => document.querySelector('.inspector img')?.naturalWidth === 512),
+    );
+    const positions = await browser.execute(() => {
+      const centre = (el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.x + rect.width / 2;
+      };
+      return ['Sam', 'Lee'].map(
+        (name) =>
+          centre(
+            document.querySelector('.inspector [role="img"][aria-label^="' + name + ' at "]'),
+          ) - centre(document.querySelector('.inspector img')),
+      );
+    });
+    assert.ok(positions[0] < 0 && positions[1] > 0, 'Sam stays on the left and Lee on the right');
     const originals = await invoke('test_library_fixture', { verify: true });
     assert.equal(originals.verifiedFiles, 3);
   });

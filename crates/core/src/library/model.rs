@@ -341,6 +341,49 @@ pub struct PhotoRotation {
     pub source_changed: bool,
 }
 
+/// A reviewed position in the current rotated, centred preview square.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReviewedFace {
+    pub id: String,
+    pub revision: String,
+    pub rotation_version: u32,
+    pub region: [f64; 4],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NamedFace {
+    pub name: String,
+    pub region: [f64; 4],
+}
+
+/// Volatile detection results only. No pixels, descriptors, labels or approval.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PeopleDetection {
+    pub id: String,
+    pub revision: String,
+    pub rotation_version: u32,
+    pub group: u32,
+    pub region: [f64; 4],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PeopleCheckpoint {
+    pub root_id: Option<String>,
+    pub cursor: Option<String>,
+    pub processed: Vec<String>,
+    pub offset: u32,
+    pub checked: u32,
+    pub total: u32,
+    pub scanned: u32,
+    pub skipped: u32,
+    pub omitted: u32,
+    pub detections: Vec<PeopleDetection>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetSummary {
@@ -379,6 +422,9 @@ pub struct AssetSummary {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetDetail {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub named_faces: Option<Vec<NamedFace>>,
     pub asset: AssetSummary,
     pub root: LibraryRoot,
     pub raw_metadata: Option<String>,
@@ -644,6 +690,10 @@ pub enum ViewerAction {
 #[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    ReadPeopleScan {},
+    SavePeopleScan {
+        checkpoint: Option<Box<PeopleCheckpoint>>,
+    },
     PlaybackStatus {
         asset_id: String,
         revision: String,
@@ -1114,11 +1164,11 @@ pub enum LibraryRequest {
         tags: Vec<String>,
     },
     TagPerson {
-        photos: Vec<(String, String)>,
+        photos: Vec<ReviewedFace>,
         name: String,
     },
     EditPerson {
-        photos: Vec<(String, String)>,
+        photos: Vec<ReviewedFace>,
         previous: String,
         name: Option<String>,
     },
@@ -1138,6 +1188,7 @@ pub enum LibraryRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
+    PeopleScan(Option<Box<PeopleCheckpoint>>),
     Playback(PlaybackStatus),
     ViewerText(String),
     ViewerPng(String),

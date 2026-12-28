@@ -1,11 +1,21 @@
-import { STILL_EXTENSIONS, type AssetSummary } from '../../bindings';
-import { libraryData, currentThumbnailGeneration, errorMessage } from '../../ipc';
+import {
+  STILL_EXTENSIONS,
+  type AssetSummary,
+  type NamedFace,
+  type PeopleCheckpoint,
+  type PeopleDetection,
+} from '../../bindings';
+import { library, libraryData, errorMessage } from '../../ipc';
+import { facePreview } from '../../library/face-preview';
 import { defaultQuery } from '../../library/model';
-import type { Matches } from './face-groups';
+import { savedPositions, type Matches } from './face-groups';
 
 export type Face = Pick<AssetSummary, 'id' | 'name' | 'revision' | 'rotation' | 'tags'> & {
   portrait: string;
+  region: Matches['faces'][number]['region'];
   match: number;
+  savedName?: string;
+  linkedNames: string[];
 };
 export type Group = { id: number | string; faces: Face[]; name?: string };
 export type Progress = {
@@ -25,9 +35,10 @@ export function addFaces(groups: Group[], faces: Face[]): Group[] {
   if (!faces.length) return groups;
   const next = groups.slice();
   for (const face of faces) {
-    const id = face.match;
+    const id = face.savedName ?? face.match;
     const index = next.findIndex((group) => group.id === id);
-    if (index < 0) next.push({ id, faces: [face] });
+    if (index < 0)
+      next.push({ id, faces: [face], ...(face.savedName && { name: face.savedName }) });
     else {
       const group = next[index]!;
       if (!group.faces.some((item) => item.id === face.id)) {
@@ -45,7 +56,14 @@ export function applyEdit(groups: Group[], { faces, previous, name }: PersonEdit
     if (!photos.has(face.id)) return face;
     const tags = face.tags.filter((tag) => tag !== previous);
     if (name && !tags.includes(name)) tags.push(name);
-    return { ...face, tags };
+    const linkedNames = face.linkedNames.filter((tag) => tag !== previous);
+    if (name && !linkedNames.includes(name)) linkedNames.push(name);
+    const updated = { ...face, tags, linkedNames };
+    if (selected.has(face)) {
+      if (name) updated.savedName = name;
+      else delete updated.savedName;
+    }
+    return updated;
   }
   const remaining = groups.map((group) => ({
     ...group,
@@ -68,13 +86,25 @@ export function photoCount(n: number) {
   return `${n.toLocaleString()} ${n === 1 ? 'photo' : 'photos'}`;
 }
 
-function analyze(worker: Worker, png: string | null, signal: AbortSignal) {
+export async function checkpointScan(checkpoint: PeopleCheckpoint | null) {
+  const response = await library({ kind: 'save_people_scan', checkpoint });
+  if (response.kind !== 'done') throw new Error('Could not checkpoint the face scan.');
+}
+
+function analyze(
+  worker: Worker,
+  png: string | null | number,
+  signal: AbortSignal,
+  restore?: PeopleDetection[],
+) {
+  signal.throwIfAborted();
   return new Promise<Matches | 'ready'>((resolve, reject) => {
     const finish = () => {
       clearTimeout(timer);
       signal.removeEventListener('abort', cancel);
       worker.onmessage = null;
       worker.onerror = null;
+      worker.onmessageerror = null;
     };
     function cancel() {
       finish();
@@ -87,52 +117,14 @@ function analyze(worker: Worker, png: string | null, signal: AbortSignal) {
     const timer = setTimeout(fail, 60000);
     signal.addEventListener('abort', cancel, { once: true });
     worker.onerror = fail;
+    worker.onmessageerror = fail;
     worker.onmessage = ({ data }: MessageEvent<Matches | 'ready' | 'failed'>) => {
       if (data === 'failed') return fail();
       finish();
       resolve(data);
     };
-    worker.postMessage(png);
+    worker.postMessage(restore ? { png, restore } : png);
   });
-}
-
-async function preview(asset: AssetSummary, signal: AbortSignal) {
-  const key = { assetId: asset.id, revision: asset.revision, edge: 512 };
-  for (let attempt = 0; attempt < 60; attempt++) {
-    signal.throwIfAborted();
-    // Share the current viewport queue without superseding its visible thumbnails.
-    const generation = currentThumbnailGeneration();
-    let result;
-    try {
-      [result] = await libraryData({ kind: 'thumbnails', keys: [key], generation }, 'thumbnails');
-    } catch (cause) {
-      if (
-        generation !== currentThumbnailGeneration() &&
-        typeof cause === 'object' &&
-        cause !== null &&
-        'code' in cause &&
-        cause.code === 'BUSY'
-      ) {
-        continue;
-      }
-      throw cause;
-    }
-    signal.throwIfAborted();
-    if (result?.state === 'ready') {
-      return libraryData(
-        {
-          kind: 'viewer_action',
-          key,
-          rotation_version: asset.rotation?.version ?? 0,
-          action: 'preview_png',
-        },
-        'viewer_png',
-      );
-    }
-    if (result?.state !== 'pending') throw new Error(result?.error || 'Preview unavailable.');
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error('A preview took too long to load.');
 }
 
 export async function scanPeople(
@@ -140,18 +132,26 @@ export async function scanPeople(
   cursor: string | null,
   signal: AbortSignal,
   update: (progress: Progress, faces: Face[]) => void,
+  offset: number,
+  resume: PeopleCheckpoint | null,
 ): Promise<Results> {
   const progress: Progress = {
-    checked: 0,
-    total: 0,
-    scanned: 0,
-    skipped: 0,
-    omitted: 0,
+    checked: resume?.checked ?? 0,
+    total: resume?.total ?? 0,
+    scanned: resume?.scanned ?? 0,
+    skipped: resume?.skipped ?? 0,
+    omitted: resume?.omitted ?? 0,
     issue: '',
   };
 
   const worker = new Worker(new URL('./people.worker.ts', import.meta.url), { type: 'module' });
-  async function scanPhoto(asset: AssetSummary): Promise<Face[]> {
+  const reserved =
+    resume?.detections.reduce((max, face) => Math.max(max, face.group + 1), 0) ?? null;
+  async function scanPhoto(
+    asset: AssetSummary,
+    restore?: PeopleDetection[],
+    saved: NamedFace[] = [],
+  ): Promise<Face[]> {
     if (!STILL_EXTENSIONS.includes(asset.extension.toLowerCase())) return [];
     if (asset.detectedFormat && !STILL_EXTENSIONS.includes(asset.detectedFormat.toLowerCase())) {
       progress.skipped++;
@@ -162,7 +162,7 @@ export async function scanPeople(
     let png: string;
     try {
       if (asset.presence !== 'present') throw new Error('Some photos are unavailable.');
-      png = await preview(asset, signal);
+      png = await facePreview(asset, signal);
     } catch (error) {
       signal.throwIfAborted();
       progress.skipped++;
@@ -170,24 +170,83 @@ export async function scanPeople(
       return [];
     }
     signal.throwIfAborted();
-    const matches = await analyze(worker, png, signal);
+    const matches = await analyze(worker, png, signal, restore);
     if (matches === 'ready') throw new Error('Unexpected response from the face matcher.');
-    progress.scanned++;
+    if (!restore) progress.scanned++;
     progress.omitted += matches.omitted;
+    if (!restore && asset.tags.length && matches.faces.length) {
+      const detail = await libraryData({ kind: 'detail', asset_id: asset.id }, 'detail');
+      signal.throwIfAborted();
+      if (
+        detail.asset.id !== asset.id ||
+        detail.asset.revision !== asset.revision ||
+        (detail.asset.rotation?.version ?? 0) !== (asset.rotation?.version ?? 0)
+      ) {
+        progress.omitted += matches.faces.length;
+        progress.issue ||= 'Some photos changed during scanning.';
+        return [];
+      }
+      saved = detail.namedFaces ?? [];
+      asset = detail.asset;
+    }
     const { id, name, revision, rotation, tags } = asset;
-    return matches.faces.map(({ group, portrait }) => ({
-      id,
-      name,
-      revision,
-      tags,
-      portrait,
-      match: group,
-      ...(rotation && { rotation }),
-    }));
+    const linkedNames = saved.map(({ name }) => name);
+    const positions = savedPositions(matches.faces, saved);
+    return matches.faces.map(({ group, portrait, region }, index) => {
+      const position = positions[index];
+      if (position) {
+        // Edits must reference the exact reviewed rectangle, even if a new
+        // detection is offset by a pixel.
+        const [left, top, width, height] = position.region;
+        region = { left, top, width, height };
+      }
+      return {
+        id,
+        name,
+        revision,
+        tags,
+        linkedNames,
+        ...(position && { savedName: position.name }),
+        portrait,
+        region,
+        match: group,
+        ...(rotation && { rotation }),
+      };
+    });
   }
   try {
-    await analyze(worker, null, signal);
-    let count = 0;
+    if (!resume) await checkpointScan(null);
+    if ((await analyze(worker, reserved, signal)) !== 'ready') {
+      throw new Error('Unexpected response from the face matcher.');
+    }
+    let count = resume?.detections.length ?? 0;
+    let processed = resume ? [...resume.processed] : [];
+    if (resume) {
+      update({ ...progress }, []);
+      const photos = new Map<string, PeopleDetection[]>();
+      for (const face of resume.detections) {
+        const list = photos.get(face.id) ?? [];
+        list.push(face);
+        photos.set(face.id, list);
+      }
+      for (const [asset_id, detections] of photos) {
+        signal.throwIfAborted();
+        const { asset, namedFaces } = await libraryData({ kind: 'detail', asset_id }, 'detail');
+        if (
+          asset.id !== asset_id ||
+          detections.some(
+            (d) =>
+              d.revision !== asset.revision || d.rotationVersion !== (asset.rotation?.version ?? 0),
+          )
+        ) {
+          progress.omitted += detections.length;
+          progress.issue ||= 'Some photos changed during recovery.';
+          continue;
+        }
+        const faces = await scanPhoto(asset, detections, namedFaces);
+        update({ ...progress }, faces);
+      }
+    }
     do {
       signal.throwIfAborted();
       const page = await libraryData(
@@ -196,13 +255,36 @@ export async function scanPeople(
       );
       progress.total = page.total;
       update({ ...progress }, []);
-      for (const asset of page.assets) {
+      if (processed.some((id, index) => page.assets[index]?.id !== id)) {
+        throw new Error('The library order changed. Start a fresh scan to avoid skipping photos.');
+      }
+      for (const asset of page.assets.slice(processed.length)) {
         signal.throwIfAborted();
         const found = await scanPhoto(asset);
         count += found.length;
         progress.checked++;
+        processed.push(asset.id);
+        await checkpointScan({
+          rootId,
+          cursor,
+          processed: [...processed],
+          offset,
+          checked: progress.checked,
+          total: progress.total,
+          scanned: progress.scanned,
+          skipped: progress.skipped,
+          omitted: progress.omitted,
+          detections: found.map(({ id, revision, rotation, match, region }) => ({
+            id,
+            revision,
+            rotationVersion: rotation?.version ?? 0,
+            group: match,
+            region: [region.left, region.top, region.width, region.height],
+          })),
+        });
         update({ ...progress }, found);
       }
+      processed = [];
       cursor = page.nextCursor;
       // Leave room for one complete page of 32 photos with up to 16 faces each.
     } while (cursor && count <= 5000 - 32 * 16);

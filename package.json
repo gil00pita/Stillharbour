@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:release": "node --test scripts/tests/release-policy.test.mjs scripts/tests/dependency-policy.test.mjs scripts/tests/foundation-workflow.test.mjs",
+    "test:release": "node --test scripts/tests/release-policy.test.mjs scripts/tests/dependency-policy.test.mjs scripts/tests/foundation-workflow.test.mjs scripts/tests/installers-workflow.test.mjs",
     "tauri": "node scripts/tauri.mjs",
     "desktop:dev": "node scripts/desktop-dev.mjs",
     "desktop:build": "npm run tauri -- build --bundles app",

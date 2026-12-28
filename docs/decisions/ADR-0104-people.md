@@ -59,12 +59,30 @@ Keep the scan owner mounted within the open catalog. Hide the People view
 on navigation while retaining its review draft and selection. The worker
 continues until completion, cancellation, failure or catalog teardown.
 Keep the bounded batch in memory until cleared, replaced or closed.
-Only confirmed tags persist across sessions.
+Confirmed tags persist across sessions. See [ADR 0109](ADR-0109-face-positions.md)
+for the subsequent addition of confirmed face positions.
 
 Request each preview against the current gallery generation. If a new
 viewport supersedes an in-flight request, retry that photo within the
 existing attempt limit. Background matching never advances the generation
 or cancels the visible gallery's pending previews.
+
+### Interrupted scans and confirmation (2026-12-28)
+
+The native shell keeps one volatile recovery point per open catalog. Each
+checked item advances the page cursor or checked prefix and appends at most
+16 detections. Retain up to 5,000 detections with asset IDs, revisions,
+rotation versions, group numbers and normalized rectangles. Never persist
+these records to disk or include pixels, recognition vectors, entered names
+or approvals. Discard them on completion, cancellation, clearing or exit.
+
+After a WebView reload the user can resume. Recheck asset and rotation
+versions, rebuild crops from local previews, and reconstruct group anchors
+inside the new worker. Preserve missing group numbers and reject a changed
+page prefix. Rebuilding costs more than saving biometric vectors but keeps
+those vectors inside the worker. Confirmation remains separate from recovery.
+Photo tags alone hold no face positions. Confirming a name, correction or removal
+writes only the reviewed selection. Cancel returns to editing.
 
 ## Evidence and limits
 

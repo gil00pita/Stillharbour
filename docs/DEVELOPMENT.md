@@ -82,6 +82,30 @@ command reference. Format/performance/transport probes have separate owned
 fixture and external-endpoint requirements; historical invocations are preserved
 in the [changelog](changelog/README.md), not ordinary setup instructions.
 
+## Tagged test installers
+
+Push a numeric `vMAJOR.MINOR.PATCH` tag on a commit containing the
+[installer workflow](../.github/workflows/installers.yml). For example,
+to build version 1.2.3 from the current commit, use an unused tag:
+
+```sh
+git tag v1.2.3
+git push origin refs/tags/v1.2.3
+```
+
+Open **Actions → Stillharbour test installers → the tag run → Artifacts**.
+The Windows x64 job uploads an unsigned NSIS `-setup.exe`. The Apple Silicon
+job uploads a `.dmg` with an ad-hoc signed app. Neither requires signing
+credentials. The OS may warn or block installation. Branch pushes, tag
+deletions and prerelease tags such as `v1.2.3-rc.1` do not build installers.
+
+Each runner prepares the pinned helpers and runs the default Tauri build
+with the tag version, leaving tracked manifests unchanged. Upload requires
+`npm run release:check` and `npm run release:smoke` on that platform's built
+executable. Check both jobs, as one artifact can be available while the other
+job fails. The workflow creates no GitHub Release and leaves the
+[release gates](RELEASE_STATUS.md) in place.
+
 ## Validation and CI
 
 Choose checks for changed behavior and consumers, including shared dependencies.
@@ -327,7 +351,14 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   After the isolated test build, run
   `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
   Keep the fixture separate from real libraries. The matcher runs in the
-  WebView worker with the bundled weights.
+  WebView worker with the bundled weights. The fixture blocks the second
+  worker image, reloads the WebView and checks explicit resume inside the
+  same native process. A development rebuild can restart the entire native
+  process and clear its memory. Clear results and rescan the generated
+  pair to verify saved names independently of the worker and checkpoint.
+  Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+  Use disposable catalogs. Migration retains an independent copy before
+  changing the schema. Older builds reject the upgraded catalog.
 - The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default

@@ -56,13 +56,11 @@ export function PagedGallery<T>({
 }
 
 export function GroupPicker({
-  groups,
-  items = groups,
+  items,
   initialIndex = 0,
   onSelect,
 }: {
-  groups: Group[];
-  items?: Group[];
+  items: Group[];
   initialIndex?: number;
   onSelect: (group: Group, index: number) => void;
 }) {
@@ -120,7 +118,7 @@ export function GroupPicker({
                 </Box>
               </>
             ) : (
-              `Group ${groups.indexOf(group) + 1}`
+              `Person ${Number(group.id) + 1}`
             )}
           </Flex>
           <Text fontSize="xs" color="fg.muted">

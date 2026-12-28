@@ -298,6 +298,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         CatalogDirectory::decl(&config),
         DirectoryEntry::decl(&config),
         DirectoryPage::decl(&config),
+        NamedFace::decl(&config),
+        ReviewedFace::decl(&config),
+        PeopleDetection::decl(&config),
+        PeopleCheckpoint::decl(&config),
         LibraryRequest::decl(&config),
         LibraryResponse::decl(&config),
     ];
