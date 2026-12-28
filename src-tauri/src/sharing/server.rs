@@ -1,11 +1,16 @@
 //! Only the explicitly provisioned, same-machine HTTPS proxy should forward /s/ here.
-use super::{Host, busy};
+use super::{Gallery, Host, busy, uploads};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use http_body_util::Full;
+use http_body_util::{BodyExt, Limited};
+use hyper::body::Incoming;
 use hyper::{
     Method, Request, Response, StatusCode, body::Bytes, header, server::conn::http1,
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
+use image::ImageFormat;
+use std::time::Instant;
 use std::{
     convert::Infallible,
     sync::{Arc, Mutex},
@@ -36,6 +41,7 @@ pub(super) fn start(host: Arc<Mutex<Host>>, origin: String) -> Result<()> {
 
 async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, origin: String) {
     let slots = Arc::new(Semaphore::new(8));
+    let uploads = Arc::new(Semaphore::new(1));
     loop {
         {
             let Ok(mut state) = host.lock() else { return };
@@ -60,13 +66,21 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, origin: String) {
         let Ok(slot) = slots.clone().try_acquire_owned() else {
             continue;
         };
+        let uploads = uploads.clone();
         let host = host.clone();
         let origin = origin.clone();
         tokio::spawn(async move {
             let _slot = slot;
             let service = service_fn(move |req| {
-                let response = route(&req, &host, &origin).unwrap_or_else(|_| missing());
-                std::future::ready(Ok::<_, Infallible>(response))
+                let (host, origin, uploads) = (host.clone(), origin.clone(), uploads.clone());
+                async move {
+                    let response = if req.method() == Method::POST {
+                        receive(req, host, &origin, uploads).await
+                    } else {
+                        route(&req, &host, &origin).unwrap_or_else(|_| missing())
+                    };
+                    Ok::<_, Infallible>(response)
+                }
             });
             let _ = timeout(
                 Duration::from_secs(15),
@@ -87,22 +101,95 @@ fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Repl
         .header("X-Robots-Tag","noindex, nofollow, noarchive")
         .header("Referrer-Policy","no-referrer")
         .header("X-Content-Type-Options","nosniff")
-        .header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        .header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         .body(Full::new(data.into())).expect("constant response headers")
 }
 fn missing() -> Reply {
     reply(StatusCode::NOT_FOUND, "text/plain", "Gallery unavailable")
 }
 
+fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
+    let headers = req.headers();
+    req.uri().authority().is_none()
+        && req.uri().query().is_none()
+        && headers.get_all(header::HOST).iter().count() == 1
+        && headers[header::HOST] == origin["https://".len()..]
+        && headers.get_all(header::ORIGIN).iter().all(|v| v == origin)
+        && !headers.contains_key(header::TRANSFER_ENCODING)
+        && headers.get_all(header::CONTENT_LENGTH).iter().count() <= 1
+        && headers.get_all(header::AUTHORIZATION).iter().count() <= 1
+        && headers.get_all("x-gallery-code").iter().count() <= 1
+}
+
+fn authorize<'a>(
+    headers: &hyper::HeaderMap,
+    state: &'a mut Host,
+) -> std::result::Result<&'a Gallery, StatusCode> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .filter(|s| s.len() == 32)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    state.prune();
+    let gallery = state
+        .galleries
+        .iter_mut()
+        .find(|g| {
+            g.link
+                .url
+                .split_once('#')
+                .is_some_and(|(_, secret)| bool::from(secret.as_bytes().ct_eq(token.as_bytes())))
+        })
+        .ok_or(StatusCode::NOT_FOUND)?;
+    if gallery.password.is_none() && gallery.link.passcode.is_none() {
+        return Ok(gallery);
+    }
+    let supplied = headers
+        .get("x-gallery-code")
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if gallery.attempts.0.elapsed() >= Duration::from_secs(30) {
+        gallery.attempts = (Instant::now(), 0)
+    }
+    if gallery.attempts.1 >= 8 {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    // New clients encode arbitrary UTF-8. Previously issued passcodes use ASCII.
+    let value = if let Some(encoded) = supplied.as_bytes().strip_prefix(b"utf8.") {
+        if encoded.len() > 172 {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        STANDARD
+            .decode(encoded)
+            .map_err(|_| StatusCode::UNAUTHORIZED)?
+    } else {
+        supplied.as_bytes().to_vec()
+    };
+    let value = zeroize::Zeroizing::new(value);
+    let valid = if let Some((key, tag)) = &gallery.password {
+        ring::hmac::verify(key, &value, tag.as_ref()).is_ok()
+    } else {
+        gallery
+            .link
+            .passcode
+            .as_ref()
+            .is_some_and(|code| bool::from(code.as_bytes().ct_eq(&value)))
+    };
+    if !valid {
+        gallery.attempts.1 += 1;
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    Ok(gallery)
+}
+
+fn denied(status: StatusCode) -> Reply {
+    reply(status, "text/plain", "Gallery unavailable")
+}
+
 fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Reply> {
     let headers = request.headers();
     if request.method() != Method::GET
-        || request.uri().authority().is_some()
-        || request.uri().query().is_some()
-        || headers.get_all(header::HOST).iter().count() != 1
-        || headers[header::HOST] != origin["https://".len()..]
-        || headers.get_all(header::ORIGIN).iter().any(|v| v != origin)
-        || headers.contains_key(header::TRANSFER_ENCODING)
+        || !valid_request(request, origin)
         || headers
             .get(header::CONTENT_LENGTH)
             .is_some_and(|v| v != "0")
@@ -112,7 +199,7 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Re
     let path = request.uri().path();
     let ok = StatusCode::OK;
     match path {
-        "/s/" => {
+        "/s" | "/s/" | "/s/index.html" => {
             return Ok(reply(
                 ok,
                 "text/html; charset=utf-8",
@@ -121,49 +208,119 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Re
         }
         "/s/gallery.js" => return Ok(reply(ok, "text/javascript", include_str!("gallery.js"))),
         "/s/gallery.css" => return Ok(reply(ok, "text/css", include_str!("gallery.css"))),
+        "/s/logo.svg" => {
+            return Ok(reply(
+                ok,
+                "image/svg+xml",
+                include_str!("../../../assets/branding/stillharbour-logo.svg"),
+            ));
+        }
+        "/s/ready" => return Ok(reply(StatusCode::NO_CONTENT, "text/plain", "")),
         _ => {}
     }
-    let Some(token) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.strip_prefix("Bearer "))
-        .filter(|s| s.len() == 32)
-    else {
-        return Ok(missing());
-    };
     let mut state = host.lock().map_err(busy)?;
-    state.prune();
-    let Some(gallery) = state.galleries.iter().find(|g| {
-        g.link
-            .url
-            .split_once('#')
-            .is_some_and(|(_, secret)| bool::from(secret.as_bytes().ct_eq(token.as_bytes())))
-    }) else {
-        return Ok(missing());
+    let gallery = match authorize(headers, &mut state) {
+        Ok(g) => g,
+        Err(status) => return Ok(denied(status)),
     };
-    if let Some(code) = &gallery.link.passcode
-        && !headers
-            .get("x-gallery-code")
-            .is_some_and(|v| bool::from(code.as_bytes().ct_eq(v.as_bytes())))
-    {
-        return Ok(reply(
-            StatusCode::UNAUTHORIZED,
-            "text/plain",
-            "Passcode required",
-        ));
-    }
+    let link = &gallery.link;
     if path == "/s/gallery" {
-        let data = serde_json::json!({"title":gallery.link.title,"count":gallery.images.len()});
+        let data = serde_json::json!({"title":link.title,"count":gallery.images.len(),
+            "expires":link.expires,"download":link.download,"upload":link.upload});
         return Ok(reply(ok, "application/json", data.to_string()));
     }
-    let Some(image) = path
-        .strip_prefix("/s/photo/")
+    let download = path.starts_with("/s/download/");
+    if download && !link.download {
+        return Ok(denied(StatusCode::FORBIDDEN));
+    }
+    let Some(index) = path
+        .strip_prefix(if download {
+            "/s/download/"
+        } else {
+            "/s/photo/"
+        })
         .and_then(|n| n.parse::<usize>().ok())
-        .and_then(|i| gallery.images.get(i))
     else {
         return Ok(missing());
     };
-    Ok(reply(ok, "image/jpeg", image.clone()))
+    let Some(photo) = gallery.images.get(index) else {
+        return Ok(missing());
+    };
+    let mut response = reply(ok, "image/jpeg", photo.clone());
+    if download {
+        response.headers_mut().insert(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"photo-{}.jpg\"", index + 1)
+                .parse()
+                .expect("numeric attachment name"),
+        );
+    }
+    Ok(response)
+}
+
+async fn receive(
+    req: Request<Incoming>,
+    host: Arc<Mutex<Host>>,
+    origin: &str,
+    slots: Arc<Semaphore>,
+) -> Reply {
+    let headers = req.headers();
+    if !valid_request(&req, origin)
+        || req.uri().path() != "/s/upload"
+        || headers.get_all(header::ORIGIN).iter().count() != 1
+        || headers.contains_key(header::CONTENT_ENCODING)
+    {
+        return missing();
+    }
+    let id = {
+        let Ok(mut state) = host.lock() else {
+            return missing();
+        };
+        match authorize(headers, &mut state) {
+            Ok(g) if g.link.upload => g.link.id.clone(),
+            Ok(_) => return denied(StatusCode::FORBIDDEN),
+            Err(status) => return denied(status),
+        }
+    };
+    let format = match headers.get(header::CONTENT_TYPE).map(|v| v.as_bytes()) {
+        Some(b"image/jpeg") => ImageFormat::Jpeg,
+        Some(b"image/png") => ImageFormat::Png,
+        _ => return denied(StatusCode::UNSUPPORTED_MEDIA_TYPE),
+    };
+    let Some(length) = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<usize>().ok())
+        .filter(|n| (1..=uploads::MAX_INPUT).contains(n))
+    else {
+        return denied(StatusCode::PAYLOAD_TOO_LARGE);
+    };
+    let Ok(slot) = slots.try_acquire_owned() else {
+        return denied(StatusCode::TOO_MANY_REQUESTS);
+    };
+    let Ok(data) = Limited::new(req.into_body(), length).collect().await else {
+        return missing();
+    };
+    let bytes = data.to_bytes();
+    if bytes.len() != length {
+        return missing();
+    }
+    let Ok(Some(photo)) = tokio::task::spawn_blocking(move || {
+        let _guard = slot;
+        uploads::normalize(bytes, format)
+    })
+    .await
+    else {
+        return denied(StatusCode::UNPROCESSABLE_ENTITY);
+    };
+    let Ok(mut state) = host.lock() else {
+        return missing();
+    };
+    if state.accept_upload(&id, photo) {
+        reply(StatusCode::CREATED, "text/plain", "Received")
+    } else {
+        denied(StatusCode::CONFLICT)
+    }
 }
 
 #[cfg(test)]
@@ -198,7 +355,7 @@ mod tests {
         let make = |days| {
             host.lock()
                 .unwrap()
-                .new_gallery(&draft(), ORIGIN, "Reviewed".into(), days, true)
+                .new_gallery(&draft(), ORIGIN, "Reviewed".into(), days, true, None)
         };
         assert!(make(0).is_err());
         let gallery = make(7).unwrap();
@@ -241,13 +398,178 @@ mod tests {
         assert!(sharing.links(None).unwrap().is_empty());
     }
 
+    fn options(download: bool, upload: bool) -> super::super::ShareAccess {
+        super::super::ShareAccess {
+            password: Some("café family".into()),
+            download,
+            upload,
+            expires: None,
+        }
+    }
+
+    #[test]
+    fn sharing_password_expiry_and_download_are_enforced_on_the_server() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        let host = Mutex::new(Host::default());
+        let expiry = (SystemTime::now() + Duration::from_secs(864000))
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis()
+            .to_string();
+        let make = |access| {
+            Host::default().new_gallery(&draft(), ORIGIN, "Photos".into(), 7, false, Some(access))
+        };
+        let mut invalid = options(false, false);
+        invalid.expires = Some("5".into());
+        assert!(make(invalid).is_err());
+        let mut weak = options(false, false);
+        weak.password = Some("small".into());
+        assert!(make(weak).is_err());
+        for allowed in [false, true] {
+            let mut access = options(allowed, false);
+            access.expires = Some(expiry.clone());
+            let g = make(access).unwrap();
+            assert_eq!(g.link.expires, expiry);
+            assert!(g.link.password_required && g.link.passcode.is_none());
+            assert!(!serde_json::to_string(&g.link).unwrap().contains("family"));
+            let token = g.link.url.split_once('#').unwrap().1.to_string();
+            host.lock().unwrap().galleries.push(g);
+            let get = |path: &str, password: &str| {
+                let req = Request::get(path)
+                    .header("Host", "photos.example:8443")
+                    .header("Authorization", format!("Bearer {token}"))
+                    .header(
+                        "X-Gallery-Code",
+                        format!("utf8.{}", STANDARD.encode(password)),
+                    )
+                    .body(())
+                    .unwrap();
+                route(&req, &host, ORIGIN).unwrap()
+            };
+            for path in ["/s/gallery", "/s/photo/0", "/s/download/0"] {
+                assert_eq!(get(path, "wrong").status(), 401);
+            }
+            assert_eq!(get("/s/photo/0", "café family").status(), 200);
+            let response = get("/s/download/0", "café family");
+            assert_eq!(response.status(), if allowed { 200 } else { 403 });
+            assert_eq!(
+                response.headers().contains_key(header::CONTENT_DISPOSITION),
+                allowed
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn sharing_upload_is_private_bounded_and_rechecked_on_publication() {
+        use image::{DynamicImage, RgbImage};
+        let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = socket.local_addr().unwrap();
+        let sharing = Sharing::default();
+        let make = |allow| {
+            Host::default()
+                .new_gallery(
+                    &draft(),
+                    ORIGIN,
+                    "My photos".into(),
+                    7,
+                    false,
+                    Some(options(false, allow)),
+                )
+                .unwrap()
+        };
+        let yes = make(true);
+        let no = make(false);
+        let link = yes.link.clone();
+        let denied = no.link.clone();
+        sharing.host.lock().unwrap().galleries.extend([yes, no]);
+        let task = tokio::spawn(serve(socket, sharing.host.clone(), ORIGIN.into()));
+        let image = super::super::jpeg(&DynamicImage::ImageRgb8(RgbImage::new(24, 24))).unwrap();
+        let post = |url: String, origin: &'static str, code: &'static str, body: Bytes| async move {
+            let token = url.split_once('#').unwrap().1;
+            let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
+            let header = format!(
+                "POST /s/upload HTTP/1.1\r\nHost: photos.example:8443\r\nOrigin: {origin}\r\nAuthorization: Bearer {token}\r\nX-Gallery-Code: utf8.{}\r\nContent-Length: {}\r\nContent-Type: image/jpeg\r\n\r\n",
+                STANDARD.encode(code),
+                body.len()
+            );
+            client.write_all(header.as_bytes()).await.unwrap();
+            client.write_all(&body).await.unwrap();
+            let mut text = String::new();
+            client.read_to_string(&mut text).await.unwrap();
+            text.split_whitespace()
+                .nth(1)
+                .unwrap()
+                .parse::<u16>()
+                .unwrap()
+        };
+        assert_eq!(
+            post(denied.url, ORIGIN, "café family", image.clone()).await,
+            403
+        );
+        assert_eq!(
+            post(link.url.clone(), ORIGIN, "wrong", image.clone()).await,
+            401
+        );
+        assert_eq!(
+            post(
+                link.url.clone(),
+                "https://foreign.invalid",
+                "café family",
+                image.clone()
+            )
+            .await,
+            404
+        );
+        assert_eq!(
+            post(
+                link.url.clone(),
+                ORIGIN,
+                "café family",
+                Bytes::from_static(b"invalid")
+            )
+            .await,
+            422
+        );
+        assert!(sharing.inbox(None).unwrap().is_empty());
+        assert_eq!(
+            post(link.url.clone(), ORIGIN, "café family", image.clone()).await,
+            201
+        );
+        let inbox = sharing.inbox(None).unwrap();
+        assert_eq!(inbox.len(), 1);
+        assert_eq!(inbox[0].gallery, "My photos");
+        assert_eq!(sharing.host.lock().unwrap().galleries[0].images.len(), 1);
+        let id = &inbox[0].id;
+        assert!(image::load_from_memory(&sharing.upload_copy(id).unwrap()).is_ok());
+        assert!(
+            uploads::normalize(
+                Bytes::from(vec![0; uploads::MAX_INPUT + 1]),
+                ImageFormat::Jpeg
+            )
+            .is_none()
+        );
+        let pending = uploads::normalize(image, ImageFormat::Jpeg).unwrap();
+        sharing.links(Some(&link.id)).unwrap();
+        assert!(
+            !sharing
+                .host
+                .lock()
+                .unwrap()
+                .accept_upload(&link.id, pending)
+        );
+        assert!(sharing.inbox(Some(id)).unwrap().is_empty());
+        assert!(sharing.upload_copy(id).is_err());
+        sharing.stop();
+        task.await.unwrap();
+    }
+
     #[tokio::test]
     async fn sharing_loopback_serves_only_the_frozen_preview_and_stops() {
         let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = socket.local_addr().unwrap();
         let sharing = Sharing::default();
         let gallery = Host::default()
-            .new_gallery(&draft(), ORIGIN, "Pictures".into(), 1, false)
+            .new_gallery(&draft(), ORIGIN, "Pictures".into(), 1, false, None)
             .unwrap();
         let link = gallery.link.clone();
         let token = link.url.split_once('#').unwrap().1;

@@ -27,16 +27,19 @@ import { ScanScope } from './components/ScanScope';
 import { faceScanProgress, useReportFaceScan } from './face-scan-activity';
 import { GroupPicker } from './components/Gallery';
 import { Review } from './components/Review';
+import { useHiddenPeople } from './hidden-people';
 
-const filters = ['All', 'Unnamed', 'Named'] as const;
+const filters = ['All', 'Unnamed', 'Named', 'Hidden'] as const;
 type GroupFilter = (typeof filters)[number];
 
 export function People({
   active = true,
+  catalogId,
   roots,
   onRefresh,
 }: {
   active?: boolean;
+  catalogId?: string | null | undefined;
   roots: LibraryRoot[];
   onRefresh: () => Promise<void>;
 }) {
@@ -48,7 +51,11 @@ export function People({
   const [results, setResults] = useState<Results | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedId, setSelected] = useState<Group['id'] | null>(null);
-  const selected = groups.find((group) => group.id === selectedId);
+  const visibility = useHiddenPeople(catalogId);
+  const [merging, setMerging] = useState<Group['id'][]>([]);
+  const visibleGroups = visibility.partition(groups, false);
+  const hiddenGroups = visibility.partition(groups, true);
+  const selected = visibleGroups.find((group) => group.id === selectedId);
   const [offset, setOffset] = useState(0);
   const [lastIndex, setLastIndex] = useState(0);
   const [error, setError] = useState('');
@@ -93,6 +100,23 @@ export function People({
     window.addEventListener('beforeunload', prevent);
     return () => window.removeEventListener('beforeunload', prevent);
   }, [protectReview]);
+
+  function setVisibility(chosen: Group[], hide: boolean) {
+    if (!visibility.update(chosen, hide)) {
+      setError('Could not save hidden people on this computer. Check local storage and try again.');
+      return;
+    }
+    setSelected(null);
+    setMerging([]);
+    setError('');
+    setFilter('All');
+    setLastIndex(0);
+    setNotice(
+      hide
+        ? 'Hidden from People on this computer. Use Hidden to show these matches again.'
+        : 'Shown in People again.',
+    );
+  }
 
   async function discard() {
     try {
@@ -202,6 +226,7 @@ export function People({
 
   function saved(edit: PersonEdit) {
     setGroups((prior) => applyEdit(prior, edit));
+    setMerging([]);
     setSelected(null);
     if (filter !== 'All') setLastIndex(0);
     setFilter('All');
@@ -304,7 +329,9 @@ export function People({
           <Review
             group={selected}
             scanning={scanning}
-            groups={groups}
+            groups={visibleGroups}
+            mergeIds={merging}
+            onHide={() => setVisibility([selected], true)}
             saving={saving}
             setSaving={setSaving}
             onSaved={saved}
@@ -368,7 +395,7 @@ export function People({
                       <AppIcon icon={ShieldCheck} size={15} />
                       <Text>Face matching stays on this device.</Text>
                     </Flex>
-                    <Text>Only confirmed names and face positions are saved.</Text>
+                    <Text>Only confirmed names and positions you tag or hide are saved.</Text>
                   </Stack>
                 </>
               )}
@@ -378,7 +405,9 @@ export function People({
           results && (
             <GroupGallery
               results={results}
-              groups={groups}
+              groups={visibleGroups}
+              hidden={hiddenGroups}
+              onVisibility={setVisibility}
               scanning={scanning}
               notice={notice}
               lastIndex={lastIndex}
@@ -388,7 +417,8 @@ export function People({
                 setLastIndex(0);
               }}
               onContinue={start}
-              onSelect={(group, index) => {
+              onSelect={(group, index, mergeIds) => {
+                setMerging(mergeIds ?? []);
                 setNotice('');
                 setLastIndex(index);
                 setSelected(group.id);
@@ -403,6 +433,8 @@ export function People({
 }
 
 function GroupGallery({
+  hidden,
+  onVisibility,
   results,
   groups,
   scanning,
@@ -421,11 +453,17 @@ function GroupGallery({
   filter: GroupFilter;
   onFilter: (value: GroupFilter) => void;
   onContinue: (cursor: string | null) => void;
-  onSelect: (group: Group, index: number) => void;
+  hidden: Group[];
+  onVisibility: (groups: Group[], hide: boolean) => void;
+  onSelect: (group: Group, index: number, mergeIds?: Group['id'][]) => void;
 }) {
+  const [checked, setChecked] = useState(new Set<Group['id']>());
+  const chosen = groups.filter((g) => checked.has(g.id));
+  const restoring = filter === 'Hidden';
   const named = groups.filter((group) => group.name);
-  const visible =
-    filter === 'Named'
+  const visible = restoring
+    ? hidden
+    : filter === 'Named'
       ? named
       : filter === 'Unnamed'
         ? groups.filter((group) => !group.name)
@@ -439,7 +477,7 @@ function GroupGallery({
           </Heading>
           {!scanning && <ScanSummary results={results} />}
         </Stack>
-        {named.length > 0 && (
+        {(named.length > 0 || hidden.length > 0) && (
           <Flex
             role="group"
             aria-label="Filter people"
@@ -449,24 +487,69 @@ function GroupGallery({
             borderRadius="control"
             wrap="wrap"
           >
-            {filters.map((value) => {
-              return (
-                <Button
-                  key={value}
-                  aria-pressed={filter === value}
-                  onClick={() => onFilter(value)}
-                  bg={filter === value ? 'brand.selected' : 'transparent'}
-                  color={filter === value ? 'brand.solid' : 'fg.muted'}
-                >
-                  {value}
-                </Button>
-              );
-            })}
+            {filters
+              .filter(
+                (value) => value === 'All' || (value === 'Hidden' ? hidden.length : named.length),
+              )
+              .map((value) => {
+                return (
+                  <Button
+                    key={value}
+                    aria-pressed={filter === value}
+                    onClick={() => {
+                      setChecked(new Set());
+                      onFilter(value);
+                    }}
+                    bg={filter === value ? 'brand.selected' : 'transparent'}
+                    color={filter === value ? 'brand.solid' : 'fg.muted'}
+                  >
+                    {value}
+                  </Button>
+                );
+              })}
           </Flex>
         )}
       </Flex>
+      {!restoring && !!chosen.length && (
+        <Flex
+          role="group"
+          aria-label="Selected people"
+          bg="brand.selected"
+          borderRadius="control"
+          p="3"
+          gap="2"
+          wrap="wrap"
+          align="center"
+        >
+          <Text fontWeight="semibold" me="auto">
+            {chosen.length} selected
+          </Text>
+          <Button onClick={() => setChecked(new Set())}>Clear selection</Button>
+          <Button
+            onClick={() => {
+              onVisibility(chosen, true);
+              setChecked(new Set());
+            }}
+          >
+            {chosen.length === 1 ? 'Hide person' : 'Hide people'}
+          </Button>
+          <Button
+            className="primary"
+            disabled={chosen.length < 2}
+            onClick={() =>
+              onSelect(
+                chosen[0]!,
+                visible.indexOf(chosen[0]!),
+                chosen.map((g) => g.id),
+              )
+            }
+          >
+            Merge people
+          </Button>
+        </Flex>
+      )}
       {results.next && <NextBatch results={results} onContinue={onContinue} />}
-      {notice && (
+      {notice && !chosen.length && (
         <Flex
           role="status"
           align="center"
@@ -484,9 +567,28 @@ function GroupGallery({
         </Flex>
       )}
       {visible.length ? (
-        <GroupPicker key={filter} items={visible} initialIndex={lastIndex} onSelect={onSelect} />
+        <GroupPicker
+          key={filter}
+          items={visible}
+          initialIndex={lastIndex}
+          restoring={restoring}
+          onSelect={restoring ? (group) => onVisibility([group], false) : onSelect}
+          {...(!restoring && {
+            checked,
+            onCheck: (group: Group) => {
+              const next = new Set(checked);
+              if (next.has(group.id)) next.delete(group.id);
+              else next.add(group.id);
+              setChecked(next);
+            },
+          })}
+        />
       ) : (
-        <Text color="fg.muted">Everyone has a name.</Text>
+        <Text color="fg.muted">
+          {filter === 'Unnamed'
+            ? 'Everyone has a name.'
+            : 'No people to show. Choose Hidden to bring people back.'}
+        </Text>
       )}
     </Stack>
   );

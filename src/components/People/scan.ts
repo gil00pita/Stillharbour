@@ -27,7 +27,12 @@ export type Progress = {
   issue: string;
 };
 export type Results = { next: string | null; progress: Progress };
-export type PersonEdit = { faces: Face[]; previous?: string; name: string | null };
+export type PersonEdit = {
+  merging?: boolean;
+  faces: Face[];
+  previous?: string;
+  name: string | null;
+};
 
 // Numeric IDs belong to the matcher. Saved groups use exact tag labels,
 // so a later detection can never inherit a previously confirmed name.
@@ -49,14 +54,15 @@ export function addFaces(groups: Group[], faces: Face[]): Group[] {
   return next;
 }
 
-export function applyEdit(groups: Group[], { faces, previous, name }: PersonEdit) {
+export function applyEdit(groups: Group[], { faces, previous, name, merging }: PersonEdit) {
   const selected = new Set(faces);
-  const photos = new Set(faces.map((face) => face.id));
+  const photos = new Map(faces.map((face) => [face.id, merging ? face.savedName : previous]));
   function updateTags(face: Face) {
     if (!photos.has(face.id)) return face;
-    const tags = face.tags.filter((tag) => tag !== previous);
+    const old = photos.get(face.id);
+    const tags = face.tags.filter((tag) => tag !== old);
     if (name && !tags.includes(name)) tags.push(name);
-    const linkedNames = face.linkedNames.filter((tag) => tag !== previous);
+    const linkedNames = face.linkedNames.filter((tag) => tag !== old);
     if (name && !linkedNames.includes(name)) linkedNames.push(name);
     const updated = { ...face, tags, linkedNames };
     if (selected.has(face)) {

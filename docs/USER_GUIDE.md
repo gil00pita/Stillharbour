@@ -74,7 +74,7 @@ dynamic DNS record alone does not connect a phone. On your home network,
 configure local DNS to resolve the name to the desktop’s private IPv4 address.
 Keep router port forwarding off. **Check DNS** asks before sending the name
 to the system resolver. It does not check a certificate or contact a phone.
-The app cannot receive uploads yet.
+Phone pairing is unavailable. Guests can send individual photos through a shared gallery if you allow uploads.
 
 The circles beside Backup, Folder Sync and Devices show current activity.
 Green means a job is active. Grey means idle or unavailable. Hover for status.
@@ -354,7 +354,28 @@ time limit. Album sharing includes the whole album even when filters hide
 some photos. If previews are unavailable, open those photos first. Select
 photos separately to exclude videos or unavailable items. Only the reviewed
 previews are included. They may be smaller than the originals. Later additions
-and changes stay private. If you require a passcode, send it separately.
+and changes stay private.
+
+Choose 24 hours, seven days, thirty days or **Choose a date**. A chosen date
+ends at 11:59 pm in your time zone. Guests see the time remaining and their
+local expiry time. Use **Set a password** to choose your own, or require a
+generated passcode. Send the secret separately. Stillharbour cannot show a
+custom password again.
+
+Guests can view the reviewed photos in a browser without installing the app.
+**Allow downloads** adds **Download photo** to the full photo viewer.
+Turning it off cannot prevent screenshots or saving displayed pixels.
+**Allow photo uploads** lets guests choose **Add photos** on a phone or
+computer. They can send JPEG or PNG files up to 8 MiB and 20 megapixels.
+The desktop keeps only JPEG copies up to 4096 pixels on the long edge
+and drops embedded metadata. Other guests never see the uploads.
+
+Open **Utilities → Devices → Received photos** and choose **Refresh uploads**.
+Use **Open copy**, then **Save As** in your photo app to keep a photo.
+Save before quitting or switching catalogs. This temporary inbox holds
+up to 24 photos and 48 MiB across all galleries. Revoking or expiring a link
+doesn't remove received photos. **Discard upload** removes a received copy.
+The inbox never adds files to the photo library automatically.
 
 **Create link** requires a saved address in **Utilities → Devices** and a
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
@@ -405,6 +426,17 @@ You can switch to Photos or any other page while the scan waits or runs. Return
 to **People** to see the latest matches or the finished results. If you
 were reviewing a group, your selection and draft name are still there.
 New matches stay unchecked.
+
+Use the checkbox on a portrait to select it. Select several portraits
+across pages and choose **Merge people**. Review the photos, deselect
+incorrect matches, enter one name and confirm the proposed replacements.
+Only one face per photo can have that name. Page controls sit below each grid.
+
+Choose **Hide person** on a portrait’s review page or hide the checked groups
+together. Open **Hidden** and choose **Show in People** to bring a group back.
+Hiding affects People on this computer only. It leaves photos, tags and
+albums unchanged. It remembers the positions you hid in these photo versions.
+New photos, rotations or changed detections can still appear for review.
 
 If the window reloads during a scan, reopen **People** and choose **Resume
 scan**. Stillharbour rebuilds the face previews and continues after the last

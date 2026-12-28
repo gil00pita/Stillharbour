@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { browser, $ } from '@wdio/globals';
+import { browser, $, $$ } from '@wdio/globals';
 
 describe('People · generated portraits only', () => {
   it('matches a face across photos, tags both people in a shared photo and skips video', async function () {
@@ -109,6 +109,22 @@ describe('People · generated portraits only', () => {
     };
     await checkGrid();
     await browser.saveScreenshot('.context/screenshots/people-groups.png');
+    const personChecks = await $$('main input[type="checkbox"][aria-label^="Select Person"]');
+    assert.equal(personChecks.length, 2);
+    await personChecks[1].click();
+    await $('button=Hide person').click();
+    await $('button=Hidden').click();
+    await $('button[aria-label^="Show Person"]').click();
+    await browser.waitUntil(async () => (await $('main').getText()).includes('2 people'));
+    const restored = await $$('main input[type="checkbox"][aria-label^="Select Person"]');
+    await restored[0].click();
+    await restored[1].click();
+    await $('button=Merge people').waitForEnabled();
+    await browser.saveScreenshot('.context/screenshots/people-selected.png');
+    await $('button=Merge people').click();
+    await $('button=Show photos').waitForDisplayed();
+    assert.match(await $('main').getText(), /Two faces in the same photo/);
+    await $('button=Back to people').click();
     await $('button*=2 photos').click();
     await $('button=Show photos').waitForDisplayed();
     await checkGrid();

@@ -102,3 +102,18 @@ use canvas ellipses and radial gradients. The second changes the scale and
 angle of the first face and adds another person.
 Recognition quality, large-library throughput, platform compatibility and
 model distribution review remain release considerations.
+
+## Reviewed visibility and multi-person merges, 2026-12-28
+
+The user can explicitly hide the currently reviewed positions from People.
+On this device, a per-catalog preference stores the asset ID, source and
+rotation revisions and exact rounded rectangle for each chosen position.
+New or changed matches stay reviewable. Never use a transient group number
+or a saved biometric descriptor as a persistent identity. Showing hidden
+matches again removes the preference for those positions. No tag or album
+changes follow from hiding.
+
+The multi-group review collects each selected face and any previous
+confirmed label. The native catalog transaction checks source identity,
+rotation, position and existing links before replacing labels. One failure
+rolls back the whole merge. Do not infer approval for new arrivals.

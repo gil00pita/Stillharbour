@@ -15,7 +15,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter, typ
 use std::path::{Path, PathBuf};
 
 mod people;
-pub(super) use people::save_person;
+pub(super) use people::{merge_people, save_person};
 
 // Return only display fields. Derive one flag inside SQLite from retained EXIF;
 // never send raw metadata or native path blobs through the page/neighbor reader.

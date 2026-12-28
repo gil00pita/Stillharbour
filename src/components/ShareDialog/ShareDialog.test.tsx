@@ -18,6 +18,9 @@ const link = {
   count: 2,
   url: origin + '/s/#test',
   passcode: 'test123',
+  passwordRequired: false,
+  download: false,
+  upload: false,
   expires: '2000000000000',
 };
 const source = {
@@ -35,6 +38,9 @@ beforeEach(() => {
     if (request.kind === 'share_prepare') return draft;
     if (request.kind === 'share_publish') return link;
     if (request.kind === 'share_list') return [link];
+    if (request.kind === 'share_inbox')
+      return [{ id: 'guest-1', gallery: 'Private event', preview: 'AA==' }];
+    if (request.kind === 'share_discard_upload') return [];
     if (request.kind === 'share_revoke') return [];
     throw new Error('Unexpected request');
   });
@@ -102,6 +108,7 @@ it('keeps warning by default and publishes only the reviewed draft on explicit a
       days: 7,
       origin,
       protected: true,
+      access: { password: null, expires: null, download: false, upload: false },
     },
     'shared_link',
   );
@@ -154,5 +161,53 @@ it('lists and revokes the chosen link', async () => {
   expect(libraryData).toHaveBeenLastCalledWith(
     { kind: 'share_revoke', id: link.id },
     'shared_links',
+  );
+});
+
+it('requires a valid custom date and password and sends only chosen permissions', async () => {
+  open();
+  click('Continue');
+  await screen.findByLabelText('Link expires after');
+  fireEvent.change(screen.getByLabelText('Link expires after'), { target: { value: 'date' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Set a password' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Allow photo uploads' }));
+  const submit = screen.getByRole('button', { name: 'Create link' });
+  expect(submit).toBeDisabled();
+  const date = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  fireEvent.change(screen.getByLabelText(/Expiry date/), { target: { value: date } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/Gallery password/), {
+    target: { value: 'Chosen by owner 🎞' },
+  });
+  fireEvent.click(submit);
+  await screen.findByDisplayValue(link.url);
+  expect(libraryData).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      kind: 'share_publish',
+      protected: false,
+      access: {
+        password: 'Chosen by owner 🎞',
+        expires: String(new Date(date + 'T23:59:59.999').getTime()),
+        upload: true,
+        download: false,
+      },
+    }),
+    'shared_link',
+  );
+});
+
+it('reviews guest contributions separately and opens only the chosen native copy', async () => {
+  render(<SharedLinks catalogId="one" />);
+  click('Received photos');
+  expect(await screen.findByText('Private event')).toBeVisible();
+  expect(library).not.toHaveBeenCalled();
+  click('Open copy');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Discard upload' })).toBeEnabled());
+  expect(library).toHaveBeenCalledWith({ kind: 'share_open_upload', id: 'guest-1' });
+  click('Discard upload');
+  expect(await screen.findByText('No photos received yet.')).toBeVisible();
+  expect(libraryData).toHaveBeenLastCalledWith(
+    { kind: 'share_discard_upload', id: 'guest-1' },
+    'share_inbox',
   );
 });

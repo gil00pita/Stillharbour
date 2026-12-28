@@ -549,6 +549,18 @@ offer All, Unnamed and Named filters for this batch. Preserve group numbers
 across filters. Keep selection controls with the photos and place name and
 merge controls beside the grid, or above it in a narrow workspace.
 
+Place pagination below every People grid. Keep checked groups across pages.
+Allow review of multiple checked groups together. Include each face’s previous
+confirmed name when saving a merge. Reject conflicting positions, stale names
+and duplicate photos atomically. Matches arriving after review opens start
+unchecked.
+
+Allow explicitly hiding a portrait or several checked groups from People.
+Keep a Hidden filter with a way to show matches again. Remember only the
+chosen positions on this computer for this catalog, photo revision and rotation.
+Do not hide a person in new photos based on similarity, remove tags or affect
+photo visibility elsewhere.
+
 Show the proposed name change and selected count before any tag, merge,
 replacement or removal. Only Confirm submits the reviewed selection.
 Apply one explicitly confirmed name as an exact catalog tag to all selected
@@ -582,8 +594,14 @@ for this catalog and computer. Allow re-enabling the warning in Devices.
 Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
 a matching configured HTTPS origin and a valid draft. Default to seven days
-with one and thirty days available, an optional generated passcode and
-revocation. Closing the app ends every link. See [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
+with one and thirty days available, or a custom end date within one year.
+Allow an optional generated passcode or sender-chosen password. The guest
+route must open independently of desktop IPC and show remaining time and the
+expiry date. Grant viewing by default. Enforce opt-in preview downloads and
+guest uploads independently on the server. A contribution goes only to a
+bounded owner inbox, never into the shared set or the catalog. Show that
+received copies last only for this session. Allow opening a re-encoded copy
+for saving in a system app and discarding it. Support link revocation. Closing the app ends every link. See [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
 
 ## Closed execution gates
 

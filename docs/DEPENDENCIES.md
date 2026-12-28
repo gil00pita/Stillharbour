@@ -247,8 +247,11 @@ requires a minimal build with networking disabled and a separate review.
 
 The desktop package directly pins Hyper 1.13.1 (HTTP/1 server), hyper-util
 0.1.22 (Tokio adapter), http-body-util 0.1.5 (bounded response bodies) and
-subtle 2.6.1 (secret comparison). It enables Tokio networking and the image
-JPEG encoder. All were already locked in Cargo.lock. TLS termination belongs
+subtle 2.6.1 (secret comparison). The desktop also directly pins the
+already locked ring 0.17.14 for an ephemeral HMAC-SHA256 verifier using
+the operating system random source. Its native code uses the existing Cargo
+build and target-specific toolchain. No standalone binary is added.
+It enables Tokio networking and the image JPEG and PNG decoders and JPEG encoder. All were already locked in Cargo.lock. TLS termination belongs
 to an owner-managed proxy and no proxy or key is distributed. See
 [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
 

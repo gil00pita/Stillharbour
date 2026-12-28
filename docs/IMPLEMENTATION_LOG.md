@@ -3269,3 +3269,40 @@ the picker mock in Favorites, control consistency, display menu, page chrome,
 storage, timeline and viewer controls. All seven isolated Windows desktop
 specs passed with generated fixtures. The original macOS workspace job also
 reported hosted runner capacity failure. Fresh CI is required before merge.
+
+## 2026-12-28 — Hide and merge people across pages
+
+Added group checkboxes, a review for multiple people and bottom pagination
+in People. Hidden matches use per-catalog, device-local preferences for the
+explicitly chosen photo revisions, rotation versions and positions. They
+can be restored in Hidden. Names and source files are unchanged by hiding.
+The core People store, service, model, generated bindings and desktop adapter
+validate each previous name and face position in one merge transaction.
+Updated ADR 0104, the spec, user guide and acceptance cases.
+
+The 24 catalog metadata tests passed, including mixed-name merge rollback.
+The Windows People fixture passed with generated portraits, including hiding,
+restoring, multi-selection, shared-photo conflict detection and scanning.
+The preference cannot identify strangers in new photos. Recognition accuracy
+and packaged builds remain unqualified.
+
+## 2026-12-28 — Route gallery links and enforce guest permissions
+
+The browser entry now separates gallery routes from desktop startup. The
+sharing adapter, guest page, ShareDialog, guest inbox, viewer handoff and
+typed IPC add custom passwords and dates, visible expiry, download controls
+and optional private uploads. The server checks authorization on every
+request. Re-encoded contributions stay in a bounded, session-only inbox.
+Updated ADRs 0110 and 0111, dependency and release notes, guides, spec,
+acceptance cases and test scripts. Kept desktop TLS proxy setup explicit.
+
+All 897 frontend tests, 26 release and guest script tests, five native
+sharing tests, TypeScript, lint, generated bindings, formatting, production
+build and release preflight passed. Vite still reports large chunks. The
+Windows Albums fixture passed with generated media and a loopback publisher.
+A separate local Chrome HTTPS fixture opened the protected gallery directly
+and through the desktop index fallback at desktop and mobile viewport widths.
+It sent a generated JPEG and checked the owner inbox. The final temporary
+copy change bounds handoffs per upload. External Save As, the owner’s actual
+proxy, physical phones, wider exposure and installed packages remain untested.
+Full GitHub CI is required before merge.

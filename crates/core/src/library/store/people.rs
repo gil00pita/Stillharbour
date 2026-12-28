@@ -99,14 +99,43 @@ pub(in crate::library) fn save_person(
     previous: Option<String>,
     name: Option<String>,
 ) -> Result<u32> {
+    if photos.is_empty() || photos.len() > 5000 || previous.as_ref().is_some_and(|s| s.len() > 128)
+    {
+        return Err(invalid("Invalid person review."));
+    }
+    let photos = photos
+        .into_iter()
+        .map(|photo| MergeFace {
+            photo,
+            previous: previous.clone(),
+        })
+        .collect();
+    save_review(catalog, photos, name, false)
+}
+
+pub(in crate::library) fn merge_people(
+    catalog: &Catalog,
+    photos: Vec<MergeFace>,
+    name: String,
+) -> Result<u32> {
+    save_review(catalog, photos, Some(name), true)
+}
+
+fn save_review(
+    catalog: &Catalog,
+    photos: Vec<MergeFace>,
+    name: Option<String>,
+    merging: bool,
+) -> Result<u32> {
     if photos.is_empty() || photos.len() > 5000 {
         return Err(invalid("Select between one and 5,000 photos."));
     }
     let invalid_name =
         |s: &str| s.is_empty() || s.trim() != s || s.len() > 128 || s.chars().any(char::is_control);
-    if previous.is_none() && name.is_none()
-        || previous.as_deref().is_some_and(invalid_name)
-        || name.as_deref().is_some_and(invalid_name)
+    if photos.iter().any(|item| {
+        (item.previous.is_none() && name.is_none())
+            || item.previous.as_deref().is_some_and(invalid_name)
+    }) || name.as_deref().is_some_and(invalid_name)
     {
         return Err(invalid("Use a nonempty person name of up to 128 bytes."));
     }
@@ -117,7 +146,7 @@ pub(in crate::library) fn save_person(
         let mut check = tx.prepare(&format!(
             "SELECT {ASSET_COLUMNS} FROM assets WHERE id=? AND revision=? AND is_media=1 AND presence='present'"
         ))?;
-        for photo in &photos {
+        for MergeFace { photo, previous } in &photos {
             if photo.id.len() > 64 || photo.revision.len() > 256 {
                 return Err(invalid("Invalid photo reference."));
             }
@@ -132,15 +161,21 @@ pub(in crate::library) fn save_person(
                 return Err(conflict());
             }
             let expected = previous.as_ref().or(name.as_ref());
+            let mut matched = false;
             for saved in named_faces(&tx, &asset)? {
                 let existing = position(saved.region)?;
                 if Some(&saved.name) == expected {
+                    matched = true;
                     if rect != existing {
                         return Err(conflict());
                     }
                 } else if Some(&saved.name) == name.as_ref() || overlaps(rect, existing) {
                     return Err(conflict());
                 }
+            }
+            // A stale merge must never replace a whole-photo tag that lost its face link.
+            if merging && previous.is_some() && !matched {
+                return Err(conflict());
             }
             let [x,y,w,h] = rotate(rect, (4 - turns(&asset)) % 4);
             let mut tags = asset.tags;

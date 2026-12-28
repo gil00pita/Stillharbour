@@ -87,6 +87,7 @@ beforeEach(() => {
       case 'catalog_metadata':
         return { kind: 'tag_usage', data: [{ label: '李, Zoë', count: 3 }] };
       case 'tag_person':
+      case 'merge_people':
       case 'edit_person':
         return request.photos.length;
       default:
@@ -767,7 +768,14 @@ it('returns to the same gallery page after reviewing a group', async () => {
     },
   );
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+  const next = await screen.findByRole('button', { name: 'Next' });
+  const first = screen.getByRole('button', { name: 'Person 1 1 photo' });
+  expect(first.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person 1' }));
+  fireEvent.click(next);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person 38' }));
+  expect(screen.getByText('2 selected')).toBeVisible();
+  click('Clear selection');
   fireEvent.click(screen.getByRole('button', { name: 'Person 38 1 photo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back to people' }));
   expect(screen.getByText('37–39 of 39')).toBeVisible();
@@ -795,4 +803,55 @@ it('distinguishes an empty scan from a matcher failure', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('local face matcher');
   expect(terminate).toHaveBeenCalledTimes(2);
+});
+
+it('hides only the reviewed face on this computer and restores it after a new scan', async () => {
+  const scan = () => {
+    const view = render(<People roots={[]} catalogId="test-hidden" onRefresh={refresh} />);
+    click('Scan photos');
+    return view;
+  };
+  const view = scan();
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person 2' }));
+  click('Hide person');
+  expect(screen.queryByRole('button', { name: 'Person 2 1 photo' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+  view.unmount();
+  scan();
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  expect(screen.queryByRole('button', { name: 'Person 2 1 photo' })).toBeNull();
+  click('Hidden');
+  click('Show Person 2');
+  expect(screen.getByRole('button', { name: 'Person 2 1 photo' })).toBeVisible();
+  expect(localStorage.getItem('stillharbour.people.hidden.v1.test-hidden')).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it('merges checked people in one confirmation and prevents duplicate faces from a photo', async () => {
+  start();
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  for (const n of [1, 2])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person ' + n }));
+  click('Merge people');
+  expect(screen.getByText('3 of 3 selected')).toBeVisible();
+  enterName('Sam');
+  expect(screen.getByRole('button', { name: 'Merge 3 photos' })).toBeDisabled();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Generated a.jpg' })[0]!);
+  click('Merge 2 photos');
+  expect(refresh).not.toHaveBeenCalled();
+  click('Confirm');
+  expect(await screen.findByRole('button', { name: 'Sam 2 photos' })).toBeVisible();
+  expect(libraryData).toHaveBeenCalledWith(
+    {
+      kind: 'merge_people',
+      name: 'Sam',
+      photos: [
+        { photo: reviewed('b'), previous: null },
+        { photo: reviewed('a', 0.6), previous: null },
+      ],
+    },
+    'updated',
+  );
+  expect(refresh).toHaveBeenCalledOnce();
 });

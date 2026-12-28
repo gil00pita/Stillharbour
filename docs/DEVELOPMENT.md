@@ -478,18 +478,51 @@ The normal app can review generated photos with no network configuration.
 For a private-network test, provision a dedicated HTTPS origin on a trusted
 desktop. Use a hostname and port saved in Utilities → Devices, with local
 DNS and a certificate trusted by recipients. Keep public forwarding off.
-Configure the same-machine HTTPS reverse proxy to forward only GET requests
-under `/s/` unchanged to `http://127.0.0.1:47831` over HTTP/1.1. Preserve
+Forward GET requests under `/s/` and POST only to `/s/upload` unchanged to
+`http://127.0.0.1:47831` over HTTP/1.1. Keep the path prefix. Set an 8 MiB
+body limit and preserve Content-Length for uploads. Preserve
 Host including port, Origin, Authorization and X-Gallery-Code. Disable
 caching, header logging, redirects and content rewriting. Restrict clients
 to the private network, rate-limit traffic and isolate this origin from
 other sites and service workers. Do not expose the local port directly.
 
+In a dedicated, access-restricted HTTPS site, route gallery requests before
+any fallback to the main app. This example uses Caddy’s
+[reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+inside the existing private site configuration.
+
+```caddyfile
+@gallery {
+    method GET
+    path /s /s/*
+}
+@contribute {
+    method POST
+    path /s/upload
+}
+handle @gallery {
+    reverse_proxy 127.0.0.1:47831
+}
+handle @contribute {
+    request_body {
+        max_size 8388608
+    }
+    reverse_proxy 127.0.0.1:47831
+}
+handle {
+    respond 404
+}
+```
+
 Launch the desktop app with `STILLHARBOUR_SHARING_ORIGIN` set to the exact
 lowercase HTTPS origin including port, for example
 `https://photos.example:8443`, without a trailing slash. Use a dedicated
 test catalog. Sharing starts only on Create link. A matching value does not
-prove proxy readiness. Verify with generated media in a separate browser.
+prove proxy readiness. With an active generated link, GET `/s/ready` through
+the HTTPS origin must return 204 without a token. An HTML response means a
+frontend fallback intercepted the request. The browser entry never mounts
+the catalog for shared URLs. Keep the development server private and never
+publish it as the gallery. Verify with generated media in a separate browser.
 Revoke links and disable the proxy when finished. See
 [trust boundaries](decisions/ADR-0110-desktop-sharing.md).
 

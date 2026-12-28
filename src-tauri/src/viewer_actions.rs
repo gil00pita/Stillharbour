@@ -29,6 +29,7 @@ pub struct ViewerActions {
     // One bounded decode or external handoff at a time. Keep temporary
     // copies alive for the recipient until the desktop session ends.
     copies: Mutex<Vec<tempfile::NamedTempFile>>,
+    guest_copies: Mutex<std::collections::HashMap<String, tempfile::NamedTempFile>>,
 }
 
 impl ViewerActions {
@@ -36,8 +37,41 @@ impl ViewerActions {
         Self {
             directory,
             copies: Mutex::new(Vec::new()),
+            guest_copies: Mutex::default(),
         }
     }
+    // Only accepts a re-encoded JPEG from the native sharing inbox.
+    pub fn open_guest_copy(&self, id: &str, jpeg: &[u8]) -> Result<()> {
+        let mut copies = self
+            .guest_copies
+            .try_lock()
+            .map_err(|_| AppError::new(ErrorCode::Busy, "Another photo action is in progress."))?;
+        // Reserve a slot per contribution, not per click. Closing the app
+        // to release a slot would lose all unsaved contributions.
+        if copies.len() >= 24 && !copies.contains_key(id) {
+            return Err(AppError::new(
+                ErrorCode::Busy,
+                "Temporary photo copies are full. Save any open copies before closing Stillharbour.",
+            ));
+        }
+        let mut file = tempfile::Builder::new()
+            .prefix("Stillharbour-received-")
+            .suffix(".jpg")
+            .tempfile_in(&self.directory)?;
+        file.write_all(jpeg)?;
+        file.flush()?;
+        platform::open(file.path(), false)?;
+        copies.insert(id.to_owned(), file);
+        Ok(())
+    }
+
+    pub fn discard_guest_copy(&self, id: &str) {
+        self.guest_copies
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+    }
+
     pub fn run(
         &self,
         library: &Library,

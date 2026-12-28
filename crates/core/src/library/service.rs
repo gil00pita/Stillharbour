@@ -1412,6 +1412,9 @@ impl Library {
     pub fn add_tags(&self, selection: AssetSelection, tags: Vec<String>) -> Result<u32> {
         store::add_tags(&self.catalog, selection, tags)
     }
+    pub fn merge_people(&self, photos: Vec<MergeFace>, name: String) -> Result<u32> {
+        store::merge_people(&self.catalog, photos, name)
+    }
     pub fn tag_person(&self, photos: Vec<ReviewedFace>, name: String) -> Result<u32> {
         store::save_person(&self.catalog, photos, None, Some(name.trim().into()))
     }

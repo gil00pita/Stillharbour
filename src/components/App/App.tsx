@@ -293,6 +293,7 @@ function ConnectedApplication() {
             />
             {status && hasLibrary && (
               <People
+                catalogId={foundation?.catalogId}
                 active={section === 'People' && !configuring}
                 roots={status.roots}
                 onRefresh={refresh}

@@ -10,8 +10,9 @@ The first-run wizard saves a layout and optional address. Devices offers a
 confirmed browser handoff and DNS check. The desktop build has no phone
 pairing, network receiver, DNS updater or background upload.
 
-[Desktop sharing](decisions/ADR-0110-desktop-sharing.md) can serve read-only
-previews to a separately configured HTTPS proxy on this computer. No listener
+[Desktop sharing](decisions/ADR-0110-desktop-sharing.md) can serve reviewed previews and receive optional
+private photo contributions through a separately configured HTTPS proxy on
+this computer. Received JPEG copies are temporary. No listener
 starts by default. External access, public internet hosting and packaged
 operation remain unqualified.
 

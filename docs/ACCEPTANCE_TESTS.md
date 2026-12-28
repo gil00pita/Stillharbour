@@ -37,6 +37,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Verify the latest completed, cancelled or failed face scan moves to
   recent activity and drops out of the badge. In the desktop People test,
   check progress before reload and completion after explicit resume.
+- Hide one person in a shared photo, scan again, then restore through Hidden.
+  Check that other faces and tags stay visible. Check group selection across
+  pages, bottom pagination, duplicate-photo blocking and one confirmation
+  for multiple names. A stale merge must roll back every affected row.
 - With a cold development cache, the first scan must load the worker without
   a document reload or a reload confirmation. Test an intentional reload
   separately for checkpoint recovery.
@@ -118,7 +122,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   [HTTP tests](../src-tauri/src/sharing/server.rs) cover authorization,
   wrong host, invalid image index, passcode, expiry, revocation and loopback shutdown.
   [Browser tests](../scripts/tests/sharing-gallery.test.mjs) cover credential
-  placement, text rendering, navigation and an interrupted gallery.
+  placement, text rendering, navigation, expiry messages and an interrupted gallery.
+  Verify both native and SPA fallback URLs never request desktop IPC. Require
+  a valid password before revealing the title or any pixels. Test custom date
+  bounds, individual download authorization and opt-in same-origin uploads.
+  Reject bad credentials, oversized bodies, mismatched content, invalid images
+  and revoked uploads. Check that received copies remain private, can be
+  discarded, and never modify the reviewed gallery or catalog.
 - Before wider exposure verify real HTTPS and browser access on a private
   network, host replacement, certificate failures, restart and revocation on
   both platforms. Use only disposable generated images.

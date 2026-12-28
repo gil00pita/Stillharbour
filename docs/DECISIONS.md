@@ -25,6 +25,8 @@ creation, the startup link and separation of catalog and photo folders.
 revision-bound face positions in the local catalog.
 [ADR 0110](decisions/ADR-0110-desktop-sharing.md) limits desktop-hosted galleries
 to reviewed preview copies, session-only grants and an opt-in loopback service.
+[ADR 0111](decisions/ADR-0111-guest-permissions.md) separates guest permissions
+and incoming photos from catalog access and published previews.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

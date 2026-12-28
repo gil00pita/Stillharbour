@@ -350,6 +350,13 @@ pub struct PhotoRotation {
     pub source_changed: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MergeFace {
+    pub photo: ReviewedFace,
+    pub previous: Option<String>,
+}
+
 /// A reviewed position in the current rotated, centred preview square.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -730,12 +737,44 @@ impl std::fmt::Debug for ShareDraft {
 
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct ShareAccess {
+    pub password: Option<String>,
+    pub expires: Option<String>,
+    pub download: bool,
+    pub upload: bool,
+}
+
+impl std::fmt::Debug for ShareAccess {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ShareAccess [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestUpload {
+    pub id: String,
+    pub gallery: String,
+    pub preview: String,
+}
+
+impl std::fmt::Debug for GuestUpload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GuestUpload [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct SharedLink {
     pub id: String,
     pub title: String,
     pub count: u32,
     pub url: String,
     pub passcode: Option<String>,
+    pub password_required: bool,
+    pub download: bool,
+    pub upload: bool,
     pub expires: String,
 }
 
@@ -768,6 +807,14 @@ pub enum LibraryRequest {
         title: String,
         days: u32,
         protected: bool,
+        access: Option<ShareAccess>,
+    },
+    ShareInbox,
+    ShareOpenUpload {
+        id: String,
+    },
+    ShareDiscardUpload {
+        id: String,
     },
     ShareList,
     ShareRevoke {
@@ -1251,6 +1298,10 @@ pub enum LibraryRequest {
         selection: AssetSelection,
         tags: Vec<String>,
     },
+    MergePeople {
+        photos: Vec<MergeFace>,
+        name: String,
+    },
     TagPerson {
         photos: Vec<ReviewedFace>,
         name: String,
@@ -1281,6 +1332,7 @@ pub enum LibraryResponse {
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),
     SharedLinks(Vec<SharedLink>),
+    ShareInbox(Vec<GuestUpload>),
     Playback(PlaybackStatus),
     AviPlayback {
         frames: Option<AviFrames>,

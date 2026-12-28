@@ -32,6 +32,7 @@ async function checkSharing(invoke, album) {
     title: 'Generated gallery',
     days: 1,
     protected: true,
+    access: { password: null, expires: null, download: true, upload: true },
   });
   const read = (path, passcode) =>
     new Promise((resolve, reject) => {
@@ -52,7 +53,18 @@ async function checkSharing(invoke, album) {
   try {
     assert.equal((await read('/s/gallery')).status, 401);
     const manifest = await read('/s/gallery', link.passcode);
-    assert.deepEqual(JSON.parse(manifest.body), { title: 'Generated gallery', count: 2 });
+    assert.deepEqual(JSON.parse(manifest.body), {
+      title: 'Generated gallery',
+      count: 2,
+      expires: link.expires,
+      download: true,
+      upload: true,
+    });
+    const guest = await read('/s/');
+    assert.match(guest.body.toString(), /Shared photos/);
+    assert.doesNotMatch(guest.body.toString(), /src\/main|library_request/);
+    const download = await read('/s/download/0', link.passcode);
+    assert.equal(download.status, 200);
     const image = await read('/s/photo/0', link.passcode);
     assert.equal(image.status, 200);
     assert.equal(image.body.readUInt16BE(0), 0xffd8);
@@ -144,6 +156,11 @@ describe('Albums and photo menus · generated library only', () => {
     await $('[role="dialog"]').waitForExist({ reverse: true });
     await $('button=Share album').click();
     await $('[role="dialog"] img[alt="Photo 2"]').waitForDisplayed();
+    await $('label=Set a password').click();
+    await $('[role="dialog"] input[type="password"]').waitForDisplayed();
+    await $('label=Allow downloads').click();
+    await $('label=Allow photo uploads').click();
+    await browser.saveScreenshot('.context/screenshots/share-permissions.png');
     await $('[role="dialog"]').$('button=Cancel').click();
     await $('[role="dialog"]').waitForExist({ reverse: true });
     if (process.env.STILLHARBOUR_SHARING_ORIGIN === testOrigin) {

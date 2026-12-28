@@ -21,6 +21,11 @@ export default defineConfig(({ mode }) => ({
     host: '127.0.0.1',
     port: Number(process.env.STILLHARBOUR_PORT ?? 1420),
     strictPort: true,
+    // A development reverse proxy may route this path to the frontend.
+    // Keep the original Host for the gallery's exact origin check.
+    ...(process.env.STILLHARBOUR_SHARING_ORIGIN && {
+      proxy: { '^/s(?:/|$)': { target: 'http://127.0.0.1:47831', changeOrigin: false } },
+    }),
     watch: { ignored: ['**/target/**'] },
   },
   clearScreen: false,

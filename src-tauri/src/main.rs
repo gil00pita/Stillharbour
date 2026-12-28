@@ -905,7 +905,20 @@ async fn library_request(
                 title,
                 days,
                 protected,
-            } => LibraryResponse::SharedLink(sharing.publish(&id, origin, title, days, protected)?),
+                access,
+            } => LibraryResponse::SharedLink(
+                sharing.publish(&id, origin, title, days, protected, access)?,
+            ),
+            LibraryRequest::ShareInbox => LibraryResponse::ShareInbox(sharing.inbox(None)?),
+            LibraryRequest::ShareDiscardUpload { id } => {
+                let inbox = sharing.inbox(Some(&id))?;
+                viewer_actions.discard_guest_copy(&id);
+                LibraryResponse::ShareInbox(inbox)
+            }
+            LibraryRequest::ShareOpenUpload { id } => {
+                viewer_actions.open_guest_copy(&id, &sharing.upload_copy(&id)?)?;
+                LibraryResponse::Done
+            }
             LibraryRequest::ShareList => LibraryResponse::SharedLinks(sharing.links(None)?),
             LibraryRequest::ShareRevoke { id } => {
                 LibraryResponse::SharedLinks(sharing.links(Some(&id))?)
@@ -1765,6 +1778,9 @@ async fn library_request(
             }
             LibraryRequest::AddTags { selection, tags } => {
                 LibraryResponse::Updated(library.add_tags(selection, tags)?)
+            }
+            LibraryRequest::MergePeople { photos, name } => {
+                LibraryResponse::Updated(library.merge_people(photos, name)?)
             }
             LibraryRequest::TagPerson { photos, name } => {
                 LibraryResponse::Updated(library.tag_person(photos, name)?)

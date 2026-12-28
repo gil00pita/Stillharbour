@@ -1,4 +1,4 @@
-//! Session-only, read-only galleries. The HTTP adapter never receives a Library.
+//! Session-only galleries with a separate, private inbox. The HTTP adapter never receives a Library.
 use crate::viewer_actions;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hyper::body::Bytes;
@@ -15,6 +15,9 @@ use stillharbour_core::{
 use uuid::Uuid;
 
 mod server;
+mod uploads;
+use ring::{hmac, rand::SystemRandom};
+use zeroize::Zeroizing;
 
 const MAX_BYTES: usize = 48 * 1024 * 1024;
 const DRAFT_LIFETIME: Duration = Duration::from_secs(600);
@@ -35,6 +38,7 @@ struct Draft {
 struct Host {
     running: bool,
     galleries: Vec<Gallery>,
+    inbox: Vec<uploads::Upload>,
 }
 
 struct Gallery {
@@ -42,6 +46,8 @@ struct Gallery {
     images: Vec<Bytes>,
     expires: SystemTime,
     deadline: Instant,
+    password: Option<(hmac::Key, hmac::Tag)>,
+    attempts: (Instant, u8),
 }
 
 fn invalid(message: &str) -> AppError {
@@ -158,6 +164,7 @@ impl Sharing {
         title: String,
         days: u32,
         protected: bool,
+        access: Option<ShareAccess>,
     ) -> Result<SharedLink> {
         if configured_origin().as_ref() != Some(&origin) {
             return Err(invalid(
@@ -173,7 +180,7 @@ impl Sharing {
             })?;
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
-        let gallery = host.new_gallery(draft, &origin, title, days, protected)?;
+        let gallery = host.new_gallery(draft, &origin, title, days, protected, access)?;
         if !host.running {
             server::start(self.host.clone(), origin)?;
             host.running = true;
@@ -194,11 +201,9 @@ impl Sharing {
 
     pub fn stop(&self) {
         *self.draft.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        self.host
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .galleries
-            .clear();
+        let mut host = self.host.lock().unwrap_or_else(|e| e.into_inner());
+        host.galleries.clear();
+        host.inbox.clear();
     }
 }
 
@@ -223,7 +228,20 @@ impl Host {
         title: String,
         days: u32,
         protected: bool,
+        access: Option<ShareAccess>,
     ) -> Result<Gallery> {
+        let ShareAccess {
+            password,
+            expires,
+            download,
+            upload,
+        } = access.unwrap_or(ShareAccess {
+            password: None,
+            expires: None,
+            download: false,
+            upload: false,
+        });
+        let password = password.map(Zeroizing::new);
         let title = title.trim();
         if title.is_empty()
             || title.len() > 240
@@ -246,12 +264,50 @@ impl Host {
                 "Revoke a link or select fewer photos to free sharing space.",
             ));
         }
-        let lifetime = Duration::from_secs(u64::from(days) * 86400);
-        let expires = SystemTime::now() + lifetime;
+        let now = SystemTime::now();
+        let expires = if let Some(value) = expires {
+            let millis = value
+                .parse::<u64>()
+                .map_err(|_| invalid("Check the expiry date."))?;
+            UNIX_EPOCH
+                .checked_add(Duration::from_millis(millis))
+                .ok_or_else(|| invalid("Check the expiry date."))?
+        } else {
+            now + Duration::from_secs(u64::from(days) * 86400)
+        };
+        let lifetime = expires
+            .duration_since(now)
+            .map_err(|_| invalid("Choose a future expiry date."))?;
+        if lifetime.is_zero() || lifetime > Duration::from_secs(366 * 86400) {
+            return Err(invalid("Choose an expiry date within one year."));
+        }
+        // A per-link random key and tag live only until the grant expires.
+        // Never return a sender-chosen password to the desktop or a recipient.
+        let password = if let Some(value) = password {
+            if protected
+                || value.chars().count() < 8
+                || value.len() > 128
+                || value.trim().is_empty()
+                || value.chars().any(char::is_control)
+            {
+                return Err(invalid(
+                    "Use a password of at least 8 characters and at most 128 bytes.",
+                ));
+            }
+            let key = hmac::Key::generate(hmac::HMAC_SHA256, &SystemRandom::new())
+                .map_err(|_| invalid("Could not protect this gallery."))?;
+            let tag = hmac::sign(&key, value.as_bytes());
+            Some((key, tag))
+        } else {
+            None
+        };
         let link = SharedLink {
             id: Uuid::new_v4().to_string(),
             title: title.into(),
             count: draft.images.len() as u32,
+            password_required: password.is_some(),
+            download,
+            upload,
             url: format!("{origin}/s/#{}", Uuid::new_v4().simple()),
             passcode: protected.then(|| Uuid::new_v4().simple().to_string()[..12].to_owned()),
             expires: expires
@@ -265,6 +321,8 @@ impl Host {
             images: draft.images.clone(),
             expires,
             deadline: Instant::now() + lifetime,
+            password,
+            attempts: (Instant::now(), 0),
         })
     }
 }
