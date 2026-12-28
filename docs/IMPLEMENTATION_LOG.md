@@ -3597,3 +3597,13 @@ run passed 111. The Windows Rust run passed 165 tests with two ignored.
 Generated catalogs retained history, corrections and saved matches across
 both version 20 upgrades. Tampered layouts were rejected. No real library
 was opened. Full Windows and macOS CI and packaged acceptance remain open.
+
+The final Windows run passed all six desktop specs for setup, metadata,
+reset cancellation, People, media previews and utilities. All 17 shell
+tests, six guest gallery tests and 15 integration tests passed, with two
+additional integration probes ignored. The bindings check, production
+build and release preflight passed with the existing bundle size warning.
+Checked local documentation links and the skill inventory. Trimmed a
+trailing blank line from the retained database migration skill so that
+Git whitespace checks pass against both branches. A fresh fetch confirmed
+the source tip was still `bd8e87e`.
