@@ -3340,3 +3340,83 @@ and system skills are unchanged. Checked the 20 manifests, 43 supporting file
 references, guide and index links, formatting and Git whitespace. No application
 code or workflow changed. Native tests were outside this documentation and
 tooling change. Full GitHub CI remains required before merge.
+
+## 2026-12-28 — Keep AVI playback in Stillharbour
+
+Added an optional Windows AVI decoder in `src-tauri/src/avi_worker.rs` and
+`src-tauri/src/playback/embedded.rs`. Updated media admission, typed library
+commands, generated bindings, IPC, the player and generated media fixtures.
+The supervised worker uses the installed 64-bit LibVLC 3 runtime and a
+read-only AVI handle. It returns bounded frames to the viewer. Direct playback
+and the built-in Motion JPEG player remain available without that runtime.
+[ADR 0100](decisions/ADR-0100-video-playback.md), dependency notes, format
+coverage and the guides describe the limits.
+
+The generated MPEG-4 Part 2 AVI decoded inside the Windows test app. A
+separate worker probe exercised pause, mute, seek, resume and end of stream.
+No user video was accessed. Actual codec coverage, audible output, macOS
+and packaged builds still need qualification.
+
+## 2026-12-28 — Give each published gallery its own address
+
+Updated the desktop publisher, sharing server, gallery script, Share dialog,
+photo viewer and related tests. Each gallery now has its own public path.
+Copy link and Share gallery link include the private fragment. The public
+identifier alone grants no access. Updated [ADR 0111](decisions/ADR-0111-guest-permissions.md)
+and the sharing instructions. The configured HTTPS origin and proxy are
+still required. The development server address cannot serve as a guest link.
+
+Windows generated album and photo publication, native authorization tests,
+guest script tests and a local HTTPS Chrome check passed. The Chrome check
+covered the direct route and the frontend fallback at a phone viewport,
+including password entry and private contributions. No public host, user
+library or physical phone was used.
+
+## 2026-12-28 — Check for changes before automatic scans
+
+Updated the folder monitor, filename inventory, Windows directory reader,
+revision comparison, scan service, catalog store, thumbnail jobs and tests.
+The monitor uses the existing scan slot and read lease. It compares bounded
+batches of native paths and revisions before admitting a scan job. A clean
+root needs no job. A changed root still requires safe directory traversal
+to reconcile removals. Only changed or stale files go through discovery,
+and automatic preview generation selects pending work. Manual rescans and
+recovery retain their existing scope.
+
+The monitor regression covered a clean check, nested same-size edit,
+addition, removal, empty directory and manual rescan. Reopening a temporary
+NTFS catalog processed two changed photos and two previews while preserving
+the unchanged original. The Windows library and media process suites passed
+with two manual probes ignored. macOS filesystem verification remains open.
+
+## 2026-12-28 — Autoplay and full screen for videos
+
+Updated PhotoViewer, VideoPlayer, both AVI players and their tests.
+Opening a video starts playback. All routes expose a full screen toggle,
+preserve the player across full screen transitions and restore the viewer on
+Escape. The Windows desktop test passed on generated MP4, Motion JPEG AVI
+and MPEG-4 AVI files. The frontend tests covered Escape and navigation.
+The gallery continues to request posters only.
+
+## 2026-12-28 — Offer VLC in Open with and investigate PR checks
+
+Added a video entry to Open with, a typed external playback request and a
+fixed VLC adapter. The viewer pauses after a successful launch. The native
+adapter checks the source and supplies a read-only handle and matching
+demuxer. The Windows desktop test verified the menu. Frontend tests covered
+success and failure. Separate VLC 3.0.23 probes decoded generated MP4 and
+AVI files to the end with dummy outputs. The external graphical window and
+macOS player were not exercised.
+
+Local validation for the combined work passed on Windows. The frontend
+suite passed all 905 tests, and the release policy suite passed 28. The
+filtered core suite passed 260 with 13 ignored. Windows library and media
+process integration passed 15 with two ignored. The app passed nine playback,
+worker and sharing tests. TypeScript, ESLint, Rust formatting, Clippy, binding
+consistency, Git whitespace checks, the production build and release preflight
+passed. The production build retained its large-chunk warning.
+
+GitHub reported that three macOS arm64 jobs for PR #53 could not acquire
+a hosted runner. Retried the affected runs without changing any required
+checks. The implementation is in `dfc4d32`. Require a green Windows and
+macOS run on the updated PR head before merge. Release gates remain open.
