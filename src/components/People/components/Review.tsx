@@ -153,9 +153,10 @@ export function Review({
         },
         '& .person-heading': {
           display: 'flex',
-          flexDirection: 'column',
-          gap: '4',
-          alignItems: 'start',
+          gap: '3',
+          alignItems: 'center',
+          paddingBottom: '4',
+          borderBottom: '1px solid {colors.border}',
         },
         '& .person-actions': { display: 'grid', gap: '3' },
         '& .person-matches': { padding: '6', overflowY: 'auto' },
@@ -170,7 +171,6 @@ export function Review({
             gap: '3',
             overflowY: 'visible',
           },
-          '& .person-heading': { flexDirection: 'row', alignItems: 'center', gap: '3' },
           '& .person-heading img': { width: 'control' },
           '& .person-actions': { display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: '2' },
           '& .person-actions > [data-scope="field"]': { flex: '1 1 14rem' },
@@ -191,6 +191,7 @@ export function Review({
             src={group.faces[0]!.portrait}
             alt=""
             w="16"
+            objectFit="cover"
             flexShrink="0"
             aspectRatio="1"
             borderRadius="50%"

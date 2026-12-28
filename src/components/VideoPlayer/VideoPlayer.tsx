@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { VIDEO_PLAYBACK_POLICY, type AssetSummary, type PlaybackStatus } from '../../bindings';
 import { libraryData } from '../../ipc';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
+import { AviPlayer } from './components/AviPlayer';
 
 export function VideoPlayer({
   asset,
@@ -78,9 +79,24 @@ export function VideoPlayer({
     };
   }, [source, failed]);
 
+  function retry() {
+    if (!poster || poster === brokenPoster) onRetry();
+    setBrokenPoster(undefined);
+    setProblem('');
+    setStatus(undefined);
+    setMode('original');
+  }
+
+  const avi =
+    mode === 'idle' &&
+    !problem &&
+    status?.state === 'unsupported' &&
+    (asset.detectedFormat?.toUpperCase() === 'AVI' || asset.extension.toLowerCase() === 'avi');
   return (
     <Box className="video-preview" flex="1" minH="0" minW="0" display="flex" flexDirection="column">
-      {failed ? (
+      {avi ? (
+        <AviPlayer asset={asset} poster={poster} retry={retry} />
+      ) : failed ? (
         <>
           <Box flex="1" minH="0">
             {poster && poster !== brokenPoster && (
@@ -112,17 +128,7 @@ export function VideoPlayer({
                 Cancel preparation
               </Button>
             )}
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => {
-                if (!poster || poster === brokenPoster) onRetry();
-                setBrokenPoster(undefined);
-                setProblem('');
-                setStatus(undefined);
-                setMode('original');
-              }}
-            >
+            <Button variant="outline" type="button" onClick={retry}>
               Retry playback
             </Button>
           </HStack>

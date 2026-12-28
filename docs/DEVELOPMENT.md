@@ -174,6 +174,10 @@ Rust toolchain. After building the instrumented desktop app, run the
 [media test](../tests/desktop/media-previews.e2e.mjs). The disposable MP4
 has a 3 MiB padding box before its movie index to exercise playback across
 range requests. It contains a generated AAC tone. Automation mutes playback.
+If direct Motion JPEG AVI playback fails, the desktop test checks that the
+alternate viewer advances to a distinct frame and seeks back. On Windows
+with VLC installed in Program Files, separately verify the **Play in VLC**
+action with the generated MPEG-4 Part 2 AVI in a disposable library.
 Verify audible output separately on each target. Restore the production
 frontend build and run release preflight after desktop testing.
 
@@ -348,6 +352,8 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 - The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
   for a generated solo portrait, a second photo with that person and
   another face, and one AVI. Both images are drawings made with ellipses.
+  Verify the single-folder summary, saved scan scope and images captured
+  at setup, grouping and review under `.context/screenshots/`.
   After the isolated test build, run
   `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
   Keep the fixture separate from real libraries. The matcher runs in the

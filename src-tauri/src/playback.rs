@@ -1,5 +1,76 @@
+use std::{
+    fs::File,
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    sync::Mutex,
+};
+use stillharbour_core::domain::{AppError, ErrorCode, Result};
 use stillharbour_core::library::{Library, VideoChunk};
 use tauri::http::{Method, Request, Response, header};
+
+// Never search PATH, the current directory, or file associations. VLC gets
+// only a seekable read-only stdin handle and a fixed AVI demuxer.
+#[cfg(windows)]
+pub fn vlc_path() -> Option<PathBuf> {
+    use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    // SAFETY: the shell allocates a terminated path. Copy it before releasing
+    // its allocation with the matching COM task allocator.
+    let directory = unsafe {
+        let raw = SHGetKnownFolderPath(&FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, None).ok()?;
+        let path = raw.to_hstring().to_os_string();
+        windows_sys::Win32::System::Com::CoTaskMemFree(raw.0.cast());
+        PathBuf::from(path)
+    };
+    let path = directory.join(r"VideoLAN\VLC\vlc.exe");
+    path.is_file().then_some(path)
+}
+
+#[cfg(not(windows))]
+pub fn vlc_path() -> Option<PathBuf> {
+    None
+}
+
+pub fn play_in_vlc(file: File) -> Result<()> {
+    static PLAYER: Mutex<Option<Child>> = Mutex::new(None);
+    let failed = || {
+        AppError::new(
+            ErrorCode::WorkerFailed,
+            "Could not start VLC. Check your VLC installation.",
+        )
+    };
+    let path = vlc_path().ok_or_else(failed)?;
+    let mut player = PLAYER.lock().map_err(|_| failed())?;
+    if let Some(child) = player.as_mut()
+        && child.try_wait().map_err(|_| failed())?.is_none()
+    {
+        return Err(AppError::new(
+            ErrorCode::Busy,
+            "Close the current VLC window before playing another video.",
+        ));
+    }
+    let child = Command::new(&path)
+        .current_dir(path.parent().ok_or_else(failed)?)
+        .args([
+            "--ignore-config",
+            "--no-one-instance",
+            "--no-media-library",
+            "--no-metadata-network-access",
+            "--no-sub-autodetect-file",
+            "--no-qt-recentplay",
+            "--no-qt-privacy-ask",
+            "--no-qt-updates-notif",
+            "--play-and-exit",
+            "fd/avi://0",
+        ])
+        .env_remove("VLC_PLUGIN_PATH")
+        .stdin(Stdio::from(file))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| failed())?;
+    *player = Some(child);
+    Ok(())
+}
 
 fn read(library: &Library, request: &Request<Vec<u8>>) -> Option<VideoChunk> {
     if !matches!(*request.method(), Method::GET | Method::HEAD)

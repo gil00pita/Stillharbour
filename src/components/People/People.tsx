@@ -23,7 +23,7 @@ import {
   type PersonEdit,
 } from './scan';
 import portraits from './components/people-art.svg';
-import { FilterCardList } from '@/components/FilterFields';
+import { ScanScope } from './components/ScanScope';
 import { GroupPicker } from './components/Gallery';
 import { Review } from './components/Review';
 
@@ -105,6 +105,11 @@ export function People({
     setError('');
     setNotice('');
     setPhase('requesting');
+    // A single displayed folder is the requested scope, even if another
+    // root is registered while this request waits behind a file scan.
+    const rootId = resume
+      ? resume.rootId
+      : scope || (!cursor && roots.length === 1 ? roots[0]!.id : null);
     const startOffset = resume?.offset ?? (cursor ? offset + (results?.progress.checked ?? 0) : 0);
     let slot: string | undefined;
     let started = false;
@@ -114,14 +119,14 @@ export function People({
       started = true;
       setPhase('running');
       setOffset(startOffset);
-      if (resume) setScope(resume.rootId ?? '');
+      setScope(rootId ?? '');
       setRecovery(null);
       setLastIndex(0);
       setFilter('All');
       setResults(null);
       setGroups([]);
       const data = await scanPeople(
-        resume ? resume.rootId : scope || null,
+        rootId,
         cursor,
         controller.signal,
         (current, faces) => {
@@ -193,8 +198,9 @@ export function People({
       {selected && (
         <Button
           alignSelf="start"
-          variant="ghost"
-          mx="4"
+          bg="transparent"
+          color="brand.solid"
+          mx="3"
           my="2"
           disabled={saving}
           onClick={() => setSelected(null)}
@@ -238,7 +244,8 @@ export function People({
       )}
       <Box flex="1" minH="0" overflowY="auto" key={selected ? 'review' : 'groups'}>
         {waiting ? (
-          <Stack gap="3" minH="full" align="center" justify="center" p="6" textAlign="center">
+          <Stack gap="4" minH="full" align="center" justify="center" p="6" textAlign="center">
+            <Image src={portraits} alt="" w="12rem" />
             <Heading as="h2" fontSize="xl" role="status">
               {phase === 'queued' ? 'Face scan queued' : 'Preparing face scan…'}
             </Heading>
@@ -263,12 +270,12 @@ export function People({
           />
         ) : !groups.length ? (
           <Flex minH="full" align="center" justify="center" px="5" py="6">
-            <Stack align="center" textAlign="center" gap="5" width="full" maxW="lg" pb="6">
+            <Stack align="center" textAlign="center" gap="6" width="full" maxW="md">
               <Image
                 src={portraits}
                 alt=""
-                width="min(68%, 18rem)"
-                css={{ '@media (max-height: 620px)': { width: '14rem' } }}
+                width="min(60%, 15rem)"
+                css={{ '@media (max-height: 620px)': { width: '9rem' } }}
               />
               {scanning ? (
                 <Stack gap="2">
@@ -292,33 +299,18 @@ export function People({
                       <ScanSummary results={results} />
                     ) : (
                       <Text color="fg.muted" maxW="sm">
-                        See similar faces together and add names as photo tags, even while the scan
-                        runs.
+                        Group similar faces and add names as photo tags. You can review matches as
+                        they appear.
                       </Text>
                     )}
                   </Stack>
                   {results?.next && <NextBatch results={results} onContinue={start} />}
-                  <Stack w="full" maxW="sm" gap="4" textAlign="start">
-                    <Box maxH="52" overflowY="auto" p="1">
-                      <FilterCardList
-                        label="Scan photos in"
-                        value={scope}
-                        onChange={setScope}
-                        disabled={false}
-                        choices={[
-                          { value: '', label: 'All library folders' },
-                          ...roots.map((root) => ({
-                            value: root.id,
-                            label:
-                              root.label + (root.availability === 'offline' ? ' · Offline' : ''),
-                            count: root.fileCount,
-                          })),
-                        ]}
-                      />
-                    </Box>
+                  <Stack w="full" gap="4" textAlign="start">
+                    <ScanScope roots={roots} value={scope} onChange={setScope} />
                     <Button
                       className="primary"
                       type="button"
+                      minH="3rem"
                       disabled={
                         checking ||
                         !!recovery ||
@@ -330,12 +322,13 @@ export function People({
                       Scan photos
                     </Button>
                   </Stack>
-                  <Flex gap="2" color="fg.muted" fontSize="xs" align="center" maxW="full">
-                    <AppIcon icon={ShieldCheck} size={16} />
-                    <Text>
-                      Scans stay on this device. Only confirmed names and face positions are saved.
-                    </Text>
-                  </Flex>
+                  <Stack gap="1" color="fg.muted" fontSize="xs" align="center">
+                    <Flex gap="1.5" align="center">
+                      <AppIcon icon={ShieldCheck} size={15} />
+                      <Text>Face matching stays on this device.</Text>
+                    </Flex>
+                    <Text>Only confirmed names and face positions are saved.</Text>
+                  </Stack>
                 </>
               )}
             </Stack>
@@ -406,7 +399,15 @@ function GroupGallery({
           {!scanning && <ScanSummary results={results} />}
         </Stack>
         {named.length > 0 && (
-          <Flex role="group" aria-label="Filter people" gap="1">
+          <Flex
+            role="group"
+            aria-label="Filter people"
+            gap="1"
+            p="1"
+            bg="bg.panel"
+            borderRadius="control"
+            wrap="wrap"
+          >
             {filters.map((value) => {
               return (
                 <Button
@@ -414,6 +415,7 @@ function GroupGallery({
                   aria-pressed={filter === value}
                   onClick={() => onFilter(value)}
                   bg={filter === value ? 'brand.selected' : 'transparent'}
+                  color={filter === value ? 'brand.solid' : 'fg.muted'}
                 >
                   {value}
                 </Button>

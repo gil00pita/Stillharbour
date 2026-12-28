@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
-import { libraryData } from '../../ipc';
+import { library, libraryData } from '../../ipc';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
 import { VIDEO_PLAYBACK_POLICY, type PlaybackStatus } from '../../bindings';
 import { VideoPlayer } from '@/components/VideoPlayer';
 
-vi.mock('../../ipc', () => ({ libraryData: vi.fn() }));
+vi.mock('../../ipc', () => ({
+  libraryData: vi.fn(),
+  library: vi.fn(),
+  errorMessage: (error: Error) => error.message,
+}));
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: () => 'playback://cache/' }));
 
 const asset = fixtureAsset('movie');
@@ -37,8 +41,84 @@ function open() {
 
 beforeEach(() => {
   command.mockReset();
+  vi.mocked(library).mockReset();
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+});
+
+function openAvi() {
+  const avi = { ...asset, extension: 'AVI', detectedFormat: 'AVI' };
+  render(<VideoPlayer asset={avi} poster={undefined} onRetry={vi.fn()} />);
+  fireEvent.error(screen.getByLabelText(avi.name));
+}
+
+it('plays indexed Motion JPEG frames, seeks and hands off sound only when requested', async () => {
+  command
+    .mockResolvedValueOnce({ ...base, state: 'unsupported' })
+    .mockResolvedValueOnce({
+      vlc: true,
+      frames: { count: 3, fps: 2, images: ['a', 'b'], hasAudio: true },
+    })
+    .mockResolvedValueOnce({
+      vlc: true,
+      frames: { count: 3, fps: 2, images: ['c'], hasAudio: true },
+    });
+  vi.mocked(library).mockResolvedValue({ kind: 'done' });
+  openAvi();
+  const seek = await screen.findByRole('slider', { name: 'Seek video' });
+  expect(screen.getByRole('img')).toHaveAttribute('src', 'data:image/jpeg;base64,a');
+  expect(screen.getByText(/Use VLC for sound/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+  fireEvent.change(seek, { target: { value: '2' } });
+  await waitFor(() =>
+    expect(screen.getByRole('img')).toHaveAttribute('src', 'data:image/jpeg;base64,c'),
+  );
+  expect(command).toHaveBeenLastCalledWith(
+    { kind: 'avi_frames', asset_id: asset.id, revision: asset.revision, start: 2 },
+    'avi_playback',
+  );
+  expect(library).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Play in VLC' }));
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({
+      kind: 'play_avi_in_vlc',
+      asset_id: asset.id,
+      revision: asset.revision,
+    }),
+  );
+});
+
+it('keeps an unsupported AVI retryable without offering an unavailable player', async () => {
+  command
+    .mockResolvedValueOnce({ ...base, state: 'unsupported' })
+    .mockResolvedValueOnce({ vlc: false, frames: null });
+  openAvi();
+  expect(await screen.findByText(/Only compatible Motion JPEG/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Play in VLC' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry playback' }));
+  expect(screen.getByLabelText(asset.name)).toHaveAttribute('controls');
+});
+
+it('does not try another decoder when the AVI is offline', async () => {
+  command.mockResolvedValueOnce({ ...base, state: 'unavailable', message: 'Reconnect the drive.' });
+  openAvi();
+  expect(await screen.findByText('Reconnect the drive.')).toBeVisible();
+  expect(command).toHaveBeenCalledOnce();
+  expect(library).not.toHaveBeenCalled();
+});
+
+it('reports VLC launch failures and never auto-opens an unsupported codec', async () => {
+  command
+    .mockResolvedValueOnce({ ...base, state: 'unsupported' })
+    .mockResolvedValueOnce({ vlc: true, frames: null });
+  vi.mocked(library).mockRejectedValueOnce(new Error('Could not start VLC.'));
+  openAvi();
+  const button = await screen.findByRole('button', { name: 'Play in VLC' });
+  expect(library).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not start VLC.');
+  expect(button).toBeEnabled();
 });
 afterEach(() => {
   cleanup();

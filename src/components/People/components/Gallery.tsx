@@ -79,12 +79,12 @@ export function GroupPicker({
           css={{
             '&&': {
               minWidth: 0,
-              background: 'transparent',
-              padding: '3',
-              border: 0,
+              background: 'bg.panel',
+              padding: '4',
+              border: '1px solid {colors.border}',
               borderRadius: 'panel',
             },
-            '&&:hover:enabled': { background: 'bg.subtle' },
+            '&&:hover:enabled': { background: 'bg.hover', borderColor: 'brand.solid' },
           }}
           onClick={() => onSelect(group, index)}
         >
@@ -93,7 +93,7 @@ export function GroupPicker({
             alt=""
             mx="auto"
             width="full"
-            maxW="9rem"
+            maxW="8rem"
             objectFit="cover"
             bg="bg.panel"
             aspectRatio="1"
@@ -121,7 +121,7 @@ export function GroupPicker({
               `Person ${Number(group.id) + 1}`
             )}
           </Flex>
-          <Text fontSize="xs" color="fg.muted">
+          <Text fontSize="xs" color="fg.muted" pt="1">
             {photoCount(group.faces.length)}
           </Text>
         </chakra.button>

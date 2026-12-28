@@ -187,6 +187,13 @@ one copy in memory per library, scoped to asset, revision and policy.
 Revalidate the original on every range read. Expose progress, cancellation
 and errors in Activity. No transcoder or copy action ships in the default app.
 
+When direct AVI playback fails but the original is available, use a bounded
+Motion JPEG frame index for play, pause and seek. Label video-only playback
+when audio is present. On Windows offer an explicit **Play in VLC** action
+for AVI when the system installation is available. Revalidate the source
+and pass a read-only handle with a fixed demuxer. Never accept player paths,
+media paths or launch arguments from the renderer.
+
 For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
 compatible H.264 and Motion JPEG tracks. Report duration, frame rate, video
@@ -527,7 +534,9 @@ crops from checked previews and recompute recognition vectors inside the
 worker. Reject a changed page prefix. Never restore approval or infer names
 from tags. Completion, cancellation, discard and process exit clear recovery.
 
-Use folder radio cards and an explicit scan action on first use. Present
+For one folder, show its name and item count once. For multiple folders,
+use full-width radio rows for all folders or one folder, retaining counts
+and offline labels. Require an explicit scan action in either case. Present
 unnamed faces as Person 1, Person 2 and so on in a responsive portrait grid.
 Keep Back to people at the top left below the header. Outline the reviewed
 face in the full photo. When a group has a confirmed name,

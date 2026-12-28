@@ -253,6 +253,30 @@ it('presents the folder chooser without starting a scan and keeps it available a
   expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
 });
 
+it('shows one library summary without duplicate scope options and handles new folders', async () => {
+  const root = {
+    id: 'one',
+    label: 'Photo library',
+    fileCount: 10419,
+    displayPath: 'fixture',
+    mode: 'managed' as const,
+    availability: 'online',
+    filter: fixturePreferences().scanFilter,
+    lastScan: null,
+    isBase: true,
+  };
+  const view = render(<People roots={[root]} onRefresh={refresh} />);
+  expect(screen.getByText('Photo library')).toBeVisible();
+  expect(screen.getByText((10419).toLocaleString() + ' items')).toBeVisible();
+  expect(screen.queryByRole('radio')).toBeNull();
+  view.rerender(
+    <People roots={[root, { ...root, id: 'two', label: 'Trips' }]} onRefresh={refresh} />,
+  );
+  expect(screen.getByRole('radiogroup', { name: 'Scan photos in' })).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'All library folders' })).toBeChecked();
+  expect(libraryData).not.toHaveBeenCalled();
+});
+
 it('scans only the selected folder and leaves offline status visible', async () => {
   const root = {
     id: 'one',

@@ -4,6 +4,7 @@ import { browser, $ } from '@wdio/globals';
 describe('Generated movies and tagged image', () => {
   it('scans default extensions, plays and seeks a movie, and displays camera details', async function () {
     this.timeout(90000);
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: false, media: true }),
     );
@@ -54,7 +55,8 @@ describe('Generated movies and tagged image', () => {
             browser.execute(
               () =>
                 document.querySelector('.video-preview video')?.readyState >= 1 ||
-                document.querySelector('.video-preview img')?.naturalWidth === 64,
+                (document.querySelector('.video-preview img')?.naturalWidth === 64 &&
+                  Boolean(document.querySelector('.video-preview input[type="range"]'))),
             ),
           { timeout: 15000, timeoutMsg: 'No video metadata or fallback poster for ' + name },
         );
@@ -112,12 +114,27 @@ describe('Generated movies and tagged image', () => {
             if (audio.decoded !== null) assert.ok(audio.decoded > 0, 'Expected decoded audio');
           }
         } else {
-          assert.equal(await $('button=Retry playback').isDisplayed(), true);
-          await browser.waitUntil(async () =>
-            (await $('.video-preview [role="status"]').getText()).includes(
-              'The original is available',
-            ),
-          );
+          const position = await $('.video-preview input[type="range"]');
+          assert.equal(await position.getValue(), '0');
+          assert.equal(await position.getAttribute('max'), '1');
+          const frame = await $('.video-preview img');
+          const first = await frame.getAttribute('src');
+          await $('button=Play').click();
+          await browser.waitUntil(async () => (await position.getValue()) === '1');
+          assert.notEqual(await frame.getAttribute('src'), first);
+          await $('button=Play').waitForDisplayed();
+          // The embedded driver synthesizes key events without the native
+          // range input default action. Use the same input path as Display.
+          await browser.execute(() => {
+            const slider = document.querySelector('.video-preview input[type="range"]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(
+              slider,
+              0,
+            );
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          await browser.waitUntil(async () => (await frame.getAttribute('src')) === first);
+          assert.equal(await position.getValue(), '0');
           assert.equal(await $('button=Prepare playback copy').isExisting(), false);
           assert.equal(await $('.video-preview .viewer-quality').isExisting(), false);
         }

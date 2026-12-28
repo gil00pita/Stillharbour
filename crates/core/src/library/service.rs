@@ -152,6 +152,7 @@ pub struct Library {
     pub(super) resources: ResourceScheduler,
     original_gate: JobScheduler,
     playback_gate: JobScheduler,
+    motion_index: Mutex<Option<(String, String, crate::media::MotionIndex)>>,
     #[cfg(feature = "ffmpeg-probe")]
     playback_copy: Mutex<Option<playback_copy::SessionCopy>>,
     original_cancel: Mutex<Option<Arc<AtomicBool>>>,
@@ -620,6 +621,7 @@ impl Library {
             resources: ResourceScheduler::default(),
             original_gate: JobScheduler::new(1)?,
             playback_gate: JobScheduler::new(4)?,
+            motion_index: Mutex::new(None),
             #[cfg(feature = "ffmpeg-probe")]
             playback_copy: Mutex::new(None),
             original_cancel: Mutex::new(None),

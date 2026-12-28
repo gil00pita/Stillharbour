@@ -42,8 +42,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   stay unselected and available. Cancel with partial results. Merge separate
   groups while preventing duplicate photo IDs. Replace and remove one name
   and check that other people and tags survive, including after a fresh scan.
-  Check folder radio cards on first use and after an empty scan. Confirm
-  selecting a card alone does not scan. Check Cancel keeps the draft and
+  Check one folder shows one summary. When another folder appears, check
+  the full-width radio rows, counts, offline status, focus and selection on
+  first use and after an empty scan. Check compact widths and both themes.
+  Selecting a folder alone must not scan. Check Cancel keeps the draft and
   that only Confirm writes the reviewed revisions, even with late arrivals.
   Verify that switching All, Unnamed and Named preserves group numbers and that returning
   from review keeps the selected filter.
@@ -598,6 +600,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   navigation. Verify unsupported playback retains the available poster, Info
   and retry. Reject stale, offline, replaced and non-video sources, invalid
   ranges and unknown policies. Compare original bytes after the test.
+  If the webview cannot play the generated AVI, require the paused Motion
+  JPEG player, two distinct frames, playback and seeking back to frame zero.
+  Reject invalid frame indices, incomplete chunks, stale revisions, images
+  and MP4 files on the AVI commands. For other AVI codecs keep retry and
+  show **Play in VLC** only where available. Check that no external player
+  launches implicitly, startup errors remain visible and the handoff uses
+  a read-only handle. Check playback with sound separately on Windows.
   In the [Windows library cases](../crates/core/tests/windows_library.rs),
   verify generated M4V, 3GP and 3G2 scans, thumbnail readiness, matching
   range bytes and MIME types, and failed playback admission for unreadable
