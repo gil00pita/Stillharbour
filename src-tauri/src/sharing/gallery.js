@@ -1,5 +1,8 @@
 'use strict';
 const token = location.hash.slice(1);
+const galleryId = location.pathname.match(
+  /^\/s\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/,
+)?.[1];
 const el = (selector) => document.querySelector(selector);
 const form = el('form');
 const input = el('#password');
@@ -174,7 +177,11 @@ async function openGallery() {
   input.value = '';
   form.hidden = true;
   try {
-    if (!/^[a-f0-9]{32}$/.test(token)) throw new Error();
+    if (!/^[a-f0-9]{32}$/.test(token))
+      return unavailable(
+        'This link is incomplete. Ask the sender to use Copy link in Shared and send the entire address.',
+      );
+    if (galleryId) headers['X-Gallery-Id'] = galleryId;
     if (password)
       headers['X-Gallery-Code'] =
         'utf8.' + btoa(String.fromCharCode(...new TextEncoder().encode(password)));

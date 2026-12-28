@@ -349,8 +349,11 @@ fn parse_lookup_entry(buffer: &[u64], length: usize) -> Result<Entry> {
     if size < 0 {
         return Err(unsupported("Invalid native lookup file size."));
     }
+    let timestamp = |at: usize| i64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
     Ok(Entry {
         name: OsString::from_wide(&returned),
+        last_write: timestamp(offset_of!(FILE_ID_BOTH_DIR_INFORMATION, LastWriteTime)),
+        changed: timestamp(offset_of!(FILE_ID_BOTH_DIR_INFORMATION, ChangeTime)),
         file_id: id,
         attributes,
         bytes: size as u64,
@@ -456,6 +459,8 @@ pub struct Entry {
     pub attributes: u32,
     pub bytes: u64,
     pub file_id: u64,
+    pub last_write: i64,
+    pub changed: i64,
 }
 pub struct Directory {
     file: File,
@@ -565,6 +570,8 @@ impl Directory {
             attributes: u32_at(offset_of!(FILE_ID_BOTH_DIR_INFO, FileAttributes)),
             bytes: size as u64,
             file_id: i64_at(offset_of!(FILE_ID_BOTH_DIR_INFO, FileId)) as u64,
+            last_write: i64_at(offset_of!(FILE_ID_BOTH_DIR_INFO, LastWriteTime)),
+            changed: i64_at(offset_of!(FILE_ID_BOTH_DIR_INFO, ChangeTime)),
         }))
     }
 }

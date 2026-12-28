@@ -10,7 +10,9 @@ the whole file or exposing a filesystem path to the renderer.
 
 ## Decision
 
-Use the desktop webview's media element and native controls. Start paused.
+Use the desktop webview's media element and native controls. Start playback
+when the user opens a video. All players share the native viewer's full screen
+state and Escape behavior. Hide navigation and panels in full screen.
 Keep its source stable across poster, Info and filmstrip updates. Release it
 when leaving the item. Use the cached poster and an explicit retry action
 when the decoder cannot play the original.
@@ -55,11 +57,18 @@ JPEG data per batch. The viewer advances using the stream frame rate and
 discards its batch on navigation. No derived movie or persistent copy is
 created. This fallback is video only. Show a notice for audio chunks.
 
-For other codecs or sound on Windows, an explicit button can start the
-installed VLC in Program Files. The native adapter uses a fixed program
-and arguments, a read-only inherited file handle and the AVI demuxer.
-It ignores user configuration and disables network metadata lookup,
-subtitle discovery, recent items and reuse of another VLC instance.
-Allow one such player at a time. Its lifetime and decoding are independent
-of the viewer after handoff. No executable is bundled or downloaded.
+For other AVI codecs or sound, the [Windows worker](../../src-tauri/src/avi_worker.rs)
+can load an installed LibVLC 3 runtime from Program Files. Start one supervised
+child with a checked read-only file handle and a fixed AVI demuxer. The
+worker receives bounded playback commands, draws into memory and returns
+at most one 960 × 540 RGBA frame per response. Recheck the source while
+polling. Stop on navigation, catalog change, invalid response, timeout or
+shutdown. This process boundary contains decoder crashes. It does not
+provide a security sandbox or guarantee support for every AVI.
+
+Only **Open with → VLC** starts a separate player. Use the fixed installation
+location, a verified read-only video handle and the matching AVI or MP4
+demuxer. Disable network metadata lookup, subtitle discovery and instance
+reuse. Pause inline playback after launch. The external window then has
+its own lifetime. No executable is bundled or downloaded.
 The FFmpeg experiment and packaged qualification gates remain separate.

@@ -143,15 +143,51 @@ pub fn revision(file: &File) -> Result<String> {
     let changed = filesystem::windows::change_time(file)?.to_string();
     #[cfg(not(any(unix, windows)))]
     let changed = String::new();
-    let bytes = format!(
-        "{}:{}:{}:{:?}:{}",
+    Ok(revision_key(
         id.volume,
         id.file,
         m.len(),
         m.modified()?,
-        changed
-    );
-    Ok(blake3::hash(bytes.as_bytes()).to_hex().to_string())
+        &changed,
+    ))
+}
+
+fn revision_key(
+    volume: u64,
+    file: u64,
+    size: u64,
+    modified: std::time::SystemTime,
+    changed: &str,
+) -> String {
+    let bytes = format!("{volume}:{file}:{size}:{modified:?}:{changed}");
+    blake3::hash(bytes.as_bytes()).to_hex().to_string()
+}
+
+// FileIdBothDirectoryInfo supplies the same identity and timestamps as an open
+// file on NTFS. Use this only for change detection, never to authorize a read.
+#[cfg(windows)]
+pub(super) fn entry_revision(volume: u64, entry: &filesystem::windows::Entry) -> Result<String> {
+    use std::time::{Duration, UNIX_EPOCH};
+    // FILETIME counts 100 ns intervals from 1601-01-01.
+    let ticks = entry
+        .last_write
+        .checked_sub(116_444_736_000_000_000)
+        .ok_or_else(|| AppError::new(ErrorCode::Io, "Invalid modification time."))?;
+    let abs = ticks.unsigned_abs();
+    let delta = Duration::new(abs / 10_000_000, (abs % 10_000_000) as u32 * 100);
+    let modified = if ticks < 0 {
+        UNIX_EPOCH.checked_sub(delta)
+    } else {
+        UNIX_EPOCH.checked_add(delta)
+    }
+    .ok_or_else(|| AppError::new(ErrorCode::Io, "Invalid modification time."))?;
+    Ok(revision_key(
+        volume,
+        entry.file_id,
+        entry.bytes,
+        modified,
+        &entry.changed.to_string(),
+    ))
 }
 
 #[cfg(unix)]

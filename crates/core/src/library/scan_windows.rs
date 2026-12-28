@@ -157,8 +157,13 @@ impl ScanContext {
                 self.excluded(&path, reason)?;
                 continue;
             }
+            if self.incremental {
+                let revision = native::entry_revision(self.root.identity.volume, &entry)?;
+                self.observe(incremental::Stamp { path, revision }, runtime)?;
+                continue;
+            }
             let result = (|| -> Result<Discovery> {
-                let mut file = filesystem::windows::child(&parent, &entry.name, false)?;
+                let file = filesystem::windows::child(&parent, &entry.name, false)?;
                 let identity = filesystem::identity(&file)?;
                 if identity.volume != self.root.identity.volume || identity.file != entry.file_id {
                     return Err(AppError::new(
@@ -166,34 +171,7 @@ impl ScanContext {
                         "File identity changed during enumeration.",
                     ));
                 }
-                let metadata = file.metadata()?;
-                let revision = native::revision(&file)?;
-                let mut header = [0u8; 32];
-                let n = file.read(&mut header)?;
-                file.seek(SeekFrom::Start(0))?;
-                let detected = image::guess_format(&header[..n])
-                    .ok()
-                    .map(|f| format!("{f:?}").to_ascii_lowercase());
-                let extension = path
-                    .extension()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_ascii_lowercase();
-                let media = detected.is_some() || is_media_extension(&extension);
-                Ok(Discovery {
-                    relative: path.clone(),
-                    revision,
-                    native_file: format!("{}:{}", identity.volume, identity.file),
-                    links: identity.links,
-                    bytes: i64::try_from(metadata.len()).map_err(|_| {
-                        AppError::new(ErrorCode::Unsupported, "File size exceeds catalog range.")
-                    })?,
-                    modified: native::unix_time(metadata.modified().ok()),
-                    born: native::unix_time(metadata.created().ok()),
-                    detected,
-                    media,
-                    placeholder: false,
-                })
+                discover_file(file, &path, None)
             })();
             match result {
                 Ok(entry) => {

@@ -1,6 +1,8 @@
-import { Box, Button, HStack, Text, chakra } from '@chakra-ui/react';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import { AppIcon } from '@/components/AppIcon';
+import { Box, Button, HStack, IconButton, Text, chakra } from '@chakra-ui/react';
 import { convertFileSrc } from '@tauri-apps/api/core';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { VIDEO_PLAYBACK_POLICY, type AssetSummary, type PlaybackStatus } from '../../bindings';
 import { libraryData } from '../../ipc';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
@@ -10,7 +12,11 @@ export function VideoPlayer({
   asset,
   poster,
   onRetry,
+  fullscreen,
+  pauseRef,
 }: {
+  pauseRef?: React.Ref<() => void>;
+  fullscreen?: { active: boolean; pending: boolean; toggle: () => Promise<void> };
   asset: AssetSummary;
   poster: string | undefined;
   onRetry: () => void;
@@ -92,10 +98,51 @@ export function VideoPlayer({
     !problem &&
     status?.state === 'unsupported' &&
     (asset.detectedFormat?.toUpperCase() === 'AVI' || asset.extension.toLowerCase() === 'avi');
+  useImperativeHandle(avi ? null : pauseRef, () => () => player.current?.pause(), []);
+  const label = fullscreen?.active ? 'Exit full screen' : 'Full screen';
+  const toggle = fullscreen && (
+    <IconButton
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-disabled={fullscreen.pending}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        void fullscreen.toggle();
+      }}
+      variant={avi ? 'ghost' : 'solid'}
+      {...(!avi &&
+        ({
+          position: 'absolute',
+          top: '3',
+          right: '3',
+          zIndex: 2,
+          bg: 'blackAlpha.700',
+          color: 'white',
+          _hover: { bg: 'blackAlpha.900' },
+        } as const))}
+    >
+      <AppIcon icon={fullscreen.active ? Minimize2 : Maximize2} />
+    </IconButton>
+  );
   return (
-    <Box className="video-preview" flex="1" minH="0" minW="0" display="flex" flexDirection="column">
+    <Box
+      position="relative"
+      className="video-preview"
+      flex="1"
+      minH="0"
+      minW="0"
+      display="flex"
+      flexDirection="column"
+    >
       {avi ? (
-        <AviPlayer asset={asset} poster={poster} retry={retry} />
+        <AviPlayer
+          pauseRef={pauseRef ?? null}
+          fullscreen={toggle}
+          asset={asset}
+          poster={poster}
+          retry={retry}
+        />
       ) : failed ? (
         <>
           <Box flex="1" minH="0">
@@ -137,6 +184,7 @@ export function VideoPlayer({
         <chakra.video
           ref={player}
           controls
+          autoPlay
           controlsList="nodownload noremoteplayback"
           disablePictureInPicture
           playsInline
@@ -151,6 +199,7 @@ export function VideoPlayer({
           bg="black"
         />
       )}
+      {!avi && toggle}
     </Box>
   );
 }

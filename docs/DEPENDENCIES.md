@@ -196,15 +196,17 @@ prefixes in disposable child processes with a ten-second timeout. This bounds a
 regression's test hang; it is not a parser throughput or release-safety claim.
 See the implementation log for fresh installation/audit/check outcomes and CI limits.
 
-## Optional Windows AVI player
+## Optional VLC runtime
 
-The [AVI handoff](decisions/ADR-0100-video-playback.md) uses an existing
-VLC installation under the Windows Program Files known folder. Stillharbour
-does not install, bundle, link or update VLC. No downloaded executable,
-file association or PATH search is used. VLC 3.0.23 was exercised locally
-with the generated Motion JPEG and MPEG-4 Part 2 AVI fixtures using the
-read-only standard input handle, fixed AVI demuxer and dummy video and audio
-outputs. This is separate from the fixture SDK and packaged qualification.
+The [Windows AVI worker](decisions/ADR-0100-video-playback.md) dynamically
+loads the [LibVLC 3 video API](https://videolan.videolan.me/vlc-3.0/group__libvlc__media__player.html)
+from the user's existing 64-bit VideoLAN installation in Program Files.
+The catalog process never loads the decoder. Tested locally with VLC 3.0.23
+and a generated MPEG-4 Part 2 AVI. A separate **Open with → VLC** action
+uses the standard Windows or macOS installation. Neither path searches
+PATH or uses a file association. Stillharbour does not download, bundle
+or update VLC. The installed runtime, plugins and their licenses remain
+separate from shipping resources. Packaged qualification remains open.
 
 ## FFmpeg fixture SDK
 

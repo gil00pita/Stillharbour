@@ -134,6 +134,13 @@ the count. Follow unfinished work with recent outcomes grouped by local start
 date, newest first. Label today and yesterday, show older dates and keep
 undated playback information separate.
 
+On startup, on notification and at the safety interval, compare the authorized
+folder inventory with catalog paths, identities and revisions in bounded batches.
+Skip clean roots without creating a job. For changed roots, process new, changed
+or stale entries and retain valid metadata for unchanged files. Establish absence
+only through a completed directory enumeration with a revalidated root. Preserve
+manual rescans, interruption recovery and explicit filter changes.
+
 Reconcile unfinished scan and thumbnail records against native worker ownership
 on status refresh. Move ownerless work into interrupted history, retaining counts,
 issues, inventory and cached previews. Keep live queued/paused work and the initial
@@ -189,8 +196,10 @@ and errors in Activity. No transcoder or copy action ships in the default app.
 
 When direct AVI playback fails but the original is available, use a bounded
 Motion JPEG frame index for play, pause and seek. Label video-only playback
-when audio is present. On Windows offer an explicit **Play in VLC** action
-for AVI when the system installation is available. Revalidate the source
+when audio is present and no compatible audio decoder is available. On Windows
+use an installed LibVLC 3 decoder in a bounded Stillharbour worker for other
+supported AVI tracks. Keep the picture and controls in the viewer. Launch a
+separate player only on **Open with → VLC**. Revalidate the video
 and pass a read-only handle with a fixed demuxer. Never accept player paths,
 media paths or launch arguments from the renderer.
 
@@ -201,9 +210,9 @@ codec, the first enabled ISO audio track's known codec,
 dimensions and available creation time in Info. A frame is a derived preview
 and never establishes whole-video integrity.
 
-Open videos paused in the large viewer with native playback controls. Support
-play, pause, seeking, volume and fullscreen where the desktop media engine
-permits. Keep the player mounted when opening Info or the filmstrip. Stop
+Start playback when the user opens a video. Keep gallery posters silent and
+static. Offer a full screen button on every video player and restore the viewer
+on Escape. Support play, pause, seeking and volume where the decoder permits. Keep the player mounted when opening Info or the filmstrip. Stop
 playback on navigation or close. If playback fails, retain the available
 poster and metadata, explain the failure and offer retry. Serve bounded,
 read-only ranges of the current scanned video by ID and revision only.
@@ -587,7 +596,9 @@ Do not persist crops, face descriptors or unconfirmed detections. See
 
 Offer Share link in the photo viewer and selection toolbar, Share album for
 custom and tag albums, and Shared links in Utilities → Devices. Preserve
-the separate system Share action. Before review explain forwarding, saved
+the separate **Share image file** action. Give each publication its own
+`/s/<gallery-id>#<secret>` address. Copy or share the whole URL and keep the
+secret out of request paths. Before review explain forwarding, saved
 copies and desktop availability. Remember Don’t show again only on Continue
 for this catalog and computer. Allow re-enabling the warning in Devices.
 

@@ -3,6 +3,8 @@
 #[cfg(all(feature = "desktop-test", not(debug_assertions)))]
 compile_error!("desktop-test instrumentation must never be compiled into a release build");
 
+#[cfg(windows)]
+mod avi_worker;
 #[cfg(feature = "desktop-test")]
 mod backup_fixture;
 mod catalog_admission;
@@ -54,6 +56,7 @@ struct MultiSourceFixture {
 struct Foundation {
     people_scan: Arc<Mutex<people_scan::Scan>>,
     sharing: Arc<sharing::Sharing>,
+    avi: Arc<playback::Player>,
     viewer_actions: Arc<viewer_actions::ViewerActions>,
     #[cfg(feature = "desktop-test")]
     catalog_restore_picker: Mutex<Option<NativeSelection>>,
@@ -123,10 +126,12 @@ fn request_shutdown(app: &tauri::AppHandle, code: i32) {
     let library = state.library.clone();
     let gate = state.credential_gate.clone();
     let picker = state.picker.clone();
+    let avi = state.avi.clone();
     let shutdown = state.shutdown.clone();
     let catalog_admission = state.catalog_admission.clone();
     let app = app.clone();
     let _shutdown_worker = tauri::async_runtime::spawn_blocking(move || {
+        avi.stop();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         loop {
             // The admission mutex contains only (). A panicked native request
@@ -558,6 +563,23 @@ async fn library_request(
     window: tauri::WebviewWindow,
     state: State<'_, Foundation>,
     request: LibraryRequest,
+) -> Result<tauri::ipc::InvokeResponseBody> {
+    use tauri::ipc::IpcResponse;
+    match dispatch_library(window, state, request).await? {
+        LibraryResponse::AviPixels(bytes) => Ok(tauri::ipc::InvokeResponseBody::Raw(bytes)),
+        reply => reply.body().map_err(|_| {
+            AppError::new(
+                ErrorCode::WorkerFailed,
+                "Could not encode the library response.",
+            )
+        }),
+    }
+}
+
+async fn dispatch_library(
+    window: tauri::WebviewWindow,
+    state: State<'_, Foundation>,
+    request: LibraryRequest,
 ) -> Result<LibraryResponse> {
     let catalog_admission = state.catalog_admission.enter()?;
     if window.label() != "main" {
@@ -633,6 +655,7 @@ async fn library_request(
         let library = state.library.clone();
         let admission = state.catalog_admission.clone();
         let sharing = state.sharing.clone();
+        let avi = state.avi.clone();
         let activation = state.activation.clone();
         let appdata = state.appdata.clone();
         #[cfg(feature = "desktop-test")]
@@ -644,6 +667,7 @@ async fn library_request(
             let result = (|| {
                 let _requests = admission.close_and_drain()?;
                 sharing.stop();
+                avi.stop();
                 let _work = library.quiesce_for_catalog_restore()?;
                 let prepared = library.prepare_catalog_restore(&approval_id, &appdata)?;
                 activation.stage_pending(&prepared)?;
@@ -864,6 +888,7 @@ async fn library_request(
     let viewer_actions = state.viewer_actions.clone();
     let sharing = state.sharing.clone();
     let people_scan = state.people_scan.clone();
+    let avi = state.avi.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
         let _catalog_admission = catalog_admission;
         Ok(match request {
@@ -1650,12 +1675,16 @@ async fn library_request(
                     .avi_frames(&asset_id, &revision, start, |bytes| STANDARD.encode(bytes))?;
                 LibraryResponse::AviPlayback {
                     frames,
-                    vlc: playback::vlc_path().is_some(),
+                    embedded: playback::available(),
                 }
             }
-            LibraryRequest::PlayAviInVlc { asset_id, revision } => {
-                playback::play_in_vlc(library.avi_handle(&asset_id, &revision)?)?;
+            LibraryRequest::OpenVideoInVlc { asset_id, revision } => {
+                let (file, mime) = library.external_video(&asset_id, &revision)?;
+                playback::play_in_vlc(file, mime)?;
                 LibraryResponse::Done
+            }
+            LibraryRequest::AviControl { session, action } => {
+                LibraryResponse::AviPixels(avi.exchange(&library, session, action)?)
             }
             LibraryRequest::PreparePlayback { asset_id, revision } => {
                 LibraryResponse::Playback(library.prepare_playback(&asset_id, &revision)?)
@@ -1918,7 +1947,7 @@ fn test_library_fixture(
     } else if job_issues.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_for_jobs()?
     } else if media.unwrap_or(false) {
-        stillharbour_core::library_fixture::LibraryFixture::generate_media()?
+        stillharbour_core::library_fixture::LibraryFixture::viewer_media(true)?
     } else if tagged.unwrap_or(false) {
         stillharbour_core::library_fixture::LibraryFixture::generate_tagged()?
     } else if geographic.unwrap_or(false) {
@@ -2855,6 +2884,11 @@ async fn test_performance(
 }
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--avi-viewer-v1")) {
+        let ok = std::env::args_os().len() == 2 && avi_worker::run().is_ok();
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     #[cfg(target_os = "macos")]
     if let Some(code) = stillharbour_core::backup::rclone_worker::dispatch() {
         std::process::exit(code);
@@ -3209,6 +3243,7 @@ fn main() {
             app.manage(Foundation {
                 people_scan: Arc::default(),
                 sharing: Arc::new(sharing::Sharing::default()),
+                avi: Arc::default(),
                 viewer_actions: Arc::new(viewer_actions::ViewerActions::new(data.clone())),
                 #[cfg(feature = "desktop-test")]
                 catalog_restore_picker: Mutex::new(None),

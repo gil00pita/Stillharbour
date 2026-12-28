@@ -1,15 +1,14 @@
 import { Box, Field, Flex, Image, Input, Text } from '@chakra-ui/react';
-import { ExternalLink, Pause, Play } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Pause, Play } from 'lucide-react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
 import type { AssetSummary, AviFrames } from '../../../bindings';
-import { errorMessage, library, libraryData } from '../../../ipc';
+import { errorMessage, libraryData } from '../../../ipc';
 
-function clock(seconds: number) {
-  return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
-}
+import { clock } from './clock';
+import { EmbeddedAvi } from './EmbeddedAvi';
 
 // Embedded Motion JPEG images can play without converting the original. Keep
 // just one small batch and one read in flight, including during rapid seeks.
@@ -17,17 +16,19 @@ export function AviPlayer({
   asset: { id, revision, name },
   poster,
   retry,
+  fullscreen,
+  pauseRef,
 }: {
+  pauseRef?: React.Ref<() => void>;
+  fullscreen?: React.ReactNode;
   asset: AssetSummary;
   poster: string | undefined;
   retry: () => void;
 }) {
   const [batch, setBatch] = useState<AviFrames & { start: number }>();
-  const [vlc, setVlc] = useState(false);
+  const [embedded, setEmbedded] = useState(false);
   const [problem, setProblem] = useState('');
-  const [playerError, setPlayerError] = useState('');
-  const [opening, setOpening] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
   const [frame, setFrame] = useState(0);
   const wanted = useRef(0);
   const image = batch?.images[frame - batch.start];
@@ -44,12 +45,10 @@ export function AviPlayer({
           'avi_playback',
         );
         if (!active) return;
-        setVlc(result.vlc);
+        setEmbedded(result.embedded);
         if (!result.frames) {
           setProblem(
-            result.vlc
-              ? 'This AVI needs another decoder.'
-              : 'This AVI can’t be played here. Only compatible Motion JPEG clips can play in the viewer.',
+            'This AVI can’t be decoded here. On Windows, Stillharbour can use the 64-bit VLC 3 decoder installed in Program Files.',
           );
           setPlaying(false);
           return;
@@ -75,7 +74,7 @@ export function AviPlayer({
   }
 
   useEffect(() => {
-    if (!playing || !batch || needFrames) return;
+    if (!playing || !batch || needFrames || (embedded && batch.hasAudio)) return;
     const { fps, count } = batch;
     const start = wanted.current;
     const origin = performance.now();
@@ -92,20 +91,22 @@ export function AviPlayer({
     }
     tick = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(tick);
-  }, [playing, batch, needFrames]);
+  }, [playing, batch, needFrames, embedded]);
 
-  async function openVlc() {
-    setOpening(true);
-    setPlayerError('');
-    setPlaying(false);
-    try {
-      const result = await library({ kind: 'play_avi_in_vlc', asset_id: id, revision });
-      if (result.kind !== 'done') throw new Error('Could not start VLC.');
-    } catch (error) {
-      setPlayerError(errorMessage(error));
-    } finally {
-      setOpening(false);
-    }
+  const useDecoder = embedded && (batch?.hasAudio || !!problem);
+  useImperativeHandle(useDecoder ? null : pauseRef, () => () => setPlaying(false), []);
+  if (useDecoder) {
+    return (
+      <EmbeddedAvi
+        pauseRef={pauseRef ?? null}
+        fullscreen={fullscreen}
+        id={id}
+        revision={revision}
+        name={name}
+        poster={poster}
+        retry={retry}
+      />
+    );
   }
 
   return (
@@ -162,24 +163,17 @@ export function AviPlayer({
             <Box fontVariantNumeric="tabular-nums">
               {clock(frame / batch.fps)} / {clock(batch.count / batch.fps)}
             </Box>
-            {batch.hasAudio && (
-              <Text color="fg.muted">Video only{vlc && ' · Use VLC for sound'}</Text>
-            )}
+            {batch.hasAudio && <Text color="fg.muted">Video only</Text>}
           </>
         ) : (
           <Text role="status">{problem || 'Checking AVI playback…'}</Text>
-        )}
-        {vlc && (
-          <Button type="button" onClick={() => void openVlc()} disabled={opening}>
-            <AppIcon icon={ExternalLink} size={15} /> Play in VLC
-          </Button>
         )}
         {problem && (
           <Button type="button" onClick={retry}>
             Retry playback
           </Button>
         )}
-        {playerError && <Text role="alert">{playerError}</Text>}
+        {fullscreen}
       </Flex>
     </>
   );

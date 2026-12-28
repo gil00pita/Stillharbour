@@ -119,6 +119,7 @@ fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
         && headers.get_all(header::CONTENT_LENGTH).iter().count() <= 1
         && headers.get_all(header::AUTHORIZATION).iter().count() <= 1
         && headers.get_all("x-gallery-code").iter().count() <= 1
+        && headers.get_all("x-gallery-id").iter().count() <= 1
 }
 
 fn authorize<'a>(
@@ -142,6 +143,12 @@ fn authorize<'a>(
                 .is_some_and(|(_, secret)| bool::from(secret.as_bytes().ct_eq(token.as_bytes())))
         })
         .ok_or(StatusCode::NOT_FOUND)?;
+    if headers
+        .get("x-gallery-id")
+        .is_some_and(|id| id.as_bytes() != gallery.link.id.as_bytes())
+    {
+        return Err(StatusCode::NOT_FOUND);
+    }
     if gallery.password.is_none() && gallery.link.passcode.is_none() {
         return Ok(gallery);
     }
@@ -199,7 +206,11 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Re
     let path = request.uri().path();
     let ok = StatusCode::OK;
     match path {
-        "/s" | "/s/" | "/s/index.html" => {
+        _ if matches!(path, "/s" | "/s/" | "/s/index.html")
+            || path.strip_prefix("/s/").is_some_and(|id| {
+                uuid::Uuid::try_parse(id).is_ok_and(|uuid| uuid.to_string() == id)
+            }) =>
+        {
             return Ok(reply(
                 ok,
                 "text/html; charset=utf-8",
@@ -376,7 +387,21 @@ mod tests {
                 .unwrap()
         };
         let check = |req| route(&req, host, ORIGIN).unwrap().status();
+        let sibling = make(7).unwrap();
+        let path = format!("/s/{}", link.id);
+        assert!(link.url.starts_with(&format!("{ORIGIN}{path}#")));
+        assert_ne!(
+            link.url.split('#').next(),
+            sibling.link.url.split('#').next()
+        );
+        let mut wrong_gallery = request("/s/gallery", token, code);
+        wrong_gallery
+            .headers_mut()
+            .insert("x-gallery-id", sibling.link.id.parse().unwrap());
         host.lock().unwrap().galleries.push(gallery);
+        assert_eq!(check(request(&path, "", "")), 200);
+        assert_eq!(check(request("/s/gallery", "", "")), 404);
+        assert_eq!(check(wrong_gallery), 404);
         for path in ["/s/gallery", "/s/photo/0"] {
             assert_eq!(check(request(path, token, code)), 200);
             assert_eq!(check(request(path, token, "")), 401);

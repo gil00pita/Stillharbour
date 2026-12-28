@@ -176,8 +176,11 @@ has a 3 MiB padding box before its movie index to exercise playback across
 range requests. It contains a generated AAC tone. Automation mutes playback.
 If direct Motion JPEG AVI playback fails, the desktop test checks that the
 alternate viewer advances to a distinct frame and seeks back. On Windows
-with VLC installed in Program Files, separately verify the **Play in VLC**
-action with the generated MPEG-4 Part 2 AVI in a disposable library.
+with 64-bit VLC 3 in Program Files, the generated MPEG-4 Part 2 AVI must
+render inside Stillharbour. Exercise **Open with → VLC** separately using
+generated media. Verify automatic playback and the full screen toggle on
+each path. The native monitor regression uses a temporary folder. Run
+`cargo test --locked -p stillharbour-core --lib monitor_skips_clean_launch`.
 Verify audible output separately on each target. Restore the production
 frontend build and run release preflight after desktop testing.
 
@@ -481,7 +484,8 @@ DNS and a certificate trusted by recipients. Keep public forwarding off.
 Forward GET requests under `/s/` and POST only to `/s/upload` unchanged to
 `http://127.0.0.1:47831` over HTTP/1.1. Keep the path prefix. Set an 8 MiB
 body limit and preserve Content-Length for uploads. Preserve
-Host including port, Origin, Authorization and X-Gallery-Code. Disable
+Host including port, Origin, Authorization, X-Gallery-Id and X-Gallery-Code.
+Keep each `/s/<gallery-id>` path intact. Disable
 caching, header logging, redirects and content rewriting. Restrict clients
 to the private network, rate-limit traffic and isolate this origin from
 other sites and service workers. Do not expose the local port directly.

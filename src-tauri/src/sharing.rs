@@ -361,6 +361,8 @@ impl Host {
         } else {
             None
         };
+        let id = Uuid::new_v4().to_string();
+        let url = format!("{origin}/s/{id}#{}", Uuid::new_v4().simple());
         let link = SharedLink {
             album: draft.album.clone(),
             cover: draft
@@ -368,13 +370,13 @@ impl Host {
                 .first()
                 .cloned()
                 .ok_or_else(|| invalid("Review at least one photo."))?,
-            id: Uuid::new_v4().to_string(),
+            id,
             title: title.into(),
             count: draft.images.len() as u32,
             password_required: password.is_some(),
             download,
             upload,
-            url: format!("{origin}/s/#{}", Uuid::new_v4().simple()),
+            url,
             passcode: protected.then(|| Uuid::new_v4().simple().to_string()[..12].to_owned()),
             expires: expires
                 .duration_since(UNIX_EPOCH)

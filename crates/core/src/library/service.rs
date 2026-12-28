@@ -906,6 +906,28 @@ impl Library {
         filter: ScanFilter,
         permit: crate::jobs::JobPermit,
     ) -> Result<ScanJob> {
+        self.admit_scan(id, filter, permit, None)?
+            .ok_or_else(lock_error)
+    }
+
+    pub(super) fn check_for_changes(
+        self: &Arc<Self>,
+        id: String,
+        stop: &AtomicBool,
+    ) -> Result<Option<ScanJob>> {
+        let permit = self.scan_gate.try_start()?;
+        self.ensure_work_admission()?;
+        let filter = store::root(&self.catalog, id.clone())?.view.filter;
+        self.admit_scan(id, filter, permit, Some(stop))
+    }
+
+    fn admit_scan(
+        self: &Arc<Self>,
+        id: String,
+        filter: ScanFilter,
+        permit: crate::jobs::JobPermit,
+        monitor: Option<&AtomicBool>,
+    ) -> Result<Option<ScanJob>> {
         let mut root = store::root(&self.catalog, id.clone())?;
         let file = native::open_root(&root.path, Some(&root.identity))?;
         if native::volume_token(&file)? != root.volume {
@@ -937,10 +959,40 @@ impl Library {
         #[cfg(any(unix, windows))]
         let managed_identity =
             filesystem::identity(&native::open_root(&self.options.data_directory, None)?)?;
+        let mut incremental_total = None;
+        if let Some(stop) = monitor
+            && root.view.last_scan.is_some()
+        {
+            let canceled = permit.cancellation();
+            let result = super::scan::filename_inventory::pending_files(
+                &self.catalog,
+                &root,
+                &file,
+                &self.options.data_directory,
+                &managed_identity,
+                &canceled,
+                stop,
+            );
+            if stop.load(Ordering::Relaxed) || canceled.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
+            // A failed comparison proves nothing about absence. Let the normal
+            // handle-anchored scan record issues and preserve uncertain scopes.
+            match result {
+                Ok(None) => return Ok(None),
+                Ok(Some(count)) => incremental_total = Some(count),
+                Err(_) => {}
+            }
+        }
         // Publish the durable row and its owner under one lock. Status must not
         // mistake a newly admitted scan for work whose worker has disappeared.
         let mut active = self.active.lock().map_err(|_| lock_error())?;
-        let job = store::begin_job(&self.catalog, id, filter.clone())?;
+        let monitor_scan = monitor.is_some() && root.view.last_scan.is_some();
+        let job = if monitor_scan {
+            store::begin_scan(&self.catalog, id, filter.clone(), false)?
+        } else {
+            store::begin_job(&self.catalog, id, filter.clone())?
+        };
         root.view.filter = filter;
         let cancel = permit.cancellation();
         let paused = Arc::new(super::job_control::PauseControl::default());
@@ -971,7 +1023,9 @@ impl Library {
                     #[cfg(any(unix, windows))]
                     data_identity: managed_identity,
                     paused,
-                    total_files: None,
+                    total_files: incremental_total,
+                    incremental: monitor_scan,
+                    observed: Vec::new(),
                     processed_files: 0,
                     indexing_started: None,
                     canceled: cancel.clone(),
@@ -1004,7 +1058,23 @@ impl Library {
                     && store::job(&owner.catalog, job_id.clone())
                         .is_ok_and(|job| matches!(job.state.as_str(), "completed" | "partial"))
                 {
-                    if let Err(error) = owner.enqueue_thumbnails(thumbnail_root.clone(), false) {
+                    let scope = if monitor_scan {
+                        rendition_jobs::Preparation::Pending
+                    } else {
+                        rendition_jobs::Preparation::All
+                    };
+                    let needs_previews = !monitor_scan
+                        || !matches!(
+                            store::thumbnail_inventory(
+                                &owner.catalog,
+                                thumbnail_root.clone(),
+                                true
+                            ),
+                            Ok((_, 0))
+                        );
+                    if needs_previews
+                        && let Err(error) = owner.enqueue_thumbnails(thumbnail_root.clone(), scope)
+                    {
                         let _ = store::stop_initial_preparation(
                             &owner.catalog,
                             thumbnail_root,
@@ -1038,7 +1108,7 @@ impl Library {
             )
             .caused_by(error));
         }
-        Ok(response)
+        Ok(Some(response))
     }
     pub fn set_paused(&self, id: String, pause: bool) -> Result<()> {
         let jobs = self.thumbnail_jobs.lock().map_err(|_| lock_error())?;
@@ -2333,6 +2403,87 @@ mod maintenance_tests {
         .unwrap();
         let entries = library.job_details(thumbnails.id).unwrap().entries;
         assert!(entries[0].message.contains("Retry thumbnails"));
+    }
+
+    #[test]
+    fn monitor_skips_clean_launch_and_only_processes_changed_files() {
+        let (data, library, root) = removal_fixture();
+        let source = data.path().join("generated-source");
+        let nested = source.join("nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(nested.join("edit.txt"), b"before").unwrap();
+        fs::write(nested.join("remove.txt"), b"retained").unwrap();
+        fs::write(source.join(".hidden.txt"), b"ignored").unwrap();
+        let wait = |job: ScanJob| {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while !library.scan_idle() {
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let done = store::job(&library.catalog, job.id).unwrap();
+            assert_eq!(done.state, "completed", "{}", done.message);
+            done
+        };
+        let check = || {
+            library
+                .check_for_changes(root.clone(), &AtomicBool::new(false))
+                .unwrap()
+        };
+        let first = wait(library.scan(root.clone(), ScanFilter::default()).unwrap());
+        assert_eq!(first.processed_files, Some(3));
+        let scan_count = || {
+            library
+                .catalog
+                .call(|db| {
+                    Ok(db.query_row(
+                        "SELECT count(*) FROM scans WHERE id NOT LIKE 'thumbnail:%'",
+                        [],
+                        |row| row.get::<_, i64>(0),
+                    )?)
+                })
+                .unwrap()
+        };
+        assert!(check().is_none());
+        assert_eq!(scan_count(), 1);
+        fs::write(nested.join("edit.txt"), b"edited").unwrap();
+        fs::write(nested.join("new.txt"), b"addition").unwrap();
+        fs::write(source.join(".hidden.txt"), b"still ignored").unwrap();
+        let updated = wait(check().expect("same-size edit and addition"));
+        assert_eq!(
+            (
+                updated.total_files,
+                updated.processed_files,
+                updated.discovered
+            ),
+            (Some(2), Some(2), 2)
+        );
+        assert!(check().is_none());
+        fs::rename(nested.join("remove.txt"), data.path().join("retained.txt")).unwrap();
+        let removed = wait(check().expect("removal only"));
+        assert_eq!(removed.processed_files, Some(0));
+        assert_eq!(
+            library
+                .catalog
+                .call(|db| Ok(db.query_row(
+                    "SELECT presence FROM assets WHERE name='remove.txt'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )?))
+                .unwrap(),
+            "missing"
+        );
+        assert!(check().is_none());
+        fs::create_dir(nested.join("empty")).unwrap();
+        assert_eq!(wait(check().expect("empty directory")).discovered, 0);
+        assert!(check().is_none());
+        assert_eq!(
+            fs::read(source.join("original.txt")).unwrap(),
+            b"generated source retained"
+        );
+        assert_eq!(
+            wait(library.scan(root, ScanFilter::default()).unwrap()).discovered,
+            3
+        );
     }
 
     #[test]

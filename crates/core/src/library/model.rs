@@ -190,6 +190,18 @@ pub struct PlaybackStatus {
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AviAction {
+    Start { asset_id: String, revision: String },
+    Poll,
+    Pause,
+    Resume,
+    Seek { millis: u32 },
+    Mute { muted: bool },
+    Stop,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AviFrames {
     pub images: Vec<String>,
@@ -852,9 +864,13 @@ pub enum LibraryRequest {
         revision: String,
         start: u32,
     },
-    PlayAviInVlc {
+    OpenVideoInVlc {
         asset_id: String,
         revision: String,
+    },
+    AviControl {
+        session: String,
+        action: AviAction,
     },
     PreparePlayback {
         asset_id: String,
@@ -1360,8 +1376,12 @@ pub enum LibraryResponse {
     Playback(PlaybackStatus),
     AviPlayback {
         frames: Option<AviFrames>,
-        vlc: bool,
+        embedded: bool,
     },
+    // Binary IPC response. Never serialize video frames into JSON.
+    #[serde(skip)]
+    #[ts(skip)]
+    AviPixels(Vec<u8>),
     ViewerText(String),
     ViewerPng(String),
     ViewerFullscreen(bool),

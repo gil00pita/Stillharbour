@@ -7,9 +7,10 @@ const read = (name) =>
   readFileSync(new URL('../../src-tauri/src/sharing/gallery.' + name, import.meta.url), 'utf8');
 const token = 'a'.repeat(32);
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-function page(t, fetch) {
+const galleryId = '36330639-e3d8-426a-92eb-d6b174331b10';
+function page(t, fetch, url = 'https://photos.example:8443/s/#' + token) {
   const dom = new JSDOM(read('html'), {
-    url: 'https://photos.example:8443/s/#' + token,
+    url,
     runScripts: 'outside-only',
   });
   const { window } = dom;
@@ -27,6 +28,37 @@ function page(t, fetch) {
   window.eval(read('js'));
   return window.document;
 }
+
+test('a gallery address selects its own share and a missing fragment sends no requests', async (t) => {
+  const path = 'https://photos.example:8443/s/' + galleryId;
+  const calls = [];
+  const fetch = async (url, options) => {
+    calls.push({ url, headers: options.headers });
+    return url === '/s/gallery'
+      ? Response.json({
+          title: 'Photos',
+          count: 1,
+          expires: String(Date.now() + 86400000),
+          download: false,
+          upload: false,
+        })
+      : new Response('photo', { headers: { 'Content-Type': 'image/jpeg' } });
+  };
+  const incomplete = page(t, fetch, path);
+  await tick();
+  assert.equal(calls.length, 0);
+  assert.match(incomplete.body.textContent, /link is incomplete/);
+  page(t, fetch, path + '#' + token);
+  await tick();
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    ['/s/gallery', '/s/photo/0'],
+  );
+  for (const { headers } of calls) {
+    assert.equal(headers['X-Gallery-Id'], galleryId);
+    assert.equal(headers.Authorization, 'Bearer ' + token);
+  }
+});
 
 test('gallery keeps credentials out of paths, gates all images and treats the title as text', async (t) => {
   const calls = [];

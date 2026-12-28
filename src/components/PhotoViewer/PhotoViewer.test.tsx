@@ -127,7 +127,13 @@ it('leaves seeking to the player and releases its stream when navigating to a ph
   );
   const player = screen.getByLabelText(movie.name);
   expect(player).toHaveAttribute('controls');
-  expect(player).not.toHaveAttribute('autoplay');
+  expect(player).toHaveAttribute('autoplay');
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  const exit = await screen.findByRole('button', { name: 'Exit full screen' });
+  expect(exit.closest('.video-preview')).toBeTruthy();
+  fireEvent.keyDown(exit, { key: 'Escape' });
+  await screen.findByRole('button', { name: 'Full screen' });
+  expect(screen.getByLabelText(movie.name)).toBe(player);
   expect(player).toHaveAttribute(
     'src',
     expect.stringContaining(`playback://cache/${a.id}/${a.revision}/`),
@@ -146,6 +152,31 @@ it('leaves seeking to the player and releases its stream when navigating to a ph
   expect(pause).toHaveBeenCalled();
   expect(load).toHaveBeenCalled();
   expect(screen.getByLabelText('Preview zoom')).toBeVisible();
+});
+
+it('only opens VLC on request and pauses the current video on success', async () => {
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  const movie = { ...a, extension: 'mp4', detectedFormat: 'mp4', name: 'Clip.mp4' };
+  render(<PhotoViewer {...props()} initial={movie} />);
+  const openVlc = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Open with' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'VLC' }));
+  };
+  expect(library).not.toHaveBeenCalled();
+  vi.mocked(library).mockRejectedValueOnce(new Error('VLC wasn’t found.'));
+  await openVlc();
+  expect(await screen.findByText(/VLC wasn’t found/)).toBeVisible();
+  expect(pause).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'VLC' })).toBeNull());
+  await openVlc();
+  await waitFor(() => expect(library).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(pause).toHaveBeenCalledOnce());
+  expect(library).toHaveBeenLastCalledWith({
+    kind: 'open_video_in_vlc',
+    asset_id: movie.id,
+    revision: movie.revision,
+  });
 });
 
 it('keeps the poster and offers retry when a video cannot play', async () => {
@@ -405,7 +436,7 @@ it('offers the preview actions and copies the original catalog name or displayed
   expect(await screen.findByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-disabled');
   for (const name of [
     'Print',
-    'Share',
+    'Share image file',
     'Edit Image',
     'Set as…',
     'Copy file name',
@@ -481,7 +512,7 @@ it('shares the generated PNG through a supported system share sheet', async () =
   render(<PhotoViewer {...props()} />);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Recognize text' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'More options' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share image file' }));
   await waitFor(() => expect(share).toHaveBeenCalledOnce());
   expect(share.mock.calls[0]?.[0].files[0]).toMatchObject({
     name: 'Stillharbour-preview.png',

@@ -103,6 +103,12 @@ or **Scan settings** to open the folder in File Explorer on Windows or Finder
 on macOS. If the folder is unavailable, check the drive or use **Change
 location** to reconnect it. Opening the folder does not start a scan.
 
+When Stillharbour opens, it checks folder entries and file details for changes
+made while it was closed. An unchanged folder needs no scan job. New and
+modified files appear in scan progress. Stillharbour also checks for missing
+files and keeps the last known contents of disconnected folders. Use
+**Save & Rescan** to run a full check or apply different filters.
+
 Advanced settings include extensions, hidden files/folders, exclusions, dates and
 size limits. Minimum and maximum sizes each contain an amount and unit selector.
 New scan defaults include MP4, MOV, AVI, M4V, 3GP and 3G2. Existing libraries
@@ -123,9 +129,10 @@ cached previews.
 
 ## Video previews and camera details
 
-A film icon marks videos in the gallery. Open a video and select **Play**.
-Use the controls along the bottom to pause, seek, adjust volume or enter
-fullscreen. Opening **Info** or the filmstrip keeps your place. Switching
+A film icon marks videos in the gallery. Open a video to start playback.
+Use **Full screen** on the video or its control bar to fill the screen.
+Press **Escape** or select **Exit full screen** to return to the viewer.
+Opening **Info** or the filmstrip keeps your place. Switching
 to another item or closing the viewer stops playback.
 
 Some videos can show a thumbnail even when your device cannot play them.
@@ -135,11 +142,14 @@ videos can use other codecs and may have no thumbnail. If the original is offlin
 reconnect the drive and select **Retry playback**.
 
 If your device can’t play an AVI directly, Stillharbour can show compatible
-Motion JPEG clips with play, pause and seek controls. This fallback shows
-video only. For sound, longer clips or other AVI codecs, select **Play in VLC**
-on Windows if VLC is installed in the standard Program Files location.
-VLC opens in a separate window with read-only access to the video. Close that
-window to stop playback before opening another video in VLC.
+Motion JPEG clips without sound. On Windows, Stillharbour can also use
+the decoders from a 64-bit VLC 3 installation in Program Files to play
+other compatible AVI clips and audio inside Stillharbour.
+
+To use a separate window, select **Open with → VLC**. This requires VLC
+in Program Files on Windows or Applications on macOS. Stillharbour pauses
+its own player when VLC starts. Close that VLC window before opening another
+video in VLC.
 
 Select **Info** in the viewer to see available dimensions, codec, duration
 and frame rate. The video may still have details even if its preview is
@@ -340,8 +350,13 @@ An edit made against an older catalog version needs a fresh review.
 ## Share photos from this computer
 
 Use **More options → Share link** in the viewer, **Share link** on a
-selection, or **Share album** in an open album. The existing **Share**
-action still sends a single preview to the system share sheet.
+selection, or **Share album** in an open album. **Share image file** sends
+a single preview to the system share sheet.
+
+Choose **Create link**, then **Copy link** or **Share gallery link** where
+available. Each published photo, selection or album gets a separate address.
+Send the entire address, including the part after `#`. The desktop app address
+(`http://127.0.0.1:1420/` during development) cannot open a guest gallery.
 
 The first warning explains that anyone with the link and required passcode
 can view and forward it. Recipients can save copies or take screenshots.

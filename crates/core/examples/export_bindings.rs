@@ -275,6 +275,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         PlaybackStage::decl(&config),
         PlaybackStatus::decl(&config),
         AviFrames::decl(&config),
+        AviAction::decl(&config),
         LibraryStatus::decl(&config),
         RootMonitor::decl(&config),
         LibraryChangeKind::decl(&config),

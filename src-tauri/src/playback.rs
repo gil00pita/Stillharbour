@@ -1,54 +1,90 @@
-use std::{
-    fs::File,
-    path::PathBuf,
-    process::{Child, Command, Stdio},
-    sync::Mutex,
-};
-use stillharbour_core::domain::{AppError, ErrorCode, Result};
 use stillharbour_core::library::{Library, VideoChunk};
 use tauri::http::{Method, Request, Response, header};
 
-// Never search PATH, the current directory, or file associations. VLC gets
-// only a seekable read-only stdin handle and a fixed AVI demuxer.
 #[cfg(windows)]
-pub fn vlc_path() -> Option<PathBuf> {
-    use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
-    // SAFETY: the shell allocates a terminated path. Copy it before releasing
-    // its allocation with the matching COM task allocator.
-    let directory = unsafe {
-        let raw = SHGetKnownFolderPath(&FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, None).ok()?;
-        let path = raw.to_hstring().to_os_string();
-        windows_sys::Win32::System::Com::CoTaskMemFree(raw.0.cast());
-        PathBuf::from(path)
-    };
-    let path = directory.join(r"VideoLAN\VLC\vlc.exe");
-    path.is_file().then_some(path)
+mod embedded;
+#[cfg(windows)]
+pub(crate) use embedded::{Player, available, decoder};
+
+#[cfg(not(windows))]
+pub(crate) fn available() -> bool {
+    false
 }
 
 #[cfg(not(windows))]
-pub fn vlc_path() -> Option<PathBuf> {
+#[derive(Default)]
+pub(crate) struct Player;
+
+#[cfg(not(windows))]
+impl Player {
+    pub(crate) fn stop(&self) {}
+    pub(crate) fn exchange(
+        &self,
+        _: &Library,
+        _: String,
+        _: stillharbour_core::library::model::AviAction,
+    ) -> stillharbour_core::domain::Result<Vec<u8>> {
+        use stillharbour_core::domain::{AppError, ErrorCode};
+        Err(AppError::new(
+            ErrorCode::Unsupported,
+            "This AVI decoder is unavailable on this platform.",
+        ))
+    }
+}
+
+// This branch is only reached from Open with > VLC. Never use PATH, a
+// filename, a file association or a renderer-selected command line.
+fn vlc_path() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    let path = embedded::installation()?.join("vlc.exe");
+    #[cfg(target_os = "macos")]
+    let path = std::path::PathBuf::from("/Applications/VLC.app/Contents/MacOS/VLC");
+    #[cfg(any(windows, target_os = "macos"))]
+    return path.is_file().then_some(path);
+    #[cfg(not(any(windows, target_os = "macos")))]
     None
 }
 
-pub fn play_in_vlc(file: File) -> Result<()> {
+pub fn play_in_vlc(file: std::fs::File, mime: &str) -> stillharbour_core::domain::Result<()> {
+    use std::{
+        process::{Child, Command, Stdio},
+        sync::Mutex,
+    };
+    use stillharbour_core::domain::{AppError, ErrorCode};
     static PLAYER: Mutex<Option<Child>> = Mutex::new(None);
+    let path = vlc_path().ok_or_else(|| {
+        AppError::new(
+            ErrorCode::Unsupported,
+            "VLC wasn’t found. Install VLC in Program Files on Windows or Applications on macOS.",
+        )
+    })?;
+    let source = match mime {
+        "video/x-msvideo" => "fd/avi://0",
+        "video/mp4" | "video/quicktime" | "video/3gpp" | "video/3gpp2" => "fd/mp4://0",
+        _ => {
+            return Err(AppError::new(
+                ErrorCode::Unsupported,
+                "This container can’t be sent to VLC.",
+            ));
+        }
+    };
     let failed = || {
         AppError::new(
             ErrorCode::WorkerFailed,
             "Could not start VLC. Check your VLC installation.",
         )
     };
-    let path = vlc_path().ok_or_else(failed)?;
     let mut player = PLAYER.lock().map_err(|_| failed())?;
     if let Some(child) = player.as_mut()
         && child.try_wait().map_err(|_| failed())?.is_none()
     {
         return Err(AppError::new(
             ErrorCode::Busy,
-            "Close the current VLC window before playing another video.",
+            "Close the current VLC window before opening another video in VLC.",
         ));
     }
-    let child = Command::new(&path)
+    let mut command = Command::new(&path);
+    command
         .current_dir(path.parent().ok_or_else(failed)?)
         .args([
             "--ignore-config",
@@ -56,13 +92,18 @@ pub fn play_in_vlc(file: File) -> Result<()> {
             "--no-media-library",
             "--no-metadata-network-access",
             "--no-sub-autodetect-file",
-            "--no-qt-recentplay",
-            "--no-qt-privacy-ask",
-            "--no-qt-updates-notif",
             "--play-and-exit",
-            "fd/avi://0",
-        ])
+        ]);
+    #[cfg(windows)]
+    command.args([
+        "--no-qt-recentplay",
+        "--no-qt-privacy-ask",
+        "--no-qt-updates-notif",
+    ]);
+    let child = command
+        .arg(source)
         .env_remove("VLC_PLUGIN_PATH")
+        .env_remove("VLC_DATA_PATH")
         .stdin(Stdio::from(file))
         .stdout(Stdio::null())
         .stderr(Stdio::null())

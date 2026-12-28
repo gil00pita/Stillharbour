@@ -1,6 +1,13 @@
 //! Separate, bounded derived-cache jobs. Never reconciles scan presence/history.
 use super::*;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Preparation {
+    Explicit,
+    All,
+    Pending,
+}
+
 pub(super) struct ThumbnailJob {
     pub paused: Arc<super::super::job_control::PauseControl>,
     pub id: String,
@@ -16,12 +23,12 @@ impl Library {
         // Serialize admission with destructive catalog/cache maintenance and scans.
         let _admission = self.scan_gate.try_start()?;
         self.ensure_work_admission()?;
-        self.enqueue_thumbnails(root_id, true)
+        self.enqueue_thumbnails(root_id, Preparation::Explicit)
     }
     pub(super) fn enqueue_thumbnails(
         self: &Arc<Self>,
         root_id: String,
-        explicit: bool,
+        scope: Preparation,
     ) -> Result<ScanJob> {
         let _cache = self.cache_gate.read().map_err(|_| lock_error())?;
         if self.maintenance_pending.load(Ordering::Acquire) {
@@ -35,7 +42,7 @@ impl Library {
         if let Some(job) = jobs.iter().find(|job| job.root_id == root_id) {
             return store::job(&self.catalog, job.id.clone());
         }
-        if !explicit
+        if scope != Preparation::Explicit
             && let Some(initial) = store::initial_preparation_job(&self.catalog, root_id.clone())?
             && matches!(
                 initial.state.as_str(),
@@ -64,8 +71,13 @@ impl Library {
         let spawned = std::thread::Builder::new()
             .name("thumbnail-library-job".into())
             .spawn(move || {
-                let outcome =
-                    owner.run_thumbnail_job(&id, &root_id, cancel.clone(), paused.clone());
+                let outcome = owner.run_thumbnail_job(
+                    &id,
+                    &root_id,
+                    cancel.clone(),
+                    paused.clone(),
+                    scope == Preparation::Pending,
+                );
                 let (state, message) = match outcome {
                     _ if cancel.load(Ordering::Relaxed) => (
                         "canceled",
@@ -106,6 +118,7 @@ impl Library {
         root_id: &str,
         cancel: Arc<AtomicBool>,
         paused: Arc<super::super::job_control::PauseControl>,
+        pending_only: bool,
     ) -> Result<u32> {
         let _permit = loop {
             super::super::job_control::boundary(&self.catalog, id, &paused, &cancel)?;
@@ -126,7 +139,8 @@ impl Library {
             "running".into(),
             "Preparing thumbnails".into(),
         )?;
-        let (high, total) = store::thumbnail_inventory(&self.catalog, root_id.into())?;
+        let (high, total) =
+            store::thumbnail_inventory(&self.catalog, root_id.into(), pending_only)?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -165,7 +179,8 @@ impl Library {
             if cancel.load(Ordering::Relaxed) {
                 break;
             }
-            let page = store::thumbnail_page(&self.catalog, root_id.into(), after, high)?;
+            let page =
+                store::thumbnail_page(&self.catalog, root_id.into(), after, high, pending_only)?;
             if page.is_empty() {
                 break;
             }
@@ -223,6 +238,22 @@ impl Library {
         }
         let processed = generated + cached + errors;
         if !cancel.load(Ordering::Relaxed) && processed != total {
+            // A visible gallery can finish pending previews between pages.
+            // Confirm that the pending queue is empty before reporting success.
+            if pending_only
+                && store::thumbnail_inventory(&self.catalog, root_id.into(), true)?.1 == 0
+            {
+                store::progress(
+                    &self.catalog,
+                    id.into(),
+                    processed,
+                    generated,
+                    cached,
+                    errors,
+                    "Thumbnails prepared.".into(),
+                )?;
+                return Ok(errors);
+            }
             // A concurrent scan can change eligibility inside the high-water
             // window. Report partial coverage rather than inventing completion.
             errors += total.saturating_sub(processed);

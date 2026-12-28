@@ -354,12 +354,22 @@ pub fn job(catalog: &Catalog, id: String) -> Result<ScanJob> {
     catalog.call(move |db| Ok(db.query_row("SELECT * FROM scans WHERE id=?", [id], job_row)?))
 }
 pub fn begin_job(catalog: &Catalog, root_id: String, filter: ScanFilter) -> Result<ScanJob> {
+    begin_scan(catalog, root_id, filter, true)
+}
+pub(super) fn begin_scan(
+    catalog: &Catalog,
+    root_id: String,
+    filter: ScanFilter,
+    retry_unavailable: bool,
+) -> Result<ScanJob> {
     catalog.call(move|db|{
     let id=uuid::Uuid::new_v4().to_string();let started=now();
     let tx=db.transaction()?;
     tx.execute("INSERT OR IGNORE INTO scans(id,root_id,state,message,started_at) SELECT 'thumbnail:initial:'||id,id,'queued','Waiting for discovery to finish',? FROM roots WHERE id=? AND last_scan IS NULL",params![started,root_id])?;
     tx.execute("UPDATE roots SET filter=?,availability='scanning' WHERE id=?",params![serde_json::to_string(&filter).map_err(|e|invalid("Invalid filter.").caused_by(e))?,root_id])?;
-    tx.execute("UPDATE assets SET preview_state='pending',preview_error=NULL WHERE root_id=? AND preview_state='unavailable'",[&root_id])?;
+    if retry_unavailable {
+        tx.execute("UPDATE assets SET preview_state='pending',preview_error=NULL WHERE root_id=? AND preview_state='unavailable'",[&root_id])?;
+    }
     tx.execute("INSERT INTO scans(id,root_id,state,message,started_at) VALUES(?,?,'running','Discovering files',?)",params![id,root_id,started])?;
     tx.commit()?;
     Ok(ScanJob{total_files:None,processed_files:None,kind:Some(JobKind::Scan),id,root_id,state:"running".into(),discovered:0,indexed:0,skipped:0,errors:0,message:"Discovering files".into(),started_at:started})
@@ -664,10 +674,7 @@ pub struct Metadata {
     pub raw: String,
     pub digest: Option<String>,
 }
-pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
-    catalog.call(move |db| {
-        Ok(db.query_row(
-            "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
+pub(super) const LEGACY_WINDOWS_METADATA: &str = "coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
                CASE WHEN json_valid(raw_metadata) THEN
                  CASE json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy')
                    WHEN 'windows-basic-v1' THEN 1
@@ -681,8 +688,13 @@ pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) 
                    WHEN 'ffmpeg-video-fixture-v2' THEN NOT ?3
                  END
                END
-             END,0) FROM assets WHERE id=?1 AND revision=?2",
-            params![id, revision, cfg!(feature = "ffmpeg-probe")], |r| r.get(0),
+             END,0)";
+pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
+    catalog.call(move |db| {
+        Ok(db.query_row(
+            &format!("SELECT {LEGACY_WINDOWS_METADATA} FROM assets WHERE id=?1 AND revision=?2"),
+            params![id, revision, cfg!(feature = "ffmpeg-probe")],
+            |r| r.get(0),
         )?)
     })
 }
@@ -1935,11 +1947,15 @@ pub fn initial_preparation_job(catalog: &Catalog, root: String) -> Result<Option
             .optional()?)
     })
 }
-pub fn thumbnail_inventory(catalog: &Catalog, root_id: String) -> Result<(i64, u32)> {
+pub fn thumbnail_inventory(
+    catalog: &Catalog,
+    root_id: String,
+    pending_only: bool,
+) -> Result<(i64, u32)> {
     catalog.call(move |db| {
         Ok(db.query_row(
-            "SELECT coalesce(max(rowid),0),count(*) FROM assets WHERE root_id=? AND is_media=1 AND presence NOT IN ('excluded','missing')",
-            [root_id],
+            "SELECT coalesce(max(rowid),0),count(*) FROM assets WHERE root_id=? AND is_media=1 AND presence NOT IN ('excluded','missing') AND (NOT ? OR preview_state='pending')",
+            params![root_id,pending_only],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?)
     })
@@ -1949,8 +1965,9 @@ pub fn thumbnail_page(
     root_id: String,
     after: i64,
     high: i64,
+    pending_only: bool,
 ) -> Result<Vec<(i64, ThumbnailKey)>> {
-    catalog.call(move |db| Ok(db.prepare("SELECT rowid,id,revision FROM assets WHERE root_id=?1 AND is_media=1 AND presence NOT IN ('excluded','missing') AND rowid>?2 AND rowid<=?3 ORDER BY rowid LIMIT 64")?.query_map(params![root_id,after,high],|row|Ok((row.get(0)?,ThumbnailKey {asset_id:row.get(1)?,revision:row.get(2)?,edge:256})))?.collect::<rusqlite::Result<_>>()?))
+    catalog.call(move |db| Ok(db.prepare("SELECT rowid,id,revision FROM assets WHERE root_id=?1 AND is_media=1 AND presence NOT IN ('excluded','missing') AND rowid>?2 AND rowid<=?3 AND (NOT ?4 OR preview_state='pending') ORDER BY rowid LIMIT 64")?.query_map(params![root_id,after,high,pending_only],|row|Ok((row.get(0)?,ThumbnailKey {asset_id:row.get(1)?,revision:row.get(2)?,edge:256})))?.collect::<rusqlite::Result<_>>()?))
 }
 pub fn thumbnail_job_state(
     catalog: &Catalog,

@@ -458,6 +458,9 @@ export function GalleryAddress({ link }: { link: SharedLink }) {
       <Field.Root>
         <Field.Label>Gallery address</Field.Label>
         <Input readOnly value={link.url} onFocus={(e) => e.target.select()} />
+        <Field.HelperText>
+          Use Copy link to send the full address for this gallery, including the part after #.
+        </Field.HelperText>
       </Field.Root>
       {link.passcode && (
         <Text>
@@ -468,6 +471,21 @@ export function GalleryAddress({ link }: { link: SharedLink }) {
         <Button type="button" onClick={() => void copy()}>
           Copy link
         </Button>
+        {typeof navigator.share === 'function' && (
+          <Button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.share({ title: link.title, url: link.url });
+              } catch (e) {
+                if (!(e instanceof DOMException && e.name === 'AbortError'))
+                  setMessage('Could not share the address. Use Copy link instead.');
+              }
+            }}
+          >
+            Share gallery link
+          </Button>
+        )}
         {message && <Text role="status">{message}</Text>}
       </Flex>
     </Stack>

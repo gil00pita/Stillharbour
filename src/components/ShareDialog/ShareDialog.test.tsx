@@ -18,7 +18,7 @@ const link = {
   cover: { name: 'Sun.jpg', preview: 'AA==' },
   title: 'Shared photos',
   count: 2,
-  url: origin + '/s/#test',
+  url: origin + '/s/36330639-e3d8-426a-92eb-d6b174331b10#' + 'b'.repeat(32),
   passcode: 'test123',
   passwordRequired: false,
   download: false,
@@ -55,6 +55,7 @@ afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it('requires Continue before remembering the warning, scoped to this catalog and resettable', async () => {
@@ -89,6 +90,27 @@ it('requires Continue before remembering the warning, scoped to this catalog and
   manage.unmount();
   open();
   expect(screen.getByText('Before you share')).toBeVisible();
+});
+
+it('copies and shares the complete gallery URL without including the passcode', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const share = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      share: { value: share },
+      clipboard: { value: { writeText } },
+    }),
+  );
+  open();
+  click('Continue');
+  await screen.findByRole('button', { name: 'Create link' });
+  click('Create link');
+  await screen.findByDisplayValue(link.url);
+  click('Copy link');
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(link.url));
+  click('Share gallery link');
+  await waitFor(() => expect(share).toHaveBeenCalledWith({ title: link.title, url: link.url }));
 });
 
 it('keeps warning by default and publishes only the reviewed draft on explicit action', async () => {

@@ -61,7 +61,9 @@ async function checkSharing(invoke, album) {
       download: true,
       upload: true,
     });
-    const guest = await read('/s/');
+    const path = new URL(link.url).pathname;
+    assert.equal(path, '/s/' + link.id);
+    const guest = await read(path);
     assert.match(guest.body.toString(), /Shared photos/);
     assert.doesNotMatch(guest.body.toString(), /src\/main|library_request/);
     const download = await read('/s/download/0', link.passcode);
@@ -83,6 +85,7 @@ async function checkSharing(invoke, album) {
       protected: false,
       access: { password: null, expires: null, download: false, upload: false },
     });
+    assert.notEqual(new URL(albumLink.url).pathname, path);
     assert.equal(albumLink.album, 'Outdoors');
     assert.equal(link.album, null);
     const photos = await request({ kind: 'share_contents', id: albumLink.id });

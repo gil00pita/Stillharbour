@@ -6,7 +6,10 @@ The browser receives the reviewed copies and a limited permission set.
 
 ## Routing
 
-The native HTTP handler serves the gallery under `/s/`. The production
+The native HTTP handler serves each gallery at `/s/<gallery-id>#<secret>`.
+The public UUID identifies the grant. Keep the bearer secret in the fragment.
+The gallery sends both credentials and the gallery ID in headers, and the
+server rejects a mismatch. Retain the former `/s/#<secret>` entry point. The production
 [frontend entry](../../src/bootstrap.ts) also handles gallery routes before
 loading the desktop. If a web host falls back to the desktop index, the
 [guest entry](../../src/guest.ts) uses the same HTML, CSS and browser script.

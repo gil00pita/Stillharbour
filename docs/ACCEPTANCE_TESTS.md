@@ -110,6 +110,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - [Dialog cases](../src/components/ShareDialog/ShareDialog.test.tsx) cover
   cancel, repeat warning, per-catalog opt-out on Continue, reset, preview
   failure, missing or mismatched origin, publication and revocation.
+  Publish two galleries. Verify distinct paths, the complete address in Copy
+  link and Share gallery link, no password in either action and denial for a
+  mismatched gallery ID. An incomplete address must request no private data.
 - [Native albums](../tests/desktop/albums.e2e.mjs) must keep the same dialog
   open from Continue through both generated album previews, remember the
   warning opt-out on reopening, cancel before
@@ -382,6 +385,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the cache warning with paused work and the absence of a confirmation action
   for mismatched or malformed maintenance previews.
 
+- Reopen an unchanged generated library. Check that the monitor creates no
+  discovery job. Add a nested file and edit another without changing its size.
+  Only those two files should count toward progress. Verify that a removal
+  alone needs no file indexing, a new empty folder appears and offline folders
+  retain history. A subsequent manual scan still checks the full filtered set.
 - Library status must reconcile ownerless scans and thumbnail jobs across every
   unfinished state, including records beyond the visible history limit. Retain
   counts, issues, inventory and previews; preserve live queue entries, paused
@@ -620,20 +628,23 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
   39-extension defaults including MOV, M4V, 3GP and 3G2, mixed-case names, film markers, gallery posters,
-  codec, duration, frame rate and camera settings. Open the MP4 paused, play,
-  pause and seek across a clip with its index beyond the first response.
+  codec, duration, frame rate and camera settings. Open the MP4 and verify
+  automatic playback. Pause and seek across a clip with its index beyond
+  the first response. Enter and exit full screen from the video controls.
+  Escape must restore the viewer without losing position.
   Check that the playback controls remain clear of viewer actions. Keep
   seeking keys local to the player and release the stream on close or
   navigation. Verify unsupported playback retains the available poster, Info
   and retry. Reject stale, offline, replaced and non-video sources, invalid
   ranges and unknown policies. Compare original bytes after the test.
-  If the webview cannot play the generated AVI, require the paused Motion
-  JPEG player, two distinct frames, playback and seeking back to frame zero.
+  If the webview cannot play the generated Motion JPEG AVI, verify automatic
+  frame advancement, two distinct frames and seeking back to frame zero.
   Reject invalid frame indices, incomplete chunks, stale revisions, images
-  and MP4 files on the AVI commands. For other AVI codecs keep retry and
-  show **Play in VLC** only where available. Check that no external player
-  launches implicitly, startup errors remain visible and the handoff uses
-  a read-only handle. Check playback with sound separately on Windows.
+  and MP4 files on the AVI commands. With the Windows decoder installed,
+  verify in-app MPEG-4 AVI frames, pause, mute, seek, replay and cleanup.
+  Without a decoder, keep retry available. Only **Open with → VLC** may
+  start a separate player. Verify a read-only handle, pause on success and
+  visible errors on failure. Check audible output separately.
   In the [Windows library cases](../crates/core/tests/windows_library.rs),
   verify generated M4V, 3GP and 3G2 scans, thumbnail readiness, matching
   range bytes and MIME types, and failed playback admission for unreadable
