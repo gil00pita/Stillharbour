@@ -550,6 +550,20 @@ Do not persist crops, face descriptors or unconfirmed detections. See
 [People](decisions/ADR-0104-people.md) and
 [confirmed face positions](decisions/ADR-0109-face-positions.md).
 
+## Desktop sharing
+
+Offer Share link in the photo viewer and selection toolbar, Share album for
+custom and tag albums, and Shared links in Utilities → Devices. Preserve
+the separate system Share action. Before review explain forwarding, saved
+copies and desktop availability. Remember Don’t show again only on Continue
+for this catalog and computer. Allow re-enabling the warning in Devices.
+
+Review all 1–100 available still previews or reject the entire request.
+Freeze re-encoded pixels with catalog rotation. Require explicit publication,
+a matching configured HTTPS origin and a valid draft. Default to seven days
+with one and thirty days available, an optional generated passcode and
+revocation. Closing the app ends every link. See [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
+
 ## Closed execution gates
 
 The shell reports `originalMutationsEnabled: false`. Both owned Cargo packages

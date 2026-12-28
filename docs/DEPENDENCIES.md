@@ -233,6 +233,15 @@ requires a minimal build with networking disabled and a separate review.
 
 </details>
 
+## Desktop sharing
+
+The desktop package directly pins Hyper 1.13.1 (HTTP/1 server), hyper-util
+0.1.22 (Tokio adapter), http-body-util 0.1.5 (bounded response bodies) and
+subtle 2.6.1 (secret comparison). It enables Tokio networking and the image
+JPEG encoder. All were already locked in Cargo.lock. TLS termination belongs
+to an owner-managed proxy and no proxy or key is distributed. See
+[ADR 0110](decisions/ADR-0110-desktop-sharing.md).
+
 ## Mobile receiver development dependencies
 
 The Windows and macOS test target in `crates/core/Cargo.toml` pins Axum

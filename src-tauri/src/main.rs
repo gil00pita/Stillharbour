@@ -14,6 +14,7 @@ mod native_credentials;
 mod open_folder;
 mod people_scan;
 mod playback;
+mod sharing;
 mod viewer_actions;
 
 use std::{
@@ -52,6 +53,7 @@ struct MultiSourceFixture {
 
 struct Foundation {
     people_scan: Arc<Mutex<people_scan::Scan>>,
+    sharing: Arc<sharing::Sharing>,
     viewer_actions: Arc<viewer_actions::ViewerActions>,
     #[cfg(feature = "desktop-test")]
     catalog_restore_picker: Mutex<Option<NativeSelection>>,
@@ -630,6 +632,7 @@ async fn library_request(
         let approval_id = approval_id.clone();
         let library = state.library.clone();
         let admission = state.catalog_admission.clone();
+        let sharing = state.sharing.clone();
         let activation = state.activation.clone();
         let appdata = state.appdata.clone();
         #[cfg(feature = "desktop-test")]
@@ -640,6 +643,7 @@ async fn library_request(
             drop(catalog_admission);
             let result = (|| {
                 let _requests = admission.close_and_drain()?;
+                sharing.stop();
                 let _work = library.quiesce_for_catalog_restore()?;
                 let prepared = library.prepare_catalog_restore(&approval_id, &appdata)?;
                 activation.stage_pending(&prepared)?;
@@ -858,6 +862,7 @@ async fn library_request(
     let library = state.library.clone();
     let activation = state.activation.clone();
     let viewer_actions = state.viewer_actions.clone();
+    let sharing = state.sharing.clone();
     let people_scan = state.people_scan.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
         let _catalog_admission = catalog_admission;
@@ -875,6 +880,24 @@ async fn library_request(
                 } else {
                     LibraryResponse::PeopleScan(scan.snapshot())
                 }
+            }
+            LibraryRequest::SharePrepare { source } => {
+                LibraryResponse::ShareDraft(sharing.prepare(&library, source)?)
+            }
+            LibraryRequest::ShareDiscard { id } => {
+                sharing.discard(&id)?;
+                LibraryResponse::Done
+            }
+            LibraryRequest::SharePublish {
+                id,
+                origin,
+                title,
+                days,
+                protected,
+            } => LibraryResponse::SharedLink(sharing.publish(&id, origin, title, days, protected)?),
+            LibraryRequest::ShareList => LibraryResponse::SharedLinks(sharing.links(None)?),
+            LibraryRequest::ShareRevoke { id } => {
+                LibraryResponse::SharedLinks(sharing.links(Some(&id))?)
             }
             LibraryRequest::ViewerFullscreen { enabled } => {
                 let previous = window.is_fullscreen().map_err(|_| {
@@ -3133,6 +3156,7 @@ fn main() {
             library.start_monitoring()?;
             app.manage(Foundation {
                 people_scan: Arc::default(),
+                sharing: Arc::new(sharing::Sharing::default()),
                 viewer_actions: Arc::new(viewer_actions::ViewerActions::new(data.clone())),
                 #[cfg(feature = "desktop-test")]
                 catalog_restore_picker: Mutex::new(None),

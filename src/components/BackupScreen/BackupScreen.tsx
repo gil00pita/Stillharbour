@@ -1,4 +1,5 @@
 import { DevicePreferences } from '@/components/MobileSetup';
+import { SharedLinks } from '@/components/ShareDialog';
 import { Box, Flex, Heading, Stack, Tabs, Text } from '@chakra-ui/react';
 import { ChevronRight, Folder, HardDriveDownload, History, Smartphone } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -66,10 +67,11 @@ export function BackupScreen({
                 Mobile backup is unavailable
               </Heading>
               <Text color="fg.muted">
-                This build can’t pair with a phone or receive photos. Stillharbour isn’t listening
-                for connections. You can save an address for later.
+                This build can’t pair with a phone or receive photos. You can save an address for
+                desktop sharing.
               </Text>
               <DevicePreferences catalogId={catalogId} />
+              <SharedLinks catalogId={catalogId} />
             </Box>
           </Flex>
         </Box>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Shared photos · Stillharbour</title>
+    <link rel="stylesheet" href="/s/gallery.css" />
+    <script src="/s/gallery.js" defer></script>
+  </head>
+  <body>
+    <header>Stillharbour</header>
+    <main>
+      <h1>Shared photos</h1>
+      <p role="status">Opening gallery…</p>
+      <form hidden>
+        <label
+          >Passcode
+          <input type="password" required maxlength="12" autocomplete="off" autocapitalize="off"
+        /></label>
+        <button>Open gallery</button>
+      </form>
+      <section aria-label="Photos"></section>
+    </main>
+    <dialog aria-label="Photo viewer">
+      <button id="close">Close</button>
+      <img alt="" />
+      <nav>
+        <button id="prev">Previous</button><span aria-live="polite"></span
+        ><button id="next">Next</button>
+      </nav>
+    </dialog>
+  </body>
+</html>

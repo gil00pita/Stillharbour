@@ -99,6 +99,24 @@ function props() {
     onError: vi.fn(),
   };
 }
+it('opens the sharing warning from the viewer without invoking the system share sheet', async () => {
+  const callbacks = props();
+  render(<PhotoViewer {...callbacks} catalogId="viewer-test" />);
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share link' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('menuitem', { name: 'Share link' })).not.toBeInTheDocument(),
+  );
+  const cancel = await screen.findByRole('button', { name: 'Cancel' });
+  expect(screen.getByRole('dialog', { name: 'Before you share' })).toBeVisible();
+  fireEvent.click(cancel);
+  expect(callbacks.onClose).not.toHaveBeenCalled();
+  expect(libraryData).not.toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'share_prepare' }),
+    expect.anything(),
+  );
+});
+
 it('leaves seeking to the player and releases its stream when navigating to a photo', async () => {
   const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});

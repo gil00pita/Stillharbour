@@ -30,6 +30,10 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.mocha, ...globals.browser } },
   },
   {
+    files: ['src-tauri/src/sharing/gallery.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': hooks, 'react-refresh': refresh },

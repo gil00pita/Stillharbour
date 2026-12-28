@@ -3081,3 +3081,42 @@ null-to-u32 diagnostics. TypeScript, bindings, Clippy, rustfmt, ESLint,
 Prettier, whitespace checks, the normal build and release preflight passed
 with the existing chunk warning. Older builds reject upgraded catalogs.
 macOS, full CI and packaged acceptance remain pending.
+
+## 2026-12-28 — Desktop sharing and first-use warning
+
+Added Share link to the viewer and selection toolbar, Share album for custom
+and tag albums, and link management in Devices. ShareDialog remembers the
+warning opt-out after Continue for this catalog and computer, with a reset
+in Devices. Updated Rust selection and cache access, IPC bindings, Tauri
+sharing and viewer adapters, gallery assets, dependencies, lint configuration,
+tests, guides, specification, acceptance criteria and ADR 0110. Only reviewed,
+re-encoded previews are available. Grants end on expiry, revocation or exit.
+The saved hostname must match a separately configured HTTPS proxy origin.
+
+Verified pinned helpers after the initial missing-resource failure. Fixed
+checkbox association and menu dismissal, then passed 95 focused frontend
+tests, two gallery tests, four focused Rust cases, 20 release tests, bindings
+drift, lint, typecheck, changed-scope React Doctor, formatting, Clippy,
+documentation link and whitespace checks. The first native selection had an
+uncached photo and correctly refused sharing. Used the two known tagged JPEGs
+for the success case. Windows Albums passed with the loopback option, including
+the warning preference, one-photo review, protected selection, JPEG delivery
+and revocation. All 31 generated sources verified unchanged. The WDIO service
+logged a patchBrowserExecute hook error despite the passing assertions and
+receipt. Restored the production build and passed release preflight. The
+bundle size warning remains. No external proxy or recipient device was tested.
+Private HTTPS integration, macOS, both platforms’ CI and existing release
+and preservation gates remain open.
+
+## 2026-12-28 — Integrate roasted-mole into desktop sharing
+
+Fast-forwarded add-photo-album-sharing to `666a516` and restored the pending
+sharing work. Combined People and sharing in the Rust library model, store
+and Tauri dispatcher. Regenerated TypeScript bindings. Kept the face position
+decision at 0109, moved desktop sharing to 0110 and updated the decision
+index and references. Both implementation histories are retained.
+
+Passed 103 focused frontend tests, six Rust cases, 22 release tests, binding
+drift, Clippy, rustfmt, whitespace checks, the frontend build and release preflight.
+The existing bundle size warning remains. No new native desktop or macOS
+run for this integration. Both platforms’ CI is still required before merge.

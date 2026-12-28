@@ -1484,6 +1484,74 @@ pub(super) fn selection_scope(
     }
 }
 
+pub(super) fn share_assets(db: &Connection, source: ShareSource) -> Result<Vec<AssetSummary>> {
+    let mut viewer = None;
+    let (count, (predicate, values)) = match source {
+        ShareSource::Photo {
+            id,
+            revision,
+            rotation_version,
+        } => {
+            viewer = Some((revision, rotation_version));
+            (
+                1,
+                selection_scope(db, AssetSelection::Ids { ids: vec![id] })?,
+            )
+        }
+        ShareSource::Selection { selection, count } => {
+            if matches!(&selection, AssetSelection::Ids {ids} if ids.len() != count as usize) {
+                return Err(invalid("Review the photo selection again."));
+            }
+            (count, selection_scope(db, selection)?)
+        }
+        ShareSource::Album { query, count } => {
+            if query.album_id.is_none() && query.tag.is_empty() {
+                return Err(invalid("Choose an album to share."));
+            }
+            (count, query_where(&query)?)
+        }
+    };
+    if !(1..=100).contains(&count) {
+        return Err(invalid("Select between 1 and 100 photos to share."));
+    }
+    let sql = format!(
+        "SELECT {ASSET_COLUMNS}, is_media, EXISTS(SELECT 1 FROM roots r
+        WHERE r.id=assets.root_id AND r.availability='online') FROM assets
+        WHERE {predicate} ORDER BY date DESC,id DESC LIMIT 101"
+    );
+    let mut rows = db.prepare(&sql)?;
+    let assets = rows
+        .query_map(params_from_iter(values), |row| {
+            let end = row.as_ref().column_count();
+            Ok((
+                asset_row(row)?,
+                row.get::<_, bool>(end - 2)? && row.get::<_, bool>(end - 1)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if assets.len() != count as usize
+        || viewer.is_some_and(|(revision, version)| {
+            let asset = &assets[0].0;
+            asset.revision != revision
+                || asset.rotation.as_ref().map_or(0, |r| r.version) != version
+        })
+    {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "The selection changed. Review it again.",
+        ));
+    }
+    let formats = still_extensions();
+    assets.into_iter().map(|(asset, online)| {
+        if !online || asset.presence != "present" ||
+            !formats.contains(&asset.extension.to_ascii_lowercase().as_str()) ||
+            asset.detected_format.as_ref().is_some_and(|f| !formats.contains(&f.to_ascii_lowercase().as_str())) {
+            return Err(invalid("Select only available photos. Remove videos or reconnect the library and try again."));
+        }
+        Ok(asset)
+    }).collect()
+}
+
 pub(super) fn add_tags(
     catalog: &Catalog,
     selection: AssetSelection,

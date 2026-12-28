@@ -1,5 +1,5 @@
 import { Box, Text, chakra } from '@chakra-ui/react';
-import { Album, CheckCheck, Columns2, FolderTree, Heart, Save, Tags, X } from 'lucide-react';
+import { Album, CheckCheck, Columns2, FolderTree, Heart, Link, Save, Tags, X } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { useState, type FormEvent } from 'react';
@@ -19,6 +19,7 @@ export function BatchToolbar({
   onCompare,
   onOrganization,
   onAlbum,
+  onShare,
 }: {
   loading: boolean;
   total: number;
@@ -33,6 +34,7 @@ export function BatchToolbar({
   onCompare: () => void;
   onOrganization?: () => void;
   onAlbum?: () => void;
+  onShare?: () => void;
 }) {
   const [freezing, setFreezing] = useState(false);
   const [selectionFailed, setSelectionFailed] = useState(false);
@@ -163,6 +165,12 @@ export function BatchToolbar({
                     <AppIcon icon={Album} size={16} />
                     Add to album
                   </Button>
+                  {onShare && (
+                    <Button type="button" disabled={busy || loading} onClick={onShare}>
+                      <AppIcon icon={Link} size={16} />
+                      Share link
+                    </Button>
+                  )}
                   <OrganizationAction
                     busy={busy}
                     frozen={frozen}

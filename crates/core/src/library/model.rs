@@ -689,10 +689,76 @@ pub enum ViewerAction {
 
 #[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ShareSource {
+    Photo {
+        id: String,
+        revision: String,
+        rotation_version: u32,
+    },
+    Selection {
+        selection: AssetSelection,
+        count: u32,
+    },
+    Album {
+        query: Box<AssetQuery>,
+        count: u32,
+    },
+}
+
+#[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareDraft {
+    pub id: String,
+    pub previews: Vec<String>,
+    pub origin: Option<String>,
+}
+
+impl std::fmt::Debug for ShareDraft {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ShareDraft [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedLink {
+    pub id: String,
+    pub title: String,
+    pub count: u32,
+    pub url: String,
+    pub passcode: Option<String>,
+    pub expires: String,
+}
+
+impl std::fmt::Debug for SharedLink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedLink [redacted]")
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
     ReadPeopleScan {},
     SavePeopleScan {
         checkpoint: Option<Box<PeopleCheckpoint>>,
+    },
+    SharePrepare {
+        source: ShareSource,
+    },
+    ShareDiscard {
+        id: String,
+    },
+    SharePublish {
+        id: String,
+        origin: String,
+        title: String,
+        days: u32,
+        protected: bool,
+    },
+    ShareList,
+    ShareRevoke {
+        id: String,
     },
     PlaybackStatus {
         asset_id: String,
@@ -1189,6 +1255,9 @@ pub enum LibraryRequest {
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
     PeopleScan(Option<Box<PeopleCheckpoint>>),
+    ShareDraft(ShareDraft),
+    SharedLink(SharedLink),
+    SharedLinks(Vec<SharedLink>),
     Playback(PlaybackStatus),
     ViewerText(String),
     ViewerPng(String),

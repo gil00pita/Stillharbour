@@ -1358,6 +1358,11 @@ impl Library {
     pub fn detail(&self, id: String) -> Result<AssetDetail> {
         store::detail(&self.catalog, id)
     }
+    /// Freeze exactly the requested rows. The caller reviews the rendered pixels
+    /// before publication, so later tag, album and rotation edits cannot leak in.
+    pub fn share_assets(&self, source: ShareSource) -> Result<Vec<AssetSummary>> {
+        self.catalog.call(move |db| store::share_assets(db, source))
+    }
     pub fn catalog_metadata(
         &self,
         request: super::catalog_metadata::model::CatalogMetadataRequest,
@@ -1798,6 +1803,10 @@ impl Library {
         store::preview_state_for_edge(&self.catalog, key.clone(), None)
     }
     pub fn cached_thumbnail(&self, key: ThumbnailKey, policy: &str) -> Result<Vec<u8>> {
+        self.try_cached_thumbnail(key, policy)?
+            .ok_or_else(|| AppError::new(ErrorCode::Io, "Preview is not cached."))
+    }
+    pub fn try_cached_thumbnail(&self, key: ThumbnailKey, policy: &str) -> Result<Option<Vec<u8>>> {
         let _perf_span = Span::new(Metric::Read, Endpoint::Cache);
         let _cache = self.cache_gate.read().map_err(|_| lock_error())?;
         if policy != THUMBNAIL_POLICY {
@@ -1805,9 +1814,9 @@ impl Library {
         }
         // The viewport batch already recorded recency. Recheck ownership for
         // every image without committing another catalog write per tile.
-        let hash = self
-            .existing_preview(&key, store::CacheAccess::ReadOnly)?
-            .ok_or_else(|| AppError::new(ErrorCode::Io, "Preview is not cached."))?;
+        let Some(hash) = self.existing_preview(&key, store::CacheAccess::ReadOnly)? else {
+            return Ok(None);
+        };
         let file = filesystem::open_readonly(&self.cache_path(&hash)?)?;
         let metadata = file.metadata()?;
         let budget = crate::rendition::png_budget(key.edge)?;
@@ -1824,7 +1833,7 @@ impl Library {
             return Err(invalid("Invalid cached preview format."));
         }
         performance::record_at(Metric::Read, Endpoint::Cache, volume, 0, bytes.len() as u64);
-        Ok(bytes)
+        Ok(Some(bytes))
     }
 }
 impl Drop for Library {

@@ -123,7 +123,7 @@ fn invalid_preview() -> AppError {
     )
 }
 
-fn decode(bytes: &[u8], edge: u32, turns: u8) -> Result<DynamicImage> {
+pub(crate) fn decode(bytes: &[u8], edge: u32, turns: u8) -> Result<DynamicImage> {
     let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
     let mut limits = Limits::default();
     limits.max_image_width = Some(edge.min(VIEWER_EDGE));

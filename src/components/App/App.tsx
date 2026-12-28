@@ -1,4 +1,5 @@
 import { FirstRunWizard } from '@/components/FirstRunWizard';
+import { ShareDialog } from '@/components/ShareDialog';
 import {
   PanelLeftOpen,
   PanelLeftClose,
@@ -892,6 +893,7 @@ function WorkspaceContent({
   onSettings: (id: string | null) => void;
 }) {
   const [activeAlbum, setActiveAlbum] = useState<AlbumSummary | null>(null);
+  const [shareAlbum, setShareAlbum] = useState(false);
   const [addingAlbum, setAddingAlbum] = useState<CatalogCollection | null>(null);
   const preferences = settings.preferences;
   if (!app.foundation || !preferences) {
@@ -1144,6 +1146,9 @@ function WorkspaceContent({
                       : 'Custom album'}
                   </Text>
                 </Box>
+                <Button type="button" onClick={() => setShareAlbum(true)}>
+                  Share album
+                </Button>
                 {!album.fromTags && (
                   <Button
                     onClick={() => {
@@ -1176,6 +1181,13 @@ function WorkspaceContent({
           onRefresh={refresh}
           onSettings={onSettings}
         />
+        {shareAlbum && album && (
+          <ShareDialog
+            catalogId={foundation?.catalogId ?? null}
+            source={{ kind: 'album', query: album.query, count: album.photoCount }}
+            onClose={() => setShareAlbum(false)}
+          />
+        )}
         {addingAlbum && album && (
           <AlbumEditor
             status={status}

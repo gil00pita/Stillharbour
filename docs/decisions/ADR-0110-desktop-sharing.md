@@ -1,0 +1,50 @@
+# ADR 0110 — Desktop-hosted photo galleries
+
+2026-12-28. Stillharbour hosts read-only galleries on the owner's computer.
+Sharing is independent of the test-only mobile receiver. No phone account,
+backup credential, provider account or remote catalog access is involved.
+
+## Decision
+
+Use the saved Devices address for link construction only when it matches a
+separately provisioned HTTPS origin. The [desktop adapter](../../src-tauri/src/sharing.rs)
+creates a bounded, in-memory snapshot of re-encoded JPEGs. Preparing a review
+does not start the server. One draft is valid for ten minutes. Publishing
+consumes that exact draft. Changing album membership, tags or rotation cannot
+add or change photos in it. A single gallery may use 48 MiB, all active
+galleries together 144 MiB and eight links. These limits count JPEG bytes,
+excluding decoding, IPC, thumbnails and outstanding responses.
+
+The [HTTP service](../../src-tauri/src/sharing/server.rs) owns no library,
+database or filesystem handle. Its only listener is IPv4 loopback on port 47831. The trusted local proxy provides HTTPS on a dedicated origin. There
+is no app TLS key, direct LAN bind, automatic firewall change or port forwarding.
+Allow eight concurrent connections, one GET per connection, bounded request
+buffers and a 15-second connection lifetime. Stop after the last link ends.
+A fatal accept error drops all grants. Other local processes and the proxy
+are inside the trust boundary. Keep the proxy disabled when the endpoint
+cannot be trusted, including on shared computers where another process could
+bind the same port. See [setup](../DEVELOPMENT.md#desktop-sharing).
+
+The link carries a random UUIDv4 secret in the URL fragment. The gallery
+sends it as a bearer header and, optionally, a separate generated 12-digit
+hex passcode. Authorize both manifest and numbered image requests. Require
+the configured Host and reject foreign Origin, query strings and other
+methods. Do not log headers. No third-party gallery assets or cookies.
+Titles are text. Do not return native IDs, album names, original files,
+metadata, file paths or source URLs. A user may put identifying information
+in a gallery title or image. Recipients and their browsers can retain copies.
+
+## Alternatives and limits
+
+Cloud publishing would transfer copies elsewhere. Direct HTTPS would require
+certificate and key lifecycle management in the desktop app. A persistent
+SQLite grant store would require secret custody, restart and restore decisions.
+Use process memory so quitting or preparing catalog activation clears access.
+The nonsecret warning preference alone persists per catalog on this machine.
+Revoke blocks future requests. Bytes already authorized may finish transferring.
+
+This is a private-network development feature. Verify the TLS proxy, origin
+isolation, certificate renewal, resource limits, client behaviour and both
+desktop platforms before considering wider exposure. No public hosting or
+packaged release qualification follows. For actual results see the
+[implementation log](../IMPLEMENTATION_LOG.md).
