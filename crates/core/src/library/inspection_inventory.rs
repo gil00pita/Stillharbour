@@ -358,6 +358,9 @@ impl Inventory {
                     "Inventory reached its membership or enumeration bound.",
                 ));
             }
+            if let Some(ticket) = &self.sources.activity {
+                ticket.wait(&self.sources.cancel)?;
+            }
             if self.sources.cancel.load(Ordering::Acquire) {
                 self.coverage.enumeration_complete = false;
                 return Err(AppError::new(

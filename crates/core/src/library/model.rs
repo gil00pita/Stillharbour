@@ -210,9 +210,37 @@ pub struct AviFrames {
     pub has_audio: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ActivityAction {
+    Pause,
+    Resume,
+    MoveUp,
+    MoveDown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ActivityState {
+    Running,
+    PauseRequested,
+    Queued,
+    Paused,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct ActivityEntry {
+    pub id: String,
+    pub state: ActivityState,
+    pub ready: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub activity_queue: Option<Vec<ActivityEntry>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub backup_active: Option<bool>,
@@ -814,7 +842,14 @@ impl std::fmt::Debug for SharedLink {
 #[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    ActivityControl {
+        job_id: String,
+        action: ActivityAction,
+    },
     BeginPeopleScan {},
+    PollPeopleScan {
+        id: String,
+    },
     EndPeopleScan {
         id: String,
     },
@@ -1367,6 +1402,7 @@ pub enum LibraryRequest {
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
     PeopleScanSlot(Option<String>),
+    PeopleScanWaiting(String),
     PeopleScan(Option<Box<PeopleCheckpoint>>),
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),

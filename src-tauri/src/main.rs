@@ -893,6 +893,7 @@ async fn dispatch_library(
         let _catalog_admission = catalog_admission;
         Ok(match request {
             LibraryRequest::BeginPeopleScan {}
+            | LibraryRequest::PollPeopleScan { .. }
             | LibraryRequest::EndPeopleScan { .. }
             | LibraryRequest::ReadPeopleScan {}
             | LibraryRequest::SavePeopleScan { .. } => {
@@ -903,16 +904,20 @@ async fn dispatch_library(
                     )
                 })?;
                 match request {
-                    LibraryRequest::BeginPeopleScan {} => {
-                        LibraryResponse::PeopleScanSlot(scan.begin(&library)?)
-                    }
+                    LibraryRequest::BeginPeopleScan {} => scan.begin(&library)?,
+                    LibraryRequest::PollPeopleScan { id } => scan.poll(&id)?,
                     LibraryRequest::EndPeopleScan { id } => {
                         scan.end(&id);
                         LibraryResponse::Done
                     }
                     LibraryRequest::SavePeopleScan { checkpoint } => {
+                        let boundary = checkpoint.is_some();
                         scan.update(checkpoint)?;
-                        LibraryResponse::Done
+                        if boundary {
+                            scan.checkpoint_response()?
+                        } else {
+                            LibraryResponse::Done
+                        }
                     }
                     _ => LibraryResponse::PeopleScan(scan.snapshot()),
                 }
@@ -1720,6 +1725,10 @@ async fn dispatch_library(
             }
             LibraryRequest::GenerateThumbnails { root_id } => {
                 LibraryResponse::Job(library.generate_thumbnails(root_id)?)
+            }
+            LibraryRequest::ActivityControl { job_id, action } => {
+                library.activity_control(job_id, action)?;
+                LibraryResponse::Done
             }
             LibraryRequest::Pause { job_id } => {
                 library.set_paused(job_id, true)?;

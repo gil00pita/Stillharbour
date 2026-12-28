@@ -77,7 +77,7 @@ impl Library {
                     .is_empty();
             if idle
                 && let (Ok(scan), Ok(thumbnails), Ok(original), Ok(cache)) = (
-                    self.scan_gate.try_start(),
+                    self.scan_gate.try_start_exclusive(),
                     self.thumbnail_job_gate.try_start(),
                     self.original_gate.try_start(),
                     self.cache_gate.try_write(),

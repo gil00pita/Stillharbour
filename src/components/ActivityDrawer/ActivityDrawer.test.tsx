@@ -832,3 +832,76 @@ it('does not repeat the task as an estimate before timing is available', () => {
   );
   expect(screen.getAllByText('Preparing thumbnails')).toHaveLength(1);
 });
+
+it('orders the queue by native priority, pauses the running task and moves waiting work only', async () => {
+  const first = {
+    ...job,
+    id: 'thumbnail:initial:fixture-root',
+    kind: 'thumbnails' as const,
+    state: 'queued',
+  };
+  const second = { ...job, id: 'second', state: 'queued' };
+  const active = { ...job, kind: 'scan' as const };
+  const view = (waiting: ScanJob[]) => (
+    <ActivityDrawer
+      onClose={closeDrawer}
+      onRefresh={refresh}
+      status={{
+        ...status,
+        jobs: [second, first, active],
+        activityQueue: [
+          { id: active.id, state: 'running', ready: true },
+          ...waiting.map(({ id }) => ({
+            id,
+            state: id === first.id ? ('paused' as const) : ('queued' as const),
+            ready: id !== first.id,
+          })),
+        ],
+      }}
+    />
+  );
+  const screen = render(view([first, second]));
+  const rows = () => within(open()).getAllByRole('region');
+  const [running, paused, queued] = rows().map((row) => within(row));
+  expect(running!.queryByRole('button', { name: /Move/ })).toBeNull();
+  fireEvent.click(running!.getByRole('button', { name: 'Pause' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(library).toHaveBeenCalledWith({
+    kind: 'activity_control',
+    job_id: active.id,
+    action: 'pause',
+  });
+  expect(paused!.getByText(/Needs file scan/)).toBeVisible();
+  expect(paused!.getByRole('button', { name: 'Move up in queue' })).toBeDisabled();
+  expect(queued!.getByRole('button', { name: 'Move down in queue' })).toBeDisabled();
+  fireEvent.click(queued!.getByRole('button', { name: 'Move up in queue' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+  expect(library).toHaveBeenLastCalledWith({
+    kind: 'activity_control',
+    job_id: second.id,
+    action: 'move_up',
+  });
+  screen.rerender(view([second, first]));
+  expect(within(rows()[2]!).getByText(/Queue position 2 of 2/)).toBeVisible();
+  fireEvent.click(paused!.getByRole('button', { name: 'Resume' }));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(3));
+  expect(library).toHaveBeenLastCalledWith({
+    kind: 'activity_control',
+    job_id: first.id,
+    action: 'resume',
+  });
+});
+
+it('keeps controls available after an activity update fails', async () => {
+  vi.mocked(library).mockRejectedValueOnce(new Error('Activity changed.'));
+  render(
+    <ActivityDrawer
+      onClose={closeDrawer}
+      onRefresh={refresh}
+      status={{ ...status, activityQueue: [{ id: job.id, state: 'running', ready: true }] }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Activity changed.');
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
+});

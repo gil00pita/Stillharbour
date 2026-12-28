@@ -440,11 +440,11 @@ It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.
 
-If a file scan is running, **Face scan queued** means People will start
-automatically when the file scan ends. If the file scan is paused, resume
-or stop it in Activity. **Cancel scan** in People cancels only the face
-scan request. To start a new file scan while People is working, first
-finish or cancel the face scan.
+**Face scan queued** means People will start automatically when its turn
+comes. You can leave People while waiting. Open **Activity** to pause the
+request or move it ahead of another waiting task. **Cancel scan** in People
+cancels only the face scan. A file scan requested during face matching can
+also wait in the queue.
 
 While browsing other pages, open **Activity** to check the selected folders,
 items checked, photos scanned and skipped items. To stop only the face
@@ -669,6 +669,20 @@ library without leaving your page. Its badge counts running, queued, paused
 and stopping tasks, including face scans. The badge disappears at zero.
 Folder Sync comparisons have their own history and do not contribute to the badge.
 
+The **Activity queue** runs one task at a time across file scans, thumbnail
+generation, face scans, and checks in Duplicates, Integrity and Storage.
+Waiting tasks start automatically in the order shown. Use **Move up in queue**
+or **Move down in queue** to change the order. The current task keeps running.
+
+Choose **Pause** on a running or waiting task. If you see **Pausing…**,
+Stillharbour is finishing the current step. Once paused, the next ready task
+can start. **Resume** makes the task eligible again at its position. You can
+move paused tasks too. Initial previews need the file scan to finish. If you
+pause an inspection, other inspections wait for it to finish or be canceled.
+
+Priority and pauses apply to this session. Closing the app ends the queue.
+Check Activity and People for available recovery options when you reopen it.
+
 The drawer lists unfinished work first. Recent outcomes follow, grouped by
 the day each task started, newest first. Open **Details** for saved issues,
 supported retries and recovery reviews. **Library changes** shows observed
@@ -696,9 +710,9 @@ dimensions and embedded details. Thumbnail generation decodes the image
 pixels separately. If a photo has readable details but damaged pixels, you
 can still see its details and find the preview error in the thumbnail job.
 
-Select **Details** on a job card to see its controls. On an active scan or
-thumbnail job, choose **Pause**, **Resume**, **Cancel scan** or **Cancel
-thumbnails**. **Hide details** closes the card without interrupting the job.
+Choose **Pause** or **Resume** directly on a queue card. Open **Details**
+for **Cancel scan**, **Cancel thumbnails** or the corresponding task’s
+cancel action. **Hide details** closes the card without interrupting the job.
 You can keep several cards open while following their progress.
 
 While indexing, the job name and estimated time remaining appear above the

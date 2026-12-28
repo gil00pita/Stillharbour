@@ -35,6 +35,7 @@ and incoming photos from catalog access and published previews.
 | Read-only default originals     | Catalog annotations, bounded cache work and reviewed new exports; mutation and recovery execution gates stay closed                   |
 | Photo rotation                  | [Versioned quarter turns](decisions/ADR-0101-catalog-rotation.md) in the catalog after EXIF orientation in both folder modes          |
 | Viewer actions                  | [Checked previews](decisions/ADR-0102-viewer-actions.md) for local OCR and explicit system actions. Original files stay protected.    |
+| Activity queue                  | [One execution slot](decisions/ADR-0112-activity-queue.md) for scans, previews and inspections with pause and priority controls       |
 | Bounded resources               | Supervised media/helper processes, bounded queues/admission, virtualized feeds and versioned cache policy                             |
 | Catalog organization            | Stable IDs, version checks, atomic album membership, retained tag history and consistent catalog outputs                              |
 | Presentation                    | Shared Chakra v3 tokens and recipes, blue actions, tinted surfaces, no shadows, local Inter and next-themes system/manual appearance  |

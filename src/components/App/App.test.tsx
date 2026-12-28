@@ -465,7 +465,7 @@ it('counts a queued face scan separately and cancels only that scan from Activit
   fireEvent.click(activity);
   const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
   const face = within(panel.getByRole('region', { name: 'Face scan for Generated' }));
-  expect(face.getByText('Waiting for the file scan to finish.')).toBeVisible();
+  expect(face.getByText('Waiting for its turn in Activity.')).toBeVisible();
   fireEvent.click(face.getByRole('button', { name: 'Details' }));
   fireEvent.click(face.getByRole('button', { name: 'Cancel face scan' }));
   expect(await panel.findByText('Face scan cancelled')).toBeVisible();

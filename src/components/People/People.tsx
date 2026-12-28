@@ -26,6 +26,7 @@ import portraits from './components/people-art.svg';
 import { ScanScope } from './components/ScanScope';
 import { faceScanProgress, useReportFaceScan } from './face-scan-activity';
 import { GroupPicker } from './components/Gallery';
+import type { ActivityState } from '@/bindings';
 import { Review } from './components/Review';
 import { useHiddenPeople } from './hidden-people';
 
@@ -34,11 +35,13 @@ type GroupFilter = (typeof filters)[number];
 
 export function People({
   active = true,
+  queueState,
   catalogId,
   roots,
   onRefresh,
 }: {
   active?: boolean;
+  queueState?: ActivityState | undefined;
   catalogId?: string | null | undefined;
   roots: LibraryRoot[];
   onRefresh: () => Promise<void>;
@@ -277,6 +280,7 @@ export function People({
       )}
       {phase === 'running' && (
         <FaceScanBanner
+          queueState={queueState}
           progress={results?.progress ?? null}
           offset={offset}
           cancel={() => scan.current?.abort('cancelled')}
@@ -313,12 +317,17 @@ export function People({
           <Stack gap="4" minH="full" align="center" justify="center" p="6" textAlign="center">
             <Image src={portraits} alt="" w="12rem" />
             <Heading as="h2" fontSize="xl" role="status">
-              {phase === 'queued' ? 'Face scan queued' : 'Preparing face scan…'}
+              {queueState === 'paused'
+                ? 'Face scan paused'
+                : phase === 'queued'
+                  ? 'Face scan queued'
+                  : 'Preparing face scan…'}
             </Heading>
             {phase === 'queued' && (
               <Text color="fg.muted" maxW="sm">
-                Your face scan will start automatically when the file scan finishes. You can leave
-                this page.
+                {queueState === 'paused'
+                  ? 'Resume the face scan in Activity.'
+                  : 'Your face scan will start automatically when it reaches the front of the queue. You can leave this page.'}
               </Text>
             )}
             <Button type="button" onClick={() => scan.current?.abort('cancelled')}>
@@ -624,10 +633,12 @@ function NextBatch({
 }
 
 function FaceScanBanner({
+  queueState,
   progress,
   offset,
   cancel,
 }: {
+  queueState: ActivityState | undefined;
   progress: Progress | null;
   offset: number;
   cancel: () => void;
@@ -637,11 +648,19 @@ function FaceScanBanner({
   return (
     <ScanBanner
       label="Face scan"
-      summary="Looking for faces…"
+      summary={
+        queueState === 'paused'
+          ? 'Face scan paused'
+          : queueState === 'queued'
+            ? 'Face scan queued'
+            : queueState === 'pause_requested'
+              ? 'Pausing face scan…'
+              : 'Looking for faces…'
+      }
       progress={
         <Box className="job-progress">
           <ScanProgressTrack
-            moving={value === undefined}
+            moving={value === undefined && (!queueState || queueState === 'running')}
             label="Face scan progress"
             value={value}
             descriptionId={descriptionId}

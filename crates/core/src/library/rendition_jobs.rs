@@ -23,6 +23,17 @@ impl Library {
         // Serialize admission with destructive catalog/cache maintenance and scans.
         let _admission = self.scan_gate.try_start()?;
         self.ensure_work_admission()?;
+        if self
+            .active
+            .lock()
+            .map_err(|_| lock_error())?
+            .iter()
+            .any(|scan| scan.root_id == root_id)
+            && let Some(job) = store::initial_preparation_job(&self.catalog, root_id.clone())?
+            && job.state == "queued"
+        {
+            return Ok(job);
+        }
         self.enqueue_thumbnails(root_id, Preparation::Explicit)
     }
     pub(super) fn enqueue_thumbnails(
@@ -57,9 +68,26 @@ impl Library {
                 "The thumbnail job queue is full. Try again after a job finishes.",
             ));
         }
+        let initial = self
+            .active
+            .lock()
+            .map_err(|_| lock_error())?
+            .iter_mut()
+            .find(|scan| scan.root_id == root_id)
+            .and_then(|scan| scan.initial_preview.take());
         let job = store::begin_thumbnail_job(&self.catalog, root_id.clone())?;
         let cancel = Arc::new(AtomicBool::new(false));
-        let paused = Arc::new(super::super::job_control::PauseControl::default());
+        let ticket = match initial {
+            Some(ticket) if ticket.id() == job.id => {
+                ticket.enable()?;
+                ticket
+            }
+            _ => self.activities.reserve(job.id.clone(), true)?,
+        };
+        let paused = Arc::new(super::super::job_control::PauseControl::new(
+            ticket,
+            ActivityState::Queued,
+        ));
         jobs.push(ThumbnailJob {
             paused: paused.clone(),
             id: job.id.clone(),
@@ -71,13 +99,21 @@ impl Library {
         let spawned = std::thread::Builder::new()
             .name("thumbnail-library-job".into())
             .spawn(move || {
-                let outcome = owner.run_thumbnail_job(
-                    &id,
-                    &root_id,
-                    cancel.clone(),
-                    paused.clone(),
-                    scope == Preparation::Pending,
-                );
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    owner.run_thumbnail_job(
+                        &id,
+                        &root_id,
+                        cancel.clone(),
+                        paused.clone(),
+                        scope == Preparation::Pending,
+                    )
+                }))
+                .unwrap_or_else(|_| {
+                    Err(AppError::new(
+                        ErrorCode::WorkerFailed,
+                        "The preview worker stopped unexpectedly.",
+                    ))
+                });
                 let (state, message) = match outcome {
                     _ if cancel.load(Ordering::Relaxed) => (
                         "canceled",
@@ -120,19 +156,24 @@ impl Library {
         paused: Arc<super::super::job_control::PauseControl>,
         pending_only: bool,
     ) -> Result<u32> {
-        let _permit = loop {
-            super::super::job_control::boundary(&self.catalog, id, &paused, &cancel)?;
+        // Maintenance excludes admission. The queue owns execution across
+        // checkpoints, so a paused job need not hold a second worker slot.
+        loop {
             if cancel.load(Ordering::Relaxed) {
                 return Ok(0);
             }
             match self.thumbnail_job_gate.try_start() {
-                Ok(permit) => break permit,
+                Ok(_) => break,
                 Err(error) if error.code == ErrorCode::Busy => {
                     std::thread::sleep(Duration::from_millis(30))
                 }
                 Err(error) => return Err(error),
             }
-        };
+        }
+        super::super::job_control::boundary(&self.catalog, id, &paused, &cancel)?;
+        if cancel.load(Ordering::Acquire) {
+            return Ok(0);
+        }
         store::thumbnail_job_state(
             &self.catalog,
             id.into(),

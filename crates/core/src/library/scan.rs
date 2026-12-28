@@ -275,6 +275,15 @@ impl ScanContext {
     }
 
     pub fn run(mut self) -> Result<()> {
+        self.boundary()?;
+        if self.canceled.load(Ordering::Acquire) {
+            return store::finish_job(
+                &self.catalog,
+                self.job.id,
+                "canceled".into(),
+                "Scan canceled before discovery.".into(),
+            );
+        }
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;

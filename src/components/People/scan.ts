@@ -92,26 +92,50 @@ export function photoCount(n: number) {
   return `${n.toLocaleString()} ${n === 1 ? 'photo' : 'photos'}`;
 }
 
-// Native admission is authoritative even when a file scan has started since
-// the last Activity refresh. Keep at most one request outstanding while queued.
+// One native ticket survives polling, pause and reordering. Only the owner
+// releases it. Cancelling before the first turn must also drop the reservation.
+function waitForPoll(signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve) => {
+    function wake() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', wake);
+      resolve();
+    }
+    const timer = setTimeout(wake, 500);
+    signal.addEventListener('abort', wake, { once: true });
+  });
+}
+
+async function pollTurn(signal: AbortSignal, id: string) {
+  for (;;) {
+    await waitForPoll(signal);
+    signal.throwIfAborted();
+    const response = await library({ kind: 'poll_people_scan', id });
+    if (response.kind === 'people_scan_slot' && response.data === id) return id;
+    if (response.kind !== 'people_scan_waiting' || response.data !== id)
+      throw new Error('The face scan is no longer in the queue.');
+  }
+}
+
 export async function waitForScanSlot(signal: AbortSignal, queued: () => void) {
   for (;;) {
     signal.throwIfAborted();
     const response = await library({ kind: 'begin_people_scan' });
+    if (response.kind === 'people_scan_waiting') {
+      try {
+        queued();
+        return await pollTurn(signal, response.data);
+      } catch (error) {
+        await releaseScanSlot(response.data);
+        throw error;
+      }
+    }
     if (response.kind !== 'people_scan_slot') throw new Error('Could not start the face scan.');
     // Return even a late grant so the caller can release it after cancellation.
     if (response.data) return response.data;
-    signal.throwIfAborted();
     queued();
-    await new Promise<void>((resolve) => {
-      function wake() {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', wake);
-        resolve();
-      }
-      const timer = setTimeout(wake, 1000);
-      signal.addEventListener('abort', wake, { once: true });
-    });
+    await waitForPoll(signal);
   }
 }
 
@@ -122,7 +146,9 @@ export async function releaseScanSlot(id: string) {
 
 export async function checkpointScan(checkpoint: PeopleCheckpoint | null) {
   const response = await library({ kind: 'save_people_scan', checkpoint });
+  if (checkpoint && response.kind === 'people_scan_waiting') return response.data;
   if (response.kind !== 'done') throw new Error('Could not checkpoint the face scan.');
+  return null;
 }
 
 function analyze(
@@ -298,7 +324,7 @@ export async function scanPeople(
         count += found.length;
         progress.checked++;
         processed.push(asset.id);
-        await checkpointScan({
+        const waiting = await checkpointScan({
           rootId,
           cursor,
           processed: [...processed],
@@ -317,6 +343,7 @@ export async function scanPeople(
           })),
         });
         update({ ...progress }, found);
+        if (waiting) await pollTurn(signal, waiting);
       }
       processed = [];
       cursor = page.nextCursor;

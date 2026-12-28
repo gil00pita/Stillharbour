@@ -115,24 +115,33 @@ comparison status and cancel action, separate from any retained report.
 Comparison history stays in Folder Sync. The
 drawer covers the bounded records returned by library status.
 
+Run file scans, thumbnail preparation, face matching and library inspections
+through [one native queue](decisions/ADR-0112-activity-queue.md) per catalog.
+Give the first ready, unpaused request the next turn. Keep initial preview
+generation dependent on successful or partial discovery. A paused inspection
+retains its catalog record and blocks subsequent inspections only.
+
+Show the current task above waiting cards in priority order. Display the
+queue position and any prerequisite. Let users move waiting or paused tasks
+up or down without preempting the running task. Allow Pause and Resume on
+the collapsed card. Pausing a running task retains the slot until the worker
+acknowledges a safe boundary. Skip paused work until resumed. On completion,
+failure or cancellation advance automatically. Preserve completed work and
+job identity. Queue order is session-only.
+
 Show current and past jobs as individually expandable cards. Keep status,
 progress, counts and available estimates visible when collapsed. Details
-reveals the job's controls and saved information. Scans and thumbnail jobs
-allow Pause or Resume and cancellation while active. Other jobs expose
-only supported actions. Preserve aggregate copy I/O controls outside the
-individual cards. Expanding a card does not change job state.
-In thumbnail job details, give Pause and Cancel thumbnails the same button
-style. Use a circled pause symbol and a slashed circle for cancellation.
+reveals cancellation and saved information. Other workflows expose only
+supported actions. Preserve aggregate copy I/O controls outside individual
+cards. Expanding a card does not change job state.
 
-Under In progress put running work first, followed by jobs reaching a pause
-or stop boundary, paused jobs, then queued jobs. Preserve order within each
-group and keep expansion tied to the job ID. A queued scan or thumbnail job
-has a static empty track and a queue label without a percentage. Other queued
+Keep expansion tied to the job ID. A queued scan or thumbnail job has a
+static empty track and a queue label without a percentage. Other queued
 cards also avoid animated progress. Omit the scan or thumbnail count row
-only while queued with all displayed counts at zero. Keep queued work in
-the count. Follow unfinished work with recent outcomes grouped by local start
-date, newest first. Label today and yesterday, show older dates and keep
-undated playback information separate.
+only while queued with all displayed counts at zero. Keep queued and paused
+work in the count. Follow unfinished work with recent outcomes grouped by
+local start date, newest first. Label today and yesterday, show older dates
+and keep undated playback information separate.
 
 On startup, on notification and at the safety interval, compare the authorized
 folder inventory with catalog paths, identities and revisions in bounded batches.
@@ -146,7 +155,7 @@ on status refresh. Move ownerless work into interrupted history, retaining count
 issues, inventory and cached previews. Keep live queued/paused work and the initial
 thumbnail job awaiting discovery. Canceling an already finished job preserves its
 outcome and refreshes the list. Older status responses cannot replace a newer
-request's result and bring a finished job back into In progress.
+request's result and bring a finished job back into the queue.
 
 While a job reports `running`, cycle up to three dots beside its card title
 even when the displayed percentage stays the same. Keep the title and controls
@@ -526,14 +535,15 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
-Queue one requested face scan per open catalog while file discovery owns
-the scanner, including during a pause. Show the wait and allow cancellation.
-Start automatically when the scanner becomes available. Apply the same rule
-to resume and subsequent batches. Never run file discovery and face matching
-together. Loading the local matcher must not reload the window.
+Queue one requested face scan per open catalog. Reserve a single ticket
+while waiting and support cancellation before matcher startup. Start
+automatically when eligible. Apply the same rule to resume and subsequent
+batches. On pause, checkpoint the latest completed photo before releasing
+the slot. Never run file discovery and face matching together. Loading the
+local matcher must not reload the window.
 
 Changing pages leaves the worker running. Count the face scan once in
-Activity while preparing, queued or running. Show the selected scope and
+Activity while preparing, queued, paused or running. Show the selected scope and
 the same progress as People. Allow cancellation of that request alone.
 Keep the latest outcome in Activity for the current catalog session until
 the next face scan. Do not add portraits or match data to Activity.

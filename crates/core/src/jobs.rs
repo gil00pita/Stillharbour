@@ -13,6 +13,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 #[derive(Clone)]
 pub struct JobScheduler {
     slots: Arc<Semaphore>,
+    capacity: u32,
 }
 
 pub struct JobPermit {
@@ -30,14 +31,23 @@ impl JobScheduler {
         }
         Ok(Self {
             slots: Arc::new(Semaphore::new(concurrency)),
+            capacity: concurrency as u32,
         })
     }
 
     pub fn try_start(&self) -> Result<JobPermit> {
+        self.try_acquire(1)
+    }
+
+    pub(crate) fn try_start_exclusive(&self) -> Result<JobPermit> {
+        self.try_acquire(self.capacity)
+    }
+
+    fn try_acquire(&self, count: u32) -> Result<JobPermit> {
         let slot = self
             .slots
             .clone()
-            .try_acquire_owned()
+            .try_acquire_many_owned(count)
             .map_err(|_| AppError::new(ErrorCode::Busy, "All worker slots are occupied."))?;
         Ok(JobPermit {
             _slot: slot,

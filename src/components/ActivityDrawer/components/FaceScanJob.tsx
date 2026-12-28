@@ -1,6 +1,7 @@
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { Folder, Square } from 'lucide-react';
-import { useId } from 'react';
+import type { ActivityState } from '@/bindings';
+import { useId, type ReactNode } from 'react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { JobCard } from '@/components/JobCard';
@@ -8,6 +9,8 @@ import { type FaceScanActivity, faceScanProgress } from '@/components/People';
 import { ScanProgressTrack } from '@/components/ScanJobProgress';
 
 const titles = {
+  paused: 'Face scan paused',
+  pause_requested: 'Pausing face scan…',
   requesting: 'Preparing face scan',
   queued: 'Face scan queued',
   running: 'Scanning for faces',
@@ -17,26 +20,35 @@ const titles = {
   failed: 'Face scan failed',
 };
 
-export function FaceScanJob({ job }: { job: FaceScanActivity }) {
+export function FaceScanJob({
+  job,
+  queueState,
+  controls,
+}: {
+  job: FaceScanActivity;
+  queueState?: ActivityState | undefined;
+  controls?: ReactNode;
+}) {
+  const state = queueState ?? job.state;
   const descriptionId = useId();
   const { value, description } = faceScanProgress(job.progress, job.offset);
-  const running = job.state === 'running';
-  const queued = job.state === 'queued';
+  const running = state === 'running';
+  const queued = state === 'queued';
   return (
     <JobCard
       label={`Face scan for ${job.scope}`}
-      title={titles[job.state]}
+      title={titles[state]}
       kind="faces"
       running={running}
       summary={
         <Box className="job-progress">
           {'cancel' in job && (
             <ScanProgressTrack
-              moving={!queued && value === undefined}
+              moving={running && value === undefined}
               queued={queued}
               label="Face scan progress"
               descriptionId={descriptionId}
-              description={running ? description : titles[job.state]}
+              description={running ? description : titles[state]}
               value={value}
             />
           )}
@@ -46,13 +58,14 @@ export function FaceScanJob({ job }: { job: FaceScanActivity }) {
           </Flex>
           <Text id={descriptionId} mt="1">
             {queued
-              ? 'Waiting for the file scan to finish.'
+              ? 'Waiting for its turn in Activity.'
               : job.state === 'requesting'
                 ? 'Checking scan availability…'
                 : running || job.progress
                   ? description
                   : null}
           </Text>
+          {controls}
           {job.state === 'failed' && (
             <Text role="alert" color="danger.fg">
               {job.error}

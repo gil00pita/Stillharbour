@@ -1717,7 +1717,7 @@ async function pauseResumeJob(receipt) {
   assert.ok(job, 'Held thumbnail job must be running');
   await $('button[aria-label="Activity"]').click();
   const row = await $('.job-row[data-job-kind="thumbnails"]');
-  assert.equal(await row.$('button=Pause').isExisting(), false);
+  assert.equal(await row.$('button=Pause').isDisplayed(), true);
   await row.$('button=Details').click();
   await row.$('button=Cancel thumbnails').waitForDisplayed();
   await row.$('button=Pause').click();

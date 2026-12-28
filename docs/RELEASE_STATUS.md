@@ -4,6 +4,10 @@ Stillharbour is in development. The default application enables browsing,
 catalog organization, reviewed new metadata exports and read-only analysis.
 It does not enable original-file mutation or production backup/recovery execution.
 
+The [Activity queue](decisions/ADR-0112-activity-queue.md) coordinates file
+scans, preview generation, People and library inspections in the open catalog.
+Queued tasks support priority changes and pause. Queue order is session-only.
+
 Utilities lists Backup (including Restore), Folder Sync and Devices separately. The [mobile receipt
 and Immich HTTPS experiments](MOBILE_BACKUP_PLAN.md) run only in Rust tests.
 The first-run wizard saves a layout and optional address. Devices offers a

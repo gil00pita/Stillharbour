@@ -296,6 +296,9 @@ function ConnectedApplication() {
             />
             {status && hasLibrary && (
               <People
+                queueState={
+                  status.activityQueue?.find((entry) => entry.id.startsWith('faces:'))?.state
+                }
                 catalogId={foundation?.catalogId}
                 active={section === 'People' && !configuring}
                 roots={status.roots}

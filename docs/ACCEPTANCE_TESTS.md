@@ -26,8 +26,8 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 - While a file scan owns the [native scanner](../crates/core/src/library/service.rs),
   queue a face scan. Check that no matcher, preview request or checkpoint
-  change occurs while waiting. Leave People and finish the file scan. Verify
-  one automatic start. Cancelling a queued resume must preserve recovery.
+  change occurs while waiting. Leave People and finish the file scan and any
+  higher-priority previews. Verify one automatic start. Cancelling a queued resume must preserve recovery.
   Release the scanner on completion, error, cancellation and WebView reload.
   A late release must not stop a newer scan.
 - In [App tests](../src/components/App/App.test.tsx), check that Activity
@@ -687,12 +687,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   conversions, alpha preservation, padded EXIF and partial fields. Recheck
   existing scan filters and old cache policy failures on rescan.
   Check the Activity badge against the number of unfinished tasks in one
-  render. At zero hide the badge and In progress heading. Empty history
+  render. At zero hide the badge and unfinished-work heading. Empty history
   shows No recent activity. Check Today, Yesterday and older local dates
   in descending order, with unknown dates last. Verify that a task appears
   only once as it finishes.
   Supply the initial thumbnail job first in the status response, followed by
-  a running scan. The scan must appear first in In progress. Both jobs count
+  a running scan. The scan must appear first in the Activity queue. Both jobs count
   toward the badge. Queued jobs show no moving fill or percentage. Hide
   all-zero counts while queued and show them when work starts. Expand
   the queued card, finish the scan and start the thumbnail job. Verify the
@@ -701,9 +701,19 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   title cycle without shifting the heading or changing its accessible name.
   Check for static dots with reduced motion. Only running jobs show the dots.
   Pause and resume the job and confirm the dots disappear and return.
-  In thumbnail job details, check that Pause and Cancel thumbnails match
-  in colour, border and icon size. Verify a circled pause symbol and a
-  slashed circle respectively, with both text labels visible.
+  Confirm that Pause is available before expanding the card and that Cancel
+  thumbnails remains in Details.
+- Hold generated preview preparation. Queue People and a Storage inspection.
+  Confirm one running worker. Move Storage up, pause People, then pause the
+  preview. Check that Storage runs automatically, People remains paused and
+  the preview retains its progress. Cancel People, resume previews and check
+  that no canceled request restarts. Verify disabled move controls at each
+  end and stable card expansion after reordering. Cover worker failure and
+  cancellation while paused. A paused inspection must retain its record and
+  let other task types proceed. Two waiting inspections must not conflict
+  with the catalog's single unfinished inspection constraint.
+- Pause face matching after a photo. Verify no new photos are read while
+  paused, then resume the same ticket and verify no duplicate detections.
   Check that **Thumbnail generation queued** is the heading and the library
   is the caption. Running, paused, stopping and past cards must also lead
   with the action or result. Check the status in accessible progress text.

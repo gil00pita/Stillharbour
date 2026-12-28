@@ -3420,3 +3420,30 @@ GitHub reported that three macOS arm64 jobs for PR #53 could not acquire
 a hosted runner. Retried the affected runs without changing any required
 checks. The implementation is in `dfc4d32`. Require a green Windows and
 macOS run on the updated PR head before merge. Release gates remain open.
+
+## 2026-12-28 — Run one library activity at a time
+
+The owner requested an Activity queue, then pause for each task and priority
+controls for waiting work. Added the catalog scheduler and safe checkpoints in
+`crates/core/src/library`, shared versus exclusive admissions in `jobs.rs`,
+typed queue requests and status, Tauri face ticket polling and cancellation,
+and controls in Activity, People, inspections and preparation. Updated the
+desktop fixtures, frontend tests, specification, acceptance checks, guide,
+development notes and [ADR 0112](decisions/ADR-0112-activity-queue.md).
+
+First previews wait for discovery. The first eligible job runs when the
+current owner finishes or acknowledges pause. A paused inspection keeps the
+one unfinished inspection record allowed by schema 19. Other inspections
+wait in memory until eligible. No queue replay or new mutation authority.
+
+Windows validation used generated files. The frontend passed 909 tests,
+release policies passed 28 and the filtered core suite passed 264 with 13
+ignored. TypeScript, changed-file ESLint, Clippy, formatting and Git whitespace
+checks passed. The Windows desktop Activity, People and library-maintenance
+fixtures passed, including moving Storage ahead of a paused face scan.
+The latter desktop run preceded the final per-photo progress timing and
+same-root filter guard. The app passed both People checkpoint tests.
+The prior PR head lost a macOS arm64 workspace runner. Retried the failed
+workflow without changing required checks. Both-platform CI on the new head
+is required before merge. Packaged and real-library testing remain outside
+this evidence.

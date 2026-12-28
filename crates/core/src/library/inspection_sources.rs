@@ -70,6 +70,7 @@ pub(crate) struct Snapshot {
     pub allocated: Option<u64>,
 }
 pub(crate) struct NativeSources {
+    pub(super) activity: Option<Arc<super::activity::ActivityTicket>>,
     pub catalog: Arc<Catalog>,
     pub roots: Vec<RootRecord>,
     pub entries: Vec<Snapshot>,
@@ -82,6 +83,7 @@ pub(crate) struct NativeSources {
     _lease: Lease,
 }
 pub(crate) struct Reader {
+    activity: Option<Arc<super::activity::ActivityTicket>>,
     pub file: File,
     volume: u64,
     cancel: Arc<AtomicBool>,
@@ -90,6 +92,11 @@ pub(crate) struct Reader {
 }
 impl Read for Reader {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if let Some(ticket) = &self.activity {
+            ticket
+                .wait(&self.cancel)
+                .map_err(|error| std::io::Error::other(error.message))?;
+        }
         let _admission = self
             .resources
             .acquire(self.volume, Class::Background, Work::Metadata, &self.cancel)
@@ -243,6 +250,7 @@ impl NativeSources {
         }
         let lease = Registry::shared().try_acquire(scopes)?;
         Ok(Self {
+            activity: None,
             catalog,
             roots,
             entries: Vec::new(),
@@ -490,6 +498,7 @@ impl Sources for NativeSources {
         let root = &self.roots[entry.root];
         let file = native::open_asset(&root.path, &root.identity, &root.volume, &entry.relative)?;
         let reader = Reader {
+            activity: self.activity.clone(),
             file,
             volume: entry.identity.volume,
             cancel: self.cancel.clone(),

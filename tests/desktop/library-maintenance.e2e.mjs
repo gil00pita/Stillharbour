@@ -41,7 +41,43 @@ describe('Activity and Settings with generated photos', () => {
           (job) => job.kind === 'thumbnails' && job.discovered > 0 && job.state === 'running',
         ),
       );
+      await $('button[aria-label="People"]').waitForEnabled();
+      await $('button[aria-label="People"]').click();
+      await $('button=Scan photos').waitForEnabled();
+      await $('button=Scan photos').click();
+      await $('h2=Face scan queued').waitForDisplayed();
+      const status = (await native({ kind: 'status' })).data;
+      const faceId = status.activityQueue.find((entry) => entry.id.startsWith('faces:')).id;
+      const inspection = (
+        await native({
+          kind: 'inspection_start',
+          input: {
+            rootIds: [status.roots[0].id],
+            scope: 'all_eligible_files',
+            task: { kind: 'storage' },
+          },
+        })
+      ).data;
       await $('button[aria-label="Activity"]').click();
+      const face = await $('.activity-drawer [data-job-kind="faces"]');
+      const check = await $('.activity-drawer [data-job-kind="inspection"]');
+      await check.$('button[aria-label="Move up in queue"]').waitForEnabled();
+      await check.$('button[aria-label="Move up in queue"]').click();
+      await browser.waitUntil(async () => {
+        const queue = (await native({ kind: 'status' })).data.activityQueue;
+        return (
+          queue
+            .filter((entry) => entry.state === 'queued')
+            .map((entry) => entry.id)
+            .join() === [inspection.id, faceId].join()
+        );
+      });
+      await face.$('button=Pause').click();
+      await face.$('button=Resume').waitForEnabled();
+      await browser.execute(() => {
+        document.querySelector('.activity-feed').scrollTop = 0;
+      });
+      await browser.saveScreenshot('.context/screenshots/activity-queue.png');
       const card = await $('.activity-drawer .job-row[data-job-kind="thumbnails"]');
       await card.waitForDisplayed();
       await card.$('h3=Preparing thumbnails').waitForDisplayed();
@@ -69,7 +105,7 @@ describe('Activity and Settings with generated photos', () => {
         (job) => job.kind === 'thumbnails' && job.state === 'running',
       );
       assert.ok(thumbnail);
-      assert.equal(await card.$('button=Pause').isExisting(), false);
+      assert.equal(await card.$('button=Pause').isDisplayed(), true);
       assert.equal(await card.$('button=Cancel thumbnails').isExisting(), false);
       await browser.saveScreenshot('.context/screenshots/job-card-collapsed.png');
       await card.$('button=Details').click();
@@ -84,6 +120,21 @@ describe('Activity and Settings with generated photos', () => {
         (await native({ kind: 'job_details', job_id: thumbnail.id })).data.job.state,
         'paused',
       );
+      await browser.waitUntil(
+        async () => {
+          const { data } = await native({ kind: 'inspection_job', job_id: inspection.id });
+          return ['completed', 'partial'].includes(data.state);
+        },
+        { timeout: 30000 },
+      );
+      assert.equal(
+        (await native({ kind: 'status' })).data.activityQueue.find((entry) => entry.id === faceId)
+          .state,
+        'paused',
+      );
+      await face.$('button=Details').click();
+      await face.$('button=Cancel face scan').click();
+      await face.$('h3=Face scan cancelled').waitForDisplayed();
       await card.$('button=Resume').click();
       await card.$('button=Pause').waitForEnabled();
       await $(activity).waitForExist();

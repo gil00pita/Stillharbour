@@ -366,18 +366,24 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   WebView worker with the bundled weights. Keep the worker-only face-api
   dependency in [Vite's initial optimization list](../vite.config.ts).
   With an isolated cold Vite cache, start the matcher once and check that
-  Vite sends no full reload. Check admission with
-  `cargo test --locked -p stillharbour-core --lib people_and_file_scans`
-  and `cargo test --locked -p stillharbour --bin stillharbour people_scan`.
+  Vite sends no full reload. Use the Activity admission checks below.
   The fixture blocks the second worker image and checks Activity from
   Photos before reloading the WebView. It verifies explicit resume and
   completion in Activity inside the same native process. A development
   rebuild can restart the entire native process and clear its memory.
   Clear results and rescan the generated
   pair to verify saved names independently of the worker and checkpoint.
-  Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+
+- For [Activity scheduling](decisions/ADR-0112-activity-queue.md), run
+  `cargo test --locked -p stillharbour-core --features fixture-probes --lib -- library::activity library::service library::inspection_jobs`,
+  `cargo test --locked -p stillharbour --bin stillharbour -- people_scan::`
+  and `npx vitest run src/components/ActivityDrawer src/components/People src/components/App/App.test.tsx src/components/PreparationBanner src/components/InspectionScreen`.
+  The desktop library-maintenance fixture checks ordering and handoff.
+
+- Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
+
 - The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default

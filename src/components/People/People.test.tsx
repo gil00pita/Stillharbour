@@ -855,3 +855,51 @@ it('merges checked people in one confirmation and prevents duplicate faces from 
   );
   expect(refresh).toHaveBeenCalledOnce();
 });
+
+it('drops the same queued ticket on cancellation before creating a matcher', async () => {
+  vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_waiting', data: 'faces:waiting' });
+  const worker = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  start();
+  await screen.findByText('Face scan queued');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:waiting' }),
+  );
+  expect(worker).not.toHaveBeenCalled();
+  worker.mockRestore();
+});
+
+it('holds at a completed photo until the same paused face scan gets its next turn', async () => {
+  let granted = false;
+  let checked = 0;
+  vi.mocked(library).mockImplementation(async (request) => {
+    if (request.kind === 'begin_people_scan')
+      return { kind: 'people_scan_slot', data: 'faces:active' };
+    if (request.kind === 'save_people_scan' && request.checkpoint) {
+      checked++;
+      if (checked === 1) return { kind: 'people_scan_waiting', data: 'faces:active' };
+    }
+    if (request.kind === 'poll_people_scan')
+      return granted
+        ? { kind: 'people_scan_slot', data: request.id }
+        : { kind: 'people_scan_waiting', data: request.id };
+    return { kind: 'done' };
+  });
+  const view = start();
+  await waitFor(
+    () => expect(library).toHaveBeenCalledWith({ kind: 'poll_people_scan', id: 'faces:active' }),
+    { timeout: 3000 },
+  );
+  view.rerender(<People roots={[]} onRefresh={refresh} queueState="paused" />);
+  expect(await screen.findByText('Face scan paused')).toBeVisible();
+  expect(checked).toBe(1);
+  granted = true;
+  await waitFor(
+    () => expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:active' }),
+    { timeout: 3000 },
+  );
+  expect(checked).toBe(5);
+  expect(
+    vi.mocked(library).mock.calls.filter(([request]) => request.kind === 'begin_people_scan'),
+  ).toHaveLength(1);
+});
