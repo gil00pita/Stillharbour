@@ -244,7 +244,7 @@ export function RootSetup({
           {embedded ? 'Discard scan changes' : 'Cancel'}
         </Button>
         <Button
-          title={onNext ? 'Skip mobile and backup setup' : undefined}
+          title={onNext ? 'Skip optional services and hostname setup' : undefined}
           className={onNext ? undefined : 'primary'}
           value="quick"
           type="submit"

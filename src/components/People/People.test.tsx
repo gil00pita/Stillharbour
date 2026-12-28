@@ -120,6 +120,28 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const enterName = (value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), { target: { value } });
 
+it('starts the first-run scan in the background once eligible and retains results', async () => {
+  const setupScan = { ready: false, take: vi.fn(() => true), setActive: vi.fn(), onError: vi.fn() };
+  const view = render(
+    <People roots={[]} active={false} setupScan={setupScan} onRefresh={refresh} />,
+  );
+  expect(library).not.toHaveBeenCalled();
+  view.rerender(
+    <People
+      roots={[]}
+      active={false}
+      setupScan={{ ...setupScan, ready: true }}
+      onRefresh={refresh}
+    />,
+  );
+  await waitFor(() => expect(setupScan.setActive).toHaveBeenLastCalledWith(false));
+  expect(setupScan.take).toHaveBeenCalledTimes(1);
+  expect(setupScan.onError).not.toHaveBeenCalled();
+  expect(library).toHaveBeenCalledWith({ kind: 'begin_people_scan' });
+  view.rerender(<People roots={[]} setupScan={setupScan} onRefresh={refresh} />);
+  expect(screen.getByRole('button', { name: 'Clear results' })).toBeVisible();
+});
+
 it('queues a single face scan behind discovery and starts it even after navigation', async () => {
   vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: null });
   const worker = vi.spyOn(WorkerFixture.prototype, 'postMessage');
@@ -152,9 +174,11 @@ it('cancels a queued resume without dropping the checkpoint or starting a worker
     detections: [],
   });
   vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: null });
-  render(<People roots={[]} onRefresh={refresh} />);
+  const setupScan = { ready: true, take: vi.fn(() => true), setActive: vi.fn(), onError: vi.fn() };
+  render(<People roots={[]} onRefresh={refresh} setupScan={setupScan} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Resume scan' }));
   await screen.findByText('Face scan queued');
+  expect(setupScan.take).not.toHaveBeenCalled();
   click('Cancel scan');
   expect(await screen.findByRole('button', { name: 'Resume scan' })).toBeEnabled();
   expect(library).toHaveBeenCalledTimes(1);

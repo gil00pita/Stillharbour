@@ -276,7 +276,7 @@ pub(super) fn query_filter(
         sql,
         values,
     )?;
-    sql.push_str(" AND EXISTS(SELECT 1 FROM asset_locations place_point WHERE place_point.sequence=assets.sequence AND stillharbour_place_contains(?,place_point.latitude,place_point.longitude))");
+    sql.push_str(" AND EXISTS(SELECT 1 FROM photo_locations place_point WHERE place_point.sequence=assets.sequence AND stillharbour_place_contains(?,place_point.latitude,place_point.longitude))");
     values.push(id.clone().into());
     Ok(())
 }

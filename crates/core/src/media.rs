@@ -13,6 +13,7 @@ use std::{
 };
 use tokio::{io::AsyncReadExt, process::Command};
 mod color;
+mod cr2;
 mod video;
 pub(crate) use video::MotionIndex;
 #[cfg(feature = "ffmpeg-probe")]
@@ -192,12 +193,17 @@ fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaRep
     if matches!(hint, PreviewFormat::Video) {
         return video::poster(Cursor::new(bytes), edge);
     }
+    #[cfg(not(target_os = "macos"))]
+    if cr2::matches(bytes) {
+        let (preview, orientation) = cr2::preview(bytes)?;
+        return decode_reader(image_reader(preview)?, edge, orientation);
+    }
     let reader = image_reader(bytes)?;
     #[cfg(target_os = "macos")]
     if !baseline_format(reader.format()) {
         return crate::native_preview::decode(bytes, edge, hint);
     }
-    let result = decode_reader(reader, edge);
+    let result = decode_reader(reader, edge, None);
     // Only an explicit unsupported color policy may use the native color
     // transform. Never bypass malformed-image or allocation-limit failures.
     #[cfg(target_os = "macos")]
@@ -245,6 +251,7 @@ fn checked_decoder<'a, R: std::io::BufRead + std::io::Seek + 'a>(
 fn decode_reader<R: std::io::BufRead + std::io::Seek>(
     reader: ImageReader<R>,
     edge: u32,
+    outer_orientation: Option<image::metadata::Orientation>,
 ) -> Result<MediaReport> {
     let decode_start = crate::performance::clock();
     if !crate::rendition::supported_edge(edge) {
@@ -264,7 +271,7 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
     }
     #[cfg(not(target_os = "macos"))]
     let profile = color::embedded(&mut decoder)?;
-    let orientation = decoder.orientation().map_err(decode_error)?;
+    let orientation = match outer_orientation { Some(value) => value, None => decoder.orientation().map_err(decode_error)? };
     let image = image::DynamicImage::from_decoder(decoder).map_err(decode_error)?;
     crate::performance::since(
         crate::performance::Metric::Decode,
@@ -705,7 +712,7 @@ mod tests {
                 ImageReader::new(Cursor::new(&bytes))
                     .with_guessed_format()
                     .unwrap(),
-                256,
+                256, None,
             )
             .unwrap();
             let native = crate::native_preview::decode(&bytes, 256, PreviewFormat::Auto).unwrap();

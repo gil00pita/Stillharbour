@@ -27,7 +27,7 @@ it('opens a passive overview and explains unavailable pairing without starting a
   expect(screen.getByText('offline')).toBeVisible();
   expect(screen.queryByRole('region', { hidden: true })).not.toBeInTheDocument();
   rerender(<BackupScreen page="Devices" status={status} />);
-  expect(await screen.findByText('Mobile backup is unavailable')).toBeVisible();
+  expect(await screen.findByText('Add a hostname for mobile backup')).toBeVisible();
   expect(screen.queryByRole('region', { hidden: true })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /pair|add device/i })).not.toBeInTheDocument();
 });

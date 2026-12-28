@@ -1,3 +1,5 @@
+import { SetupTasks } from './components/SetupTasks';
+import { useSetupQueue } from '@/hooks/use-setup-queue';
 import { FirstRunWizard } from '@/components/FirstRunWizard';
 import { ShareDialog } from '@/components/ShareDialog';
 import {
@@ -87,6 +89,7 @@ export default function App() {
 
 function ConnectedApplication() {
   const app = useFoundation();
+  const queue = useSetupQueue(app);
   const {
     foundation,
     status,
@@ -103,9 +106,14 @@ function ConnectedApplication() {
   const settings = usePreferences();
   const preferences = settings.preferences;
   const [structureLocked, setStructureLocked] = useState(false);
-  const [page, setSection] = useState<AppSection | null>(null);
-  const startBackups = !page && app.openBackup;
-  const section = page ?? (startBackups ? 'Backup' : 'Photos');
+  const [page, setSection] = useState<AppSection | 'Hostname' | 'Backups' | null>(null);
+  const startBackups = page === 'Backups' || (!page && app.openBackup);
+  const section =
+    page === 'Hostname'
+      ? 'Settings'
+      : page === 'Backups'
+        ? 'Backup'
+        : (page ?? (startBackups ? 'Backup' : 'Photos'));
   const [activity, setActivity] = useState<{ issueJobId: string | null } | null>(null);
   const activityButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -194,6 +202,7 @@ function ConnectedApplication() {
         folderSyncActive={status?.folderSyncActive}
         jobsControl={
           <ActivityButton
+            setupCount={queue.count}
             status={status}
             current={Boolean(activity)}
             buttonRef={activityButton}
@@ -259,6 +268,11 @@ function ConnectedApplication() {
 
           <NotesDraftScope key={foundation?.catalogId ?? 'connecting'}>
             <WorkspaceContent
+              focusHostname={page === 'Hostname'}
+              onHostname={() => {
+                setSettingsId(null);
+                setSection('Hostname');
+              }}
               startBackups={startBackups}
               onStructure={() => setSection('Structure Formatter')}
               onStructureLock={setStructureLocked}
@@ -287,6 +301,12 @@ function ConnectedApplication() {
             />
             {status && hasLibrary && (
               <People
+                setupScan={{
+                  ready: queue.faceReady,
+                  take: () => app.takeService('faces'),
+                  setActive: queue.setFaceActive,
+                  onError: app.showError,
+                }}
                 active={section === 'People' && !configuring}
                 roots={status.roots}
                 onRefresh={refresh}
@@ -296,6 +316,20 @@ function ConnectedApplication() {
         </Box>
         {activity && (
           <ActivityDrawer
+            setupTasks={
+              queue.count > 0 && (
+                <SetupTasks
+                  pending={app.pending}
+                  faceActive={queue.faceActive}
+                  onRemove={app.takeService}
+                  locked={structureLocked || Boolean(selected)}
+                  onOpen={(target) => {
+                    closeActivity();
+                    setSection(target);
+                  }}
+                />
+              )
+            }
             status={status}
             onRefresh={refresh}
             initialIssueJobId={activity.issueJobId}
@@ -860,6 +894,8 @@ function SetupHeader({
 }
 
 function WorkspaceContent({
+  focusHostname,
+  onHostname,
   startBackups,
   onStructure,
   onStructureLock,
@@ -876,6 +912,8 @@ function WorkspaceContent({
   onDefaultsSaved,
   onSettings,
 }: {
+  focusHostname: boolean;
+  onHostname: () => void;
   startBackups: boolean;
   onStructure: () => void;
   onStructureLock: (locked: boolean) => void;
@@ -994,6 +1032,7 @@ function WorkspaceContent({
   if (section === 'Settings')
     return (
       <SettingsScreen
+        focusHostname={focusHostname}
         onImportLibrary={importExisting}
         importedId={app.importedId}
         onStructure={onStructure}
@@ -1050,9 +1089,11 @@ function WorkspaceContent({
   if (section === 'Backup' || section === 'Folder Sync' || section === 'Devices')
     return status ? (
       <BackupScreen
+        onHostname={onHostname}
+        onProfileSaved={() => app.takeService('backup')}
         startBackups={startBackups}
         page={section}
-        key={section + (foundation?.catalogId ?? 'catalog')}
+        key={section + String(startBackups) + (foundation?.catalogId ?? 'catalog')}
         status={status}
         catalogId={foundation?.catalogId ?? null}
         jobsControl={jobsControl}

@@ -1,4 +1,5 @@
-import { Box, Flex, Heading, Stack, Text } from '@chakra-ui/react';
+import { Switch } from '@/components/Switch';
+import { Box, Field, Flex, Heading, Stack, Text } from '@chakra-ui/react';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Button } from '@/components/Button';
 import { RootSetup } from '@/components/RootSetup';
@@ -9,16 +10,32 @@ import {
   layouts,
   readSetup,
   saveSetup,
+  services,
+  type SetupService,
   validAddress,
 } from '../../utils/setup-preferences';
 
 type RootProps = ComponentProps<typeof RootSetup>;
 type Draft = Parameters<RootProps['onSave']>;
-const steps = ['Library', 'Mobile', 'Backup'] as const;
-const choices = [
-  { value: 'later', label: 'Not now' },
-  { value: 'setup', label: 'Set up' },
-] as const;
+const steps = ['Library', 'Services', 'Hostname', 'Review'] as const;
+const options = {
+  faces: [
+    'Face recognition',
+    'Group similar faces on this computer. Review matches in People before saving names.',
+  ],
+  duplicates: [
+    'Duplicates',
+    'Compare indexed files and companions for exact matches. Nothing is deleted.',
+  ],
+  backup: [
+    'Backup',
+    'Queue setup of an encrypted snapshot profile. This build cannot run backups or restores.',
+  ],
+  mobile: [
+    'Mobile sync',
+    'Choose a hostname next and queue phone setup. Pairing and uploads aren’t supported in this build.',
+  ],
+} as const;
 
 export function FirstRunWizard({
   catalogId,
@@ -32,24 +49,16 @@ export function FirstRunWizard({
   const [step, setStep] = useState(0);
   const [layout, setLayout] = useState('');
   const [mobile, setMobile] = useState(initial.mobile ?? emptyMobile);
-  const [useMobile, setUseMobile] = useState(initial.mobile !== null);
-  const [backup, setBackup] = useState(false);
+  const [selected, setSelected] = useState<SetupService[]>([]);
+  const [backupStep, setBackupStep] = useState('reopen');
+  const useMobile = selected.includes('mobile');
   const [draft, setDraft] = useState<Draft | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const options = useRef<HTMLDivElement>(null);
-  const previous = useRef(step);
   useEffect(() => {
-    if (previous.current !== step) {
-      const choice =
-        step === 2
-          ? options.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
-          : null;
-      (choice ?? title.current)?.focus();
-      previous.current = step;
-    }
+    if (step > 0) title.current?.focus();
   }, [step]);
   const preview = layouts.find((p) => p.pattern === layout) ?? layouts[0]!;
-  const valid = !useMobile || validAddress(mobile);
+  const valid = (!useMobile && !mobile.hostname) || validAddress(mobile);
   async function finish(values: Draft, quick = false) {
     if (root.busy || !layout) return;
     try {
@@ -57,9 +66,11 @@ export function FirstRunWizard({
         try {
           saveSetup(id, {
             layout,
-            mobile: quick ? initial.mobile : useMobile ? mobile : null,
+            mobile: quick ? initial.mobile : mobile.hostname ? mobile : null,
+            pending: quick ? [] : selected,
           });
-          if (!quick && backup) localStorage.setItem('stillharbour.open-backup.' + id, 'true');
+          if (!quick && selected.includes('backup') && backupStep === 'reopen')
+            localStorage.setItem('stillharbour.open-backup.' + id, 'true');
         } catch (error) {
           root.onError(error);
         }
@@ -88,18 +99,13 @@ export function FirstRunWizard({
           </Box>
         ))}
       </Flex>
-      <Heading
-        as="h2"
-        fontSize={step === 2 ? 'md' : 'xl'}
-        fontWeight="semibold"
-        ref={title}
-        tabIndex={-1}
-      >
+      <Heading as="h2" fontSize="xl" fontWeight="semibold" ref={title} tabIndex={-1}>
         {
           [
             'Set up your library',
-            'Will you sync photos from a phone?',
-            'Would you like to set up backups?',
+            'Choose services',
+            useMobile ? 'Add a hostname for mobile sync' : 'Add a hostname (optional)',
+            'Review your library',
           ][step]
         }
       </Heading>
@@ -136,66 +142,101 @@ export function FirstRunWizard({
       </Box>
       {step > 0 && (
         <Stack
-          ref={options}
           gap="4"
           border="1px solid {colors.border}"
           borderRadius="panel"
           p={{ base: '4', md: '5' }}
         >
-          {step === 1 ? (
+          {step === 1 && (
             <>
-              <SegmentedControl
-                label="Mobile sync"
-                choices={choices}
-                value={useMobile ? 'setup' : 'later'}
-                disabled={root.busy}
-                onChange={(choice) => setUseMobile(choice === 'setup')}
-              />
-              {useMobile ? (
-                <>
-                  <Text m="0">
-                    Save an address for later. Phone pairing and uploads are unavailable in this
-                    build.
-                  </Text>
-                  <MobileSetup value={mobile} onChange={setMobile} disabled={root.busy} />
-                </>
-              ) : (
-                <Text m="0" color="fg.muted">
-                  You can prepare a phone connection later in Utilities → Devices.
-                </Text>
-              )}
-            </>
-          ) : (
-            <>
-              <SegmentedControl
-                label="Encrypted backup"
-                choices={choices}
-                value={backup ? 'setup' : 'later'}
-                disabled={root.busy}
-                onChange={(choice) => setBackup(choice === 'setup')}
-              />
-              <Text m="0" color="fg.muted">
-                {backup
-                  ? 'When you reopen Stillharbour, Backup will open so you can review a snapshot profile and repository. This build cannot run backups or restores.'
-                  : 'You can review snapshot profiles and restore options later in Utilities → Backup.'}
+              <Text color="fg.muted">
+                Scans run once after you add photos and indexing finishes. Track or cancel queued
+                tasks in Activity.
               </Text>
-              <Stack gap="1" bg="bg.subtle" p="4" borderRadius="control" overflowWrap="anywhere">
-                <Text m="0" fontWeight="semibold">
-                  {draft?.[0]}
+              {services.map((service) => (
+                <Field.Root
+                  key={service}
+                  borderTop="1px solid {colors.border}"
+                  pt="2"
+                  css={{ '& .switch-field': { width: '100%', display: 'flex' } }}
+                >
+                  <Switch
+                    label={options[service][0]}
+                    checked={selected.includes(service)}
+                    disabled={root.busy}
+                    onChange={(checked) =>
+                      setSelected((items) =>
+                        checked ? [...items, service] : items.filter((item) => item !== service),
+                      )
+                    }
+                  />
+                  <Field.HelperText>{options[service][1]}</Field.HelperText>
+                </Field.Root>
+              ))}
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <Text color="fg.muted">
+                {useMobile
+                  ? 'Enter the address your phone will use to find this computer. Saving it won’t start a transfer.'
+                  : 'For desktop sharing, save an address now or leave the hostname blank and add it later in Settings.'}
+              </Text>
+              <MobileSetup value={mobile} onChange={setMobile} disabled={root.busy} />
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <Stack gap="2" bg="bg.subtle" p="4" borderRadius="control" overflowWrap="anywhere">
+                <Text fontWeight="semibold">{draft?.[0]}</Text>
+                <Text>{preview.name}</Text>
+                <Text>
+                  {mobile.hostname
+                    ? 'https://' + mobile.hostname + ':' + mobile.port
+                    : 'No hostname'}
                 </Text>
-                <Text m="0" fontSize="sm">
-                  {preview.name} ·{' '}
-                  {useMobile ? 'https://' + mobile.hostname + ':' + mobile.port : 'Mobile sync off'}
+                <Text>
+                  {selected.length
+                    ? 'Activity queue: ' + selected.map((item) => options[item][0]).join(', ')
+                    : 'No optional services selected'}
                 </Text>
               </Stack>
+              {selected.includes('backup') && (
+                <>
+                  <SegmentedControl
+                    label="Set up your backup profile"
+                    choices={[
+                      { value: 'reopen', label: 'When I reopen' },
+                      { value: 'later', label: 'Later from Activity' },
+                    ]}
+                    value={backupStep}
+                    disabled={root.busy}
+                    onChange={setBackupStep}
+                  />
+                  <Text color="fg.muted">
+                    Choose a repository in Backups after creating your library. No backup or
+                    schedule starts automatically.
+                  </Text>
+                </>
+              )}
+              {useMobile && (
+                <Text color="fg.muted">
+                  Mobile sync will stay in Activity as a setup reminder. This build can’t pair a
+                  phone or receive photos.
+                </Text>
+              )}
             </>
           )}
           <Flex justify="space-between" gap="3" wrap="wrap">
             <Button disabled={root.busy} onClick={() => setStep(step - 1)}>
               Back
             </Button>
-            {step === 1 ? (
-              <Button className="primary" disabled={!valid || root.busy} onClick={() => setStep(2)}>
+            {step < 3 ? (
+              <Button
+                className="primary"
+                disabled={(step === 2 && !valid) || root.busy}
+                onClick={() => setStep(step + 1)}
+              >
                 Next
               </Button>
             ) : (

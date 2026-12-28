@@ -271,6 +271,12 @@ pub struct FolderEntry {
 pub struct AssetQuery {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
+    pub metadata_issue: Option<super::catalog_metadata::model::MetadataIssue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub camera: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
     pub place_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
@@ -316,6 +322,8 @@ pub struct AssetQuery {
 impl Default for AssetQuery {
     fn default() -> Self {
         Self {
+            metadata_issue: None,
+            camera: None,
             place_id: None,
             album_id: None,
             rejected: None,
@@ -431,6 +439,9 @@ pub struct AssetSummary {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetDetail {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub corrections: Option<super::catalog_metadata::model::CorrectionDetail>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub named_faces: Option<Vec<NamedFace>>,

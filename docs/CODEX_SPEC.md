@@ -39,8 +39,17 @@ hidden `.stillharbour` catalog directory. The native backend always creates
 Photos as Managed. Import always adds a referenced folder. Omit the new-folder
 permission default and the creation permission switch. Existing permissions
 and their safety checks remain in force. Reopen to activate the new catalog.
-Retain existing catalogs in place. Mobile and Backup remain optional, with
-no automatic schedules. See [ADR 0108](decisions/ADR-0108-library-home.md).
+Retain existing catalogs in place. First run offers four initially off switches.
+Save requests only for the newly created catalog on this computer. Quick creation
+skips services. Show queued tasks and setup reminders in Activity with cancellation
+or dismissal. Once media is indexed, folders are online and discovery is idle,
+hand off one local face scan to People and one exact-content inspection of indexed
+media and companions to Duplicates, only as selected. Preserve scan admission,
+review, checkpoint and batch limits. Never replay consumed requests on restart.
+Mobile sync requires a valid address in the next step. Hostname is optional
+otherwise. Backup offers profile setup on reopen or from Activity. Clear the
+backup reminder on profile creation. Neither choice authorizes schedules,
+transfers or phone pairing. See [ADR 0108](decisions/ADR-0108-library-home.md).
 
 **Import existing library** is available on first run and in Settings.
 After native review, append only the selected Stillharbour library's
@@ -277,7 +286,9 @@ cached tiers when available and keep offline and failure states explicit.
 Backup, Folder Sync and Devices open separately from Utilities. Backup
 opens on Overview with catalog locations and availability. Use the same
 Windows display paths as Settings and keep the original native identities.
-Devices explains why mobile backup is unavailable and edits the saved address. Neither view opens a
+Devices explains the hostname prerequisite and links directly to Settings →
+Hostname for setup or editing. Show the saved address when present and
+disclose the pairing and upload limits. Neither view opens a
 profile, starts a comparison or listens for connections. Only Folder Sync
 loads comparisons and their usual read-only refresh. The Backups tab opens
 snapshot setup and history. Keep the Structure Formatter layout menu
@@ -569,10 +580,10 @@ Do not persist crops, face descriptors or unconfirmed detections. See
 ## Desktop sharing
 
 Offer Share link in the photo viewer and selection toolbar, Share album for
-custom and tag albums, and Shared links in Utilities → Devices. Preserve
+custom and tag albums, and Shared links in Settings → Desktop sharing. Preserve
 the separate system Share action. Before review explain forwarding, saved
 copies and desktop availability. Remember Don’t show again only on Continue
-for this catalog and computer. Allow re-enabling the warning in Devices.
+for this catalog and computer. Allow re-enabling the warning in Settings.
 
 Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,

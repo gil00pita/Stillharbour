@@ -349,6 +349,11 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   a failed search assertion cannot leave the next test on one photo.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
+- Run `npm run desktop:test -- --spec tests/desktop/setup-queue.e2e.mjs --spec tests/desktop/utilities-scans.e2e.mjs`
+  to check the first-run handoff and the Devices shortcut. The queue case
+  seeds only the local service requests for a generated catalog. It imports
+  generated portraits, checks both read-only scans and reloads the WebView.
+  Wizard submission and hostname validation are covered in App component tests.
 - The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
   for a generated solo portrait, a second photo with that person and
   another face, and one AVI. Both images are drawings made with ellipses.
@@ -472,7 +477,7 @@ checking in an entry does not start or connect a server.
 
 The normal app can review generated photos with no network configuration.
 For a private-network test, provision a dedicated HTTPS origin on a trusted
-desktop. Use a hostname and port saved in Utilities → Devices, with local
+desktop. Use a hostname and port saved in Settings → Hostname, with local
 DNS and a certificate trusted by recipients. Keep public forwarding off.
 Configure the same-machine HTTPS reverse proxy to forward only GET requests
 under `/s/` unchanged to `http://127.0.0.1:47831` over HTTP/1.1. Preserve

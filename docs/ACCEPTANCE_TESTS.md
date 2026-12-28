@@ -166,7 +166,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Photos starts Managed and Settings offers no permission default. Cancel and Back must
   not submit. Confirm Photos is separate from the hidden database and reopen
   the same ID. An absent or replaced home must stop startup. Check both
-  desktop widths, focus and optional Mobile and Backup steps. Additional
+  desktop widths, focus and the Services, Hostname and Review steps. Additional
   folders must go through read-only import without another wizard.
 
 - From first run and Settings, choose **Import existing library**. Cancel
@@ -177,10 +177,23 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Embedded paths must never determine the selected location. Check the
   source database and originals are unchanged. Scan only on explicit request.
 
+- Verify four initially off Services switches. Quick creation and failed
+  creation queue nothing. Require a hostname for Mobile sync only. Check Back
+  retains choices, backup setup now or later and catalog-scoped Activity
+  reminders. Confirm no pairing, upload, backup or schedule starts. Dismiss a
+  reminder and create a backup profile to clear its setup task.
+- With [generated portraits](../tests/desktop/setup-queue.e2e.mjs), check
+  queued face and exact duplicate scans wait
+  through an empty catalog, offline roots and discovery. Cancel one before
+  import. Check each remaining scan starts once after indexing, People retains
+  review results, existing checkpoints survive and restart does not replay
+  consumed work. Confirm duplicate results change no files.
 - Test DuckDNS, No-IP and custom names. Reject URLs, credentials, invalid
   ports and malformed labels. Cancel native browser and DNS prompts before
-  dispatch. Test failed, public, mixed and private answers. Check Devices
-  editing, forgetting, catalog isolation and inactive status after saving.
+  dispatch. Test failed, public, mixed and private answers. Verify Devices
+  has no provider or desktop sharing controls. Add hostname and Edit hostname
+  must focus Settings → Hostname. Verify sharing revocation and warning reset
+  there, catalog isolation and inactive status after saving.
   Forget a saved address after a lookup. Verify the hostname and lookup
   result clear and Forget address is disabled until another address is saved.
   Compare the expanded and collapsed sidebar during a generated comparison,

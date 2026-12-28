@@ -1,3 +1,4 @@
+import { readSetup, saveSetup, type SetupService } from '@/utils/setup-preferences';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DirectorySelection,
@@ -27,6 +28,7 @@ export function useFoundation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<SetupService[]>([]);
   const [openBackup, setOpenBackup] = useState(false);
   const [created, setCreated] = useState(false);
   const [importedId, setImportedId] = useState<string | null>(null);
@@ -58,6 +60,7 @@ export function useFoundation() {
           } catch {
             // A preference store failure must not prevent opening the catalog.
           }
+          setPending(readSetup(foundation.catalogId).pending ?? []);
           setFoundation(foundation);
           if (request === statusRequest.current) setStatus(status);
           setLoading(false);
@@ -102,6 +105,21 @@ export function useFoundation() {
       clearTimeout(timer);
     };
   }, [foundation, showError]);
+  // Consume a one-shot request before dispatch so a restart cannot replay it.
+  function takeService(service: SetupService) {
+    if (!foundation) return false;
+    const setup = readSetup(foundation.catalogId);
+    if (!setup.pending?.includes(service)) return false;
+    const remaining = setup.pending.filter((item) => item !== service);
+    try {
+      saveSetup(foundation.catalogId, { ...setup, pending: remaining });
+      setPending(remaining);
+      return true;
+    } catch (cause) {
+      showError(cause);
+      return false;
+    }
+  }
   async function chooseFolder(relinkId?: string) {
     if (busy) return;
     setBusy(true);
@@ -221,6 +239,8 @@ export function useFoundation() {
     refresh,
     chooseFolder,
     openBackup,
+    pending,
+    takeService,
     created,
     importedId,
     addExistingLibrary,

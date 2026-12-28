@@ -1,4 +1,6 @@
 import { Box, Heading, Text, chakra } from '@chakra-ui/react';
+import { DevicePreferences } from '@/components/MobileSetup';
+import { SharedLinks } from '@/components/ShareDialog';
 import { ThemeSettings } from './components/ThemeSettings';
 import { LibraryLocations } from './components/LibraryLocations';
 import { PreviewCacheSettings } from './components/PreviewCacheSettings';
@@ -24,6 +26,7 @@ type SettingsScreenProps = {
   onImportLibrary?: () => void;
   importedId?: string | null;
   needsLibrary?: boolean;
+  focusHostname?: boolean;
   onStructure?: () => void;
   catalogId?: string | null;
   onSaveImportDestination?: (rootId: string | null) => Promise<ImportDestinationPreference>;
@@ -51,6 +54,7 @@ export function SettingsScreen({
   onImportLibrary,
   importedId,
   needsLibrary = false,
+  focusHostname = false,
   onStructure,
   catalogId = null,
   onSaveImportDestination,
@@ -79,10 +83,12 @@ export function SettingsScreen({
   const windows = /Windows NT/i.test(navigator.userAgent);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const hostname = useRef<HTMLHeadingElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!initialRootId) heading.current?.focus();
-  }, [initialRootId]);
+    if (focusHostname && hostname.current) hostname.current.focus();
+    else if (!initialRootId) heading.current?.focus();
+  }, [initialRootId, focusHostname]);
   function update(patch: Partial<AppPreferences>) {
     setDraft((value) => ({ ...value, ...patch }));
     setSaved(false);
@@ -168,6 +174,32 @@ export function SettingsScreen({
             <Button type="button" disabled={formsBusy} onClick={onStructure}>
               Structure Formatter
             </Button>
+          </Box>
+        )}
+        {catalogId && Boolean(status?.roots.length) && (
+          <Box
+            as="section"
+            className="settings-section"
+            aria-labelledby="hostname-title"
+            py="8"
+            borderBottom="1px solid {colors.border}"
+          >
+            <Heading
+              as="h2"
+              id="hostname-title"
+              ref={hostname}
+              tabIndex={-1}
+              fontSize="md"
+              fontWeight="semibold"
+            >
+              Hostname
+            </Heading>
+            <Text color="fg.muted" fontSize="sm" mt="2">
+              Save an address for this library on this computer. Phone pairing and uploads aren’t
+              supported in this build.
+            </Text>
+            <DevicePreferences key={catalogId} catalogId={catalogId} />
+            <SharedLinks catalogId={catalogId} />
           </Box>
         )}
         <PreviewCacheSettings

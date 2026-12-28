@@ -52,14 +52,18 @@ folders intact and import them after creating the library.
 
 1. **Library** — review scan settings for the new managed Photos folder. Select Year, Year → Month or Year → Month → Day. Choose **Next**
    for optional setup or **Create library** to skip the remaining steps.
-2. **Mobile** — choose **Not now** or **Set up** to save an address for
-   later. Choose DuckDNS, No-IP or Custom. Use **Open DuckDNS** or
-   **Open No-IP** to manage your hostname in the browser. Keep update keys
-   and passwords with the provider. Enter the hostname alone, for example
-   `family.duckdns.org`, and an HTTPS port such as `8443`.
-3. **Backup** — choose **Set up** to review encrypted snapshot profiles
-   when you reopen the app. **Back** keeps your draft. Select **Create library**
-   and confirm the destination. No backup or schedule starts.
+2. **Services** — turn on any of the four switches. All start off. **Face
+   recognition** groups similar faces on this computer for review in People.
+   **Duplicates** checks indexed media and companions for exact matches.
+   Neither scan changes originals. **Backup** and **Mobile sync** add setup
+   reminders to Activity.
+3. **Hostname** — for mobile sync, choose DuckDNS, No-IP or Custom and enter
+   a hostname such as `family.duckdns.org` and an HTTPS port such as `8443`.
+   Otherwise you can leave the hostname blank. **Open DuckDNS** and **Open
+   No-IP** take you to the provider. Keep passwords and update keys there.
+4. **Review** — check the details and, if you chose Backup, decide whether
+   to open Backups on restart or later from Activity. Choose **Create library**
+   and confirm the destination. **Back** keeps your draft.
 
 Close and reopen Stillharbour. The chosen folder contains **Photos** and a
 hidden `.stillharbour` directory with the database and application data.
@@ -67,8 +71,16 @@ Keep them together at the original location. Reconnect the disk before
 opening the app. Existing libraries stay in place. If creation fails after
 writing starts, retain the partial folder and choose a separate empty one.
 
+Open **Activity → Library setup** to cancel a queued scan or dismiss a
+reminder. The scans wait for indexed media, online folders and file discovery
+to finish. Each runs once across the library. Review matches in **People**
+and **Duplicates**. Continue face scanning in batches if offered. In **Backups**,
+choose a repository and save a snapshot profile. This clears the backup
+reminder. No backup, schedule, pairing or upload starts from setup.
+
 The layout and optional address stay on this computer for the current catalog.
-Under **Utilities → Devices**, choose **Forget address** to clear the saved
+Choose **Add hostname** or **Edit hostname** in **Utilities → Devices** to go
+directly to **Settings → Hostname**. Choose **Forget address** to clear the saved
 address and the last DNS result. A public
 dynamic DNS record alone does not connect a phone. On your home network,
 configure local DNS to resolve the name to the desktop’s private IPv4 address.
@@ -347,7 +359,7 @@ The first warning explains that anyone with the link and required passcode
 can view and forward it. Recipients can save copies or take screenshots.
 Select **Don’t show again** and **Continue** to skip this warning for this
 library on this computer. Cancel leaves it enabled. Restore it with
-**Utilities → Devices → Show sharing warning again**.
+**Settings → Desktop sharing → Show sharing warning again**.
 
 Review up to 100 available photos, give the gallery a title and choose a
 time limit. Album sharing includes the whole album even when filters hide
@@ -356,11 +368,11 @@ photos separately to exclude videos or unavailable items. Only the reviewed
 previews are included. They may be smaller than the originals. Later additions
 and changes stay private. If you require a passcode, send it separately.
 
-**Create link** requires a saved address in **Utilities → Devices** and a
+**Create link** requires a saved address in **Settings → Hostname** and a
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
-even before their time limit. Use **Utilities → Devices → Shared links** to
+even before their time limit. Use **Settings → Desktop sharing → Shared links** to
 copy or revoke a link. Changing the saved address does not revoke a link.
 Revocation stops new requests and cannot recall copies already sent.
 

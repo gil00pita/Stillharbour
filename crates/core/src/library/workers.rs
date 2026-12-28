@@ -398,6 +398,14 @@ pub async fn metadata(
         cancel,
     )
     .await?;
+    #[cfg(not(windows))]
+    let output = {
+        let mut records: Vec<Value> = serde_json::from_slice(&output).map_err(|_|invalid("Invalid metadata record."))?;
+        if let Some(record)=records.first_mut().and_then(Value::as_object_mut) {
+            record.insert("StillharbourMetadataPolicy".into(),"exiftool-v2".into());
+        }
+        serde_json::to_vec(&records).map_err(|_|invalid("Invalid metadata record."))?
+    };
     parse_metadata(output, Some(digest))
 }
 

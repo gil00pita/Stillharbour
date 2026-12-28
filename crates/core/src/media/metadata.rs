@@ -105,15 +105,17 @@ fn extract(bytes: &[u8]) -> Result<Json> {
     }
     // Indexing observes the unrotated header dimensions. Leave pixel decoding,
     // rotation and rendering to the separate preview job.
-    let reader = image_reader(bytes)?;
+    let canon = cr2::matches(bytes);
+    let reader = image_reader(if canon { cr2::preview(bytes)?.0 } else { bytes })?;
     let mut decoder = checked_decoder(reader)?;
     let (width, height) = decoder.dimensions();
     let mut value = Map::new();
+    if canon {value.insert("FileType".into(),"CR2".into());}
     value.insert("ImageWidth".into(), width.into());
     value.insert("ImageHeight".into(), height.into());
     value.insert(
         "StillharbourMetadataPolicy".into(),
-        "windows-exif-v4".into(),
+        "windows-exif-v5".into(),
     );
     match color::embedded(&mut decoder) {
         Ok(Some(profile)) => {
@@ -157,6 +159,8 @@ fn extract(bytes: &[u8]) -> Result<Json> {
     }
     if let Some(exif) = exif {
         for (key, tag) in [
+            ("Artist", Tag::Artist),
+            ("Copyright", Tag::Copyright),
             ("Make", Tag::Make),
             ("Model", Tag::Model),
             ("LensMake", Tag::LensMake),

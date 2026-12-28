@@ -225,7 +225,11 @@ describe('Utility scan lifecycle', () => {
     await $('h2=Library locations').waitForDisplayed();
     assert.equal(await $('.backup-workspace').isExisting(), false);
     await $('button[aria-label="Devices"]').click();
-    await $('h2=Mobile backup is unavailable').waitForDisplayed();
+    await $('h2=Add a hostname for mobile backup').waitForDisplayed();
+    assert.equal(await $('button=Shared links').isExisting(), false);
+    await $('button=Add hostname').click();
+    await $('h2=Hostname').waitForDisplayed();
+    assert.equal(await $('button=Shared links').isExisting(), true);
     await $('button[aria-label="Backup"]').click();
     await $('button=Restore').click();
     await $('[aria-label="Latest retained catalog"]').waitForDisplayed();

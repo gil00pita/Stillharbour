@@ -187,6 +187,10 @@ fn migrate_to(db: &mut Connection, target: u32, _test_boundaries: bool) -> Resul
         people::migrate(&tx)?;
         tx.pragma_update(None, "user_version", 19)?;
     }
+    if current < 20 && target >= 20 {
+        super::catalog_metadata::corrections::migrate(&tx)?;
+        tx.pragma_update(None, "user_version", 20)?;
+    }
     #[cfg(test)]
     if _test_boundaries {
         crate::catalog::migration_test_exit("before_commit");
@@ -664,15 +668,17 @@ pub struct Metadata {
     pub raw: String,
     pub digest: Option<String>,
 }
-pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
+pub fn legacy_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
     catalog.call(move |db| {
         Ok(db.query_row(
             "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
                CASE WHEN json_valid(raw_metadata) THEN
-                 CASE json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy')
+                 CASE coalesce(json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy'),'legacy-helper')
+                   WHEN 'legacy-helper' THEN ?4
                    WHEN 'windows-basic-v1' THEN 1
                    WHEN 'windows-exif-v2' THEN 1
                    WHEN 'windows-exif-v3' THEN 1
+                   WHEN 'windows-exif-v4' THEN 1
                    WHEN 'video-v1' THEN 1
                    WHEN 'video-v2' THEN ?3 AND json_extract(raw_metadata,'$[0].VideoCodec')='Unknown'
                      AND json_extract(raw_metadata,'$[0].FileType') IN ('MP4','MOV')
@@ -682,7 +688,7 @@ pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) 
                  END
                END
              END,0) FROM assets WHERE id=?1 AND revision=?2",
-            params![id, revision, cfg!(feature = "ffmpeg-probe")], |r| r.get(0),
+            params![id, revision, cfg!(feature = "ffmpeg-probe"), cfg!(target_os="macos")], |r| r.get(0),
         )?)
     })
 }
@@ -697,7 +703,9 @@ pub fn metadata(
     catalog.call(move|db|{
     let tx=db.transaction()?;
     if let Some(m)=value {
+        super::catalog_metadata::corrections::restore(&tx,&id,&revision)?;
         tx.execute("UPDATE assets SET date=coalesce(?1,date),date_source=CASE WHEN ?1 IS NULL THEN date_source ELSE ?2 END,raw_date=?3,offset=?4,width=?5,height=?6,camera=?7,detected_format=coalesce(?8,detected_format),raw_metadata=?9,metadata_state='ready',metadata_error=?10,presence=CASE WHEN ?11 THEN 'excluded' ELSE presence END,content_digest=?14 WHERE id=?12 AND revision=?13",params![m.date,m.source,m.raw_date,m.offset,m.width,m.height,m.camera,m.format,m.raw,error,excluded,id,revision,m.digest])?;
+        super::catalog_metadata::corrections::reapply(&tx,&id,&revision)?;
     } else {tx.execute("UPDATE assets SET metadata_state='unavailable',metadata_error=?,presence=CASE WHEN ? THEN 'excluded' ELSE presence END WHERE id=? AND revision=?",params![error,excluded,id,revision])?;}
     if tx.prepare("SELECT 1 FROM assets WHERE id=? AND revision=? AND metadata_state='ready'")?.exists(params![id,revision])? { super::catalog_metadata::import_scanned_keywords(&tx, &id)?; }
     bump(&tx)?;
@@ -841,7 +849,8 @@ pub fn detail(catalog: &Catalog, id: String) -> Result<AssetDetail> {
         let (raw,stem,folder):(Option<String>,String,Vec<u8>)=db.query_row("SELECT raw_metadata,stem,folder_native FROM assets WHERE id=?",[&id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
         let companions=db.prepare("SELECT name FROM assets WHERE root_id=? AND folder_native=? AND stem=? AND id<>? AND presence='present' ORDER BY name LIMIT 100")?.query_map(params![item.root_id,folder,stem,id],|r|r.get(0))?.collect::<rusqlite::Result<_>>()?;
         let faces = people::named_faces(db, &item)?;
-        Ok(AssetDetail{asset:item,root,raw_metadata:raw,companions,named_faces:(!faces.is_empty()).then_some(faces)})
+        let corrections=Some(super::catalog_metadata::corrections::detail(db,&id,&item.revision)?);
+        Ok(AssetDetail{corrections,asset:item,root,raw_metadata:raw,companions,named_faces:(!faces.is_empty()).then_some(faces)})
     })
 }
 
@@ -1062,7 +1071,7 @@ fn query_hash(query: &AssetQuery) -> Result<String> {
 }
 
 fn inventory_query(query: &AssetQuery) -> bool {
-    query.place_id.is_none()
+    query.metadata_issue.is_none() && query.camera.as_deref().is_none_or(str::is_empty) && query.place_id.is_none()
         && query.album_id.is_none()
         && query.rejected.is_none()
         && query.min_rating.is_none()
@@ -1583,17 +1592,7 @@ pub(super) fn add_tags(
     })
 }
 
-pub fn annotate(
-    catalog: &Catalog,
-    selection: AssetSelection,
-    patch: AnnotationPatch,
-) -> Result<u32> {
-    if patch.rating.is_some_and(|r| r > 5) {
-        return Err(invalid("Ratings range from zero to five."));
-    }
-    let tags = patch
-        .tags
-        .map(|tags| -> Result<String> {
+pub(super) fn encode_tags(tags: Vec<String>) -> Result<String> {
             if tags.len() > 64
                 || tags.iter().any(|t| {
                     t.trim().is_empty() || t.len() > 128 || t.chars().any(char::is_control)
@@ -1605,8 +1604,17 @@ pub fn annotate(
             tags.sort();
             tags.dedup();
             serde_json::to_string(&tags).map_err(|e| invalid("Invalid tags.").caused_by(e))
-        })
-        .transpose()?;
+}
+
+pub fn annotate(
+    catalog: &Catalog,
+    selection: AssetSelection,
+    patch: AnnotationPatch,
+) -> Result<u32> {
+    if patch.rating.is_some_and(|r| r > 5) {
+        return Err(invalid("Ratings range from zero to five."));
+    }
+    let tags = patch.tags.map(encode_tags).transpose()?;
     catalog.call(move|db|{
         let tx=db.transaction()?;
         let (scope, values) = selection_scope(&tx, selection)?;
@@ -2094,6 +2102,10 @@ mod preview_policy_tests {
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"windows-exif-v4"}]"#,
+                true,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"windows-exif-v5"}]"#,
                 false,
             ),
             (
@@ -2134,10 +2146,10 @@ mod preview_policy_tests {
                 })
                 .unwrap();
             assert_eq!(
-                legacy_windows_metadata(&catalog, "fixture".into(), "revision".into()).unwrap(),
+                legacy_metadata(&catalog, "fixture".into(), "revision".into()).unwrap(),
                 legacy
             );
-            assert!(legacy_windows_metadata(&catalog, "fixture".into(), "stale".into()).is_err());
+            assert!(legacy_metadata(&catalog, "fixture".into(), "stale".into()).is_err());
             let retained = catalog
                 .call(|db| {
                     Ok(db.query_row(

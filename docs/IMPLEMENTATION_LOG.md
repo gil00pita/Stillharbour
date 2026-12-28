@@ -3244,3 +3244,28 @@ retaining the tag value and removal assertions. All 888 frontend tests
 passed in the subsequent default run. TypeScript, changed file lint and
 formatting, 22 release tests and `git diff --check` passed. Remote checks
 on the earlier revision do not qualify these later local changes.
+
+## 2026-12-28 — First-run services and hostname settings
+
+Moved hostname preferences and desktop link management from Devices to
+Settings. Devices now opens the hostname section directly. Updated App,
+SettingsScreen, BackupScreen, ShareDialog, RootSetup and FirstRunWizard,
+plus the guide, spec, acceptance, development, release and ADR 0110 text.
+
+Added four opt-in switches and a catalog-local queue in setup preferences,
+useFoundation, useSetupQueue and Activity. People and Duplicates use the
+existing read-only scanners after indexing. Shared the exact-match defaults
+with InspectionScreen. Backup and mobile sync queue setup reminders only.
+SnapshotWorkflow clears the backup reminder after profile creation. No new
+transfer authority, listener, schedule or original-file operation.
+
+All 194 focused frontend tests passed after correcting an empty-preference
+assertion. TypeScript, ESLint, Prettier and git diff --check passed.
+React Doctor flagged one lookup in the fixed four-switch list. Kept the
+bounded array. Prepared the pinned helpers and built the Windows test app.
+The first queue smoke timed out on Photos. After waiting for the generated
+gallery and isolating the driver port, setup-queue and utilities-scans both
+passed. The native queue test seeds the saved requests, checks both scans
+and reload, and verifies three generated originals. Component tests cover
+the wizard itself. Production build and release preflight passed with the
+existing Vite chunk warning. Both-platform CI and release gates remain open.

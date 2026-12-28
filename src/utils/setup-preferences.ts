@@ -3,7 +3,13 @@ import { presets, yearMonthPreset } from '@/components/OrganizationPresets';
 export const layouts = presets.slice(0, 3);
 export type Provider = 'duckdns' | 'noip' | 'custom';
 export type MobileAddress = { provider: Provider; hostname: string; port: string };
-export type SetupPreferences = { layout: string; mobile: MobileAddress | null };
+export const services = ['faces', 'duplicates', 'backup', 'mobile'] as const;
+export type SetupService = (typeof services)[number];
+export type SetupPreferences = {
+  layout: string;
+  mobile: MobileAddress | null;
+  pending?: SetupService[];
+};
 export const emptyMobile: MobileAddress = { provider: 'duckdns', hostname: '', port: '8443' };
 export function validAddress(value: MobileAddress) {
   const { provider, hostname, port } = value;
@@ -31,6 +37,9 @@ export function readSetup(catalog?: string | null): SetupPreferences {
     const value = JSON.parse(localStorage.getItem(key(catalog)) ?? 'null');
     return {
       layout: layouts.find((p) => p.pattern === value?.layout)?.pattern ?? fallback.layout,
+      pending: services.filter(
+        (item) => Array.isArray(value?.pending) && value.pending.includes(item),
+      ),
       mobile:
         value?.mobile && validAddress(value.mobile)
           ? {

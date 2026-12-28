@@ -109,7 +109,7 @@ export function FilterPanel({
         key={version}
         query={draft}
         status={status}
-        filter={(patch) => update({ ...draft, ...patch }, 'extension' in patch || 'tag' in patch)}
+        filter={(patch) => update({ ...draft, ...patch }, 'extension' in patch || 'tag' in patch || 'camera' in patch)}
       />
       <chakra.section>
         <Heading as="h3" unstyled>

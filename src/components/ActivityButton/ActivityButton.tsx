@@ -8,17 +8,19 @@ import { activeJobCount } from '../../utils/job-activity';
 
 export function ActivityButton({
   status,
+  setupCount = 0,
   current,
   onOpen,
   buttonRef,
 }: {
   status: LibraryStatus | null;
+  setupCount?: number;
   current: boolean;
   onOpen: () => void;
   buttonRef: Ref<HTMLButtonElement>;
 }) {
   const id = useId();
-  const count = activeJobCount(status);
+  const count = activeJobCount(status) + setupCount;
   return (
     <>
       <Button

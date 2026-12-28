@@ -16,6 +16,8 @@ const TABLES: &[&str] = &[
     "asset_notes",
     "asset_note_history",
     "photo_rotations",
+    "photo_corrections",
+    "photo_correction_history",
     "catalog_collections",
     "catalog_collection_members",
     "catalog_tag_categories",
@@ -137,6 +139,7 @@ pub(super) fn build(source: &Connection, folder: &Path, destination: &Path) -> R
     tx.execute("UPDATE assets SET native_file='',seen_scan='',preview_state='unavailable',preview_error=NULL,metadata_error=NULL",[])?;
     {
         const FIELDS: &[&str] = &[
+            "Artist","Creator","Copyright","Rights","StillharbourMetadataPolicy","ExifPartial",
             "Keywords",
             "Subject",
             "GPSLatitude",

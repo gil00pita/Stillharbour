@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA_VERSION: u32 = 19;
+pub const SCHEMA_VERSION: u32 = 20;
 const CATALOG_QUEUE_CAPACITY: usize = 16;
 const APPLICATION_ID: i32 = 0x53544842; // STHB
 const INITIAL_SCHEMA: &str = "CREATE TABLE catalog_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), uuid TEXT NOT NULL UNIQUE); CREATE TABLE job_events (sequence INTEGER PRIMARY KEY, job_id TEXT NOT NULL, state TEXT NOT NULL);";
@@ -1781,7 +1781,7 @@ mod tests {
         panic!("The fixture crash boundary was not reached");
     }
     fn legacy_profile_fixture(path: &Path, version: u32) -> String {
-        assert!(matches!(version, 9..=18));
+        assert!(matches!(version, 9..=19));
         let catalog = Catalog::open(path.to_owned()).unwrap();
         let id = catalog.summary().unwrap().id;
         catalog.call(move |db| {
@@ -2069,7 +2069,7 @@ fn strip_m4_workflow_schema(db: &Connection) -> rusqlite::Result<()> {
 #[cfg(test)]
 fn strip_geographic_schema(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
-        "DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; DROP TABLE photo_rotations;",
+        "DROP VIEW photo_locations; DROP VIEW photo_metadata_issues; DROP TABLE photo_corrections; DROP TABLE photo_correction_history; DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; DROP TABLE photo_rotations;",
     )?;
     db.execute_batch("DROP TRIGGER catalog_tags_changed; DROP TABLE catalog_tag_context; DROP TABLE catalog_tag_overrides; DROP TABLE catalog_tag_history; DROP TABLE catalog_tag_category_history; DROP TABLE catalog_metadata_plans; DROP TABLE catalog_export_journal;")?;
     db.execute_batch("DROP TABLE asset_notes; DROP TABLE asset_note_history; DROP TABLE catalog_collection_members; DROP TABLE catalog_collections; DROP TABLE catalog_tag_categories;")?;
@@ -2176,6 +2176,8 @@ mod geographic_migration_tests {
             (17, true),
             (18, false),
             (18, true),
+            (19, false),
+            (19, true),
         ] {
             let owned = tempfile::tempdir().unwrap();
             let path = owned.path().join("Bound.stillharbour");

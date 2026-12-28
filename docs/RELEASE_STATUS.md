@@ -6,7 +6,9 @@ It does not enable original-file mutation or production backup/recovery executio
 
 Utilities lists Backup (including Restore), Folder Sync and Devices separately. The [mobile receipt
 and Immich HTTPS experiments](MOBILE_BACKUP_PLAN.md) run only in Rust tests.
-The first-run wizard saves a layout and optional address. Devices offers a
+First run saves a layout, an optional address and opt-in tasks for Activity.
+Only the read-only People and duplicate scans can start automatically.
+Backup and mobile sync entries are setup reminders. Settings offers a
 confirmed browser handoff and DNS check. The desktop build has no phone
 pairing, network receiver, DNS updater or background upload.
 

@@ -6,7 +6,7 @@ backup credential, provider account or remote catalog access is involved.
 
 ## Decision
 
-Use the saved Devices address for link construction only when it matches a
+Use the address saved in Settings → Hostname for link construction only when it matches a
 separately provisioned HTTPS origin. The [desktop adapter](../../src-tauri/src/sharing.rs)
 creates a bounded, in-memory snapshot of re-encoded JPEGs. Preparing a review
 does not start the server. One draft is valid for ten minutes. Publishing

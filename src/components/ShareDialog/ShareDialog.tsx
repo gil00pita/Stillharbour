@@ -145,7 +145,7 @@ function HostStatus({ origin, ready }: { origin: string | null; ready: boolean }
   return (
     <Box bg="bg.subtle" p="3" borderRadius="md" overflowWrap="anywhere">
       {!origin
-        ? 'Save a hostname and port in Utilities → Devices to set up sharing.'
+        ? 'Save a hostname and port in Settings → Hostname to set up sharing.'
         : ready
           ? 'Desktop host · ' + origin
           : 'Hosting is off. Configure the desktop HTTPS proxy and set STILLHARBOUR_SHARING_ORIGIN to ' +
@@ -270,8 +270,8 @@ export function ShareDialog({
       <Panel title="Shared link" onClose={onClose}>
         <LinkInfo link={link} />
         <Text>
-          Check the link on the recipient’s network before sending it. Manage links in Utilities →
-          Devices.
+          Check the link on the recipient’s network before sending it. Manage links in Settings →
+          Desktop sharing.
         </Text>
       </Panel>
     );

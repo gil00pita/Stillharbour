@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '../../test/rend
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/components/App';
 import type { ReactNode } from 'react';
+import { readSetup, saveSetup } from '@/utils/setup-preferences';
 import { defaultQuery } from '../../library/model';
 import { PreparationBanner } from '@/components/PreparationBanner';
 import type { AlbumSummary, AssetQuery, LibraryStatus, ScanJob } from '../../bindings';
@@ -543,7 +544,7 @@ it('applies the map query only through Show in photos and drops it on ordinary P
   expect(screen.getByLabelText('Photo query')).toHaveTextContent('All photos');
 });
 
-function registerLibraryForNavigation(jobs: ScanJob[] = [], active = false) {
+function registerLibraryForNavigation(jobs: ScanJob[] = [], active = false, fileCount = 1) {
   vi.mocked(libraryData).mockResolvedValue({
     roots: [
       {
@@ -555,7 +556,7 @@ function registerLibraryForNavigation(jobs: ScanJob[] = [], active = false) {
         availability: 'online',
         filter: fixturePreferences().scanFilter,
         lastScan: null,
-        fileCount: 1,
+        fileCount,
       },
     ],
     jobs,
@@ -636,7 +637,13 @@ it('opens separate backup, sync and device utilities', async () => {
   render(<App />);
   expect(await screen.findByRole('button', { name: 'Folder Sync' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
-  expect(await screen.findByText('Mobile backup is unavailable')).toBeVisible();
+  expect(await screen.findByText('Add a hostname for mobile backup')).toBeVisible();
+  expect(screen.queryByText('Desktop sharing')).toBeNull();
+  expect(screen.queryByText('Hostname provider')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add hostname' }));
+  expect(screen.getByRole('heading', { name: 'Hostname' })).toHaveFocus();
+  expect(screen.getByText('Desktop sharing')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('');
   fireEvent.click(screen.getByRole('button', { name: 'Backup' }));
   expect(await screen.findByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
 });
@@ -657,8 +664,13 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
     expect(screen.getByRole('radio', { name: 'Year → Month → Day' })).toBeChecked(),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(screen.getByRole('heading', { name: /Will you sync/ })).toHaveFocus();
-  fireEvent.click(screen.getByText('Set up'));
+  expect(screen.getByRole('heading', { name: 'Choose services' })).toHaveFocus();
+  for (const name of ['Face recognition', 'Duplicates', 'Backup', 'Mobile sync'])
+    expect(screen.getByRole('switch', { name })).not.toBeChecked();
+  fireEvent.click(screen.getByRole('switch', { name: 'Mobile sync' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Backup' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   const host = await screen.findByRole('textbox', { name: 'Hostname' });
   fireEvent.change(host, { target: { value: 'https://bad.duckdns.org/?token=secret' } });
   expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
@@ -671,12 +683,11 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   expect(await screen.findByText(/DNS returned one private/)).toBeVisible();
   expect(checkMobileHost).toHaveBeenCalledWith('family.duckdns.org');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(screen.getByRole('radio', { name: 'Not now' })).toHaveFocus();
+  expect(screen.getByRole('heading', { name: 'Review your library' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.click(screen.getByText('Set up'));
-  await screen.findByText(/When you reopen Stillharbour/);
+  expect(screen.getByRole('radio', { name: 'When I reopen' })).toBeChecked();
   expect(library).not.toHaveBeenCalled();
   expect(localStorage.getItem('stillharbour.setup.v1.fixture')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
@@ -693,10 +704,85 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   render(<App />);
   expect(await screen.findByRole('tab', { name: 'Backups', selected: true })).toBeVisible();
   expect(localStorage.getItem('stillharbour.setup.v1.fixture')).toContain('capture:%d');
-  fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+  expect(screen.getByRole('region', { name: 'Mobile sync setup' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Backup setup' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Devices' }));
+  expect(screen.getByText(/Saved address: https:/)).toHaveTextContent('family.duckdns.org:8443');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit hostname' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
   fireEvent.click(screen.getByRole('button', { name: 'Forget address' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('');
+  expect(readSetup('fixture').pending).toEqual(['backup', 'mobile']);
+  fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'Mobile sync setup' })).getByRole('button', {
+      name: 'Dismiss reminder',
+    }),
+  );
+  expect(readSetup('fixture').pending).toEqual(['backup']);
+  fireEvent.click(screen.getByRole('button', { name: 'Open Backups' }));
+  expect(await screen.findByRole('tab', { name: 'Backups', selected: true })).toBeVisible();
+});
+
+it('queues opt-in scans only for the new catalog and lets users cancel before import', async () => {
+  vi.mocked(pickDirectory).mockResolvedValue(selectedDirectory());
+  await startCreation();
+  fireEvent.click(screen.getByText('Year'));
+  const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
+  next();
+  for (const name of ['Face recognition', 'Duplicates'])
+    fireEvent.click(screen.getByRole('switch', { name }));
+  next();
+  expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('');
+  next();
+  expect(localStorage.getItem('stillharbour.setup.v1.fixture')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+  await screen.findByText('Library created');
+  expect(readSetup('fixture').pending).toEqual(['faces', 'duplicates']);
+  expect(readSetup('other').pending).toEqual([]);
+  registerLibraryForNavigation([], false, 0);
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+  expect(screen.getByText('Library setup (2)')).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'Face recognition' })).getByRole('button', {
+      name: 'Cancel scan',
+    }),
+  );
+  expect(readSetup('fixture').pending).toEqual(['duplicates']);
+  expect(library).not.toHaveBeenCalled();
+  expect(libraryData).not.toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'inspection_start' }),
+    'inspection_job',
+  );
+});
+
+it('hands an indexed library to the exact duplicate scanner once across restarts', async () => {
+  saveSetup('fixture', { ...readSetup('fixture'), pending: ['duplicates'] });
+  registerLibraryForNavigation();
+  const view = render(<App />);
+  await waitFor(() =>
+    expect(libraryData).toHaveBeenCalledWith(
+      {
+        kind: 'inspection_start',
+        input: {
+          rootIds: ['generated'],
+          scope: 'indexed_media_companions',
+          task: { kind: 'duplicates', options: expect.objectContaining({ mode: 'exact_content' }) },
+        },
+      },
+      'inspection_job',
+    ),
+  );
+  expect(readSetup('fixture').pending).toEqual([]);
+  view.unmount();
+  render(<App />);
+  await screen.findByRole('button', { name: 'Devices' });
+  expect(
+    vi.mocked(libraryData).mock.calls.filter(([r]) => r.kind === 'inspection_start'),
+  ).toHaveLength(1);
 });
 
 it('clears the DNS result when forgetting a saved device address', async () => {
@@ -704,6 +790,7 @@ it('clears the DNS result when forgetting a saved device address', async () => {
   vi.mocked(checkMobileHost).mockResolvedValueOnce(true);
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Devices' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add hostname' }));
   const forget = screen.getByRole('button', { name: 'Forget address' });
   expect(forget).toBeDisabled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Hostname' }), {
@@ -740,6 +827,7 @@ it('lets first-run users skip mobile and backup without contacting providers', a
   fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
   expect(await screen.findByText('Library created')).toBeVisible();
   expect(createLibrary).toHaveBeenCalledTimes(1);
+  expect(readSetup('fixture').pending).toEqual([]);
   expect(vi.mocked(createLibrary).mock.calls[0]?.[0]).not.toHaveProperty('mode');
   expect(checkMobileHost).not.toHaveBeenCalled();
   expect(openImportLink).not.toHaveBeenCalled();
@@ -766,6 +854,7 @@ it('guides No-IP setup without sending credentials or implying an active connect
   registerLibraryForNavigation();
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Devices' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add hostname' }));
   fireEvent.click(screen.getByText('No-IP'));
   fireEvent.click(await screen.findByRole('button', { name: 'Open No-IP' }));
   expect(openImportLink).toHaveBeenCalledWith('https://www.noip.com/');
