@@ -3325,3 +3325,18 @@ chunks. Windows Albums and page chrome passed with disposable fixtures.
 A local Chrome HTTPS check covered direct and fallback galleries, a live
 extension to ten days and a private upload. Real proxy, phone and installed
 package checks remain open. Full Windows and macOS CI is required before merge.
+
+## 2026-12-28 — Focus project skills on Stillharbour development
+
+Reviewed 285 repository skills and kept 20 for desktop development, catalog
+queries, accessibility, testing, security review, CI and documentation.
+[Project skills](SKILLS.md) ranks eight everyday choices and describes the
+remaining twelve. Linked it from the documentation index and removed optional
+references to retired skills from three retained guides.
+
+Removed 265 folders from `.agents/skills`. Kept recovery copies locally and
+verified all 1,483 removed file paths against the tracked inventory. Personal
+and system skills are unchanged. Checked the 20 manifests, 43 supporting file
+references, guide and index links, formatting and Git whitespace. No application
+code or workflow changed. Native tests were outside this documentation and
+tooling change. Full GitHub CI remains required before merge.
