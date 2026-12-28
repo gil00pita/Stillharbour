@@ -709,6 +709,12 @@ packets block export. Changed sources or destinations require a new preview.
 
 ## Handle errors and closed capabilities
 
+The first launch after an update can take longer while Stillharbour saves
+and checks a copy of your catalog before upgrading it. If the app reports
+that the snapshot stopped making progress, close any other apps using the
+catalog and reopen Stillharbour. Leave the catalog, its companion files
+and all restore copies and candidates in place.
+
 If the workspace cannot connect at startup, **Reconnect** retries the catalog
 connection and any failed settings load. If only settings failed, use **Retry
 settings**. Activity becomes available once the library status has loaded.

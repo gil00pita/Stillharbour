@@ -399,6 +399,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the filtered library count, clear a search in place and expose paging when
   another page is available. Verify Back still works from the library list.
 
+- Open a [generated schema 18 catalog](../crates/core/src/catalog.rs) with
+  more than 25,600 pages through the bound startup path. Verify that the
+  upgraded catalog and the retained schema 18 copy both open independently,
+  pass integrity checks and keep the same catalog ID and records. Hold an
+  exclusive lock in a separate test and verify that the blocked snapshot
+  returns a busy error without publishing a partial copy.
 - For [catalog startup](../crates/core/src/catalog_restore/activation/tests.rs)
   on macOS, simulate a device renumbering with a disposable catalog. Verify
   the same catalog ID opens using live handles, with unchanged owner marker

@@ -718,29 +718,41 @@ fn snapshot(source: &Connection, destination: &Path) -> Result<()> {
         target.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL;")?;
         {
             let backup = Backup::new(source, &mut target)?;
-            let mut done = false;
             let pages = 128;
             #[cfg(test)]
             let pages = if partial_copy { 1 } else { pages };
-            for _ in 0..200 {
+            // A writer can restart SQLite's backup. Only a new low in remaining
+            // pages resets the retry budget, so repeated restarts stay bounded.
+            let mut fewest_remaining = i32::MAX;
+            let mut stalled_steps = 0;
+            loop {
                 let step = backup.step(pages)?;
-                #[cfg(test)]
-                if partial_copy && step == StepResult::More {
-                    crate::library::snapshots::process_failures::catalog_copy_step(
-                        backup.progress().remaining,
-                    );
-                }
                 if step == StepResult::Done {
-                    done = true;
                     break;
                 }
+                let remaining = if step == StepResult::More {
+                    let remaining = backup.progress().remaining;
+                    #[cfg(test)]
+                    if partial_copy {
+                        crate::library::snapshots::process_failures::catalog_copy_step(remaining);
+                    }
+                    remaining
+                } else {
+                    fewest_remaining
+                };
+                if remaining < fewest_remaining {
+                    fewest_remaining = remaining;
+                    stalled_steps = 0;
+                } else {
+                    stalled_steps += 1;
+                    if stalled_steps >= 200 {
+                        return Err(AppError::new(
+                            ErrorCode::Busy,
+                            "Catalog snapshot stopped making progress. Close other apps using this catalog and reopen Stillharbour. Existing files are preserved.",
+                        ));
+                    }
+                }
                 thread::sleep(Duration::from_millis(5));
-            }
-            if !done {
-                return Err(AppError::new(
-                    ErrorCode::Busy,
-                    "Catalog snapshot timed out; existing files are preserved.",
-                ));
             }
         }
         target.execute_batch("PRAGMA journal_mode=DELETE;")?;
@@ -2067,6 +2079,89 @@ fn strip_geographic_schema(db: &Connection) -> rusqlite::Result<()> {
 #[cfg(test)]
 mod geographic_migration_tests {
     use super::*;
+
+    #[test]
+    fn large_catalog_snapshot_finishes_before_bound_startup_migrates() {
+        const EVENT_BYTES: i32 = 13 * 1024 * 1024;
+        let owned = tempfile::tempdir().unwrap();
+        let path = owned.path().join("Large.stillharbour");
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut db = Connection::open(&path).unwrap();
+        // Small pages exercise more than 200 successful 128-page steps with 13 MiB.
+        db.pragma_update(None, "page_size", 512).unwrap();
+        db.execute_batch(INITIAL_SCHEMA).unwrap();
+        db.execute("INSERT INTO catalog_identity VALUES(1,?)", [&id])
+            .unwrap();
+        db.pragma_update(None, "application_id", APPLICATION_ID)
+            .unwrap();
+        db.pragma_update(None, "user_version", 1).unwrap();
+        crate::library::store::migrate_through(&mut db, 18).unwrap();
+        db.execute(
+            "INSERT INTO job_events(job_id,state) VALUES('generated',hex(zeroblob(?)))",
+            [EVENT_BYTES / 2],
+        )
+        .unwrap();
+        let pages: u32 = db
+            .query_row("PRAGMA page_count", [], |row| row.get(0))
+            .unwrap();
+        assert!(pages > 200 * 128);
+        drop(db);
+
+        let held = crate::filesystem::open_readonly(&path).unwrap();
+        let identity = crate::filesystem::identity(&held).unwrap();
+        let volume = crate::library::native::volume_token(&held).unwrap();
+        drop(held);
+        let catalog = Catalog::open_bound_existing(path.clone(), identity, volume).unwrap();
+        assert_eq!(catalog.summary().unwrap().schema, SCHEMA_VERSION);
+        drop(catalog);
+
+        let retained = std::fs::read_dir(owned.path())
+            .unwrap()
+            .map(|entry| entry.unwrap())
+            .find(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("pre-migration-v18-")
+            })
+            .unwrap()
+            .path();
+        for (file, version) in [(retained, 18), (path, SCHEMA_VERSION)] {
+            let db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            validate(&db).unwrap();
+            let info = summary(&db).unwrap();
+            assert_eq!(info.schema, version);
+            assert_eq!(info.id, id);
+            assert!(
+                db.query_row(
+                    "SELECT state=hex(zeroblob(?)) FROM job_events WHERE job_id='generated'",
+                    [EVENT_BYTES / 2],
+                    |row| row.get::<_, bool>(0)
+                )
+                .unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn blocked_catalog_snapshot_still_stops_without_publication() {
+        let owned = tempfile::tempdir().unwrap();
+        let path = owned.path().join("Locked.stillharbour");
+        let output = owned.path().join("Copy.stillharbour");
+        let source = Connection::open(&path).unwrap();
+        source.busy_timeout(Duration::ZERO).unwrap();
+        source.execute_batch(INITIAL_SCHEMA).unwrap();
+        let writer = Connection::open(&path).unwrap();
+        writer.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        assert_eq!(
+            snapshot(&source, &output).unwrap_err().code,
+            ErrorCode::Busy
+        );
+        assert!(!output.exists());
+        writer.execute_batch("ROLLBACK").unwrap();
+        validate(&source).unwrap();
+    }
+
     #[test]
     fn bound_startup_migrates_only_exact_compiled_historical_layouts() {
         for (legacy, tampered) in [
