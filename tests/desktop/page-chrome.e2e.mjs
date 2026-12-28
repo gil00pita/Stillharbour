@@ -199,6 +199,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         (directory) => mkdir(directory, { recursive: true }),
       ),
     );
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: false }),
     );
@@ -206,7 +207,6 @@ describe('Page chrome and explicit photo selection — generated native fixture'
       window.__wdio_mocks__ ??= {};
       window.__wdio_mocks__.foundation_request = () => ({ kind: 'directory', data: selection });
     }, selection);
-    await $('.welcome button.primary').waitForEnabled();
     headers.push(await measureHeader('Setup'));
     await $('.welcome button.primary').click();
     await $('.selected-folder').waitForDisplayed();

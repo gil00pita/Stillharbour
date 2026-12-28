@@ -395,6 +395,12 @@ or stop it in Activity. **Cancel scan** in People cancels only the face
 scan request. To start a new file scan while People is working, first
 finish or cancel the face scan.
 
+While browsing other pages, open **Activity** to check the selected folders,
+items checked, photos scanned and skipped items. To stop only the face
+scan, open its **Details** and choose **Cancel face scan**. Activity shows
+the latest face scan result until you start another one, switch catalogs
+or reload the window.
+
 You can switch to Photos or any other page while the scan waits or runs. Return
 to **People** to see the latest matches or the finished results. If you
 were reviewing a group, your selection and draft name are still there.
@@ -598,7 +604,7 @@ earlier reports in the tool’s **Scan history**.
 
 Open **Activity** at the bottom of the sidebar to check work across the
 library without leaving your page. Its badge counts running, queued, paused
-and stopping tasks reported by the library. The badge disappears at zero.
+and stopping tasks, including face scans. The badge disappears at zero.
 Folder Sync comparisons have their own history and do not contribute to the badge.
 
 The drawer lists unfinished work first. Recent outcomes follow, grouped by

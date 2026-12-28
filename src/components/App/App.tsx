@@ -53,7 +53,7 @@ import logo from '../../../assets/branding/stillharbour-logo.svg';
 import { libraryData } from '../../ipc';
 import { BackupScreen } from '@/components/BackupScreen';
 import { StructureFormatter } from '@/components/StructureFormatter';
-import { People } from '@/components/People';
+import { FaceScanActivityProvider, People } from '@/components/People';
 import { useCatalogSwitchState } from '../../backup/catalogSwitchState';
 import { CatalogSwitchStopped } from '@/components/CatalogSwitchStopped';
 import { NotesDraftContext, type NotesDraft } from '../../metadata/notesDrafts';
@@ -82,7 +82,13 @@ const utilities = [
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
   const stopped = useCatalogSwitchState();
-  return stopped ? <CatalogSwitchStopped state={stopped} /> : <ConnectedApplication />;
+  return stopped ? (
+    <CatalogSwitchStopped state={stopped} />
+  ) : (
+    <FaceScanActivityProvider>
+      <ConnectedApplication />
+    </FaceScanActivityProvider>
+  );
 }
 
 function ConnectedApplication() {

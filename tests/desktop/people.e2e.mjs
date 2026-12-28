@@ -61,6 +61,16 @@ describe('People · generated portraits only', () => {
     const status = await invoke('library_request', { request: { kind: 'status' } });
     assert.equal(saved.data.rootId, status.data.roots[0].id);
     assert.ok(saved.data.detections.length);
+    await $('button[aria-label="Photos"]').click();
+    await $('button[aria-label="Activity"]').click();
+    const faceJob = await $('.activity-drawer [data-job-kind="faces"]');
+    await faceJob.waitForDisplayed();
+    assert.match(await faceJob.getText(), /1 photo scanned/);
+    await faceJob.$('[role="progressbar"]').waitForDisplayed();
+    await faceJob.$('button=Details').click();
+    await faceJob.$('button=Cancel face scan').waitForDisplayed();
+    await browser.saveScreenshot('.context/screenshots/people-activity.png');
+    await $('button[aria-label="Close activity"]').click();
     await browser.refresh();
     await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
     await $('button[aria-label="People"]').click();
@@ -73,6 +83,13 @@ describe('People · generated portraits only', () => {
     );
     assert.match(await $('main').getText(), /2 photos scanned · 0 skipped/);
     assert.match(await $('main').getText(), /2 people/);
+    await $('button[aria-label="Activity"]').click();
+    await $('.activity-drawer [data-job-kind="faces"]').waitForDisplayed();
+    assert.match(
+      await $('.activity-drawer [data-job-kind="faces"]').getText(),
+      /Face scan completed/,
+    );
+    await $('button[aria-label="Close activity"]').click();
     const checkGrid = async () => {
       const tiles = await browser.execute(() =>
         Array.from(document.querySelectorAll('main button img'), (image) => {

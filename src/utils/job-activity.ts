@@ -1,14 +1,19 @@
 import type { LibraryStatus, ScanJob } from '../bindings';
 import { copyJobActive } from '../library/copyJobs';
+import type { FaceScanActivity } from '@/components/People';
 
 export function activeScanJob(job: ScanJob): boolean {
   return ['queued', 'running', 'cancel_requested', 'pause_requested', 'paused'].includes(job.state);
 }
 
-export function activeJobCount(status: LibraryStatus | null): number {
+export function activeJobCount(
+  status: LibraryStatus | null,
+  faceScan: FaceScanActivity | null,
+): number {
   if (!status) return 0;
   return (
     status.jobs.filter(activeScanJob).length +
+    Number(faceScan !== null && 'cancel' in faceScan) +
     Number(status.playbackJob?.state === 'preparing') +
     (status.copyJobs ?? []).filter(copyJobActive).length +
     (status.originalJobs ?? []).filter((job) => job.state === 'queued' || job.state === 'running')

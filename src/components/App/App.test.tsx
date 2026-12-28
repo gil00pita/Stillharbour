@@ -441,6 +441,90 @@ it('opens People without starting a scan', async () => {
   expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();
 });
 
+it('counts a queued face scan separately and cancels only that scan from Activity', async () => {
+  registerLibraryForNavigation([
+    {
+      id: 'file-scan',
+      rootId: 'generated',
+      state: 'running',
+      discovered: 2,
+      indexed: 1,
+      skipped: 0,
+      errors: 0,
+      message: 'Scanning',
+      startedAt: new Date().toISOString(),
+    },
+  ]);
+  vi.mocked(library).mockResolvedValue({ kind: 'people_scan_slot', data: null });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'People' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
+  expect(await screen.findByText('Face scan queued')).toBeVisible();
+  const activity = screen.getByRole('button', { name: 'Activity' });
+  expect(activity).toHaveAccessibleDescription('2 unfinished tasks');
+  fireEvent.click(activity);
+  const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
+  const face = within(panel.getByRole('region', { name: 'Face scan for Generated' }));
+  expect(face.getByText('Waiting for the file scan to finish.')).toBeVisible();
+  fireEvent.click(face.getByRole('button', { name: 'Details' }));
+  fireEvent.click(face.getByRole('button', { name: 'Cancel face scan' }));
+  expect(await panel.findByText('Face scan cancelled')).toBeVisible();
+  expect(panel.getByText('In progress (1)')).toBeVisible();
+  expect(activity).toHaveAccessibleDescription('1 unfinished task');
+  expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();
+  expect(
+    vi.mocked(library).mock.calls.every(([request]) => request.kind === 'begin_people_scan'),
+  ).toBe(true);
+});
+
+it('stops a running matcher and releases its slot when cancelled from Activity', async ({
+  onTestFinished,
+}) => {
+  registerLibraryForNavigation();
+  vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: 'held-slot' });
+  const terminate = vi.fn();
+  const posted = vi.fn();
+  vi.stubGlobal(
+    'Worker',
+    class {
+      terminate = terminate;
+      postMessage = posted;
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'People' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
+  await waitFor(() => expect(posted).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole('button', { name: 'Photos' }));
+  const activity = screen.getByRole('button', { name: 'Activity' });
+  fireEvent.click(activity);
+  const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Details' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Cancel face scan' }));
+  expect(await panel.findByText('Face scan cancelled')).toBeVisible();
+  expect(terminate).toHaveBeenCalledOnce();
+  expect(library).toHaveBeenLastCalledWith({ kind: 'end_people_scan', id: 'held-slot' });
+  expect(activity).toHaveAccessibleDescription('0 unfinished tasks');
+});
+
+it('keeps a failed face scan visible in Activity without counting it as unfinished', async () => {
+  registerLibraryForNavigation();
+  vi.mocked(library).mockRejectedValueOnce(new Error('Face scan unavailable'));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'People' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
+  await screen.findByText(/Face scan unavailable/);
+  const activity = screen.getByRole('button', { name: 'Activity' });
+  expect(activity).toHaveAccessibleDescription('0 unfinished tasks');
+  fireEvent.click(activity);
+  const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
+  expect(panel.getByText('Face scan failed')).toBeVisible();
+  expect(panel.getByRole('alert')).toHaveTextContent('Face scan unavailable');
+});
+
 it('keeps one People scan and its review draft through Photos navigation', async ({
   onTestFinished,
 }) => {
@@ -487,6 +571,13 @@ it('keeps one People scan and its review draft through Photos navigation', async
   expect(screen.queryByRole('progressbar', { name: 'Face scan progress' })).toBeNull();
   expect(terminate).not.toHaveBeenCalled();
   await waitFor(() => expect(posted).toHaveBeenCalledWith(null));
+  const activity = screen.getByRole('button', { name: 'Activity' });
+  expect(activity).toHaveAccessibleDescription('1 unfinished task');
+  fireEvent.click(activity);
+  const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
+  expect(panel.getByText('Scanning for faces')).toBeVisible();
+  const track = panel.getByRole('progressbar', { name: 'Face scan progress' });
+  expect(track).not.toHaveAttribute('aria-valuenow');
   const match = {
     faces: [
       {
@@ -499,6 +590,9 @@ it('keeps one People scan and its review draft through Photos navigation', async
   };
   await act(async () => respond('ready'));
   await act(async () => respond(match));
+  expect(track).toHaveAttribute('aria-valuenow', '50');
+  expect(panel.getByText(/1 of 2 library items checked/)).toBeVisible();
+  fireEvent.click(panel.getByRole('button', { name: 'Close activity' }));
   fireEvent.click(people);
   expect(screen.getByRole('progressbar', { name: 'Face scan progress' })).toHaveAttribute(
     'aria-valuenow',
@@ -512,6 +606,12 @@ it('keeps one People scan and its review draft through Photos navigation', async
   expect(screen.queryByRole('textbox', { name: 'Person’s name' })).toBeNull();
   await act(async () => respond(match));
   expect(terminate).toHaveBeenCalledOnce();
+  expect(activity).toHaveAccessibleDescription('0 unfinished tasks');
+  fireEvent.click(activity);
+  expect(screen.getByText('Face scan completed')).toBeVisible();
+  expect(screen.getByText('Today')).toBeVisible();
+  expect(screen.queryByText(/In progress/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
   fireEvent.click(people);
   expect(screen.getByRole('textbox', { name: 'Person’s name' })).toHaveValue('Sam');
   expect(screen.getByRole('button', { name: 'Generated b.jpg' })).toHaveAttribute(

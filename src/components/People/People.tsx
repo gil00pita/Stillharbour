@@ -24,6 +24,7 @@ import {
 } from './scan';
 import portraits from './components/people-art.svg';
 import { ScanScope } from './components/ScanScope';
+import { faceScanProgress, useReportFaceScan } from './face-scan-activity';
 import { GroupPicker } from './components/Gallery';
 import { Review } from './components/Review';
 
@@ -54,6 +55,7 @@ export function People({
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const scan = useRef<AbortController | null>(null);
+  const report = useReportFaceScan();
   const [recovery, setRecovery] = useState<PeopleCheckpoint | null>(null);
   const [checking, setChecking] = useState(isTauri);
   const protectReview = phase === 'running' || saving;
@@ -74,7 +76,14 @@ export function People({
       current = false;
     };
   }, [checking]);
-  useEffect(() => () => scan.current?.abort(), []);
+  useEffect(
+    () => () => {
+      scan.current?.abort();
+      scan.current = null;
+      report(null);
+    },
+    [report],
+  );
   useEffect(() => {
     if (!protectReview) return;
     const prevent = (event: BeforeUnloadEvent) => {
@@ -104,20 +113,39 @@ export function People({
     scan.current = controller;
     setError('');
     setNotice('');
-    setPhase('requesting');
     // A single displayed folder is the requested scope, even if another
     // root is registered while this request waits behind a file scan.
     const rootId = resume
       ? resume.rootId
       : scope || (!cursor && roots.length === 1 ? roots[0]!.id : null);
     const startOffset = resume?.offset ?? (cursor ? offset + (results?.progress.checked ?? 0) : 0);
+    const task = {
+      startedAt: new Date().toISOString(),
+      scope: rootId
+        ? (roots.find((root) => root.id === rootId)?.label ?? 'Selected folder')
+        : 'All library folders',
+      offset: startOffset,
+    };
+    const cancel = () => controller.abort('cancelled');
+    let progress: Progress | null = null;
+    let failure = '';
+    let more = false;
+    function transition(state: 'requesting' | 'queued' | 'running') {
+      setPhase(state);
+      report({ ...task, state, progress, cancel });
+    }
+    function fail(cause: unknown) {
+      failure = errorMessage(cause);
+      setError(failure);
+    }
+    transition('requesting');
     let slot: string | undefined;
     let started = false;
     try {
-      slot = await waitForScanSlot(controller.signal, () => setPhase('queued'));
+      slot = await waitForScanSlot(controller.signal, () => transition('queued'));
       if (controller.signal.aborted) return;
       started = true;
-      setPhase('running');
+      transition('running');
       setOffset(startOffset);
       setScope(rootId ?? '');
       setRecovery(null);
@@ -131,6 +159,8 @@ export function People({
         controller.signal,
         (current, faces) => {
           if (controller.signal.aborted) return;
+          progress = current;
+          report({ ...task, state: 'running', progress, cancel });
           setResults({ progress: current, next: null });
           if (faces.length) setGroups((prior) => addFaces(prior, faces));
         },
@@ -138,22 +168,33 @@ export function People({
         resume,
       );
       if (!controller.signal.aborted) {
+        progress = data.progress;
+        more = Boolean(data.next);
         setResults(data);
         await checkpointScan(null);
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(errorMessage(cause));
+        fail(cause);
         setChecking(isTauri());
       }
     } finally {
       if (started && controller.signal.reason === 'cancelled') {
-        await checkpointScan(null).catch((cause) => setError(errorMessage(cause)));
+        await checkpointScan(null).catch(fail);
       }
-      if (slot) await releaseScanSlot(slot).catch((cause) => setError(errorMessage(cause)));
+      if (slot) await releaseScanSlot(slot).catch(fail);
       if (scan.current === controller) {
         scan.current = null;
         setPhase('idle');
+        report(
+          failure
+            ? { ...task, progress, state: 'failed', error: failure }
+            : {
+                ...task,
+                progress,
+                state: controller.signal.aborted ? 'cancelled' : more ? 'batch' : 'completed',
+              },
+        );
         if (started && controller.signal.aborted) setNotice('Scan cancelled.');
       }
     }
@@ -211,7 +252,7 @@ export function People({
       )}
       {phase === 'running' && (
         <FaceScanBanner
-          progress={results?.progress ?? 'loading'}
+          progress={results?.progress ?? null}
           offset={offset}
           cancel={() => scan.current?.abort('cancelled')}
         />
@@ -485,20 +526,12 @@ function FaceScanBanner({
   offset,
   cancel,
 }: {
-  progress: Progress | 'loading';
+  progress: Progress | null;
   offset: number;
   cancel: () => void;
 }) {
   const descriptionId = useId();
-  const loaded = progress !== 'loading';
-  const checked = loaded ? offset + progress.checked : 0;
-  const value =
-    loaded && progress.total > 0
-      ? Math.min(99, Math.floor((100 * checked) / progress.total))
-      : undefined;
-  const description = loaded
-    ? `${checked.toLocaleString()} of ${progress.total.toLocaleString()} library items checked · ${photoCount(progress.scanned)} scanned · ${progress.skipped} skipped`
-    : 'Loading the local face matcher…';
+  const { value, description } = faceScanProgress(progress, offset);
   return (
     <ScanBanner
       label="Face scan"

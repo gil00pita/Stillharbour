@@ -523,8 +523,13 @@ Start automatically when the scanner becomes available. Apply the same rule
 to resume and subsequent batches. Never run file discovery and face matching
 together. Loading the local matcher must not reload the window.
 
-Changing pages leaves the worker
-running. On return, show current progress or completed results and retain
+Changing pages leaves the worker running. Count the face scan once in
+Activity while preparing, queued or running. Show the selected scope and
+the same progress as People. Allow cancellation of that request alone.
+Keep the latest outcome in Activity for the current catalog session until
+the next face scan. Do not add portraits or match data to Activity.
+
+On return, show current progress or completed results and retain
 the active review, draft name and selection. Keep temporary face groups in
 memory until cleared, replaced by a new batch or discarded on catalog close.
 

@@ -3244,3 +3244,28 @@ retaining the tag value and removal assertions. All 888 frontend tests
 passed in the subsequent default run. TypeScript, changed file lint and
 formatting, 22 release tests and `git diff --check` passed. Remote checks
 on the earlier revision do not qualify these later local changes.
+
+## 2026-12-28 — Show face scans in Activity
+
+People now publishes the current request, scope, counts and cancel action
+to the App, Activity button and drawer. The sidebar and job list count
+queued and running face scans alongside file scans. The latest outcome
+stays in the current window until the next scan or catalog change.
+The existing worker, native scanner and recovery rules are unchanged.
+Updated the spec, user guide, acceptance criteria and development notes.
+
+All 99 focused frontend tests passed, including progress across navigation,
+queued and running cancellation, and failure history. The isolated Windows
+People case showed real worker progress in Activity and completion after
+reload and resume with generated portraits. Changed-file lint, formatting,
+production build, release preflight and `git diff --check` passed. Vite
+still reports large chunks. Both-platform CI and packaging remain separate.
+
+## 2026-12-28 — Keep desktop folder mocks out of startup
+
+On PR 53 the macOS Favorites fixture could intercept settings reads with a
+directory response. Wait for the enabled welcome button before installing
+the picker mock in Favorites, control consistency, display menu, page chrome,
+storage, timeline and viewer controls. All seven isolated Windows desktop
+specs passed with generated fixtures. The original macOS workspace job also
+reported hosted runner capacity failure. Fresh CI is required before merge.

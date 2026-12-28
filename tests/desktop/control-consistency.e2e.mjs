@@ -9,6 +9,7 @@ describe('Screenshot feedback control consistency — generated native fixture',
     const output = '.context/control-polish';
     await mkdir(output, { recursive: true });
     await browser.setWindowSize(1180, 780);
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: false }),
     );
@@ -16,7 +17,6 @@ describe('Screenshot feedback control consistency — generated native fixture',
       window.__wdio_mocks__ ??= {};
       window.__wdio_mocks__.foundation_request = () => ({ kind: 'directory', data: selection });
     }, selection);
-    await $('.welcome button.primary').waitForEnabled();
     const icon = await browser.execute(() => {
       const svg = document.querySelector('.sidebar [aria-current="page"] svg');
       return { stroke: getComputedStyle(svg).stroke, width: svg.getBoundingClientRect().width };

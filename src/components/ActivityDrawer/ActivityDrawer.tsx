@@ -39,6 +39,8 @@ import { ReopenPreparedCopy } from '@/components/VerifiedCopyWorkflow';
 import { OriginalJobProgress } from '@/components/OriginalJobProgress';
 import { OriginalHistoryReview } from '@/components/OriginalHistoryReview';
 import { InspectionJobProgress } from '@/components/InspectionJobProgress';
+import { useFaceScanActivity } from '@/components/People';
+import { FaceScanJob } from './components/FaceScanJob';
 
 import { activeJobCount, activeScanJob, currentJobOrder } from '../../utils/job-activity';
 
@@ -125,7 +127,9 @@ export function ActivityDrawer({
       </Flex>
     </JobCard>
   );
-  const activeCount = activeJobCount(status);
+  const faceScan = useFaceScanActivity();
+  const activeCount = activeJobCount(status, faceScan);
+  const faceCard = faceScan && <FaceScanJob key={`faces-${faceScan.startedAt}`} job={faceScan} />;
   const scanCard = (job: ScanJob) => (
     <JobEntry
       key={`scan-${job.id}`}
@@ -145,6 +149,7 @@ export function ActivityDrawer({
   // Sort a new list, keeping the backend order for ties and the same card
   // keys through queue handoffs.
   const currentCards = [
+    ...(faceScan && 'cancel' in faceScan ? [{ state: faceScan.state, card: faceCard }] : []),
     ...(preparing ? [{ state: 'running', card: playbackCard }] : []),
     ...active.map((job) => ({ state: job.state, card: scanCard(job) })),
     ...activeCopies.map((job) => ({
@@ -167,6 +172,9 @@ export function ActivityDrawer({
       })),
   ].sort((left, right) => currentJobOrder(left.state) - currentJobOrder(right.state));
   const history = [
+    ...(faceScan && faceCard && !('cancel' in faceScan)
+      ? [{ startedAt: faceScan.startedAt, card: faceCard }]
+      : []),
     ...recent.map((job) => ({ startedAt: job.startedAt, card: scanCard(job) })),
     ...copyJobs
       .filter((job) => !copyJobActive(job))

@@ -347,13 +347,16 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   in selection mode. Use **Done selecting** before checking an **Open** action.
   Start timeline wheel tests with an empty search and a scrollable viewport so
   a failed search assertion cannot leave the next test on one photo.
+- Wait for the welcome screen’s folder button to be enabled before installing
+  a folder-picker mock for `foundation_request`. Startup uses that same
+  command to read settings.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
 - The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
   for a generated solo portrait, a second photo with that person and
   another face, and one AVI. Both images are drawings made with ellipses.
   Verify the single-folder summary, saved scan scope and images captured
-  at setup, grouping and review under `.context/screenshots/`.
+  at setup, in Activity, during grouping and at review under `.context/screenshots/`.
   After the isolated test build, run
   `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
   Keep the fixture separate from real libraries. The matcher runs in the
@@ -363,10 +366,11 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   Vite sends no full reload. Check admission with
   `cargo test --locked -p stillharbour-core --lib people_and_file_scans`
   and `cargo test --locked -p stillharbour --bin stillharbour people_scan`.
-  The fixture blocks the second
-  worker image, reloads the WebView and checks explicit resume inside the
-  same native process. A development rebuild can restart the entire native
-  process and clear its memory. Clear results and rescan the generated
+  The fixture blocks the second worker image and checks Activity from
+  Photos before reloading the WebView. It verifies explicit resume and
+  completion in Activity inside the same native process. A development
+  rebuild can restart the entire native process and clear its memory.
+  Clear results and rescan the generated
   pair to verify saved names independently of the worker and checkpoint.
   Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
   Use disposable catalogs. Migration retains an independent copy before

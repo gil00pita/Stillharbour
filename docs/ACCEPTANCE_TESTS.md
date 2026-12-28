@@ -30,6 +30,13 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   one automatic start. Cancelling a queued resume must preserve recovery.
   Release the scanner on completion, error, cancellation and WebView reload.
   A late release must not stop a newer scan.
+- In [App tests](../src/components/App/App.test.tsx), check that Activity
+  counts the file scan and queued face scan separately. Cancel the face
+  scan from Details and verify that the file scan continues. While viewing
+  Photos, check the selected folder and live progress against People.
+  Verify the latest completed, cancelled or failed face scan moves to
+  recent activity and drops out of the badge. In the desktop People test,
+  check progress before reload and completion after explicit resume.
 - With a cold development cache, the first scan must load the worker without
   a document reload or a reload confirmation. Test an intentional reload
   separately for checkpoint recovery.
