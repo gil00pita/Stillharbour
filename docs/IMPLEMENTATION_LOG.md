@@ -3134,3 +3134,22 @@ with 12 opt-in cases skipped. The large catalog upgraded to schema 19 and
 both versions reopened with matching identity and records. A locked source
 returned busy without publishing a copy. Migration interruption tests,
 rustfmt and core Clippy passed. No user catalog or media was opened.
+
+## 2026-12-28 — Allow Windows to publish the startup backup
+
+Reproduced the follow-up publication error (Windows sharing violation 32)
+with the activation store and selection held through a schema 18 upgrade.
+The first regression had opened the catalog without the selection guard.
+In `catalog_restore/activation.rs` the guard now uses the existing app-owned
+directory opener. Only the catalog directory allows write sharing. It still
+denies rename and deletion. Ancestors, scanned roots, catalog identity checks
+and no-replace publication are unchanged. Added the activation regression in
+`activation/tests.rs` and updated the specification and acceptance tests.
+
+Passed 107 focused Windows tests (12 opt-in skips), all 26 feature-enabled
+catalog restore tests, rustfmt, core Clippy, Prettier and whitespace checks.
+The two generated snapshot process interruption tests passed before the
+selection change. Rebuilt the Windows debug app without test automation and
+passed its SQLite and media worker smoke checks. The existing frontend chunk
+warning remains. Used disposable catalogs only. Real-library startup, macOS,
+full CI and packaged acceptance remain unverified.

@@ -405,6 +405,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   pass integrity checks and keep the same catalog ID and records. Hold an
   exclusive lock in a separate test and verify that the blocked snapshot
   returns a busy error without publishing a partial copy.
+- On Windows, keep the [startup selection](../crates/core/src/catalog_restore/activation/tests.rs)
+  and activation store open throughout a generated schema 18 upgrade. Verify
+  that the snapshot appears beside the live catalog, opens read-only with the
+  previous schema and ID, and that the same selection still validates.
 - For [catalog startup](../crates/core/src/catalog_restore/activation/tests.rs)
   on macOS, simulate a device renumbering with a disposable catalog. Verify
   the same catalog ID opens using live handles, with unchanged owner marker

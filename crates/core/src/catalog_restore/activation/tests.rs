@@ -209,6 +209,65 @@ impl Drop for Fixture {
 }
 
 #[test]
+fn startup_selection_allows_retained_snapshot_during_catalog_upgrade() {
+    let mut fixture = Fixture::new();
+    let catalog = fixture.catalog.as_ref().unwrap();
+    let id = catalog.summary().unwrap().id;
+    catalog
+        .call(|db| {
+            db.execute_batch(
+                "DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; PRAGMA user_version=18;",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    fixture.close();
+
+    let path = fixture.path();
+    let store = ActivationStore::open(&path).unwrap();
+    let selected = store.existing_selection().unwrap();
+    selected.revalidate().unwrap();
+    let upgraded = Catalog::open_bound_existing(
+        selected.path.clone(),
+        selected.identity.clone(),
+        selected.volume.clone(),
+    )
+    .unwrap();
+    selected.revalidate().unwrap();
+    assert_eq!(upgraded.summary().unwrap().id, id);
+    assert_eq!(
+        upgraded.summary().unwrap().schema,
+        crate::catalog::SCHEMA_VERSION
+    );
+    store.confirm_initialized(&selected).unwrap();
+
+    let saved = fs::read_dir(path)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("pre-migration-v18-")
+        })
+        .unwrap();
+    let copy =
+        rusqlite::Connection::open_with_flags(saved, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .unwrap();
+    assert_eq!(
+        copy.query_row("PRAGMA user_version", [], |row| row.get::<_, u32>(0))
+            .unwrap(),
+        18
+    );
+    assert_eq!(
+        copy.query_row("SELECT uuid FROM catalog_identity", [], |row| row
+            .get::<_, String>(0))
+            .unwrap(),
+        id
+    );
+}
+
+#[test]
 fn activation_lock_initial_seed_and_truncation_never_fall_back_empty() {
     let mut fixture = Fixture::new();
     let path = fixture.path();

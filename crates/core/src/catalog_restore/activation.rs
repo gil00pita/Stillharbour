@@ -428,7 +428,9 @@ impl ActivationStore {
         activated_now: bool,
     ) -> Result<StartupSelection> {
         let path = native::decode_path(&current.path)?;
-        let chain = DirectoryChain::open(path.parent().ok_or_else(blocked)?)?;
+        // This guard lives through migration. Allow sibling snapshot publication
+        // in the catalog directory while still denying its rename or deletion.
+        let chain = root(path.parent().ok_or_else(blocked)?)?;
         let file = compatible(&path)?;
         if current.identity.links != 1
             || filesystem::identity(&file)? != current.identity
