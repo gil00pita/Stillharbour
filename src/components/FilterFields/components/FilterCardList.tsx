@@ -7,7 +7,7 @@ export function FilterCardList({
   disabled,
   onChange,
 }: {
-  label: 'Library' | 'Sort';
+  label: 'Library' | 'Sort' | 'Scan photos in';
   choices: readonly { value: string; label: string; count?: number }[];
   value: string;
   disabled: boolean;
@@ -16,7 +16,7 @@ export function FilterCardList({
   return (
     <Field.Root unstyled disabled={disabled}>
       <RadioCard.Root
-        name={`filter-${label.toLowerCase()}`}
+        name={`filter-${label.toLowerCase().replaceAll(' ', '-')}`}
         orientation="vertical"
         value={value}
         disabled={disabled}

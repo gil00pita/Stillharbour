@@ -33,8 +33,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   stay unselected and available. Cancel with partial results. Merge separate
   groups while preventing duplicate photo IDs. Replace and remove one name
   and check that other people and tags survive, including after a fresh scan.
-  Check the folder picker on first use and after an empty scan. Verify that
-  switching All, Unnamed and Named preserves group numbers and that returning
+  Check folder radio cards on first use and after an empty scan. Confirm
+  selecting a card alone does not scan. Check Cancel keeps the draft and
+  that only Confirm writes the reviewed revisions, even with late arrivals.
+  Verify that switching All, Unnamed and Named preserves group numbers and that returning
   from review keeps the selected filter.
 - In the [app navigation tests](../src/components/App/App.test.tsx), leave
   People while the worker starts and return after it finds a face. Leave
@@ -46,25 +48,49 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   require idempotent additive tags, exact Unicode labels and rejection of a
   whole selection containing a duplicate ID, stale revision or video. Check
   rollback for a missing old tag, replacement with an existing tag and removal.
+  Reopen two links on a shared photo. Rotate it, reject stale rotation versions,
+  and confirm that correcting or removing one name preserves the other.
+  Reject invalid positions, competing names and attempts to move another
+  person's label. Retire links on tag removal or source revision changes.
+  Migrate exact schema 18 without inventing positions and reject altered layouts.
+- [Photo details](../src/components/Inspector/Inspector.test.tsx) must show
+  numbered saved faces on a checked preview only on request. Report preview
+  failures and never show a stale image. In People, reverse detection order,
+  test ambiguous overlaps and confirm a tag alone cannot identify a face.
 - [Desktop fixture](../tests/desktop/people.e2e.mjs) runs the real worker
   on two different generated portraits and skips the video. Confirm the
-  scan survives a trip to Photos without a second start. Confirm the
-  folder picker is compact and both portraits fit side by side in the group
+  scan survives a trip to Photos without a second start. Interrupt the worker
+  after one portrait, reload the WebView and resume. Check the same face
+  matches across the interruption and completion clears the checkpoint.
+  Verify the folder card scopes the scan and both portraits fit side by side in the group
   and review grids at the default window size. Check that face crops stay
   square on Windows and macOS, including after switching from full photos
   back to faces with one photo deselected. Confirm the recurring face
   matches across both pictures, the shared photo is in both
-  groups, full-photo previews load, selection toggles change the count, the
+  groups, clearing results and rescanning restores both names,
+  full-photo previews load, selection toggles change the count, the
   solo portrait can be renamed, untagged and merged back, the two tag
   albums have two and one photos respectively, and sources are
-  unchanged. In both appearances, check the naming panel beside the grid
+  unchanged. Open the shared photo in the viewer. Under Info, show face
+  positions and check Sam on the left and Lee on the right.
+  In both appearances, check the naming panel beside the grid
   at 1180×780 and above it at 660×560. Check cancelling, leaving the page,
   keyboard selection and unavailable previews manually.
+- [Native checkpoint tests](../src-tauri/src/people_scan.rs) check sequential
+  updates, bounded input, rejection without losing earlier detections and
+  explicit discard. Reject a changed page prefix. A WebView recovery test
+  does not establish recovery after native process exit.
   Generated artwork tests the integration. It does not establish
   recognition accuracy across people, ages, poses or lighting conditions.
 
 ## Scope of a pass
 
+- Run the [installer workflow tests](../scripts/tests/installers-workflow.test.mjs)
+  with `npm run test:release`. On a numeric version tag, verify the Windows
+  x64 setup executable and Apple Silicon disk image download separately.
+  On disposable machines, compare each installed app's displayed version
+  with the tag minus `v`. A workflow check or worker smoke test alone cannot
+  establish installation, signing or upgrade acceptance.
 - In [Photos import](../src/components/PhotoImport/PhotoImport.test.tsx), verify
   all four choices, focus return, picker cancellation and retry. A canceled or
   invalid link cannot launch a browser. Verify HTTPS normalization, refusal of

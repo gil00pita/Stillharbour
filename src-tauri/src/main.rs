@@ -12,6 +12,7 @@ mod catalog_test_session;
 mod import_link;
 mod native_credentials;
 mod open_folder;
+mod people_scan;
 mod playback;
 mod viewer_actions;
 
@@ -50,6 +51,7 @@ struct MultiSourceFixture {
 }
 
 struct Foundation {
+    people_scan: Arc<Mutex<people_scan::Scan>>,
     viewer_actions: Arc<viewer_actions::ViewerActions>,
     #[cfg(feature = "desktop-test")]
     catalog_restore_picker: Mutex<Option<NativeSelection>>,
@@ -856,9 +858,24 @@ async fn library_request(
     let library = state.library.clone();
     let activation = state.activation.clone();
     let viewer_actions = state.viewer_actions.clone();
+    let people_scan = state.people_scan.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
         let _catalog_admission = catalog_admission;
         Ok(match request {
+            LibraryRequest::ReadPeopleScan {} | LibraryRequest::SavePeopleScan { .. } => {
+                let mut scan = people_scan.lock().map_err(|_| {
+                    AppError::new(
+                        ErrorCode::WorkerFailed,
+                        "Face scan recovery is unavailable.",
+                    )
+                })?;
+                if let LibraryRequest::SavePeopleScan { checkpoint } = request {
+                    scan.update(checkpoint)?;
+                    LibraryResponse::Done
+                } else {
+                    LibraryResponse::PeopleScan(scan.snapshot())
+                }
+            }
             LibraryRequest::ViewerFullscreen { enabled } => {
                 let previous = window.is_fullscreen().map_err(|_| {
                     AppError::new(ErrorCode::Io, "Could not read the window state.")
@@ -3115,6 +3132,7 @@ fn main() {
             #[cfg(not(feature = "desktop-test"))]
             library.start_monitoring()?;
             app.manage(Foundation {
+                people_scan: Arc::default(),
                 viewer_actions: Arc::new(viewer_actions::ViewerActions::new(data.clone())),
                 #[cfg(feature = "desktop-test")]
                 catalog_restore_picker: Mutex::new(None),
@@ -3153,7 +3171,7 @@ fn main() {
                 library,
                 status: FoundationStatus {
                     name: "Stillharbour".into(),
-                    version: env!("CARGO_PKG_VERSION").into(),
+                    version: app.package_info().version.to_string(),
                     milestone: "M1".into(),
                     sqlite_version: summary.sqlite_version,
                     catalog_id: summary.id,

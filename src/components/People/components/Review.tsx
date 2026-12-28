@@ -1,16 +1,18 @@
 import {
   Box,
+  Dialog,
   Field,
   Flex,
   Heading,
   Image,
   Input,
   Grid,
+  Portal,
   Stack,
   Text,
   chakra,
 } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Plus, Images, ScanFace, Merge, UserMinus } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
@@ -18,6 +20,7 @@ import { PagedGallery, GroupPicker } from './Gallery';
 import { PeopleSelect } from './PeopleSelect';
 import { useTagSuggestions } from '@/hooks/use-tag-suggestions';
 import { errorMessage, libraryData } from '../../../ipc';
+import type { ReviewedFace } from '../../../bindings';
 import { photoTransform } from '../../../library/photoRotation';
 import { previewUrl } from '../../../library/previews';
 import { photoCount, type PersonEdit, type Face, type Group } from '../scan';
@@ -44,6 +47,8 @@ export function Review({
   const [name, setName] = useState('');
   const [photos, setPhotos] = useState(false);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState<PersonEdit | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const suggestions = useTagSuggestions(name);
   const label = name.trim();
   const items = [
@@ -54,14 +59,7 @@ export function Review({
   const count = faces.length;
   const single = faces.length === 1 ? faces[0] : undefined;
   const editableTags =
-    single && !group.name
-      ? single.tags.filter(
-          (tag) =>
-            !groups.some(
-              (other) => other.name === tag && other.faces.some((face) => face.id === single.id),
-            ),
-        )
-      : [];
+    single && !group.name ? single.tags.filter((tag) => !single.linkedNames.includes(tag)) : [];
   const previous = group.name || existing;
   const tooLong = new TextEncoder().encode(label).length > 128;
   const canSave = !saving && count > 0 && label && label !== previous && !tooLong;
@@ -73,16 +71,27 @@ export function Review({
   const selectedIds = new Set(faces.map((face) => face.id));
   const conflict =
     selectedIds.size !== count ||
-    target?.faces.some((face) => selectedIds.has(face.id) && !selection.has(face));
+    faces.some((face) => face.linkedNames.includes(label) && face.savedName !== label);
   function select(next: Set<Face>) {
     setSelection(next);
     setExisting('');
     setError('');
   }
-  async function save(replacement: string | null) {
+  function review(replacement: string | null) {
     if (saving || !count || (replacement !== null ? !canSave || conflict : !previous)) return;
-    const refs: [string, string][] = faces.map((face) => [face.id, face.revision]);
     setError('');
+    setPending({ faces, name: replacement, ...(previous && { previous }) });
+  }
+  async function confirm(edit: PersonEdit) {
+    if (saving) return;
+    const { name: replacement, previous } = edit;
+    const refs: ReviewedFace[] = edit.faces.map(({ id, revision, rotation, region }) => ({
+      id,
+      revision,
+      rotationVersion: rotation?.version ?? 0,
+      region: [region.left, region.top, region.width, region.height],
+    }));
+    setPending(null);
     setSaving(true);
     try {
       if (previous) {
@@ -93,7 +102,7 @@ export function Review({
       } else if (replacement) {
         await libraryData({ kind: 'tag_person', photos: refs, name: replacement }, 'updated');
       }
-      onSaved({ faces, name: replacement, ...(previous && { previous }) });
+      onSaved(edit);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -105,18 +114,17 @@ export function Review({
       <Stack gap="5" p="6">
         <Flex gap="3" align="center" justify="space-between">
           <Heading as="h2" fontSize="lg" fontWeight={600}>
-            Merge groups
+            Merge people
           </Heading>
           <Button onClick={() => setChoosing(false)}>Cancel merge</Button>
         </Flex>
         <Text color="fg.muted" maxW="2xl">
           {group.name
             ? 'Choose the name to use for the selected photos.'
-            : 'Choose another group to review together, or pick a named group to use its tag.'}{' '}
+            : 'Choose another person to review together, or pick a name to use its tag.'}{' '}
           You’ll check the selection before saving.
         </Text>
         <GroupPicker
-          groups={groups}
           items={candidates}
           onSelect={(candidate) => {
             if (candidate.name) setName(candidate.name);
@@ -189,7 +197,7 @@ export function Review({
           />
           <Stack gap="1.5" minW="0">
             <Heading as="h2" fontSize="lg" fontWeight={600} overflowWrap="anywhere">
-              {group.name ?? 'Name this person'}
+              {group.name ?? `Person ${Number(group.id) + 1}`}
             </Heading>
             <Text fontSize="sm" color="fg.muted">
               {group.name
@@ -201,7 +209,6 @@ export function Review({
         </Box>
         {editableTags.length > 0 && (
           <PeopleSelect
-            tag
             label="Existing tag on this photo"
             value={existing}
             onChange={setExisting}
@@ -218,7 +225,7 @@ export function Review({
         <chakra.form
           onSubmit={(e) => {
             e.preventDefault();
-            void save(label);
+            review(label);
           }}
         >
           <Box className="person-actions">
@@ -249,7 +256,7 @@ export function Review({
             {candidates.length > 0 && (
               <Button type="button" disabled={saving} onClick={() => setChoosing(true)}>
                 <AppIcon icon={Merge} size={16} />
-                Merge groups
+                Merge people
               </Button>
             )}
           </Box>
@@ -294,11 +301,55 @@ export function Review({
             alignSelf="start"
             px="1"
             disabled={saving || !count}
-            onClick={() => void save(null)}
+            onClick={() => review(null)}
           >
             <AppIcon icon={UserMinus} size={16} />
             Remove person{count > 0 && ` from ${photoCount(count)}`}
           </Button>
+        )}
+        {pending && (
+          <Dialog.Root
+            open
+            initialFocusEl={() => cancel.current}
+            onOpenChange={({ open }) => {
+              if (!open) setPending(null);
+            }}
+          >
+            <Portal>
+              <Dialog.Backdrop />
+              <Dialog.Positioner>
+                <Dialog.Content maxW="md" mx="4" overflowWrap="anywhere">
+                  <Dialog.Header>
+                    <Dialog.Title>Confirm photo tags</Dialog.Title>
+                  </Dialog.Header>
+                  <Dialog.Body>
+                    <Dialog.Description color="fg">
+                      {pending.previous
+                        ? pending.name
+                          ? `Replace “${pending.previous}” with “${pending.name}” on`
+                          : `Remove “${pending.previous}” from`
+                        : `Add “${pending.name}” to`}{' '}
+                      {photoCount(pending.faces.length)}?
+                    </Dialog.Description>
+                    <Text mt="3" color="fg.muted" fontSize="sm">
+                      {pending.name
+                        ? 'Stillharbour saves the name as a photo tag and links it to each selected face in this catalog.'
+                        : 'Stillharbour removes the tag and its saved face position from the selected photos.'}{' '}
+                      Other tags, original files and sidecars stay unchanged.
+                    </Text>
+                  </Dialog.Body>
+                  <Dialog.Footer>
+                    <Button ref={cancel} type="button" onClick={() => setPending(null)}>
+                      Cancel
+                    </Button>
+                    <Button type="button" className="primary" onClick={() => void confirm(pending)}>
+                      Confirm
+                    </Button>
+                  </Dialog.Footer>
+                </Dialog.Content>
+              </Dialog.Positioner>
+            </Portal>
+          </Dialog.Root>
         )}
       </Stack>
       <Stack className="person-matches" gap="4" gridArea="matches" minW="0" minH="0">
@@ -336,12 +387,27 @@ export function Review({
                   bg="bg.subtle"
                 >
                   {photos ? (
-                    <Image
-                      alt={face.name}
-                      src={previewUrl(face, 512)}
-                      css={photoTransform(face.rotation?.turns ?? 0)}
-                      objectFit="contain"
-                    />
+                    <>
+                      <Image
+                        alt={face.name}
+                        src={previewUrl(face, 512)}
+                        css={photoTransform(face.rotation?.turns ?? 0)}
+                        objectFit="contain"
+                      />
+                      <Box
+                        aria-hidden="true"
+                        position="absolute"
+                        pointerEvents="none"
+                        border="2px solid"
+                        borderColor="white"
+                        outline="1px solid {colors.black}"
+                        borderRadius="sm"
+                        left={`${face.region.left * 100}%`}
+                        top={`${face.region.top * 100}%`}
+                        w={`${face.region.width * 100}%`}
+                        h={`${face.region.height * 100}%`}
+                      />
+                    </>
                   ) : (
                     <Image
                       src={face.portrait}

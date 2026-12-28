@@ -1391,18 +1391,18 @@ impl Library {
         store::annotate(&self.catalog, selection, patch)
     }
     pub fn add_tags(&self, selection: AssetSelection, tags: Vec<String>) -> Result<u32> {
-        store::add_tags(&self.catalog, store::TagTarget::Selection(selection), tags)
+        store::add_tags(&self.catalog, selection, tags)
     }
-    pub fn tag_person(&self, photos: Vec<(String, String)>, name: String) -> Result<u32> {
-        store::add_tags(&self.catalog, store::TagTarget::Photos(photos), vec![name])
+    pub fn tag_person(&self, photos: Vec<ReviewedFace>, name: String) -> Result<u32> {
+        store::save_person(&self.catalog, photos, None, Some(name.trim().into()))
     }
     pub fn edit_person(
         &self,
-        photos: Vec<(String, String)>,
+        photos: Vec<ReviewedFace>,
         previous: String,
         name: Option<String>,
     ) -> Result<u32> {
-        store::edit_person(&self.catalog, photos, previous, name)
+        store::save_person(&self.catalog, photos, Some(previous), name)
     }
     pub fn update_mode(&self, id: String, mode: RootMode) -> Result<()> {
         let root = store::root(&self.catalog, id)?;

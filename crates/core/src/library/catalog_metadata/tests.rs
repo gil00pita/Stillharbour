@@ -1,4 +1,4 @@
-use super::super::model::ScanFilter;
+use super::super::model::{ReviewedFace, ScanFilter};
 use super::*;
 
 pub(super) fn fixture() -> (tempfile::TempDir, Catalog, Vec<String>) {
@@ -10,7 +10,7 @@ pub(super) fn fixture() -> (tempfile::TempDir, Catalog, Vec<String>) {
     let copy = ids.clone();
     catalog.call(move|db|{
         let root=uuid::Uuid::new_v4().to_string();
-        db.execute("INSERT INTO roots(id,label,native_path,display_path,mode,is_base,platform,volume,device,inode,availability,filter) VALUES(?,'Generated',x'01','Generated','referenced',1,'fixture','fixture','0','0','offline',?)",params![root,serde_json::to_string(&ScanFilter::default()).unwrap()])?;
+        db.execute("INSERT INTO roots(id,label,native_path,display_path,mode,is_base,platform,volume,device,inode,availability,filter) VALUES(?,'Generated',x'4100','Generated','referenced',1,'fixture','fixture','0','0','offline',?)",params![root,serde_json::to_string(&ScanFilter::default()).unwrap()])?;
         for (i,id) in copy.iter().enumerate() {
             db.execute("INSERT INTO assets(id,root_id,relative_native,relative_path,folder_native,folder,name,stem,extension,native_file,bytes,revision,added_at,date,date_source,metadata_state,preview_state,presence,is_media,seen_scan,tags,raw_metadata) VALUES(?1,?2,CAST(?1 AS BLOB),?1,x'','',?1,?1,?3,?1,1,'original-revision','2026-11-02','2026-11-02','capture','ready','unavailable','present',1,'fixture',?4,?5)",params![id,root,if i==2{"mp4"}else{"jpg"},if i==0{r#"["Family"]"#}else{r#"["Travel"]"#},r#"[{"Keywords":["Embedded","Unchanged"],"Subject":"Imported"}]"#])?;
         }Ok(())
@@ -19,16 +19,148 @@ pub(super) fn fixture() -> (tempfile::TempDir, Catalog, Vec<String>) {
 }
 
 #[test]
-fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
-    let (_temp, catalog, ids) = fixture();
-    let photo = |i: usize| (ids[i].clone(), "original-revision".to_string());
-    let tag = |photos| {
-        store::add_tags(
+fn confirmed_positions_survive_reopen_rotate_and_retire_without_reassigning() {
+    let (temp, catalog, ids) = fixture();
+    let left = ReviewedFace {
+        id: ids[0].clone(),
+        revision: "original-revision".into(),
+        rotation_version: 0,
+        region: [0.1, 0.3, 0.2, 0.3],
+    };
+    let right = ReviewedFace {
+        region: [0.7, 0.3, 0.2, 0.3],
+        ..left.clone()
+    };
+    let asset_id = ids[0].clone();
+    let read = |db: &Catalog| {
+        store::detail(db, asset_id.clone())
+            .unwrap()
+            .named_faces
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| (f.name, f.region))
+            .collect::<Vec<_>>()
+    };
+    assert!(read(&catalog).is_empty());
+    for (face, name) in [(&left, "Sam"), (&right, "Lee")] {
+        store::save_person(&catalog, vec![face.clone()], None, Some(name.into())).unwrap();
+    }
+    drop(catalog);
+    let catalog = Catalog::open(temp.path().join("Catalog.stillharbour")).unwrap();
+    let save = |face: &ReviewedFace, old: Option<&str>, new: Option<&str>| {
+        store::save_person(
             &catalog,
-            store::TagTarget::Photos(photos),
-            vec!["  Zoë 李  ".into()],
+            vec![face.clone()],
+            old.map(String::from),
+            new.map(String::from),
         )
     };
+    for (face, old, new) in [
+        (&right, Some("Sam"), None),
+        (&right, Some("Lee"), Some("Sam")),
+        (&left, None, Some("Robin")),
+        (&left, None, Some("Lee")),
+    ] {
+        assert_eq!(save(face, old, new).unwrap_err().code, ErrorCode::Conflict);
+    }
+    assert_eq!(
+        read(&catalog),
+        [("Lee".into(), right.region), ("Sam".into(), left.region)]
+    );
+    request(
+        &catalog,
+        CatalogMetadataRequest::RotatePhoto {
+            asset_id: ids[0].clone(),
+            expected_revision: left.revision.clone(),
+            expected_version: 0,
+            direction: RotationDirection::Right,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        save(&left, Some("Sam"), None).unwrap_err().code,
+        ErrorCode::Conflict
+    );
+    let rotated = ReviewedFace {
+        rotation_version: 1,
+        region: [0.4, 0.1, 0.3, 0.2],
+        ..left.clone()
+    };
+    save(&rotated, Some("Sam"), Some("Robin")).unwrap();
+    assert_eq!(
+        read(&catalog),
+        [
+            ("Lee".into(), [0.4, 0.7, 0.3, 0.2]),
+            ("Robin".into(), rotated.region)
+        ]
+    );
+    save(&rotated, Some("Robin"), None).unwrap();
+    assert_eq!(read(&catalog), [("Lee".into(), [0.4, 0.7, 0.3, 0.2])]);
+    save(&rotated, None, Some("Family")).unwrap();
+    let id = ids[0].clone();
+    catalog
+        .call(move |db| {
+            for tags in [r#"["Family"]"#, r#"["Family","Lee"]"#] {
+                db.execute("UPDATE assets SET tags=? WHERE id=?", params![tags, id])?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(read(&catalog), [("Family".into(), rotated.region)]);
+    catalog
+        .call(move |db| {
+            db.execute(
+                "UPDATE assets SET revision='replacement' WHERE id=?",
+                [&ids[0]],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert!(read(&catalog).is_empty());
+}
+
+#[test]
+fn invalid_positions_roll_back_tags_and_positions_for_every_reviewed_photo() {
+    let (_temp, catalog, ids) = fixture();
+    let photo = ReviewedFace {
+        id: ids[0].clone(),
+        revision: "original-revision".into(),
+        rotation_version: 0,
+        region: [0.1, 0.2, 0.2, 0.3],
+    };
+    for region in [
+        [f64::NAN, 0.0, 0.3, 0.4],
+        [-0.1, 0.1, 0.2, 0.2],
+        [0.5, 0.6, 0.5, 0.5],
+        [0.0, 0.0, 0.0, 0.3],
+    ] {
+        let bad = ReviewedFace {
+            id: ids[1].clone(),
+            region,
+            ..photo.clone()
+        };
+        assert_eq!(
+            store::save_person(&catalog, vec![photo.clone(), bad], None, Some("Pat".into()))
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidInput
+        );
+        let detail = store::detail(&catalog, ids[0].clone()).unwrap();
+        assert_eq!(detail.asset.tags, ["Family"]);
+        assert!(detail.named_faces.is_none());
+    }
+}
+
+#[test]
+fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
+    let (_temp, catalog, ids) = fixture();
+    let photo = |i: usize| ReviewedFace {
+        id: ids[i].clone(),
+        revision: "original-revision".into(),
+        rotation_version: 0,
+        region: [0.1, 0.3, 0.2, 0.3],
+    };
+    let tag = |photos| store::save_person(&catalog, photos, None, Some("Zoë 李".into()));
     let tags = |i: usize| {
         store::query(&catalog, AssetQuery::default(), None, 10)
             .unwrap()
@@ -38,7 +170,14 @@ fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
             .unwrap()
             .tags
     };
-    for invalid in [photo(2), (ids[1].clone(), "old".into()), photo(0)] {
+    for invalid in [
+        photo(2),
+        ReviewedFace {
+            revision: "old".into(),
+            ..photo(1)
+        },
+        photo(0),
+    ] {
         assert_eq!(
             tag(vec![photo(0), invalid]).unwrap_err().code,
             ErrorCode::Conflict
@@ -52,9 +191,21 @@ fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
     assert_eq!(tags(1), ["Travel", "Zoë 李"]);
     assert_eq!(tags(2), ["Travel"]);
     let edit = |photos, name: Option<&str>| {
-        store::edit_person(&catalog, photos, "Zoë 李".into(), name.map(String::from))
+        store::save_person(
+            &catalog,
+            photos,
+            Some("Zoë 李".into()),
+            name.map(String::from),
+        )
     };
-    for invalid in [photo(2), (ids[1].clone(), "old".into()), photo(0)] {
+    for invalid in [
+        photo(2),
+        ReviewedFace {
+            revision: "old".into(),
+            ..photo(1)
+        },
+        photo(0),
+    ] {
         assert_eq!(
             edit(vec![photo(0), invalid], None).unwrap_err().code,
             ErrorCode::Conflict
@@ -74,10 +225,10 @@ fn person_tags_merge_only_reviewed_photo_revisions_atomically() {
     assert_eq!(edit(vec![photo(1)], None).unwrap(), 1);
     assert_eq!(tags(1), ["Travel"]);
     assert_eq!(
-        store::edit_person(
+        store::save_person(
             &catalog,
             vec![photo(0)],
-            "Sam".into(),
+            Some("Sam".into()),
             Some("Family".into())
         )
         .unwrap(),

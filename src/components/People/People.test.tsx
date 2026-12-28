@@ -1,16 +1,32 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
-import { currentThumbnailGeneration, libraryData, nextThumbnailGeneration } from '../../ipc';
-import { fixtureAsset } from '../../library/__tests__/fixtures';
+import {
+  library,
+  currentThumbnailGeneration,
+  libraryData,
+  nextThumbnailGeneration,
+} from '../../ipc';
+import { isTauri } from '@tauri-apps/api/core';
+import { fixtureAsset, fixturePreferences } from '../../library/__tests__/fixtures';
 import { People } from '@/components/People';
-import { FaceGroups } from './face-groups';
+import { FaceGroups, faceRegion, savedPositions } from './face-groups';
 
 vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
   libraryData: vi.fn(),
+  library: vi.fn(async () => ({ kind: 'done' })),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: () => 'thumbnail://cache/' }));
+vi.mock('@tauri-apps/api/core', () => ({
+  isTauri: vi.fn(() => false),
+  convertFileSrc: () => 'thumbnail://cache/',
+}));
 
+const reviewed = (id: string, left = 0.2) => ({
+  id,
+  revision: 'fixture-revision',
+  rotationVersion: 0,
+  region: [left, 0.1, 0.3, 0.4],
+});
 const terminate = vi.fn();
 const refresh = vi.fn(async () => {});
 class WorkerFixture {
@@ -19,14 +35,18 @@ class WorkerFixture {
   postMessage(png: string | null) {
     const faces = (png === 'a' ? [0, 1] : [0]).map((group) => ({
       group,
+      region: { left: group ? 0.6 : 0.2, top: 0.1, width: 0.3, height: 0.4 },
       portrait: 'data:image/jpeg;base64,AA==',
     }));
-    queueMicrotask(() => this.onmessage?.({ data: png ? { faces, omitted: 0 } : 'ready' }));
+    queueMicrotask(() =>
+      this.onmessage?.({ data: png && typeof png !== 'number' ? { faces, omitted: 0 } : 'ready' }),
+    );
   }
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isTauri).mockReturnValue(false);
   vi.stubGlobal('Worker', WorkerFixture);
   vi.mocked(libraryData).mockImplementation(async (request) => {
     switch (request.kind) {
@@ -50,6 +70,13 @@ beforeEach(() => {
           { ...key, state: key.assetId === 'offline' ? 'unavailable' : 'ready', error: null },
         ];
       }
+      case 'detail':
+        return {
+          asset: { ...fixtureAsset(request.asset_id), tags: ['Family', 'Jo'] },
+          root: {} as import('../../bindings').LibraryRoot,
+          rawMetadata: null,
+          companions: [],
+        };
       case 'viewer_action':
         return request.key.assetId;
       case 'catalog_metadata':
@@ -102,7 +129,7 @@ it('joins the latest Photos preview queue when navigation supersedes an in-fligh
       throw { code: 'BUSY', message: 'Preview request superseded.' };
     });
   start();
-  expect(await screen.findByRole('button', { name: 'Group 1 1 photo' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Person 1 1 photo' })).toBeVisible();
   expect(screen.getByText(/1 photo scanned · 0 skipped/)).toBeVisible();
   const generations = vi
     .mocked(libraryData)
@@ -137,14 +164,14 @@ it('stops the worker and drops temporary groups when the catalog closes', async 
     },
   );
   const view = start();
-  await screen.findByRole('button', { name: 'Group 1 1 photo' });
+  await screen.findByRole('button', { name: 'Person 1 1 photo' });
   view.rerender(<People roots={[]} onRefresh={refresh} active={false} />);
   expect(terminate).not.toHaveBeenCalled();
   view.unmount();
   await waitFor(() => expect(terminate).toHaveBeenCalledOnce());
   render(<People roots={[]} onRefresh={refresh} />);
   expect(screen.getByRole('button', { name: 'Scan photos' })).toBeEnabled();
-  expect(screen.queryByRole('button', { name: 'Group 1 1 photo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Person 1 1 photo' })).toBeNull();
 });
 
 it('presents the folder chooser without starting a scan and keeps it available after empty results', async () => {
@@ -155,32 +182,238 @@ it('presents the folder chooser without starting a scan and keeps it available a
     revision: '1',
   });
   render(<People roots={[]} onRefresh={refresh} />);
-  expect(screen.getByRole('combobox', { name: 'Scan photos in' })).toHaveValue('');
+  expect(screen.getByRole('radio', { name: 'All library folders' })).toBeChecked();
   expect(libraryData).not.toHaveBeenCalled();
   click('Scan photos');
   expect(await screen.findByRole('heading', { name: 'No photos scanned' })).toBeVisible();
   click('Scan photos');
-  expect(await screen.findByRole('button', { name: 'Group 1 2 photos' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+});
+
+it('scans only the selected folder and leaves offline status visible', async () => {
+  const root = {
+    id: 'one',
+    label: 'Trips',
+    fileCount: 2,
+    displayPath: 'fixture',
+    mode: 'managed' as const,
+    availability: 'online',
+    filter: fixturePreferences().scanFilter,
+    lastScan: null,
+    isBase: false,
+  };
+  render(
+    <People
+      roots={[root, { ...root, id: 'two', label: 'Archive', availability: 'offline' }]}
+      onRefresh={refresh}
+    />,
+  );
+  const trips = screen.getByRole('radio', { name: /Trips/ });
+  expect(screen.getByRole('radio', { name: /Archive · Offline/ })).toBeVisible();
+  await act(async () => {
+    fireEvent.click(trips);
+  });
+  expect(trips).toBeChecked();
+  expect(libraryData).not.toHaveBeenCalled();
+  click('Scan photos');
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  expect(libraryData).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'query', query: expect.objectContaining({ rootId: 'one' }) }),
+    'page',
+  );
+});
+
+it('does not tag on submit or cancel and confirms only the reviewed faces', async () => {
+  const finish = holdLastPhoto();
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 1 photo' }));
+  expect(screen.getByRole('button', { name: 'Back to people' }).closest('header')).toBeNull();
+  enterName('Sam');
+  click('Tag 1 photo');
+  expect(screen.getByText('Add “Sam” to 1 photo?')).toBeVisible();
+  click('Cancel');
+  expect(screen.getByRole('textbox')).toHaveValue('Sam');
+  click('Tag 1 photo');
+  await finish();
+  const writes = () =>
+    vi
+      .mocked(libraryData)
+      .mock.calls.filter(([r]) => r.kind === 'tag_person' || r.kind === 'edit_person');
+  expect(writes()).toHaveLength(0);
+  click('Confirm');
+  await screen.findByText(/Tagged 1 photo/);
+  expect(writes()).toEqual([
+    [{ kind: 'tag_person', name: 'Sam', photos: [reviewed('a')] }, 'updated'],
+  ]);
+});
+
+it('centres face outlines in landscape and portrait tiles', () => {
+  const box = { x: 50, y: 50, width: 100, height: 80 };
+  expect(faceRegion(400, 200, box)).toEqual({ left: 0.125, top: 0.375, width: 0.25, height: 0.2 });
+  expect(faceRegion(200, 400, box)).toEqual({ left: 0.375, top: 0.125, width: 0.25, height: 0.2 });
+});
+
+it('restores the confirmed people on the correct faces regardless of detection order', async () => {
+  const asset = {
+    ...fixtureAsset('a'),
+    tags: ['Family', 'Lee', 'Sam'],
+    rotation: { version: 3, turns: 1, sourceChanged: false },
+  };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ assets: [asset], total: 1, nextCursor: null, revision: '1' })
+    .mockResolvedValueOnce([
+      { assetId: 'a', revision: asset.revision, edge: 512, state: 'ready', error: null },
+    ])
+    .mockResolvedValueOnce('a')
+    .mockResolvedValueOnce({
+      asset,
+      root: {} as import('../../bindings').LibraryRoot,
+      rawMetadata: null,
+      companions: [],
+      namedFaces: [
+        { name: 'Lee', region: [0.6, 0.1, 0.3, 0.4] },
+        { name: 'Sam', region: [0.201, 0.1, 0.3, 0.4] },
+      ],
+    });
+  start();
+  await screen.findByRole('button', { name: 'Sam 1 photo' });
+  expect(screen.getByRole('button', { name: 'Lee 1 photo' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Family/ })).toBeNull();
+  click('Sam 1 photo');
+  click('Generated a.jpg');
+  enterName('Lee');
+  expect(screen.getByRole('button', { name: 'Replace on 1 photo' })).toBeDisabled();
+  enterName('Robin');
+  click('Replace on 1 photo');
+  click('Confirm');
+  await screen.findByRole('button', { name: 'Robin 1 photo' });
+  expect(screen.getByRole('button', { name: 'Lee 1 photo' })).toBeVisible();
+  expect(libraryData).toHaveBeenCalledWith(
+    {
+      kind: 'edit_person',
+      previous: 'Sam',
+      name: 'Robin',
+      photos: [{ ...reviewed('a', 0.201), rotationVersion: 3 }],
+    },
+    'updated',
+  );
+});
+
+it('leaves ambiguous or distant boxes unnamed and clips detections at the photo edge', () => {
+  const face = {
+    group: 0,
+    portrait: '',
+    region: faceRegion(100, 100, { x: -5, y: 70, width: 25, height: 40 }),
+  };
+  expect(face.region).toEqual({ left: 0, top: 0.7, width: 0.2, height: 0.3 });
+  const saved = { name: 'Sam', region: [0, 0.7, 0.2, 0.3] as [number, number, number, number] };
+  expect(savedPositions([face, face], [saved])).toEqual([undefined, undefined]);
+  expect(savedPositions([face], [saved, { ...saved, name: 'Lee' }])).toEqual([undefined]);
+  expect(savedPositions([face], [{ ...saved, region: [0.6, 0.2, 0.2, 0.3] }])).toEqual([undefined]);
+});
+
+it('restores reviewed regions and continues after the checked prefix without tagging', async () => {
+  vi.mocked(isTauri).mockReturnValue(true);
+  const point = {
+    rootId: null,
+    cursor: null,
+    offset: 0,
+    processed: ['a'],
+    checked: 1,
+    scanned: 1,
+    total: 5,
+    omitted: 0,
+    skipped: 0,
+    detections: [
+      {
+        id: 'a',
+        revision: 'fixture-revision',
+        rotationVersion: 0,
+        group: 0,
+        region: [0, 0, 0.4, 0.4] as [number, number, number, number],
+      },
+    ],
+  };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce(point)
+    .mockResolvedValueOnce({
+      asset: fixtureAsset('a'),
+      root: {} as import('../../bindings').LibraryRoot,
+      rawMetadata: null,
+      companions: [],
+    });
+  const posts = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  render(<People roots={[]} onRefresh={refresh} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume scan' }));
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  expect(posts.mock.calls.map(([value]) => value)).toEqual([
+    1,
+    { png: 'a', restore: point.detections },
+    'b',
+  ]);
+  expect(library).toHaveBeenLastCalledWith({ kind: 'save_people_scan', checkpoint: null });
+  expect(refresh).not.toHaveBeenCalled();
+  posts.mockRestore();
+});
+
+it('refuses to skip a changed page prefix after interruption and allows discarding the checkpoint', async () => {
+  vi.mocked(isTauri).mockReturnValue(true);
+  const interrupted = {
+    rootId: null,
+    cursor: null,
+    offset: 0,
+    processed: ['changed'],
+    checked: 1,
+    total: 5,
+    scanned: 0,
+    skipped: 0,
+    omitted: 0,
+    detections: [],
+  };
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce(interrupted)
+    .mockResolvedValueOnce({
+      assets: [fixtureAsset('a')],
+      total: 1,
+      revision: '1',
+      nextCursor: null,
+    })
+    .mockResolvedValueOnce(interrupted);
+  render(<People roots={[]} onRefresh={refresh} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume scan' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('library order changed');
+  expect(library).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard scan' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  expect(library).toHaveBeenCalledWith({ kind: 'save_people_scan', checkpoint: null });
+});
+
+it('reserves missing anchors and keeps the first restored match for a person', () => {
+  const groups = new FaceGroups();
+  groups.reserve(2);
+  groups.restore(1, Float32Array.of(1));
+  groups.restore(1, Float32Array.of(2));
+  expect(groups.assign([Float32Array.of(1), Float32Array.of(2)])).toEqual([1, 2]);
 });
 
 it('filters named and unnamed groups without changing their identity or losing the filter on return', async () => {
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 2 photos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 2 photos' }));
   enterName('Sam');
   click('Tag 2 photos');
+  click('Confirm');
   fireEvent.click(await screen.findByRole('button', { name: 'Unnamed' }));
   expect(screen.queryByRole('button', { name: 'Sam 2 photos' })).toBeNull();
-  click('Group 2 1 photo');
+  click('Person 2 1 photo');
   expect(screen.getByRole('complementary', { name: 'Person details' })).toBeVisible();
-  click('All groups');
+  click('Back to people');
   expect(screen.getByRole('button', { name: 'Unnamed' })).toHaveAttribute('aria-pressed', 'true');
   click('Named');
-  expect(screen.queryByRole('button', { name: 'Group 2 1 photo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Person 2 1 photo' })).toBeNull();
   click('Sam 2 photos');
   expect(screen.getByRole('button', { name: 'Remove person' })).toBeDisabled();
-  click('All groups');
+  click('Back to people');
   click('All');
-  expect(screen.getByRole('heading', { name: '2 face groups' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: '2 people' })).toBeVisible();
   expect(refresh).toHaveBeenCalledOnce();
 });
 
@@ -189,27 +422,29 @@ it('shows the Photos progress bar, saves mid-scan and keeps later matches untagg
   const bar = screen.getByRole('progressbar', { name: 'Face scan progress' });
   expect(bar).not.toHaveAttribute('aria-valuenow');
   await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '80'));
-  click('Group 1 1 photo');
+  click('Person 1 1 photo');
   enterName('Sam');
   click('Tag 1 photo');
+  click('Confirm');
   await screen.findByText(/Tagged 1 photo/);
   expect(bar).toBeVisible();
   expect(terminate).not.toHaveBeenCalled();
   await finish();
   expect(screen.queryByRole('progressbar')).toBeNull();
   expect(screen.getByRole('button', { name: 'Sam 1 photo' })).toBeVisible();
-  click('Group 3 1 photo');
+  click('Person 1 1 photo');
   expect(screen.getByRole('button', { name: 'Generated b.jpg' })).toBeVisible();
-  click('Merge groups');
+  click('Merge people');
   click('Sam 1 photo');
   click('Merge 1 photo');
+  click('Confirm');
   expect(await screen.findByRole('button', { name: 'Sam 2 photos' })).toBeVisible();
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
 it('leaves incoming faces unchecked and keeps the draft when the scan finishes', async () => {
   const finish = holdLastPhoto();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 1 photo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 1 photo' }));
   enterName('Sam');
   await finish();
   expect(screen.getByRole('button', { name: 'Generated b.jpg' })).toHaveAttribute(
@@ -218,20 +453,21 @@ it('leaves incoming faces unchecked and keeps the draft when the scan finishes',
   );
   expect(screen.getByRole('textbox')).toHaveValue('Sam');
   click('Tag 1 photo');
+  click('Confirm');
   await screen.findByText(/Tagged 1 photo/);
   expect(libraryData).toHaveBeenCalledWith(
-    { kind: 'tag_person', name: 'Sam', photos: [['a', 'fixture-revision']] },
+    { kind: 'tag_person', name: 'Sam', photos: [reviewed('a')] },
     'updated',
   );
 });
 
 it('keeps partial matches on cancel and blocks merging two faces from one photo', async () => {
   holdLastPhoto();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 1 photo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 1 photo' }));
   click('Cancel scan');
   await waitFor(() => expect(terminate).toHaveBeenCalledOnce());
-  click('Merge groups');
-  click('Group 2 1 photo');
+  click('Merge people');
+  click('Person 2 1 photo');
   enterName('Sam');
   expect(screen.getByRole('alert')).toHaveTextContent('same photo');
   expect(screen.getByRole('button', { name: 'Tag 2 photos' })).toBeDisabled();
@@ -240,44 +476,45 @@ it('keeps partial matches on cancel and blocks merging two faces from one photo'
 
 it('replaces and removes one confirmed tag without editing other photos', async () => {
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 2 photos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 2 photos' }));
   enterName('Sam');
   click('Tag 2 photos');
+  click('Confirm');
   fireEvent.click(await screen.findByRole('button', { name: 'Sam 2 photos' }));
   click('Generated b.jpg');
   enterName('Lee');
   click('Replace on 1 photo');
+  click('Confirm');
   fireEvent.click(await screen.findByRole('button', { name: 'Lee 1 photo' }));
   click('Generated b.jpg');
   click('Remove person from 1 photo');
+  click('Confirm');
   await screen.findByText('Removed “Lee” from 1 photo.');
   expect(screen.getByRole('button', { name: 'Sam 1 photo' })).toBeVisible();
   expect(
     vi.mocked(libraryData).mock.calls.flatMap(([r]) => (r.kind === 'edit_person' ? [r] : [])),
   ).toEqual([
-    { kind: 'edit_person', previous: 'Sam', name: 'Lee', photos: [['b', 'fixture-revision']] },
-    { kind: 'edit_person', previous: 'Lee', name: null, photos: [['b', 'fixture-revision']] },
+    { kind: 'edit_person', previous: 'Sam', name: 'Lee', photos: [reviewed('b')] },
+    { kind: 'edit_person', previous: 'Lee', name: null, photos: [reviewed('b')] },
   ]);
 });
 
 it('merges selected faces from separate unnamed groups in one reviewed write', async () => {
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 2 photos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 2 photos' }));
   click('Generated a.jpg');
-  click('Merge groups');
-  click('Group 2 1 photo');
+  click('Merge people');
+  click('Person 2 1 photo');
   enterName('Sam');
   click('Tag 2 photos');
+  click('Confirm');
   expect(await screen.findByRole('button', { name: 'Sam 2 photos' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Group 2 1 photo' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Person 1 1 photo' })).toBeVisible();
   expect(libraryData).toHaveBeenCalledWith(
     {
       kind: 'tag_person',
       name: 'Sam',
-      photos: [
-        ['b', 'fixture-revision'],
-        ['a', 'fixture-revision'],
-      ],
+      photos: [reviewed('b'), reviewed('a', 0.6)],
     },
     'updated',
   );
@@ -292,26 +529,28 @@ it('edits an explicitly chosen tag after a rescan and keeps the selection on con
     revision: '1',
   });
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 1 photo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 1 photo' }));
   expect(screen.queryByRole('button', { name: /Remove person/ })).toBeNull();
   fireEvent.change(screen.getByRole('combobox', { name: 'Existing tag on this photo' }), {
     target: { value: 'Jo' },
   });
   vi.mocked(libraryData).mockRejectedValueOnce(new Error('A person tag changed.'));
   click('Remove person from 1 photo');
+  click('Confirm');
   expect(await screen.findByRole('alert')).toHaveTextContent('A person tag changed.');
   expect(screen.getByRole('combobox')).toHaveValue('Jo');
   expect(refresh).not.toHaveBeenCalled();
   click('Remove person from 1 photo');
+  click('Confirm');
   await screen.findByText('Removed “Jo” from 1 photo.');
-  click('Group 1 1 photo');
+  click('Person 1 1 photo');
   expect(screen.queryByRole('option', { name: 'Jo' })).toBeNull();
   expect(screen.getByRole('option', { name: 'Family' })).toBeInTheDocument();
 });
 
 it('preserves later results when a tag write completes after the worker', async () => {
   const finish = holdLastPhoto();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 1 photo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 1 photo' }));
   enterName('Sam');
   let commit!: () => void;
   vi.mocked(libraryData).mockImplementationOnce(
@@ -321,11 +560,12 @@ it('preserves later results when a tag write completes after the worker', async 
       }),
   );
   click('Tag 1 photo');
+  click('Confirm');
   await finish();
-  expect(screen.getByRole('button', { name: 'All groups' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Back to people' })).toBeDisabled();
   await act(async () => commit());
   expect(screen.getByRole('button', { name: 'Sam 1 photo' })).toBeVisible();
-  click('Group 3 1 photo');
+  click('Person 1 1 photo');
   expect(screen.getByRole('button', { name: 'Generated b.jpg' })).toBeVisible();
 });
 
@@ -339,7 +579,7 @@ it('groups by the closest anchor, without chaining or matching two faces in one 
 });
 it('pages through still photos, reports gaps and tags only confirmed matches with an existing name', async () => {
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 2 photos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 2 photos' }));
   expect(terminate).toHaveBeenCalledOnce();
   const calls = vi.mocked(libraryData).mock.calls.map(([request]) => request);
   expect(
@@ -354,15 +594,16 @@ it('pages through still photos, reports gaps and tags only confirmed matches wit
   fireEvent.focus(input);
   fireEvent.click(await screen.findByRole('button', { name: '李, Zoë' }));
   fireEvent.click(screen.getByRole('button', { name: 'Tag 1 photo' }));
+  click('Confirm');
   expect(await screen.findByText(/Tagged 1 photo with/)).toBeVisible();
   expect(libraryData).toHaveBeenCalledWith(
-    { kind: 'tag_person', photos: [['a', 'fixture-revision']], name: '李, Zoë' },
+    { kind: 'tag_person', photos: [reviewed('a')], name: '李, Zoë' },
     'updated',
   );
   expect(refresh).toHaveBeenCalledOnce();
   expect(screen.getByText(/2 photos scanned · 2 skipped/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Group 2 1 photo' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Group 3 1 photo' }));
+  expect(screen.getByRole('button', { name: 'Person 2 1 photo' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Person 1 1 photo' }));
   expect(screen.getByRole('button', { name: 'Generated b.jpg' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -370,7 +611,7 @@ it('pages through still photos, reports gaps and tags only confirmed matches wit
 });
 it('keeps a failed group editable, validates UTF-8 and saves all reviewed photos together', async () => {
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Group 1 2 photos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Person 1 2 photos' }));
   const input = screen.getByRole('textbox', { name: 'Person’s name' });
   const save = screen.getByRole('button', { name: 'Tag 2 photos' });
   fireEvent.change(input, { target: { value: '李'.repeat(43) } });
@@ -378,24 +619,23 @@ it('keeps a failed group editable, validates UTF-8 and saves all reviewed photos
   fireEvent.change(input, { target: { value: '  Yara  ' } });
   vi.mocked(libraryData).mockRejectedValueOnce(new Error('Selection changed'));
   fireEvent.click(save);
+  click('Confirm');
   expect(await screen.findByRole('alert')).toHaveTextContent('Selection changed');
   expect(input).toHaveValue('  Yara  ');
   expect(refresh).not.toHaveBeenCalled();
   fireEvent.click(save);
+  click('Confirm');
   expect(await screen.findByText(/Tagged 2 photos/)).toBeVisible();
   expect(libraryData).toHaveBeenCalledWith(
     {
       kind: 'tag_person',
-      photos: [
-        ['a', 'fixture-revision'],
-        ['b', 'fixture-revision'],
-      ],
+      photos: [reviewed('a'), reviewed('b')],
       name: 'Yara',
     },
     'updated',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Clear results' }));
-  expect(screen.getByRole('button', { name: 'Scan photos' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Scan photos' })).toBeVisible();
 });
 it('shows errors and lets the user retry or cancel without tagging', async () => {
   vi.mocked(libraryData).mockRejectedValueOnce(new Error('Catalog unavailable'));
@@ -429,6 +669,7 @@ it('returns to the same gallery page after reviewing a group', async () => {
         const faces = png
           ? Array.from({ length: 13 }, () => ({
               group: group++,
+              region: { left: 0, top: 0, width: 0.4, height: 0.4 },
               portrait: 'data:image/jpeg;base64,AA==',
             }))
           : [];
@@ -438,8 +679,8 @@ it('returns to the same gallery page after reviewing a group', async () => {
   );
   start();
   fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Group 38 1 photo' }));
-  fireEvent.click(screen.getByRole('button', { name: 'All groups' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Person 38 1 photo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to people' }));
   expect(screen.getByText('37–39 of 39')).toBeVisible();
 });
 
@@ -453,6 +694,7 @@ it('distinguishes an empty scan from a matcher failure', async () => {
   start();
   expect(await screen.findByText('No photos scanned')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Clear results' }));
+  await screen.findByRole('button', { name: 'Scan photos' });
   vi.stubGlobal(
     'Worker',
     class extends WorkerFixture {

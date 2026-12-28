@@ -20,6 +20,11 @@ is limited to generated Windows fixtures. The ordinary viewer checks source
 availability on playback failure. FFmpeg, HDR conversion and temporary MP4
 preparation remain excluded from shipping builds.
 
+[Confirmed face positions](decisions/ADR-0109-face-positions.md) use catalog
+schema 19. Opening a supported older catalog retains a pre-migration copy.
+Older builds cannot open the upgraded catalog. The separate restore validator
+requires the current schema. No original metadata writes are enabled.
+
 ## Product boundaries
 
 | Area                                             | Status                                                                                                            |
@@ -59,6 +64,11 @@ The complete earlier [acceptance backlog](changelog/2026-11-09/docs/ACCEPTANCE_T
 preserved obligations, not newly passing results or waived requirements.
 
 ## CI and evidence
+
+[Tagged test installers](DEVELOPMENT.md#tagged-test-installers) are development
+artifacts for Windows x64 and Apple Silicon. Windows signing, Developer ID,
+notarization and clean-machine installation remain unverified. The worker
+smoke test runs before upload and does not install the package.
 
 Before merging, require current-head passes for native macOS, native Windows and
 both transport jobs. See [Development](DEVELOPMENT.md#validation-and-ci) for the

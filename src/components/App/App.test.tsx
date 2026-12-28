@@ -485,7 +485,17 @@ it('keeps one People scan and its review draft through Photos navigation', async
   fireEvent.click(photos);
   expect(screen.queryByRole('progressbar', { name: 'Face scan progress' })).toBeNull();
   expect(terminate).not.toHaveBeenCalled();
-  const match = { faces: [{ group: 0, portrait: 'data:image/jpeg;base64,AA==' }], omitted: 0 };
+  await waitFor(() => expect(posted).toHaveBeenCalledWith(null));
+  const match = {
+    faces: [
+      {
+        group: 0,
+        region: { left: 0, top: 0, width: 0.4, height: 0.4 },
+        portrait: 'data:image/jpeg;base64,AA==',
+      },
+    ],
+    omitted: 0,
+  };
   await act(async () => respond('ready'));
   await act(async () => respond(match));
   fireEvent.click(people);
@@ -493,7 +503,7 @@ it('keeps one People scan and its review draft through Photos navigation', async
     'aria-valuenow',
     '50',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Group 1 1 photo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Person 1 1 photo' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), {
     target: { value: 'Sam' },
   });
@@ -507,8 +517,8 @@ it('keeps one People scan and its review draft through Photos navigation', async
     'aria-pressed',
     'false',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'All groups' }));
-  expect(screen.getByRole('button', { name: 'Group 1 2 photos' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to people' }));
+  expect(screen.getByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
   expect(posted.mock.calls).toEqual([[null], ['a'], ['b']]);
 });
 

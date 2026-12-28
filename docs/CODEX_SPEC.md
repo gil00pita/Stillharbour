@@ -14,6 +14,8 @@ source roots. No account, telemetry or cloud library integration is enabled.
 Navigation, standard controls and Storage file categories use bundled Lucide
 icons. Interactive controls retain accessible names in both themes. The
 Stillharbour logo and product illustrations keep their original artwork.
+The displayed version comes from the Tauri package. [Tagged test builds](DEVELOPMENT.md#tagged-test-installers)
+use the tag without the leading `v` for both the app and installer.
 
 | Area                    | Implemented behavior                                                                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -512,19 +514,41 @@ running. On return, show current progress or completed results and retain
 the active review, draft name and selection. Keep temporary face groups in
 memory until cleared, replaced by a new batch or discarded on catalog close.
 
-Use a compact folder picker and an explicit scan action on first use. Present
-groups in a responsive portrait grid. When a group has a confirmed name,
+While scanning, keep a bounded recovery point in native memory for the open
+catalog. After a WebView reload, offer explicit resume or discard. Rebuild
+crops from checked previews and recompute recognition vectors inside the
+worker. Reject a changed page prefix. Never restore approval or infer names
+from tags. Completion, cancellation, discard and process exit clear recovery.
+
+Use folder radio cards and an explicit scan action on first use. Present
+unnamed faces as Person 1, Person 2 and so on in a responsive portrait grid.
+Keep Back to people at the top left below the header. Outline the reviewed
+face in the full photo. When a group has a confirmed name,
 offer All, Unnamed and Named filters for this batch. Preserve group numbers
 across filters. Keep selection controls with the photos and place name and
 merge controls beside the grid, or above it in a narrow workspace.
 
+Show the proposed name change and selected count before any tag, merge,
+replacement or removal. Only Confirm submits the reviewed selection.
 Apply one explicitly confirmed name as an exact catalog tag to all selected
 photo revisions in a single transaction. Preserve other tags. Group leftovers
 for separate review. Merge selected matches under one name. Reusing an exact
 name joins the same group and tag album. Allow replacement or removal of a
 specified existing tag on selected photos only. Reject the entire edit if
-any selected photo has lost that tag. Store no person identity or face index.
-See [People](decisions/ADR-0104-people.md).
+any selected photo has lost that tag.
+
+Save the reviewed rectangle with each confirmed name in the same catalog
+transaction. Validate the source revision, current rotation version, unique
+photo selection and position. Protect other faces in a shared photo. Show
+the saved names and numbered positions on request in Photo details without
+running recognition. Catalog rotations move the outlines with the image.
+Retire positions on source revision change or removal of the corresponding
+tag. Keep existing tags without positions until explicitly confirmed.
+A fresh scan can reuse a name only at its unambiguous saved position on
+the same photo revision. Never propagate it to similar faces on other photos.
+Do not persist crops, face descriptors or unconfirmed detections. See
+[People](decisions/ADR-0104-people.md) and
+[confirmed face positions](decisions/ADR-0109-face-positions.md).
 
 ## Closed execution gates
 
