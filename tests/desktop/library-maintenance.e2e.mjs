@@ -46,6 +46,12 @@ describe('Activity and Settings with generated photos', () => {
       await $('button=Scan photos').waitForEnabled();
       await $('button=Scan photos').click();
       await $('h2=Face scan queued').waitForDisplayed();
+      await $('button=Pause scan').waitForEnabled();
+      await $('button=Pause scan').click();
+      await $('h2=Face scan paused').waitForDisplayed();
+      await $('button=Resume scan').waitForEnabled();
+      await $('button=Resume scan').click();
+      await $('h2=Face scan queued').waitForDisplayed();
       const status = (await native({ kind: 'status' })).data;
       const faceId = status.activityQueue.find((entry) => entry.id.startsWith('faces:')).id;
       const inspection = (

@@ -25,6 +25,7 @@ export type Progress = {
   skipped: number;
   omitted: number;
   issue: string;
+  reused?: number;
 };
 export type Results = { next: string | null; progress: Progress };
 export type PersonEdit = {
@@ -118,13 +119,13 @@ async function pollTurn(signal: AbortSignal, id: string) {
   }
 }
 
-export async function waitForScanSlot(signal: AbortSignal, queued: () => void) {
+export async function waitForScanSlot(signal: AbortSignal, queued: (id?: string) => void) {
   for (;;) {
     signal.throwIfAborted();
     const response = await library({ kind: 'begin_people_scan' });
     if (response.kind === 'people_scan_waiting') {
       try {
-        queued();
+        queued(response.data);
         return await pollTurn(signal, response.data);
       } catch (error) {
         await releaseScanSlot(response.data);
@@ -187,6 +188,96 @@ function analyze(
   });
 }
 
+function facesWithNames(asset: AssetSummary, matches: Matches, saved: NamedFace[]) {
+  const { id, name, revision, rotation, tags } = asset;
+  const linkedNames = saved.map(({ name }) => name);
+  const positions = savedPositions(matches.faces, saved);
+  return matches.faces.map(({ group, portrait, region }, index) => {
+    const position = positions[index];
+    if (position) {
+      // Edits must reference the exact reviewed rectangle, even if a new
+      // detection is offset by a pixel.
+      const [left, top, width, height] = position.region;
+      region = { left, top, width, height };
+    }
+    return {
+      id,
+      name,
+      revision,
+      tags,
+      linkedNames,
+      ...(position && { savedName: position.name }),
+      portrait,
+      region,
+      match: group,
+      ...(rotation && { rotation }),
+    };
+  });
+}
+
+export interface SavedPeople {
+  checked: number;
+  keys: string[];
+  anchors: Map<number, { asset: AssetSummary; face: PeopleDetection }>;
+  groups: Group[];
+  next: string | null;
+}
+
+// Read only matching revisions. No matcher or source reads on page open.
+// Keep each view within the same detection bound as a live batch.
+export async function readSavedPeople(
+  rootId: string | null,
+  signal: AbortSignal,
+  after: string | null = null,
+) {
+  const data: SavedPeople = { checked: 0, keys: [], anchors: new Map(), groups: [], next: null };
+  const index = new Map<string, number>();
+  let count = 0;
+  do {
+    signal.throwIfAborted();
+    const page = await libraryData(
+      { kind: 'people_cache_page', root_id: rootId, after },
+      'people_cache',
+    );
+    signal.throwIfAborted();
+    data.checked += page.checked;
+    for (const { asset, namedFaces, faces } of page.photos) {
+      if (count + faces.length > 5000) {
+        data.next = after;
+        return data;
+      }
+      const matches: Matches = {
+        omitted: 0,
+        faces: faces.map(({ key, region }) => {
+          let group = index.get(key);
+          if (group === undefined) {
+            group = data.keys.length;
+            index.set(key, group);
+            data.keys.push(key);
+            data.anchors.set(group, {
+              asset,
+              face: {
+                id: asset.id,
+                revision: asset.revision,
+                rotationVersion: asset.rotation?.version ?? 0,
+                group,
+                region,
+              },
+            });
+          }
+          const [left, top, width, height] = region;
+          return { group, portrait: '', region: { left, top, width, height } };
+        }),
+      };
+      data.groups = addFaces(data.groups, facesWithNames(asset, matches, namedFaces));
+      count += faces.length;
+      after = asset.id;
+    }
+    after = page.next;
+  } while (after);
+  return data;
+}
+
 export async function scanPeople(
   rootId: string | null,
   cursor: string | null,
@@ -194,6 +285,7 @@ export async function scanPeople(
   update: (progress: Progress, faces: Face[]) => void,
   offset: number,
   resume: PeopleCheckpoint | null,
+  cache?: { slot: string; saved: SavedPeople | null; changes: boolean },
 ): Promise<Results> {
   const progress: Progress = {
     checked: resume?.checked ?? 0,
@@ -204,7 +296,40 @@ export async function scanPeople(
     issue: '',
   };
 
-  const worker = new Worker(new URL('./people.worker.ts', import.meta.url), { type: 'module' });
+  let worker: Worker | undefined;
+  const previous = cache?.saved;
+  const keys = previous?.keys.slice() ?? [];
+  if (!previous && resume) {
+    for (const face of resume.detections) if (face.cacheKey) keys[face.group] = face.cacheKey;
+  }
+  async function matcher() {
+    if (worker) return worker;
+    signal.throwIfAborted();
+    worker = new Worker(new URL('./people.worker.ts', import.meta.url), { type: 'module' });
+    if ((await analyze(worker, previous ? keys.length : reserved, signal)) !== 'ready')
+      throw new Error('Unexpected response from the face matcher.');
+    if (previous && cache) {
+      // Only when a new photo needs matching, rebuild one reference per
+      // existing group from its saved box. No full-photo detection here.
+      for (const { asset, face } of previous.anchors.values()) {
+        signal.throwIfAborted();
+        const turn = await library({ kind: 'poll_people_scan', id: cache.slot });
+        if (turn.kind === 'people_scan_waiting') await pollTurn(signal, cache.slot);
+        else if (turn.kind !== 'people_scan_slot' || turn.data !== cache.slot)
+          throw new Error('Face scan stopped.');
+        let preview: string;
+        try {
+          preview = await facePreview(asset, signal);
+        } catch {
+          signal.throwIfAborted();
+          progress.issue ||= 'Some saved matches were unavailable for comparison.';
+          continue;
+        }
+        await analyze(worker, preview, signal, [face]);
+      }
+    }
+    return worker;
+  }
   const reserved =
     resume?.detections.reduce((max, face) => Math.max(max, face.group + 1), 0) ?? null;
   async function scanPhoto(
@@ -230,7 +355,7 @@ export async function scanPeople(
       return [];
     }
     signal.throwIfAborted();
-    const matches = await analyze(worker, png, signal, restore);
+    const matches = await analyze(await matcher(), png, signal, restore);
     if (matches === 'ready') throw new Error('Unexpected response from the face matcher.');
     if (!restore) progress.scanned++;
     progress.omitted += matches.omitted;
@@ -249,39 +374,30 @@ export async function scanPeople(
       saved = detail.namedFaces ?? [];
       asset = detail.asset;
     }
-    const { id, name, revision, rotation, tags } = asset;
-    const linkedNames = saved.map(({ name }) => name);
-    const positions = savedPositions(matches.faces, saved);
-    return matches.faces.map(({ group, portrait, region }, index) => {
-      const position = positions[index];
-      if (position) {
-        // Edits must reference the exact reviewed rectangle, even if a new
-        // detection is offset by a pixel.
-        const [left, top, width, height] = position.region;
-        region = { left, top, width, height };
-      }
-      return {
-        id,
-        name,
-        revision,
-        tags,
-        linkedNames,
-        ...(position && { savedName: position.name }),
-        portrait,
-        region,
-        match: group,
-        ...(rotation && { rotation }),
-      };
-    });
+    if (cache && !restore) {
+      const response = await library({
+        kind: 'cache_people_photo',
+        id: cache.slot,
+        photo: {
+          id: asset.id,
+          revision: asset.revision,
+          rotationVersion: asset.rotation?.version ?? 0,
+          faces: matches.faces.map(({ group, region }) => ({
+            key: (keys[group] ??= crypto.randomUUID()),
+            region: [region.left, region.top, region.width, region.height],
+          })),
+        },
+      });
+      if (response.kind !== 'done') throw new Error('Could not save face scan results.');
+    }
+    return facesWithNames(asset, matches, saved);
   }
   try {
     if (!resume) await checkpointScan(null);
-    if ((await analyze(worker, reserved, signal)) !== 'ready') {
-      throw new Error('Unexpected response from the face matcher.');
-    }
+    if (!cache) await matcher();
     let count = resume?.detections.length ?? 0;
     let processed = resume ? [...resume.processed] : [];
-    if (resume) {
+    if (resume && !previous) {
       update({ ...progress }, []);
       const photos = new Map<string, PeopleDetection[]>();
       for (const face of resume.detections) {
@@ -318,13 +434,27 @@ export async function scanPeople(
       if (processed.some((id, index) => page.assets[index]?.id !== id)) {
         throw new Error('The library order changed. Start a fresh scan to avoid skipping photos.');
       }
-      for (const asset of page.assets.slice(processed.length)) {
+      const remaining = page.assets.slice(processed.length);
+      const hits = new Set(
+        cache?.changes && remaining.length
+          ? await libraryData(
+              { kind: 'people_cache_hits', asset_ids: remaining.map((asset) => asset.id) },
+              'people_cache_hits',
+            )
+          : [],
+      );
+      for (const [index, asset] of remaining.entries()) {
         signal.throwIfAborted();
-        const found = await scanPhoto(asset);
+        const reused = hits.has(asset.id);
+        const found = reused ? [] : await scanPhoto(asset);
+        if (reused) progress.reused = (progress.reused ?? 0) + 1;
         count += found.length;
         progress.checked++;
         processed.push(asset.id);
+        const next = remaining[index + 1];
+        if (reused && next && hits.has(next.id)) continue;
         const waiting = await checkpointScan({
+          ...(cache && !cache.changes && { rescanAll: true }),
           rootId,
           cursor,
           processed: [...processed],
@@ -339,6 +469,7 @@ export async function scanPeople(
             revision,
             rotationVersion: rotation?.version ?? 0,
             group: match,
+            ...(keys[match] && { cacheKey: keys[match] }),
             region: [region.left, region.top, region.width, region.height],
           })),
         });
@@ -351,6 +482,6 @@ export async function scanPeople(
     } while (cursor && count <= 5000 - 32 * 16);
     return { next: cursor, progress };
   } finally {
-    worker.terminate();
+    worker?.terminate();
   }
 }

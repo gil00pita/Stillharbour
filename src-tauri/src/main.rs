@@ -892,7 +892,18 @@ async fn dispatch_library(
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
         let _catalog_admission = catalog_admission;
         Ok(match request {
+            LibraryRequest::PeopleCachePage { root_id, after } => {
+                LibraryResponse::PeopleCache(library.people_cache(root_id, after)?)
+            }
+            LibraryRequest::PeopleCacheHits { asset_ids } => {
+                LibraryResponse::PeopleCacheHits(library.people_cache_hits(asset_ids)?)
+            }
+            LibraryRequest::ClearPeopleCache { root_id } => {
+                library.clear_people_cache(root_id)?;
+                LibraryResponse::Done
+            }
             LibraryRequest::BeginPeopleScan {}
+            | LibraryRequest::CachePeoplePhoto { .. }
             | LibraryRequest::PollPeopleScan { .. }
             | LibraryRequest::EndPeopleScan { .. }
             | LibraryRequest::ReadPeopleScan {}
@@ -905,6 +916,16 @@ async fn dispatch_library(
                 })?;
                 match request {
                     LibraryRequest::BeginPeopleScan {} => scan.begin(&library)?,
+                    LibraryRequest::CachePeoplePhoto { id, photo } => {
+                        if !scan.owns(&id) {
+                            return Err(AppError::new(
+                                ErrorCode::Conflict,
+                                "This face scan has stopped.",
+                            ));
+                        }
+                        library.cache_people_photo(photo)?;
+                        LibraryResponse::Done
+                    }
                     LibraryRequest::PollPeopleScan { id } => scan.poll(&id)?,
                     LibraryRequest::EndPeopleScan { id } => {
                         scan.end(&id);

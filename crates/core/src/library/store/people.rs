@@ -34,7 +34,7 @@ fn rotate(mut rect: Rect, turns: u8) -> Rect {
     rect
 }
 
-fn position(region: [f64; 4]) -> Result<Rect> {
+pub(super) fn position(region: [f64; 4]) -> Result<Rect> {
     let [x, y, w, h] = region;
     if region
         .iter()

@@ -15,7 +15,9 @@ use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter, typ
 use std::path::{Path, PathBuf};
 
 mod people;
+mod people_cache;
 pub(super) use people::{merge_people, save_person};
+pub(super) use people_cache::{cache_hits, cache_page, cache_photo, clear_cache};
 
 // Return only display fields. Derive one flag inside SQLite from retained EXIF;
 // never send raw metadata or native path blobs through the page/neighbor reader.
@@ -186,6 +188,10 @@ fn migrate_to(db: &mut Connection, target: u32, _test_boundaries: bool) -> Resul
     if current < 19 && target >= 19 {
         people::migrate(&tx)?;
         tx.pragma_update(None, "user_version", 19)?;
+    }
+    if current < 20 && target >= 20 {
+        people_cache::migrate(&tx)?;
+        tx.pragma_update(None, "user_version", 20)?;
     }
     #[cfg(test)]
     if _test_boundaries {
@@ -2006,6 +2012,67 @@ pub fn preview_dimensions(
 #[cfg(test)]
 mod preview_policy_tests {
     use super::*;
+    #[test]
+    fn people_results_survive_reopen_but_never_follow_a_changed_photo_or_policy() {
+        let owned = tempfile::tempdir().unwrap();
+        let catalog = fixture_catalog(&owned);
+        let ids = || vec!["fixture".to_owned()];
+        let mut photo = CachedPhoto {
+            id: "fixture".into(),
+            revision: "revision".into(),
+            rotation_version: 0,
+            faces: vec![],
+        };
+        cache_photo(&catalog, photo.clone()).unwrap();
+        assert_eq!(cache_hits(&catalog, ids()).unwrap(), ids());
+        let empty = cache_page(&catalog, None, None).unwrap();
+        assert_eq!(empty.checked, 1);
+        assert!(empty.photos.is_empty());
+        photo.faces.push(CachedMatch {
+            key: uuid::Uuid::new_v4().to_string(),
+            region: [0.1, 0.1, 0.2, 0.2],
+        });
+        cache_photo(&catalog, photo.clone()).unwrap();
+        drop(catalog);
+        let catalog = Catalog::open(owned.path().join("Fixture.stillharbour")).unwrap();
+        let saved = cache_page(&catalog, Some("root".into()), None).unwrap();
+        assert_eq!(saved.photos[0].faces[0].key, photo.faces[0].key);
+        assert!(saved.photos[0].named_faces.is_empty());
+        assert!(
+            cache_page(&catalog, Some("other".into()), None)
+                .unwrap()
+                .photos
+                .is_empty()
+        );
+        photo.rotation_version = 1;
+        assert!(cache_photo(&catalog, photo.clone()).is_err());
+        photo.rotation_version = 0;
+        catalog
+            .call(|db| {
+                db.execute("UPDATE people_scan_cache SET policy='old'", [])?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        cache_photo(&catalog, photo.clone()).unwrap();
+        catalog
+            .call(|db| {
+                db.execute("UPDATE assets SET revision='new'", [])?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        assert_eq!(cache_page(&catalog, None, None).unwrap().checked, 0);
+        assert!(cache_photo(&catalog, photo.clone()).is_err());
+        photo.revision = "new".into();
+        cache_photo(&catalog, photo.clone()).unwrap();
+        photo.faces[0].region[0] = 2.;
+        assert!(cache_photo(&catalog, photo).is_err());
+        clear_cache(&catalog, Some("root".into())).unwrap();
+        assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        assert_eq!(asset(&catalog, "fixture".into()).unwrap().revision, "new");
+    }
+
     fn fixture_catalog(owned: &tempfile::TempDir) -> Catalog {
         let catalog = Catalog::open(owned.path().join("Fixture.stillharbour")).unwrap();
         catalog.call(|db| {

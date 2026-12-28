@@ -417,7 +417,42 @@ pub struct NamedFace {
 /// Volatile detection results only. No pixels, descriptors, labels or approval.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CachedMatch {
+    pub key: String,
+    pub region: [f64; 4],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CachedPhoto {
+    pub id: String,
+    pub revision: String,
+    pub rotation_version: u32,
+    pub faces: Vec<CachedMatch>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CachedPersonPhoto {
+    pub asset: AssetSummary,
+    pub named_faces: Vec<NamedFace>,
+    pub faces: Vec<CachedMatch>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PeopleCachePage {
+    pub checked: u32,
+    pub photos: Vec<CachedPersonPhoto>,
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PeopleDetection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cache_key: Option<String>,
     pub id: String,
     pub revision: String,
     pub rotation_version: u32,
@@ -428,6 +463,9 @@ pub struct PeopleDetection {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PeopleCheckpoint {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rescan_all: Option<bool>,
     pub root_id: Option<String>,
     pub cursor: Option<String>,
     pub processed: Vec<String>,
@@ -845,6 +883,20 @@ pub enum LibraryRequest {
     ActivityControl {
         job_id: String,
         action: ActivityAction,
+    },
+    PeopleCachePage {
+        root_id: Option<String>,
+        after: Option<String>,
+    },
+    PeopleCacheHits {
+        asset_ids: Vec<String>,
+    },
+    CachePeoplePhoto {
+        id: String,
+        photo: CachedPhoto,
+    },
+    ClearPeopleCache {
+        root_id: Option<String>,
     },
     BeginPeopleScan {},
     PollPeopleScan {
@@ -1401,6 +1453,8 @@ pub enum LibraryRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
+    PeopleCache(PeopleCachePage),
+    PeopleCacheHits(Vec<String>),
     PeopleScanSlot(Option<String>),
     PeopleScanWaiting(String),
     PeopleScan(Option<Box<PeopleCheckpoint>>),

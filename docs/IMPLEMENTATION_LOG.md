@@ -3447,3 +3447,37 @@ The prior PR head lost a macOS arm64 workspace runner. Retried the failed
 workflow without changing required checks. Both-platform CI on the new head
 is required before merge. Packaged and real-library testing remain outside
 this evidence.
+
+## 2026-12-28 — Save People results and scan changed photos
+
+The owner requested reusable face scans, a full rerun, pause on People and
+green GitHub checks. Added the schema 20 migration and derived results in
+`catalog.rs`, `library/store/people_cache.rs`, library models and service.
+Updated the bindings, Tauri scan ownership and checkpoints, People, Activity,
+preview loading, catalog fixtures and Windows desktop scenarios. Updated the
+specification, acceptance tests, decisions, guide, development and release
+notes. See [ADR 0113](decisions/ADR-0113-people-scan-cache.md).
+
+Each successful photo stores its revision, rotation, policy and suggested
+positions with anonymous group IDs, including an empty result for no faces.
+Full catalog copies contain this data. No portrait or recognition vector is
+stored in that table. People reopens saved groups. **Scan changes** uses
+the latest file scan and batches unchanged IDs. When matching new photos,
+the worker rebuilds a reference from a saved position for each available
+group in the loaded batch. **Rescan all** bypasses reuse. **Clear results**
+keeps confirmed tags. Pause and resume use the same queue as Activity.
+
+On generated Windows fixtures, all three desktop scenarios passed after
+checking the visible portrait crop and its loaded image. They cover reload,
+zero new detections for two unchanged photos, a forced rerun, pause and
+resume in People, queue priority and Activity history. The filtered core
+suite passed 313 tests with 13 ignored, the Windows library and media
+integration suites passed 15 with two ignored, and three Tauri checkpoint
+tests passed. The frontend passed 911 tests and release policies passed 28.
+TypeScript, changed-file ESLint, formatting, Clippy, binding verification,
+production build, release checks and Git whitespace checks passed.
+
+GitHub reported no available hosted macOS arm64 workspace runner on
+both attempts for the previous head. Require passing Windows and macOS
+CI on the updated PR before merge. No real library, installed package or
+signed release was tested. Older builds cannot open the upgraded catalog.

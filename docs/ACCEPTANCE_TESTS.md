@@ -24,6 +24,16 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## People
 
+- Scan generated portraits and a no-face picture. Close and reopen the catalog.
+  Check that saved groups load without a matcher. **Scan changes** should
+  reuse all unchanged photos, including the no-face result. Add one photo,
+  replace one and rotate one. After file discovery, run detection on exactly
+  the affected photos. Exclude missing entries and retry failed previews.
+  Check Pause and Resume from People and Activity on the same ticket.
+  **Rescan all** repeats detection. **Clear results** preserves reviewed tags.
+  Check that no crop or descriptor is stored and no group ID grants a name.
+- Upgrade a disposable schema 19 catalog through the verified snapshot path.
+  Check retained copies, interrupted upgrades and rejection of modified schema.
 - While a file scan owns the [native scanner](../crates/core/src/library/service.rs),
   queue a face scan. Check that no matcher, preview request or checkpoint
   change occurs while waiting. Leave People and finish the file scan and any

@@ -91,9 +91,17 @@ describe('People · generated portraits only', () => {
     );
     await $('button[aria-label="Close activity"]').click();
     const checkGrid = async () => {
+      await browser.waitUntil(() =>
+        browser.execute(() => {
+          const images = [...document.querySelectorAll('main button [data-face-portrait] img')];
+          return (
+            images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0)
+          );
+        }),
+      );
       const tiles = await browser.execute(() =>
-        Array.from(document.querySelectorAll('main button img'), (image) => {
-          const { width, height, top } = image.getBoundingClientRect();
+        Array.from(document.querySelectorAll('main button [data-face-portrait]'), (tile) => {
+          const { width, height, top } = tile.getBoundingClientRect();
           return { width, height, top };
         }),
       );
@@ -159,6 +167,35 @@ describe('People · generated portraits only', () => {
     await $('button=Tag 1 photo').click();
     await $('button=Confirm').click();
     await browser.waitUntil(async () => (await $('main').getText()).includes('Tagged 1 photo'));
+    // Restore saved matches without starting inference, then verify the
+    // unchanged library needs no worker or new detections.
+    await browser.refresh();
+    await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
+    await $('button[aria-label="People"]').click();
+    await $('button=Scan changes').waitForEnabled();
+    assert.match(await $('button*=Sam').getText(), /2 photos/);
+    await browser.execute(() => {
+      window.__faceRequests = 0;
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...args) {
+        if (typeof message === 'string') window.__faceRequests++;
+        return post.call(this, message, ...args);
+      };
+    });
+    await $('button=Scan changes').click();
+    await browser.waitUntil(
+      async () =>
+        (await $('main').getText()).includes('2 photos reused') &&
+        (await $('main').getText()).includes('0 photos scanned'),
+    );
+    await $('button=Rescan all').waitForEnabled();
+    assert.equal(await browser.execute(() => window.__faceRequests), 0);
+    await browser.saveScreenshot('.context/screenshots/people-saved.png');
+    await $('button=Rescan all').click();
+    await browser.waitUntil(async () => await browser.execute(() => window.__faceRequests === 2), {
+      timeout: 65000,
+    });
+    await $('button=Clear results').waitForEnabled({ timeout: 65000 });
     // A fresh worker has no saved identities. Recover both links from the
     // catalog even though the shared photo has both whole-photo tags.
     await $('button=Clear results').click();

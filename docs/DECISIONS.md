@@ -23,6 +23,8 @@ target and limits the HTTPS experiment to generated data in test builds.
 creation, the startup link and separation of catalog and photo folders.
 [ADR 0109](decisions/ADR-0109-face-positions.md) links confirmed names to
 revision-bound face positions in the local catalog.
+[ADR 0113](decisions/ADR-0113-people-scan-cache.md) retains suggested groups
+separately so only new or changed photos need detection.
 [ADR 0110](decisions/ADR-0110-desktop-sharing.md) limits desktop-hosted galleries
 to reviewed preview copies, session-only grants and an opt-in loopback service.
 [ADR 0111](decisions/ADR-0111-guest-permissions.md) separates guest permissions

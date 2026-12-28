@@ -549,8 +549,15 @@ Keep the latest outcome in Activity for the current catalog session until
 the next face scan. Do not add portraits or match data to Activity.
 
 On return, show current progress or completed results and retain
-the active review, draft name and selection. Keep temporary face groups in
-memory until cleared, replaced by a new batch or discarded on catalog close.
+the active review, draft name and selection during navigation. Save each
+successful detection result in the catalog, including an empty result.
+Match the photo ID, revision, rotation version and processing policy. Show
+saved groups when People opens. Use **Scan changes** for new or invalidated
+photos and **Rescan all** to repeat detection for the selected scope.
+Both commands use the Activity queue. Offer Pause and Resume within People.
+Rebuild visible portraits from previews and, only when new matches need
+comparison, rebuild a reference from one previously located face per group.
+**Clear results** removes derived matches in scope and preserves reviewed tags.
 
 While scanning, keep a bounded recovery point in native memory for the open
 catalog. After a WebView reload, offer explicit resume or discard. Rebuild
@@ -598,7 +605,8 @@ Retire positions on source revision change or removal of the corresponding
 tag. Keep existing tags without positions until explicitly confirmed.
 A fresh scan can reuse a name only at its unambiguous saved position on
 the same photo revision. Never propagate it to similar faces on other photos.
-Do not persist crops, face descriptors or unconfirmed detections. See
+Keep crops and face descriptors out of the catalog. Store only suggested
+positions and group IDs as described in [ADR 0113](decisions/ADR-0113-people-scan-cache.md). See
 [People](decisions/ADR-0104-people.md) and
 [confirmed face positions](decisions/ADR-0109-face-positions.md).
 

@@ -371,8 +371,10 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   Photos before reloading the WebView. It verifies explicit resume and
   completion in Activity inside the same native process. A development
   rebuild can restart the entire native process and clear its memory.
-  Clear results and rescan the generated
-  pair to verify saved names independently of the worker and checkpoint.
+  Reopen People, check that Scan changes skips both generated photos, then
+  rescan all. Clear results and scan the pair to verify reviewed names
+  independently of matching and recovery. Run the per-photo cache tests with
+  `cargo test --locked -p stillharbour-core --lib people_results_survive_reopen`.
 
 - For [Activity scheduling](decisions/ADR-0112-activity-queue.md), run
   `cargo test --locked -p stillharbour-core --features fixture-probes --lib -- library::activity library::service library::inspection_jobs`,
@@ -380,7 +382,7 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   and `npx vitest run src/components/ActivityDrawer src/components/People src/components/App/App.test.tsx src/components/PreparationBanner src/components/InspectionScreen`.
   The desktop library-maintenance fixture checks ordering and handoff.
 
-- Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+- Exercise schema 20 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
 

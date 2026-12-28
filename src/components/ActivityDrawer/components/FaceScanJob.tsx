@@ -76,9 +76,7 @@ export function FaceScanJob({
       }
     >
       <Flex gap="2" direction="column" align="start">
-        <Text>
-          Open People to review matches. Only confirmed names and face positions are saved.
-        </Text>
+        <Text>Open People to review saved matches. Only confirmed names become photo tags.</Text>
         {job.progress?.issue && <Text>{job.progress.issue}</Text>}
         {!!job.progress?.omitted && <Text>{job.progress.omitted} faces omitted</Text>}
         {'cancel' in job && (

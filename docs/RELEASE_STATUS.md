@@ -30,8 +30,9 @@ is limited to generated Windows fixtures. The ordinary viewer checks source
 availability on playback failure. FFmpeg, HDR conversion and temporary MP4
 preparation remain excluded from shipping builds.
 
-[Confirmed face positions](decisions/ADR-0109-face-positions.md) use catalog
-schema 19. Opening a supported older catalog retains a pre-migration copy.
+[Saved face matches](decisions/ADR-0113-people-scan-cache.md) and
+[confirmed positions](decisions/ADR-0109-face-positions.md) use catalog
+schema 20. Opening a supported older catalog retains a pre-migration copy.
 Older builds cannot open the upgraded catalog. The separate restore validator
 requires the current schema. No original metadata writes are enabled.
 

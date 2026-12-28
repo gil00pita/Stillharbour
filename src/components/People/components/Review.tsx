@@ -21,6 +21,7 @@ import { PeopleSelect } from './PeopleSelect';
 import { useTagSuggestions } from '@/hooks/use-tag-suggestions';
 import { errorMessage, libraryData } from '../../../ipc';
 import type { ReviewedFace } from '../../../bindings';
+import { FacePortrait } from './FacePortrait';
 import { photoTransform } from '../../../library/photoRotation';
 import { previewUrl } from '../../../library/previews';
 import { photoCount, type PersonEdit, type Face, type Group } from '../scan';
@@ -217,15 +218,7 @@ export function Review({
         gap="5"
       >
         <Box className="person-heading">
-          <Image
-            src={group.faces[0]!.portrait}
-            alt=""
-            w="16"
-            objectFit="cover"
-            flexShrink="0"
-            aspectRatio="1"
-            borderRadius="50%"
-          />
+          <FacePortrait face={group.faces[0]!} flexShrink="0" w="16" borderRadius="50%" />
           <Stack gap="1.5" minW="0">
             <Heading as="h2" fontSize="lg" fontWeight={600} overflowWrap="anywhere">
               {merging
@@ -464,14 +457,7 @@ export function Review({
                       />
                     </>
                   ) : (
-                    <Image
-                      src={face.portrait}
-                      alt=""
-                      width="full"
-                      aspectRatio="1"
-                      objectFit="cover"
-                      display="block"
-                    />
+                    <FacePortrait face={face} width="full" />
                   )}
 
                   <Flex

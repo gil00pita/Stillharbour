@@ -440,6 +440,16 @@ It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.
 
+Choose **Pause scan** on People to finish the current photo and pause. Use
+**Resume scan** to continue when the queue allows.
+
+People saves suggested face positions and groups in this catalog. Full
+catalog copies include these results. No extra portrait images or recognition
+vectors are saved. After a library scan, select **Scan changes** to check
+new or modified photos. Unchanged photos, including those without faces,
+are skipped. A rotation or matcher update can also make a photo eligible.
+Select **Rescan all** to check every eligible photo in the current scope again.
+
 **Face scan queued** means People will start automatically when its turn
 comes. You can leave People while waiting. Open **Activity** to pause the
 request or move it ahead of another waiting task. **Cancel scan** in People
@@ -471,8 +481,8 @@ New photos, rotations or changed detections can still appear for review.
 If the window reloads during a scan, reopen **People** and choose **Resume
 scan**. Stillharbour rebuilds the face previews and continues after the last
 checked item. This works while the same desktop process and catalog remain
-open. A full app restart clears the scan. Confirmed names and face positions
-survive a restart. A reload clears draft names and selections.
+open. Closing the app ends the running scan. When you reopen People,
+completed matches return from the catalog. A reload clears draft names and selections.
 If the library order has changed, discard the interrupted scan and start again.
 
 1. Open **Person 1**, **Person 2** or another portrait. You can work while the
@@ -511,15 +521,16 @@ Originals and sidecars stay unchanged. Full catalog copies include saved
 positions. Metadata exports can include names as tags.
 
 When you open an older catalog, Stillharbour keeps a pre-migration copy
-before upgrading it to schema 19. Older builds cannot open the upgraded
+before upgrading it to schema 20. Older builds cannot open the upgraded
 catalog. The copy only contains changes made before the upgrade.
 
 Small or obscured faces can be missed and similar people can be grouped
 together. The matcher considers up to 16 faces per photo. Check skipped
 photos and omitted faces in the results. If a photo changed, rescan before
 tagging. For large scans, review each batch before choosing **Scan next batch**.
-That replaces the current groups. **Clear results** or closing the library
-discards temporary groups. A later scan shows saved names when the face
+Each batch replaces the current view. **Clear results** removes saved
+matches in the selected scope and keeps your confirmed names and tags.
+A later scan shows saved names when the face
 positions match clearly on the same photo. Missed faces still have their
 saved positions in Photo details. Similar faces in other photos need your
 confirmation.

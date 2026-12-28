@@ -57,6 +57,12 @@ impl Scan {
         Ok(LibraryResponse::Done)
     }
 
+    pub fn owns(&self, id: &str) -> bool {
+        self.slot
+            .as_ref()
+            .is_some_and(|(ticket, _)| ticket.id() == id)
+    }
+
     pub fn end(&mut self, id: &str) {
         if self
             .slot
@@ -90,7 +96,11 @@ impl Scan {
             || next.detections.iter().any(|face| {
                 face.id.len() > 128
                     || face.revision.len() > 512
-                    || face.group >= 5000
+                    || face
+                        .cache_key
+                        .as_ref()
+                        .is_some_and(|key| uuid::Uuid::parse_str(key).is_err())
+                    || face.group >= 10_000
                     || face.region.iter().any(|v| !v.is_finite() || v.abs() > 2.0)
                     || face.region[2] <= 0.0
                     || face.region[3] <= 0.0
@@ -102,10 +112,29 @@ impl Scan {
             ));
         }
         let previous = self.checkpoint.as_mut();
-        if next.checked != previous.as_ref().map_or(1, |p| p.checked.saturating_add(1))
+        // An uninterrupted run of cache hits can checkpoint once per page.
+        // Only permit a jump for the exact number of newly processed IDs,
+        // with no detections or work counters added to the checkpoint.
+        let advance = next
+            .checked
+            .saturating_sub(previous.as_ref().map_or(0, |p| p.checked));
+        let prefix = previous
+            .as_ref()
+            .filter(|p| p.cursor == next.cursor)
+            .map_or(&[][..], |p| p.processed.as_slice());
+        let cache_batch = next.rescan_all != Some(true)
+            && (2..=32).contains(&advance)
+            && next.processed.len() == prefix.len() + advance as usize
+            && next.processed.starts_with(prefix)
+            && next.detections.is_empty()
+            && next.scanned == previous.as_ref().map_or(0, |p| p.scanned)
+            && next.skipped == previous.as_ref().map_or(0, |p| p.skipped)
+            && next.omitted == previous.as_ref().map_or(0, |p| p.omitted);
+        if (advance != 1 && !cache_batch)
             || previous.as_ref().is_some_and(|p| {
                 p.root_id != next.root_id
                     || p.offset != next.offset
+                    || p.rescan_all != next.rescan_all
                     || p.detections.len() + next.detections.len() > 5000
             })
         {
@@ -127,6 +156,7 @@ mod tests {
 
     fn step(checked: u32) -> Box<PeopleCheckpoint> {
         Box::new(PeopleCheckpoint {
+            rescan_all: None,
             root_id: None,
             cursor: None,
             processed: vec![checked.to_string()],
@@ -137,6 +167,7 @@ mod tests {
             skipped: 0,
             omitted: 0,
             detections: vec![PeopleDetection {
+                cache_key: None,
                 id: checked.to_string(),
                 revision: "revision".into(),
                 rotation_version: 0,
@@ -172,6 +203,25 @@ mod tests {
         assert!(gate.try_start().is_err());
         scan.end("new");
         assert!(gate.try_start().is_ok());
+    }
+
+    #[test]
+    fn checkpoints_consecutive_reused_photos_only_with_matching_page_progress() {
+        let mut scan = Scan::default();
+        scan.update(Some(step(1))).unwrap();
+        let mut batch = step(3);
+        batch.scanned = 1;
+        batch.detections.clear();
+        batch.processed = vec!["wrong".into(), "2".into(), "3".into()];
+        assert!(scan.update(Some(batch.clone())).is_err());
+        batch.processed[0] = "1".into();
+        batch.skipped = 1;
+        assert!(scan.update(Some(batch.clone())).is_err());
+        batch.skipped = 0;
+        scan.update(Some(batch)).unwrap();
+        let saved = scan.snapshot().unwrap();
+        assert_eq!(saved.checked, 3);
+        assert_eq!(saved.detections.len(), 1);
     }
 
     #[test]

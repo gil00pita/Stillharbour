@@ -1,6 +1,7 @@
-import { Box, Field, Flex, Grid, Image, Text, chakra } from '@chakra-ui/react';
+import { Box, Field, Flex, Grid, Text, chakra } from '@chakra-ui/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Tag } from 'lucide-react';
+import { FacePortrait } from './FacePortrait';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { photoCount, type Group } from '../scan';
@@ -115,15 +116,11 @@ export function GroupPicker({
             }}
             onClick={() => onSelect(group, index)}
           >
-            <Image
-              src={group.faces[0]!.portrait}
-              alt=""
+            <FacePortrait
+              face={group.faces[0]!}
               mx="auto"
               width="full"
               maxW="8rem"
-              objectFit="cover"
-              bg="bg.panel"
-              aspectRatio="1"
               borderRadius="50%"
             />
             <Flex

@@ -1574,6 +1574,23 @@ impl Library {
     pub fn add_tags(&self, selection: AssetSelection, tags: Vec<String>) -> Result<u32> {
         store::add_tags(&self.catalog, selection, tags)
     }
+    pub fn people_cache(
+        &self,
+        root: Option<String>,
+        after: Option<String>,
+    ) -> Result<PeopleCachePage> {
+        store::cache_page(&self.catalog, root, after)
+    }
+    pub fn people_cache_hits(&self, ids: Vec<String>) -> Result<Vec<String>> {
+        store::cache_hits(&self.catalog, ids)
+    }
+    pub fn cache_people_photo(&self, photo: CachedPhoto) -> Result<()> {
+        store::cache_photo(&self.catalog, photo)
+    }
+    pub fn clear_people_cache(&self, root: Option<String>) -> Result<()> {
+        store::clear_cache(&self.catalog, root)
+    }
+
     pub fn merge_people(&self, photos: Vec<MergeFace>, name: String) -> Result<u32> {
         store::merge_people(&self.catalog, photos, name)
     }

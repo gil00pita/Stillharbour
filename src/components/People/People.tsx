@@ -1,5 +1,14 @@
 import { Box, Flex, Heading, Text, Image, Stack } from '@chakra-ui/react';
-import { ArrowLeft, CircleCheck, RotateCcw, ScanFace, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  CircleCheck,
+  Pause,
+  Play,
+  Eraser,
+  RotateCcw,
+  ScanFace,
+  ShieldCheck,
+} from 'lucide-react';
 import { ScanBanner } from '@/components/PreparationBanner';
 import { ScanProgressTrack } from '@/components/ScanJobProgress';
 import { Activity, useId, useEffect, useRef, useState } from 'react';
@@ -8,9 +17,10 @@ import { PageHeader } from '@/components/PageHeader';
 import { AppIcon } from '@/components/AppIcon';
 import { isTauri } from '@tauri-apps/api/core';
 import type { LibraryRoot, PeopleCheckpoint } from '../../bindings';
-import { errorMessage, libraryData } from '../../ipc';
+import { errorMessage, library, libraryData } from '../../ipc';
 import {
   scanPeople,
+  readSavedPeople,
   waitForScanSlot,
   releaseScanSlot,
   checkpointScan,
@@ -49,6 +59,12 @@ export function People({
   const [filter, setFilter] = useState<GroupFilter>('All');
   const [scope, setScope] = useState('');
   const [phase, setPhase] = useState<'idle' | 'requesting' | 'queued' | 'running'>('idle');
+  const persistent = Boolean(catalogId) && isTauri();
+  const [slotId, setSlotId] = useState<string>();
+  const [changing, setChanging] = useState(false);
+  const [savedAfter, setSavedAfter] = useState<string | null>(null);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const loaded = useRef<string | null>(null);
   const scanning = phase !== 'idle';
   const waiting = phase === 'requesting' || phase === 'queued';
   const [results, setResults] = useState<Results | null>(null);
@@ -64,6 +80,7 @@ export function People({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const rescanAll = useRef(false);
   const scan = useRef<AbortController | null>(null);
   const report = useReportFaceScan();
   const [recovery, setRecovery] = useState<PeopleCheckpoint | null>(null);
@@ -104,6 +121,100 @@ export function People({
     return () => window.removeEventListener('beforeunload', prevent);
   }, [protectReview]);
 
+  useEffect(() => {
+    if (
+      !active ||
+      !persistent ||
+      !catalogId ||
+      checking ||
+      recovery ||
+      scanning ||
+      loaded.current === catalogId
+    )
+      return;
+    const controller = new AbortController();
+    setLoadingSaved(true);
+    void readSavedPeople(null, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        loaded.current = catalogId;
+        if (!data.checked) return;
+        setGroups(data.groups);
+        setSavedAfter(data.next);
+        setResults({
+          next: null,
+          progress: {
+            total: data.checked,
+            checked: data.checked,
+            scanned: 0,
+            reused: data.checked,
+            skipped: 0,
+            omitted: 0,
+            issue: '',
+          },
+        });
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) {
+          loaded.current = catalogId;
+          setError(errorMessage(cause));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingSaved(false);
+      });
+    return () => controller.abort();
+  }, [active, persistent, catalogId, checking, recovery, scanning]);
+
+  async function nextSavedBatch() {
+    if (!savedAfter || loadingSaved) return;
+    setLoadingSaved(true);
+    try {
+      const data = await readSavedPeople(scope || null, new AbortController().signal, savedAfter);
+      setGroups(data.groups);
+      setSavedAfter(data.next);
+      setLastIndex(0);
+      setMerging([]);
+      setFilter('All');
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setLoadingSaved(false);
+    }
+  }
+
+  async function togglePaused() {
+    if (!slotId || changing) return;
+    setChanging(true);
+    try {
+      const response = await library({
+        kind: 'activity_control',
+        job_id: slotId,
+        action: queueState === 'paused' ? 'resume' : 'pause',
+      });
+      if (response.kind !== 'done') throw new Error('Could not update the face scan.');
+      await onRefresh();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setChanging(false);
+    }
+  }
+  const pauseButton = slotId && (
+    <Button
+      type="button"
+      disabled={changing || queueState === 'pause_requested'}
+      onClick={() => void togglePaused()}
+    >
+      <AppIcon icon={queueState === 'paused' ? Play : Pause} size={16} />
+      {queueState === 'paused'
+        ? 'Resume scan'
+        : queueState === 'pause_requested'
+          ? 'Pausing…'
+          : 'Pause scan'}
+    </Button>
+  );
+
   function setVisibility(chosen: Group[], hide: boolean) {
     if (!visibility.update(chosen, hide)) {
       setError('Could not save hidden people on this computer. Check local storage and try again.');
@@ -123,7 +234,12 @@ export function People({
 
   async function discard() {
     try {
+      if (persistent && !recovery) {
+        const response = await library({ kind: 'clear_people_cache', root_id: scope || null });
+        if (response.kind !== 'done') throw new Error('Could not clear saved face matches.');
+      }
       await checkpointScan(null);
+      setSavedAfter(null);
       setRecovery(null);
       setResults(null);
       setGroups([]);
@@ -134,8 +250,12 @@ export function People({
     }
   }
 
-  async function start(cursor: string | null, resume: PeopleCheckpoint | null = null) {
-    if (scan.current || checking) return;
+  async function start(
+    cursor: string | null,
+    resume: PeopleCheckpoint | null = null,
+    changes = resume ? !resume.rescanAll : !cursor || !rescanAll.current,
+  ) {
+    if (scan.current || checking || loadingSaved) return;
     const controller = new AbortController();
     scan.current = controller;
     setError('');
@@ -169,17 +289,27 @@ export function People({
     let slot: string | undefined;
     let started = false;
     try {
-      slot = await waitForScanSlot(controller.signal, () => transition('queued'));
+      slot = await waitForScanSlot(controller.signal, (id) => {
+        setSlotId(id);
+        transition('queued');
+      });
+      setSlotId(slot);
       if (controller.signal.aborted) return;
       started = true;
+      rescanAll.current = !changes;
       transition('running');
       setOffset(startOffset);
       setScope(rootId ?? '');
       setRecovery(null);
       setLastIndex(0);
       setFilter('All');
+      setMerging([]);
       setResults(null);
-      setGroups([]);
+      const saved = persistent && changes ? await readSavedPeople(rootId, controller.signal) : null;
+      controller.signal.throwIfAborted();
+      loaded.current = catalogId ?? null;
+      setSavedAfter(saved?.next ?? null);
+      setGroups(saved?.groups ?? []);
       const data = await scanPeople(
         rootId,
         cursor,
@@ -193,6 +323,7 @@ export function People({
         },
         startOffset,
         resume,
+        persistent ? { slot, saved, changes } : undefined,
       );
       if (!controller.signal.aborted) {
         progress = data.progress;
@@ -212,6 +343,7 @@ export function People({
       if (slot) await releaseScanSlot(slot).catch(fail);
       if (scan.current === controller) {
         scan.current = null;
+        setSlotId(undefined);
         setPhase('idle');
         report(
           failure
@@ -256,9 +388,33 @@ export function People({
       <PageHeader>
         <Flex as="header" className="toolbar" borderBottom="1px solid" borderColor="border">
           <Heading as="h1">People</Heading>
+          {!selected && !scanning && results && persistent && (
+            <Flex gap="2" wrap="wrap" align="center">
+              {savedAfter && (
+                <Button disabled={loadingSaved} onClick={() => void nextSavedBatch()}>
+                  Next saved batch
+                </Button>
+              )}
+              <Button
+                disabled={loadingSaved || checking}
+                onClick={() => void start(null, null, false)}
+              >
+                <AppIcon icon={RotateCcw} size={16} /> Rescan all
+              </Button>
+              {groups.length > 0 && (
+                <Button
+                  disabled={loadingSaved || checking}
+                  variant="solid"
+                  onClick={() => void start(null)}
+                >
+                  <AppIcon icon={ScanFace} size={16} /> Scan changes
+                </Button>
+              )}
+            </Flex>
+          )}
           {!selected && !scanning && results && (
-            <Button disabled={checking} onClick={() => void discard()}>
-              <AppIcon icon={RotateCcw} size={16} />
+            <Button disabled={checking || loadingSaved} onClick={() => void discard()}>
+              <AppIcon icon={Eraser} size={16} />
               Clear results
             </Button>
           )}
@@ -281,6 +437,7 @@ export function People({
       {phase === 'running' && (
         <FaceScanBanner
           queueState={queueState}
+          pauseButton={pauseButton}
           progress={results?.progress ?? null}
           offset={offset}
           cancel={() => scan.current?.abort('cancelled')}
@@ -326,10 +483,11 @@ export function People({
             {phase === 'queued' && (
               <Text color="fg.muted" maxW="sm">
                 {queueState === 'paused'
-                  ? 'Resume the face scan in Activity.'
+                  ? 'Resume when you’re ready. Your place in the queue is saved.'
                   : 'Your face scan will start automatically when it reaches the front of the queue. You can leave this page.'}
               </Text>
             )}
+            {pauseButton}
             <Button type="button" onClick={() => scan.current?.abort('cancelled')}>
               Cancel scan
             </Button>
@@ -367,7 +525,7 @@ export function People({
                     <Heading as="h2" fontWeight={600} fontSize="2xl">
                       {(results && notice) ||
                         (results
-                          ? results.progress.scanned
+                          ? results.progress.scanned || results.progress.reused
                             ? 'No faces found'
                             : 'No photos scanned'
                           : 'Find people in your photos')}
@@ -390,21 +548,27 @@ export function People({
                       minH="3rem"
                       disabled={
                         checking ||
+                        loadingSaved ||
                         !!recovery ||
                         (!!scope && !roots.some((root) => root.id === scope))
                       }
                       onClick={() => void start(null)}
                     >
                       <AppIcon icon={ScanFace} size={17} />
-                      Scan photos
+                      {loadingSaved
+                        ? 'Loading saved matches…'
+                        : results && persistent
+                          ? 'Scan changes'
+                          : 'Scan photos'}
                     </Button>
                   </Stack>
                   <Stack gap="1" color="fg.muted" fontSize="xs" align="center">
                     <Flex gap="1.5" align="center">
                       <AppIcon icon={ShieldCheck} size={15} />
-                      <Text>Face matching stays on this device.</Text>
+                      <Text>
+                        Matches are saved in this catalog. Only confirmed names become photo tags.
+                      </Text>
                     </Flex>
-                    <Text>Only confirmed names and positions you tag or hide are saved.</Text>
                   </Stack>
                 </>
               )}
@@ -606,6 +770,7 @@ function GroupGallery({
 function ScanSummary({ results: { progress } }: { results: Results }) {
   return (
     <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">
+      {progress.reused ? `${photoCount(progress.reused)} reused · ` : ''}
       {photoCount(progress.scanned)} scanned · {progress.skipped} skipped
       {progress.issue && ' · ' + progress.issue}
       {progress.omitted > 0 && ` · ${progress.omitted} faces omitted`}
@@ -634,11 +799,13 @@ function NextBatch({
 
 function FaceScanBanner({
   queueState,
+  pauseButton,
   progress,
   offset,
   cancel,
 }: {
   queueState: ActivityState | undefined;
+  pauseButton: React.ReactNode;
   progress: Progress | null;
   offset: number;
   cancel: () => void;
@@ -668,7 +835,12 @@ function FaceScanBanner({
           />
         </Box>
       }
-      actions={<Button onClick={cancel}>Cancel scan</Button>}
+      actions={
+        <Flex gap="2" wrap="wrap">
+          {pauseButton}
+          <Button onClick={cancel}>Cancel scan</Button>
+        </Flex>
+      }
     >
       <Text id={descriptionId} className="preparation-detail">
         {description}

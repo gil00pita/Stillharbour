@@ -903,3 +903,109 @@ it('holds at a completed photo until the same paused face scan gets its next tur
     vi.mocked(library).mock.calls.filter(([request]) => request.kind === 'begin_people_scan'),
   ).toHaveLength(1);
 });
+
+it('opens saved People without a worker, skips unchanged photos and supports full rescans', async () => {
+  vi.mocked(isTauri).mockReturnValue(true);
+  const requestData = vi.mocked(libraryData).getMockImplementation()!;
+  const posts = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  const savedKey = '08240213-2297-42d0-be06-894c4dff1000';
+  let newPhoto = false;
+  vi.mocked(libraryData).mockImplementation(async (request, kind) => {
+    if (request.kind === 'read_people_scan') return null;
+    if (request.kind === 'people_cache_page')
+      return {
+        checked: 2,
+        next: null,
+        photos: [
+          {
+            asset: fixtureAsset('a'),
+            namedFaces: [],
+            faces: [{ key: savedKey, region: [0, 0.1, 0.3, 0.4] }],
+          },
+        ],
+      };
+    if (request.kind === 'query')
+      return {
+        assets: [fixtureAsset('a'), fixtureAsset('b')],
+        revision: '1',
+        nextCursor: null,
+        total: 2,
+      };
+    if (request.kind === 'people_cache_hits') return newPhoto ? ['a'] : ['a', 'b'];
+    return requestData(request, kind);
+  });
+  vi.mocked(library).mockImplementation(async (request) =>
+    request.kind === 'begin_people_scan' || request.kind === 'poll_people_scan'
+      ? { kind: 'people_scan_slot', data: 'faces:saved' }
+      : { kind: 'done' },
+  );
+  render(<People catalogId="generated" roots={[]} onRefresh={refresh} />);
+  expect(await screen.findByRole('button', { name: 'Person 1 1 photo' })).toBeVisible();
+  expect(posts).not.toHaveBeenCalled();
+  click('Scan changes');
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:saved' }),
+  );
+  expect(posts).not.toHaveBeenCalled();
+  expect(screen.getByText(/2 photos reused/)).toBeVisible();
+  const checkpoints = vi
+    .mocked(library)
+    .mock.calls.flatMap(([request]) =>
+      request.kind === 'save_people_scan' && request.checkpoint ? [request.checkpoint] : [],
+    );
+  expect(checkpoints).toMatchObject([{ checked: 2, processed: ['a', 'b'], scanned: 0 }]);
+  newPhoto = true;
+  click('Scan changes');
+  expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+  expect(posts.mock.calls.flatMap(([value]) => (typeof value === 'string' ? [value] : []))).toEqual(
+    ['b'],
+  );
+  expect(library).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'cache_people_photo',
+      photo: expect.objectContaining({
+        id: 'b',
+        faces: [expect.objectContaining({ key: savedKey })],
+      }),
+    }),
+  );
+  posts.mockClear();
+  click('Rescan all');
+  await waitFor(() =>
+    expect(
+      posts.mock.calls.flatMap(([value]) => (typeof value === 'string' ? [value] : [])),
+    ).toEqual(['a', 'b']),
+  );
+  await screen.findByRole('button', { name: 'Scan changes' });
+  posts.mockRestore();
+});
+
+it('pauses and resumes the active native ticket from People', async () => {
+  vi.mocked(library).mockImplementation(async (request) =>
+    request.kind === 'begin_people_scan' || request.kind === 'poll_people_scan'
+      ? { kind: 'people_scan_waiting', data: 'faces:pause' }
+      : { kind: 'done' },
+  );
+  const view = start();
+  fireEvent.click(await screen.findByRole('button', { name: 'Pause scan' }));
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({
+      kind: 'activity_control',
+      job_id: 'faces:pause',
+      action: 'pause',
+    }),
+  );
+  view.rerender(<People roots={[]} onRefresh={refresh} queueState="paused" />);
+  click('Resume scan');
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({
+      kind: 'activity_control',
+      job_id: 'faces:pause',
+      action: 'resume',
+    }),
+  );
+  click('Cancel scan');
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:pause' }),
+  );
+});
