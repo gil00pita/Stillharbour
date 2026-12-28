@@ -115,31 +115,47 @@ comparison status and cancel action, separate from any retained report.
 Comparison history stays in Folder Sync. The
 drawer covers the bounded records returned by library status.
 
+Run file scans, thumbnail preparation, face matching and library inspections
+through [one native queue](decisions/ADR-0112-activity-queue.md) per catalog.
+Give the first ready, unpaused request the next turn. Keep initial preview
+generation dependent on successful or partial discovery. A paused inspection
+retains its catalog record and blocks subsequent inspections only.
+
+Show the current task above waiting cards in priority order. Display the
+queue position and any prerequisite. Let users move waiting or paused tasks
+up or down without preempting the running task. Allow Pause and Resume on
+the collapsed card. Pausing a running task retains the slot until the worker
+acknowledges a safe boundary. Skip paused work until resumed. On completion,
+failure or cancellation advance automatically. Preserve completed work and
+job identity. Queue order is session-only.
+
 Show current and past jobs as individually expandable cards. Keep status,
 progress, counts and available estimates visible when collapsed. Details
-reveals the job's controls and saved information. Scans and thumbnail jobs
-allow Pause or Resume and cancellation while active. Other jobs expose
-only supported actions. Preserve aggregate copy I/O controls outside the
-individual cards. Expanding a card does not change job state.
-In thumbnail job details, give Pause and Cancel thumbnails the same button
-style. Use a circled pause symbol and a slashed circle for cancellation.
+reveals cancellation and saved information. Other workflows expose only
+supported actions. Preserve aggregate copy I/O controls outside individual
+cards. Expanding a card does not change job state.
 
-Under In progress put running work first, followed by jobs reaching a pause
-or stop boundary, paused jobs, then queued jobs. Preserve order within each
-group and keep expansion tied to the job ID. A queued scan or thumbnail job
-has a static empty track and a queue label without a percentage. Other queued
+Keep expansion tied to the job ID. A queued scan or thumbnail job has a
+static empty track and a queue label without a percentage. Other queued
 cards also avoid animated progress. Omit the scan or thumbnail count row
-only while queued with all displayed counts at zero. Keep queued work in
-the count. Follow unfinished work with recent outcomes grouped by local start
-date, newest first. Label today and yesterday, show older dates and keep
-undated playback information separate.
+only while queued with all displayed counts at zero. Keep queued and paused
+work in the count. Follow unfinished work with recent outcomes grouped by
+local start date, newest first. Label today and yesterday, show older dates
+and keep undated playback information separate.
+
+On startup, on notification and at the safety interval, compare the authorized
+folder inventory with catalog paths, identities and revisions in bounded batches.
+Skip clean roots without creating a job. For changed roots, process new, changed
+or stale entries and retain valid metadata for unchanged files. Establish absence
+only through a completed directory enumeration with a revalidated root. Preserve
+manual rescans, interruption recovery and explicit filter changes.
 
 Reconcile unfinished scan and thumbnail records against native worker ownership
 on status refresh. Move ownerless work into interrupted history, retaining counts,
 issues, inventory and cached previews. Keep live queued/paused work and the initial
 thumbnail job awaiting discovery. Canceling an already finished job preserves its
 outcome and refreshes the list. Older status responses cannot replace a newer
-request's result and bring a finished job back into In progress.
+request's result and bring a finished job back into the queue.
 
 While a job reports `running`, cycle up to three dots beside its card title
 even when the displayed percentage stays the same. Keep the title and controls
@@ -187,6 +203,15 @@ one copy in memory per library, scoped to asset, revision and policy.
 Revalidate the original on every range read. Expose progress, cancellation
 and errors in Activity. No transcoder or copy action ships in the default app.
 
+When direct AVI playback fails but the original is available, use a bounded
+Motion JPEG frame index for play, pause and seek. Label video-only playback
+when audio is present and no compatible audio decoder is available. On Windows
+use an installed LibVLC 3 decoder in a bounded Stillharbour worker for other
+supported AVI tracks. Keep the picture and controls in the viewer. Launch a
+separate player only on **Open with → VLC**. Revalidate the video
+and pass a read-only handle with a fixed demuxer. Never accept player paths,
+media paths or launch arguments from the renderer.
+
 For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
 compatible H.264 and Motion JPEG tracks. Report duration, frame rate, video
@@ -194,9 +219,9 @@ codec, the first enabled ISO audio track's known codec,
 dimensions and available creation time in Info. A frame is a derived preview
 and never establishes whole-video integrity.
 
-Open videos paused in the large viewer with native playback controls. Support
-play, pause, seeking, volume and fullscreen where the desktop media engine
-permits. Keep the player mounted when opening Info or the filmstrip. Stop
+Start playback when the user opens a video. Keep gallery posters silent and
+static. Offer a full screen button on every video player and restore the viewer
+on Escape. Support play, pause, seeking and volume where the decoder permits. Keep the player mounted when opening Info or the filmstrip. Stop
 playback on navigation or close. If playback fails, retain the available
 poster and metadata, explain the failure and offer retry. Serve bounded,
 read-only ranges of the current scanned video by ID and revision only.
@@ -510,16 +535,29 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
-Queue one requested face scan per open catalog while file discovery owns
-the scanner, including during a pause. Show the wait and allow cancellation.
-Start automatically when the scanner becomes available. Apply the same rule
-to resume and subsequent batches. Never run file discovery and face matching
-together. Loading the local matcher must not reload the window.
+Queue one requested face scan per open catalog. Reserve a single ticket
+while waiting and support cancellation before matcher startup. Start
+automatically when eligible. Apply the same rule to resume and subsequent
+batches. On pause, checkpoint the latest completed photo before releasing
+the slot. Never run file discovery and face matching together. Loading the
+local matcher must not reload the window.
 
-Changing pages leaves the worker
-running. On return, show current progress or completed results and retain
-the active review, draft name and selection. Keep temporary face groups in
-memory until cleared, replaced by a new batch or discarded on catalog close.
+Changing pages leaves the worker running. Count the face scan once in
+Activity while preparing, queued, paused or running. Show the selected scope and
+the same progress as People. Allow cancellation of that request alone.
+Keep the latest outcome in Activity for the current catalog session until
+the next face scan. Do not add portraits or match data to Activity.
+
+On return, show current progress or completed results and retain
+the active review, draft name and selection during navigation. Save each
+successful detection result in the catalog, including an empty result.
+Match the photo ID, revision, rotation version and processing policy. Show
+saved groups when People opens. Use **Scan changes** for new or invalidated
+photos and **Rescan all** to repeat detection for the selected scope.
+Both commands use the Activity queue. Offer Pause and Resume within People.
+Rebuild visible portraits from previews and, only when new matches need
+comparison, rebuild a reference from one previously located face per group.
+**Clear results** removes derived matches in scope and preserves reviewed tags.
 
 While scanning, keep a bounded recovery point in native memory for the open
 catalog. After a WebView reload, offer explicit resume or discard. Rebuild
@@ -527,13 +565,27 @@ crops from checked previews and recompute recognition vectors inside the
 worker. Reject a changed page prefix. Never restore approval or infer names
 from tags. Completion, cancellation, discard and process exit clear recovery.
 
-Use folder radio cards and an explicit scan action on first use. Present
+For one folder, show its name and item count once. For multiple folders,
+use full-width radio rows for all folders or one folder, retaining counts
+and offline labels. Require an explicit scan action in either case. Present
 unnamed faces as Person 1, Person 2 and so on in a responsive portrait grid.
 Keep Back to people at the top left below the header. Outline the reviewed
 face in the full photo. When a group has a confirmed name,
 offer All, Unnamed and Named filters for this batch. Preserve group numbers
 across filters. Keep selection controls with the photos and place name and
 merge controls beside the grid, or above it in a narrow workspace.
+
+Place pagination below every People grid. Keep checked groups across pages.
+Allow review of multiple checked groups together. Include each face’s previous
+confirmed name when saving a merge. Reject conflicting positions, stale names
+and duplicate photos atomically. Matches arriving after review opens start
+unchecked.
+
+Allow explicitly hiding a portrait or several checked groups from People.
+Keep a Hidden filter with a way to show matches again. Remember only the
+chosen positions on this computer for this catalog, photo revision and rotation.
+Do not hide a person in new photos based on similarity, remove tags or affect
+photo visibility elsewhere.
 
 Show the proposed name change and selected count before any tag, merge,
 replacement or removal. Only Confirm submits the reviewed selection.
@@ -553,7 +605,8 @@ Retire positions on source revision change or removal of the corresponding
 tag. Keep existing tags without positions until explicitly confirmed.
 A fresh scan can reuse a name only at its unambiguous saved position on
 the same photo revision. Never propagate it to similar faces on other photos.
-Do not persist crops, face descriptors or unconfirmed detections. See
+Keep crops and face descriptors out of the catalog. Store only suggested
+positions and group IDs as described in [ADR 0113](decisions/ADR-0113-people-scan-cache.md). See
 [People](decisions/ADR-0104-people.md) and
 [confirmed face positions](decisions/ADR-0109-face-positions.md).
 
@@ -561,15 +614,33 @@ Do not persist crops, face descriptors or unconfirmed detections. See
 
 Offer Share link in the photo viewer and selection toolbar, Share album for
 custom and tag albums, and Shared links in Utilities → Devices. Preserve
-the separate system Share action. Before review explain forwarding, saved
+the separate **Share image file** action. Give each publication its own
+`/s/<gallery-id>#<secret>` address. Copy or share the whole URL and keep the
+secret out of request paths. Before review explain forwarding, saved
 copies and desktop availability. Remember Don’t show again only on Continue
 for this catalog and computer. Allow re-enabling the warning in Devices.
 
 Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
 a matching configured HTTPS origin and a valid draft. Default to seven days
-with one and thirty days available, an optional generated passcode and
-revocation. Closing the app ends every link. See [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
+with one and thirty days available, or a custom end date within one year.
+Allow an optional generated passcode or sender-chosen password. The guest
+route must open independently of desktop IPC and show remaining time and the
+expiry date. Grant viewing by default. Enforce opt-in preview downloads and
+guest uploads independently on the server. A contribution goes only to a
+bounded owner inbox, never into the shared set or the catalog. Show that
+received copies last only for this session. Allow opening a re-encoded copy
+for saving in a system app and discarding it.
+
+Show active links on a dedicated Shared page. Keep the reviewed album name,
+filenames and thumbnails private to the owner. Allow reviewing each snapshot,
+copying its link, confirming revocation and extending its current expiry within
+one year. Preserve the link, credentials, permissions and contents on extension.
+Reject stale changes and never restore an ended link. Open galleries refresh
+their expiry. Deleting a share leaves the catalog and accepted uploads intact.
+Closing the app or switching catalogs ends every link.
+See [ADR 0110](decisions/ADR-0110-desktop-sharing.md) and
+[ADR 0111](decisions/ADR-0111-guest-permissions.md).
 
 ## Closed execution gates
 

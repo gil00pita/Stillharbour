@@ -3,31 +3,56 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
     <title>Shared photos · Stillharbour</title>
     <link rel="stylesheet" href="/s/gallery.css" />
     <script src="/s/gallery.js" defer></script>
   </head>
   <body>
-    <header>Stillharbour</header>
+    <header>
+      <img src="/s/logo.svg" width="32" height="32" alt="" />Stillharbour<span>Shared photos</span>
+    </header>
     <main>
-      <h1>Shared photos</h1>
-      <p role="status">Opening gallery…</p>
+      <div class="heading">
+        <div>
+          <h1>Shared photos</h1>
+          <p id="state" role="status">Opening gallery…</p>
+        </div>
+        <div id="upload" hidden>
+          <label class="button" for="files">Add photos</label>
+          <input id="files" type="file" multiple accept="image/jpeg,image/png" />
+        </div>
+      </div>
       <form hidden>
-        <label
-          >Passcode
-          <input type="password" required maxlength="12" autocomplete="off" autocapitalize="off"
-        /></label>
+        <label for="password">Gallery password or passcode</label>
+        <input
+          id="password"
+          type="password"
+          required
+          maxlength="128"
+          autocomplete="off"
+          autocapitalize="off"
+        />
         <button>Open gallery</button>
       </form>
+      <aside id="notice" hidden><strong id="remaining"></strong><span id="deadline"></span></aside>
+      <p id="rules" hidden>
+        Send JPEG or PNG photos up to 8 MB each. Only the owner receives them. Save the originals on
+        your device.
+      </p>
+      <p id="message" role="status"></p>
       <section aria-label="Photos"></section>
     </main>
     <dialog aria-label="Photo viewer">
-      <button id="close">Close</button>
+      <div class="actions">
+        <button id="close">Close</button><button id="download" hidden>Download photo</button>
+      </div>
       <img alt="" />
       <nav>
         <button id="prev">Previous</button><span aria-live="polite"></span
         ><button id="next">Next</button>
       </nav>
+      <p role="status" id="viewer-message"></p>
     </dialog>
   </body>
 </html>

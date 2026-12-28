@@ -301,6 +301,11 @@ export function PhotoViewer({
           zIndex: 'modal',
         },
         '&[open]': { display: 'flex', flexDirection: 'column' },
+        ...(video &&
+          fullscreen.active && {
+            '& :is(.viewer-toolbar, .viewer-actions, .viewer-previous, .viewer-next, .viewer-filmstrip, .inspector)':
+              { display: 'none' },
+          }),
         '&::backdrop': { background: '{colors.bg.sidebar}' },
         '& .inspector': {
           flex: '0 0 clamp(220px, 39%, 320px)',
@@ -444,6 +449,8 @@ export function PhotoViewer({
             </IconButton>
             {video ? (
               <VideoPlayer
+                fullscreen={fullscreen}
+                pauseRef={actions.pauseVideo}
                 key={assetKey}
                 asset={asset}
                 poster={

@@ -1,6 +1,118 @@
 use stillharbour_core::library::{Library, VideoChunk};
 use tauri::http::{Method, Request, Response, header};
 
+#[cfg(windows)]
+mod embedded;
+#[cfg(windows)]
+pub(crate) use embedded::{Player, available, decoder};
+
+#[cfg(not(windows))]
+pub(crate) fn available() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+#[derive(Default)]
+pub(crate) struct Player;
+
+#[cfg(not(windows))]
+impl Player {
+    pub(crate) fn stop(&self) {}
+    pub(crate) fn exchange(
+        &self,
+        _: &Library,
+        _: String,
+        _: stillharbour_core::library::model::AviAction,
+    ) -> stillharbour_core::domain::Result<Vec<u8>> {
+        use stillharbour_core::domain::{AppError, ErrorCode};
+        Err(AppError::new(
+            ErrorCode::Unsupported,
+            "This AVI decoder is unavailable on this platform.",
+        ))
+    }
+}
+
+// This branch is only reached from Open with > VLC. Never use PATH, a
+// filename, a file association or a renderer-selected command line.
+fn vlc_path() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    let path = embedded::installation()?.join("vlc.exe");
+    #[cfg(target_os = "macos")]
+    let path = std::path::PathBuf::from("/Applications/VLC.app/Contents/MacOS/VLC");
+    #[cfg(any(windows, target_os = "macos"))]
+    return path.is_file().then_some(path);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    None
+}
+
+pub fn play_in_vlc(file: std::fs::File, mime: &str) -> stillharbour_core::domain::Result<()> {
+    use std::{
+        process::{Child, Command, Stdio},
+        sync::Mutex,
+    };
+    use stillharbour_core::domain::{AppError, ErrorCode};
+    static PLAYER: Mutex<Option<Child>> = Mutex::new(None);
+    let path = vlc_path().ok_or_else(|| {
+        AppError::new(
+            ErrorCode::Unsupported,
+            "VLC wasn’t found. Install VLC in Program Files on Windows or Applications on macOS.",
+        )
+    })?;
+    let source = match mime {
+        "video/x-msvideo" => "fd/avi://0",
+        "video/mp4" | "video/quicktime" | "video/3gpp" | "video/3gpp2" => "fd/mp4://0",
+        _ => {
+            return Err(AppError::new(
+                ErrorCode::Unsupported,
+                "This container can’t be sent to VLC.",
+            ));
+        }
+    };
+    let failed = || {
+        AppError::new(
+            ErrorCode::WorkerFailed,
+            "Could not start VLC. Check your VLC installation.",
+        )
+    };
+    let mut player = PLAYER.lock().map_err(|_| failed())?;
+    if let Some(child) = player.as_mut()
+        && child.try_wait().map_err(|_| failed())?.is_none()
+    {
+        return Err(AppError::new(
+            ErrorCode::Busy,
+            "Close the current VLC window before opening another video in VLC.",
+        ));
+    }
+    let mut command = Command::new(&path);
+    command
+        .current_dir(path.parent().ok_or_else(failed)?)
+        .args([
+            "--ignore-config",
+            "--no-one-instance",
+            "--no-media-library",
+            "--no-metadata-network-access",
+            "--no-sub-autodetect-file",
+            "--play-and-exit",
+        ]);
+    #[cfg(windows)]
+    command.args([
+        "--no-qt-recentplay",
+        "--no-qt-privacy-ask",
+        "--no-qt-updates-notif",
+    ]);
+    let child = command
+        .arg(source)
+        .env_remove("VLC_PLUGIN_PATH")
+        .env_remove("VLC_DATA_PATH")
+        .stdin(Stdio::from(file))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| failed())?;
+    *player = Some(child);
+    Ok(())
+}
+
 fn read(library: &Library, request: &Request<Vec<u8>>) -> Option<VideoChunk> {
     if !matches!(*request.method(), Method::GET | Method::HEAD)
         || request.uri().query().is_some()

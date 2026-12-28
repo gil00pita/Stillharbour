@@ -87,6 +87,7 @@ beforeEach(() => {
       case 'catalog_metadata':
         return { kind: 'tag_usage', data: [{ label: '李, Zoë', count: 3 }] };
       case 'tag_person':
+      case 'merge_people':
       case 'edit_person':
         return request.photos.length;
       default:
@@ -251,6 +252,30 @@ it('presents the folder chooser without starting a scan and keeps it available a
   expect(await screen.findByRole('heading', { name: 'No photos scanned' })).toBeVisible();
   click('Scan photos');
   expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+});
+
+it('shows one library summary without duplicate scope options and handles new folders', async () => {
+  const root = {
+    id: 'one',
+    label: 'Photo library',
+    fileCount: 10419,
+    displayPath: 'fixture',
+    mode: 'managed' as const,
+    availability: 'online',
+    filter: fixturePreferences().scanFilter,
+    lastScan: null,
+    isBase: true,
+  };
+  const view = render(<People roots={[root]} onRefresh={refresh} />);
+  expect(screen.getByText('Photo library')).toBeVisible();
+  expect(screen.getByText((10419).toLocaleString() + ' items')).toBeVisible();
+  expect(screen.queryByRole('radio')).toBeNull();
+  view.rerender(
+    <People roots={[root, { ...root, id: 'two', label: 'Trips' }]} onRefresh={refresh} />,
+  );
+  expect(screen.getByRole('radiogroup', { name: 'Scan photos in' })).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'All library folders' })).toBeChecked();
+  expect(libraryData).not.toHaveBeenCalled();
 });
 
 it('scans only the selected folder and leaves offline status visible', async () => {
@@ -743,7 +768,14 @@ it('returns to the same gallery page after reviewing a group', async () => {
     },
   );
   start();
-  fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+  const next = await screen.findByRole('button', { name: 'Next' });
+  const first = screen.getByRole('button', { name: 'Person 1 1 photo' });
+  expect(first.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person 1' }));
+  fireEvent.click(next);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person 38' }));
+  expect(screen.getByText('2 selected')).toBeVisible();
+  click('Clear selection');
   fireEvent.click(screen.getByRole('button', { name: 'Person 38 1 photo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back to people' }));
   expect(screen.getByText('37–39 of 39')).toBeVisible();
@@ -771,4 +803,209 @@ it('distinguishes an empty scan from a matcher failure', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Scan photos' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('local face matcher');
   expect(terminate).toHaveBeenCalledTimes(2);
+});
+
+it('hides only the reviewed face on this computer and restores it after a new scan', async () => {
+  const scan = () => {
+    const view = render(<People roots={[]} catalogId="test-hidden" onRefresh={refresh} />);
+    click('Scan photos');
+    return view;
+  };
+  const view = scan();
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person 2' }));
+  click('Hide person');
+  expect(screen.queryByRole('button', { name: 'Person 2 1 photo' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+  view.unmount();
+  scan();
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  expect(screen.queryByRole('button', { name: 'Person 2 1 photo' })).toBeNull();
+  click('Hidden');
+  click('Show Person 2');
+  expect(screen.getByRole('button', { name: 'Person 2 1 photo' })).toBeVisible();
+  expect(localStorage.getItem('stillharbour.people.hidden.v1.test-hidden')).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it('merges checked people in one confirmation and prevents duplicate faces from a photo', async () => {
+  start();
+  await screen.findByRole('button', { name: 'Person 1 2 photos' });
+  for (const n of [1, 2])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Person ' + n }));
+  click('Merge people');
+  expect(screen.getByText('3 of 3 selected')).toBeVisible();
+  enterName('Sam');
+  expect(screen.getByRole('button', { name: 'Merge 3 photos' })).toBeDisabled();
+  fireEvent.click(screen.getAllByRole('button', { name: 'Generated a.jpg' })[0]!);
+  click('Merge 2 photos');
+  expect(refresh).not.toHaveBeenCalled();
+  click('Confirm');
+  expect(await screen.findByRole('button', { name: 'Sam 2 photos' })).toBeVisible();
+  expect(libraryData).toHaveBeenCalledWith(
+    {
+      kind: 'merge_people',
+      name: 'Sam',
+      photos: [
+        { photo: reviewed('b'), previous: null },
+        { photo: reviewed('a', 0.6), previous: null },
+      ],
+    },
+    'updated',
+  );
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('drops the same queued ticket on cancellation before creating a matcher', async () => {
+  vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_waiting', data: 'faces:waiting' });
+  const worker = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  start();
+  await screen.findByText('Face scan queued');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel scan' }));
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:waiting' }),
+  );
+  expect(worker).not.toHaveBeenCalled();
+  worker.mockRestore();
+});
+
+it('holds at a completed photo until the same paused face scan gets its next turn', async () => {
+  let granted = false;
+  let checked = 0;
+  vi.mocked(library).mockImplementation(async (request) => {
+    if (request.kind === 'begin_people_scan')
+      return { kind: 'people_scan_slot', data: 'faces:active' };
+    if (request.kind === 'save_people_scan' && request.checkpoint) {
+      checked++;
+      if (checked === 1) return { kind: 'people_scan_waiting', data: 'faces:active' };
+    }
+    if (request.kind === 'poll_people_scan')
+      return granted
+        ? { kind: 'people_scan_slot', data: request.id }
+        : { kind: 'people_scan_waiting', data: request.id };
+    return { kind: 'done' };
+  });
+  const view = start();
+  await waitFor(
+    () => expect(library).toHaveBeenCalledWith({ kind: 'poll_people_scan', id: 'faces:active' }),
+    { timeout: 3000 },
+  );
+  view.rerender(<People roots={[]} onRefresh={refresh} queueState="paused" />);
+  expect(await screen.findByText('Face scan paused')).toBeVisible();
+  expect(checked).toBe(1);
+  granted = true;
+  await waitFor(
+    () => expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:active' }),
+    { timeout: 3000 },
+  );
+  expect(checked).toBe(5);
+  expect(
+    vi.mocked(library).mock.calls.filter(([request]) => request.kind === 'begin_people_scan'),
+  ).toHaveLength(1);
+});
+
+it('opens saved People without a worker, skips unchanged photos and supports full rescans', async () => {
+  vi.mocked(isTauri).mockReturnValue(true);
+  const requestData = vi.mocked(libraryData).getMockImplementation()!;
+  const posts = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  const savedKey = '08240213-2297-42d0-be06-894c4dff1000';
+  let newPhoto = false;
+  vi.mocked(libraryData).mockImplementation(async (request, kind) => {
+    if (request.kind === 'read_people_scan') return null;
+    if (request.kind === 'people_cache_page')
+      return {
+        checked: 2,
+        next: null,
+        photos: [
+          {
+            asset: fixtureAsset('a'),
+            namedFaces: [],
+            faces: [{ key: savedKey, region: [0, 0.1, 0.3, 0.4] }],
+          },
+        ],
+      };
+    if (request.kind === 'query')
+      return {
+        assets: [fixtureAsset('a'), fixtureAsset('b')],
+        revision: '1',
+        nextCursor: null,
+        total: 2,
+      };
+    if (request.kind === 'people_cache_hits') return newPhoto ? ['a'] : ['a', 'b'];
+    return requestData(request, kind);
+  });
+  vi.mocked(library).mockImplementation(async (request) =>
+    request.kind === 'begin_people_scan' || request.kind === 'poll_people_scan'
+      ? { kind: 'people_scan_slot', data: 'faces:saved' }
+      : { kind: 'done' },
+  );
+  render(<People catalogId="generated" roots={[]} onRefresh={refresh} />);
+  expect(await screen.findByRole('button', { name: 'Person 1 1 photo' })).toBeVisible();
+  expect(posts).not.toHaveBeenCalled();
+  click('Scan changes');
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:saved' }),
+  );
+  expect(posts).not.toHaveBeenCalled();
+  expect(screen.getByText(/2 photos reused/)).toBeVisible();
+  const checkpoints = vi
+    .mocked(library)
+    .mock.calls.flatMap(([request]) =>
+      request.kind === 'save_people_scan' && request.checkpoint ? [request.checkpoint] : [],
+    );
+  expect(checkpoints).toMatchObject([{ checked: 2, processed: ['a', 'b'], scanned: 0 }]);
+  newPhoto = true;
+  click('Scan changes');
+  expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+  expect(posts.mock.calls.flatMap(([value]) => (typeof value === 'string' ? [value] : []))).toEqual(
+    ['b'],
+  );
+  expect(library).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'cache_people_photo',
+      photo: expect.objectContaining({
+        id: 'b',
+        faces: [expect.objectContaining({ key: savedKey })],
+      }),
+    }),
+  );
+  posts.mockClear();
+  click('Rescan all');
+  await waitFor(() =>
+    expect(
+      posts.mock.calls.flatMap(([value]) => (typeof value === 'string' ? [value] : [])),
+    ).toEqual(['a', 'b']),
+  );
+  await screen.findByRole('button', { name: 'Scan changes' });
+  posts.mockRestore();
+});
+
+it('pauses and resumes the active native ticket from People', async () => {
+  vi.mocked(library).mockImplementation(async (request) =>
+    request.kind === 'begin_people_scan' || request.kind === 'poll_people_scan'
+      ? { kind: 'people_scan_waiting', data: 'faces:pause' }
+      : { kind: 'done' },
+  );
+  const view = start();
+  fireEvent.click(await screen.findByRole('button', { name: 'Pause scan' }));
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({
+      kind: 'activity_control',
+      job_id: 'faces:pause',
+      action: 'pause',
+    }),
+  );
+  view.rerender(<People roots={[]} onRefresh={refresh} queueState="paused" />);
+  click('Resume scan');
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({
+      kind: 'activity_control',
+      job_id: 'faces:pause',
+      action: 'resume',
+    }),
+  );
+  click('Cancel scan');
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith({ kind: 'end_people_scan', id: 'faces:pause' }),
+  );
 });

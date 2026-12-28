@@ -375,6 +375,75 @@ fn maintenance_retains_a_locked_library_then_clears_previews_and_forgets_only_th
 }
 
 #[test]
+fn reopened_ntfs_monitor_indexes_only_changed_photos_and_their_previews() {
+    let source = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let write = |name: &str, color: u8| {
+        image::RgbImage::from_pixel(48, 32, image::Rgb([color, 80, 120]))
+            .save(source.path().join(name))
+            .unwrap();
+    };
+    write("keep.png", 10);
+    write("edit.png", 20);
+    let original = fs::read(source.path().join("keep.png")).unwrap();
+    let initial = {
+        let (_catalog, library) = open(data.path());
+        let job = library
+            .register(
+                source.path().to_owned(),
+                None,
+                "Photo monitor".into(),
+                RootMode::Referenced,
+                ScanFilter::default(),
+            )
+            .unwrap();
+        wait(&library, &job.id);
+        settle(&library);
+        job.id
+    };
+    write("edit.png", 30);
+    write("added.png", 40);
+    let (_catalog, library) = open(data.path());
+    library.start_monitoring().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let status = library.status().unwrap();
+        let scan = status
+            .jobs
+            .iter()
+            .find(|j| j.id != initial && !j.id.starts_with("thumbnail:") && j.state == "completed");
+        let thumbnails = status.jobs.iter().find(|j| {
+            j.id.starts_with("thumbnail:")
+                && !j.id.starts_with("thumbnail:initial:")
+                && j.state == "completed"
+        });
+        if let (Some(scan), Some(thumbnails)) = (scan, thumbnails) {
+            assert_eq!(scan.processed_files, Some(2));
+            assert_eq!(scan.indexed, 2);
+            assert_eq!(thumbnails.indexed, 2);
+            assert_eq!(thumbnails.skipped, 0);
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "Monitor failed to settle: {:?}",
+            status.jobs
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(
+        library
+            .query(AssetQuery::default(), None, 240)
+            .unwrap()
+            .total,
+        3
+    );
+    assert_eq!(fs::read(source.path().join("keep.png")).unwrap(), original);
+    library.cancel_all();
+    settle(&library);
+}
+
+#[test]
 fn local_ntfs_scan_indexes_filters_reconciles_and_preserves_generated_sources() {
     let source = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
@@ -935,6 +1004,7 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
         let tags = &raw[0];
         if asset.name == "Camera.jpg" {
             assert!(read(None, false).is_err());
+            assert!(library.avi_handle(&asset.id, &asset.revision).is_err());
             assert_eq!(asset.camera.as_deref(), Some("Canon Test"));
             assert_eq!(tags["ExposureTime"], 0.008);
             assert_eq!(tags["FNumber"], 2.8);
@@ -974,7 +1044,18 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
             assert_eq!(tags["Duration"], 1.0);
             assert_eq!(tags["VideoFrameRate"], 2.0);
             if asset.name == "Pattern.MP4" {
+                assert!(library.avi_handle(&asset.id, &asset.revision).is_err());
+                assert!(
+                    library
+                        .avi_frames(&asset.id, &asset.revision, 0, |_| String::new())
+                        .is_err()
+                );
                 assert_eq!(end.mime, "video/mp4");
+                let (mut input, mime) = library.external_video(&asset.id, &asset.revision).unwrap();
+                assert_eq!(mime, "video/mp4");
+                let mut bytes = [0; 8];
+                std::io::Read::read_exact(&mut input, &mut bytes).unwrap();
+                assert_eq!(&bytes[4..], b"ftyp");
                 assert_eq!(
                     read(Some("bytes=0-"), false).unwrap().bytes,
                     file[..2 * 1024 * 1024]
@@ -984,6 +1065,28 @@ fn generated_video_and_color_managed_camera_metadata_and_previews_are_read_only(
             } else {
                 assert_eq!(end.mime, "video/x-msvideo");
                 assert_eq!(tags["VideoCodec"], "Motion JPEG");
+                let encode = |bytes: &[u8]| blake3::hash(bytes).to_hex().to_string();
+                let frames = |start| library.avi_frames(&asset.id, &asset.revision, start, encode);
+                let batch = frames(0).unwrap().unwrap();
+                assert_eq!((batch.count, batch.fps, batch.images.len()), (2, 2., 2));
+                assert_ne!(batch.images[0], batch.images[1]);
+                assert_eq!(frames(1).unwrap().unwrap().images, batch.images[1..]);
+                assert!(frames(2).is_err());
+                let stale = "0".repeat(64);
+                assert!(library.avi_frames(&asset.id, &stale, 0, encode).is_err());
+                assert!(library.avi_handle(&asset.id, &stale).is_err());
+                assert!(library.external_video(&asset.id, &stale).is_err());
+                assert_eq!(
+                    library
+                        .external_video(&asset.id, &asset.revision)
+                        .unwrap()
+                        .1,
+                    "video/x-msvideo"
+                );
+                let mut handle = library.avi_handle(&asset.id, &asset.revision).unwrap();
+                let mut bytes = Vec::new();
+                std::io::Read::read_to_end(&mut handle, &mut bytes).unwrap();
+                assert_eq!(bytes, file);
             }
         }
     }

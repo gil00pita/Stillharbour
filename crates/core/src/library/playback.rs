@@ -69,6 +69,64 @@ fn video_mime(kind: &str, header: &[u8; 12]) -> Result<&'static str> {
 }
 
 impl Library {
+    /// Only the native player adapter receives this read-only handle. Do not
+    /// expose paths, renderer-picked applications or shell arguments.
+    pub fn avi_handle(&self, id: &str, revision: &str) -> Result<fs::File> {
+        self.with_video_source(id, revision, false, &self.maintenance, |file, kind| {
+            check_avi(file, kind)?;
+            Ok(file.try_clone()?)
+        })
+    }
+
+    /// An explicitly requested external viewer only receives an already
+    /// authorized video handle and a fixed, header-checked container type.
+    pub fn external_video(&self, id: &str, revision: &str) -> Result<(fs::File, &'static str)> {
+        self.with_video_source(id, revision, false, &self.maintenance, |file, kind| {
+            let mut header = [0; 12];
+            file.read_exact(&mut header)?;
+            let mime = video_mime(kind, &header)?;
+            file.rewind()?;
+            Ok((file.try_clone()?, mime))
+        })
+    }
+
+    pub fn avi_frames(
+        &self,
+        id: &str,
+        revision: &str,
+        start: u32,
+        encode: impl Fn(&[u8]) -> String,
+    ) -> Result<Option<AviFrames>> {
+        self.with_video_source(id, revision, false, &self.maintenance, |file, kind| {
+            check_avi(file, kind)?;
+            let mut slot = self.motion_index.lock().map_err(|_| lock_error())?;
+            if !slot
+                .as_ref()
+                .is_some_and(|(asset, rev, _)| asset == id && rev == revision)
+            {
+                let index = match crate::media::MotionIndex::read(&mut *file) {
+                    Ok(index) => index,
+                    Err(error)
+                        if matches!(
+                            error.code,
+                            ErrorCode::Unsupported | ErrorCode::InvalidInput
+                        ) =>
+                    {
+                        return Ok(None);
+                    }
+                    Err(error) => return Err(error),
+                };
+                *slot = Some((id.to_owned(), revision.to_owned(), index));
+            }
+            let (_, _, index) = slot.as_ref().ok_or_else(lock_error)?;
+            match index.batch(file, start, encode) {
+                Ok(batch) => Ok(Some(batch)),
+                Err(error) if error.code == ErrorCode::Unsupported => Ok(None),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
     pub fn video_chunk(
         &self,
         asset_id: &str,
@@ -152,6 +210,16 @@ impl Library {
         }
         Ok(result)
     }
+}
+
+fn check_avi(file: &mut fs::File, kind: &str) -> Result<()> {
+    let mut header = [0; 12];
+    file.read_exact(&mut header)?;
+    if video_mime(kind, &header)? != "video/x-msvideo" {
+        return Err(invalid("Only AVI videos can use this player."));
+    }
+    file.rewind()?;
+    Ok(())
 }
 
 fn chunk(

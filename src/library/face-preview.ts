@@ -1,7 +1,10 @@
 import type { AssetSummary } from '../bindings';
 import { currentThumbnailGeneration, libraryData } from '../ipc';
 
-export async function facePreview(asset: AssetSummary, signal: AbortSignal) {
+export async function facePreview(
+  asset: Pick<AssetSummary, 'id' | 'revision' | 'rotation'>,
+  signal: AbortSignal,
+) {
   const key = { assetId: asset.id, revision: asset.revision, edge: 512 };
   for (let attempt = 0; attempt < 60; attempt++) {
     signal.throwIfAborted();

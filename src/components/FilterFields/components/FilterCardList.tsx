@@ -7,7 +7,7 @@ export function FilterCardList({
   disabled,
   onChange,
 }: {
-  label: 'Library' | 'Sort' | 'Scan photos in';
+  label: 'Library' | 'Sort';
   choices: readonly { value: string; label: string; count?: number }[];
   value: string;
   disabled: boolean;

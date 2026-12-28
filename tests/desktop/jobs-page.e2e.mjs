@@ -245,10 +245,11 @@ describe('Activity drawer — generated native fixture', () => {
       await browser.execute(() => {
         const badge = document.querySelector('.jobs-trigger .jobs-count');
         const heading = document.querySelector('.activity-feed h2')?.textContent;
-        if (!badge) return !heading?.startsWith('In progress');
+        if (!badge)
+          return !heading?.startsWith('Activity queue') && !heading?.startsWith('In progress');
         const rect = badge.getBoundingClientRect();
         return (
-          heading === `In progress (${badge.textContent})` &&
+          heading === `Activity queue (${badge.textContent})` &&
           rect.height > 0 &&
           rect.width >= rect.height
         );

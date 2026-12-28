@@ -446,8 +446,11 @@ it('turns one exact tag into a removable chip without submitting on Enter', asyn
   fireEvent.input(input, { target: { value: 'Family, 旅行' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(await screen.findByText('Family, 旅行')).toBeVisible();
-  expect(input).toHaveValue('');
-  expect(input).toHaveAttribute('readonly');
+  // The combobox can finish syncing its native input after the chip renders.
+  await waitFor(() => {
+    expect(input).toHaveValue('');
+    expect(input).toHaveAttribute('readonly');
+  });
   await waitFor(() =>
     expect(c.onChange).toHaveBeenCalledWith(expect.objectContaining({ tag: 'Family, 旅行' })),
   );

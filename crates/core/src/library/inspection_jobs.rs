@@ -21,30 +21,37 @@ use std::{
     },
 };
 
+fn unavailable() -> AppError {
+    AppError::new(ErrorCode::WorkerFailed, "Inspection state is unavailable.")
+}
 struct Active {
     id: String,
+    pending: Option<InspectionJob>,
     cancel: Arc<AtomicBool>,
 }
 #[derive(Default)]
 pub(super) struct InspectionJobs {
-    active: Mutex<Option<Active>>,
+    active: Mutex<Vec<Active>>,
+    failures: Mutex<Vec<InspectionJob>>,
 }
 impl Drop for InspectionJobs {
     fn drop(&mut self) {
-        if let Ok(active) = self.active.get_mut()
-            && let Some(active) = active
-        {
-            active.cancel.store(true, Ordering::Release);
-        }
+        self.stop();
     }
 }
 impl InspectionJobs {
     pub(super) fn stop(&self) {
-        if let Ok(active) = self.active.lock()
-            && let Some(active) = active.as_ref()
-        {
-            active.cancel.store(true, Ordering::Release);
+        if let Ok(active) = self.active.lock() {
+            for job in active.iter() {
+                job.cancel.store(true, Ordering::Release);
+            }
         }
+    }
+    pub(super) fn contains(&self, id: &str) -> Result<bool> {
+        let active = self.active.lock().map_err(|_| {
+            AppError::new(ErrorCode::WorkerFailed, "Inspection state is unavailable.")
+        })?;
+        Ok(active.iter().any(|job| job.id == id))
     }
     pub(super) fn idle(&self) -> Result<bool> {
         Ok(self
@@ -53,7 +60,7 @@ impl InspectionJobs {
             .map_err(|_| {
                 AppError::new(ErrorCode::WorkerFailed, "Inspection state is unavailable.")
             })?
-            .is_none())
+            .is_empty())
     }
     pub(super) fn start(
         self: &Arc<Self>,
@@ -62,6 +69,7 @@ impl InspectionJobs {
         paths: WorkerPaths,
         resources: ResourceScheduler,
         input: InspectionInput,
+        activities: &Arc<super::activity::ActivityQueue>,
     ) -> Result<InspectionJob> {
         input.validate()?;
         let mut active = self.active.lock().map_err(|_| {
@@ -70,45 +78,83 @@ impl InspectionJobs {
                 "Inspection admission is unavailable.",
             )
         })?;
-        if let Some(current) = active.as_ref() {
-            let job = store::job(&catalog, current.id.clone())?;
-            if matches!(
-                job.state,
-                InspectionState::Queued
-                    | InspectionState::Running
-                    | InspectionState::CancelRequested
-            ) {
-                return Err(AppError::new(
-                    ErrorCode::Busy,
-                    "An inspection is active. Cancel it or wait for its retained outcome.",
-                ));
-            }
-            *active = None;
+        if active.len() >= 8 {
+            return Err(AppError::new(
+                ErrorCode::Busy,
+                "The inspection queue is full. Try again when a check finishes.",
+            ));
         }
-        let job = store::create(&catalog, input)?;
+        let job = store::draft(input)?;
+        let ticket = Arc::new(activities.reserve_inspection(job.id.clone())?);
         let cancel = Arc::new(AtomicBool::new(false));
-        *active = Some(Active {
+        active.push(Active {
             id: job.id.clone(),
+            pending: Some(job.clone()),
             cancel: cancel.clone(),
         });
         let owner = Arc::downgrade(self);
         let queued = job.clone();
-        let db = catalog.clone();
-        let spawn=std::thread::Builder::new().name("library-inspection".into()).spawn(move||{
-            let outcome=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||run(&db,&data,&paths,resources,queued.clone(),cancel.clone())));
-            let result=match outcome{Ok(result)=>result,Err(_)=>Err(AppError::new(ErrorCode::WorkerFailed,"Inspection worker failed; originals and retained observations are unchanged."))};
-            if let Err(error)=result {
-                let mut stopped=store::job(&db,queued.id.clone()).unwrap_or_else(|_|queued.clone());stopped.limited=error.code==ErrorCode::Unsupported;stopped.state=if cancel.load(Ordering::Acquire){InspectionState::Canceled}else{InspectionState::Failed};stopped.message=error.message;stopped.issues=1;
-                let _=store::finish(&db,stopped);
-            }
-            if let Some(owner)=owner.upgrade() && let Ok(mut active)=owner.active.lock() && active.as_ref().is_some_and(|active|active.id==queued.id){*active=None;}
-        });
+        let spawn = std::thread::Builder::new()
+            .name("library-inspection".into())
+            .spawn(move || {
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    ticket.wait(&cancel)?;
+                    // A waiting request has no retained observations yet. Publish it
+                    // atomically with removal of its in-memory queue entry.
+                    {
+                        let Some(owner) = owner.upgrade() else {
+                            return Ok(());
+                        };
+                        let mut active = owner.active.lock().map_err(|_| unavailable())?;
+                        let entry = active
+                            .iter_mut()
+                            .find(|entry| entry.id == queued.id)
+                            .ok_or_else(unavailable)?;
+                        let job = store::admit(&catalog, &queued, cancel.load(Ordering::Acquire))?;
+                        entry.pending = None;
+                        if job.state == InspectionState::Canceled {
+                            return Ok(());
+                        }
+                    }
+                    run(
+                        &catalog,
+                        &data,
+                        &paths,
+                        resources,
+                        queued.clone(),
+                        cancel.clone(),
+                        &ticket,
+                    )
+                }));
+                let result = outcome.unwrap_or_else(|_| Err(AppError::new(ErrorCode::WorkerFailed,
+                "Inspection worker failed. Originals and retained observations are unchanged.")));
+                if let Err(error) = result {
+                    let mut stopped =
+                        store::job(&catalog, queued.id.clone()).unwrap_or_else(|_| queued.clone());
+                    stopped.limited = error.code == ErrorCode::Unsupported;
+                    stopped.state = if cancel.load(Ordering::Acquire) {
+                        InspectionState::Canceled
+                    } else {
+                        InspectionState::Failed
+                    };
+                    stopped.message = error.message;
+                    stopped.issues = 1;
+                    if store::finish(&catalog, stopped.clone()).is_err()
+                        && let Some(owner) = owner.upgrade()
+                        && let Ok(mut failures) = owner.failures.lock()
+                    {
+                        failures.insert(0, stopped);
+                        failures.truncate(8);
+                    }
+                }
+                if let Some(owner) = owner.upgrade()
+                    && let Ok(mut active) = owner.active.lock()
+                {
+                    active.retain(|job| job.id != queued.id);
+                }
+            });
         if let Err(error) = spawn {
-            *active = None;
-            let mut failed = job.clone();
-            failed.state = InspectionState::Failed;
-            failed.message = "The inspection worker could not start.".into();
-            store::finish(&catalog, failed)?;
+            active.retain(|entry| entry.id != job.id);
             return Err(AppError::new(
                 ErrorCode::WorkerFailed,
                 "The inspection worker could not start.",
@@ -117,13 +163,45 @@ impl InspectionJobs {
         }
         Ok(job)
     }
+    fn job(&self, catalog: &Catalog, id: String) -> Result<InspectionJob> {
+        let active = self.active.lock().map_err(|_| unavailable())?;
+        let failures = self.failures.lock().map_err(|_| unavailable())?;
+        if let Some(job) = active
+            .iter()
+            .filter_map(|entry| entry.pending.as_ref())
+            .chain(failures.iter())
+            .find(|job| job.id == id)
+        {
+            return Ok(job.clone());
+        }
+        store::job(catalog, id)
+    }
+
+    fn jobs(&self, catalog: &Catalog) -> Result<Vec<InspectionJob>> {
+        let active = self.active.lock().map_err(|_| unavailable())?;
+        let failures = self.failures.lock().map_err(|_| unavailable())?;
+        let mut jobs: Vec<_> = active
+            .iter()
+            .rev()
+            .filter_map(|entry| entry.pending.clone())
+            .collect();
+        jobs.extend(store::jobs(catalog)?);
+        jobs.extend(failures.iter().cloned());
+        jobs.sort_by(|a, b| b.started_at.cmp(&a.started_at));
+        jobs.truncate(64);
+        Ok(jobs)
+    }
+
     pub(super) fn cancel(&self, catalog: &Catalog, id: String) -> Result<InspectionJob> {
         crate::operations::validate_id(&id)?;
-        let active = self.active.lock().map_err(|_| {
-            AppError::new(ErrorCode::WorkerFailed, "Inspection state is unavailable.")
-        })?;
-        if let Some(active) = active.as_ref().filter(|active| active.id == id) {
+        let mut active = self.active.lock().map_err(|_| unavailable())?;
+        if let Some(active) = active.iter_mut().find(|active| active.id == id) {
             active.cancel.store(true, Ordering::Release);
+            if let Some(pending) = active.pending.as_mut() {
+                pending.state = InspectionState::CancelRequested;
+                pending.message = "Canceling queued inspection…".into();
+                return Ok(pending.clone());
+            }
         }
         store::cancel(catalog, id)
     }
@@ -131,19 +209,23 @@ impl InspectionJobs {
         let active = self.active.lock().map_err(|_| {
             AppError::new(ErrorCode::WorkerFailed, "Inspection state is unavailable.")
         })?;
-        match active.as_ref() {
-            Some(active) => {
-                let job = store::job(catalog, active.id.clone())?;
-                Ok(job.input.root_ids.iter().any(|id| id == root)
-                    && matches!(
-                        job.state,
-                        InspectionState::Queued
-                            | InspectionState::Running
-                            | InspectionState::CancelRequested
-                    ))
+        for entry in active.iter() {
+            let job = match &entry.pending {
+                Some(job) => job.clone(),
+                None => store::job(catalog, entry.id.clone())?,
+            };
+            if job.input.root_ids.iter().any(|id| id == root)
+                && matches!(
+                    job.state,
+                    InspectionState::Queued
+                        | InspectionState::Running
+                        | InspectionState::CancelRequested
+                )
+            {
+                return Ok(true);
             }
-            None => Ok(false),
         }
+        Ok(false)
     }
 }
 fn run(
@@ -153,7 +235,9 @@ fn run(
     resources: ResourceScheduler,
     mut job: InspectionJob,
     cancel: Arc<AtomicBool>,
+    ticket: &Arc<super::activity::ActivityTicket>,
 ) -> Result<()> {
+    ticket.wait(&cancel)?;
     if cancel.load(Ordering::Acquire) {
         job.state = InspectionState::Canceled;
         job.message = "Inspection canceled before reading files.".into();
@@ -161,12 +245,13 @@ fn run(
         return Ok(());
     }
     store::begin(catalog, job.id.clone())?;
-    let sources = NativeSources::new(
+    let mut sources = NativeSources::new(
         catalog.clone(),
         job.input.root_ids.clone(),
         resources,
         cancel.clone(),
     )?;
+    sources.activity = Some(ticket.clone());
     store::save_roots(catalog, job.id.clone(), sources.roots.clone())?;
     let policy = match &job.input.task {
         InspectionTask::Duplicates { options } => Some(&options.rules.name),
@@ -182,6 +267,7 @@ fn run(
         .zip(&inventory.findings)
         .enumerate()
     {
+        ticket.wait(&cancel)?;
         if cancel.load(Ordering::Acquire) {
             break;
         }
@@ -193,6 +279,7 @@ fn run(
             finding.clone(),
         )?;
     }
+    ticket.wait(&cancel)?;
     if cancel.load(Ordering::Acquire) {
         job.state = InspectionState::Canceled;
         job.message = "Inspection canceled; partial observations retained.".into();
@@ -214,6 +301,7 @@ fn run(
         let io = PacedIo::shared();
         let mut stats = hashing::Stats::default();
         for (index, entry) in inventory.sources.entries.iter().enumerate() {
+            ticket.wait(&cancel)?;
             if cancel.load(Ordering::Acquire) {
                 break;
             }
@@ -386,6 +474,7 @@ fn run(
     if let Some(mode) = decode_mode {
         let mut pixels = BTreeMap::<(String, String), Vec<String>>::new();
         for index in 0..inventory.sources.entries.len() {
+            ticket.wait(&cancel)?;
             if cancel.load(Ordering::Acquire) {
                 break;
             }
@@ -564,6 +653,7 @@ fn run(
     job.limited |= sizes.accounting_incomplete;
     inventory.sources.check_all_roots()?;
     store::save_report(catalog, summary, sizes.folders, groups, issues)?;
+    ticket.wait(&cancel)?;
     job.state = if cancel.load(Ordering::Acquire) {
         InspectionState::Canceled
     } else if job.issues > 0 || job.limited || !inventory.coverage.enumeration_complete {
@@ -597,22 +687,24 @@ impl super::Library {
         store::latest_keeper_review(&self.catalog, job, group)
     }
     pub fn inspection_start(&self, input: InspectionInput) -> Result<InspectionJob> {
+        self.ensure_work_admission()?;
         self.inspections.start(
             self.catalog.clone(),
             self.options.data_directory.clone(),
             self.options.workers.clone(),
             self.resources.clone(),
             input,
+            &self.activities,
         )
     }
     pub fn inspection_cancel(&self, id: String) -> Result<InspectionJob> {
         self.inspections.cancel(&self.catalog, id)
     }
     pub fn inspection_job(&self, id: String) -> Result<InspectionJob> {
-        store::job(&self.catalog, id)
+        self.inspections.job(&self.catalog, id)
     }
     pub fn inspection_jobs(&self) -> Result<Vec<InspectionJob>> {
-        store::jobs(&self.catalog)
+        self.inspections.jobs(&self.catalog)
     }
     pub fn inspection_findings(&self, id: String, after: Option<String>) -> Result<FindingPage> {
         store::findings(&self.catalog, id, after)
@@ -780,10 +872,10 @@ mod tests {
             native, store as roots,
         },
     };
-    fn settled(catalog: &Catalog, id: &str) -> InspectionJob {
+    fn settled(controller: &InspectionJobs, catalog: &Catalog, id: &str) -> InspectionJob {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
         loop {
-            let job = store::job(catalog, id.to_owned()).unwrap();
+            let job = controller.job(catalog, id.to_owned()).unwrap();
             if !matches!(
                 job.state,
                 InspectionState::Queued
@@ -831,8 +923,9 @@ mod tests {
         .unwrap();
         drop(handle);
         let controller = Arc::new(InspectionJobs::default());
-        let run = |task| {
-            let job = controller
+        let queue = Arc::new(crate::library::activity::ActivityQueue::default());
+        let enqueue = |task| {
+            controller
                 .start(
                     catalog.clone(),
                     data.clone(),
@@ -847,9 +940,35 @@ mod tests {
                         scope: crate::inspection::InspectionScope::AllEligibleFiles,
                         task,
                     },
+                    &queue,
                 )
-                .unwrap();
-            let job = settled(&catalog, &job.id);
+                .unwrap()
+        };
+        let blocker = queue.reserve("scan".into(), true).unwrap();
+        blocker.try_turn().unwrap();
+        let first = enqueue(InspectionTask::Storage {});
+        let second = enqueue(InspectionTask::Storage {});
+        assert_eq!(controller.jobs(&catalog).unwrap().len(), 2);
+        assert!(store::jobs(&catalog).unwrap().is_empty());
+        queue
+            .control(&first.id, crate::library::model::ActivityAction::Pause)
+            .unwrap();
+        controller.cancel(&catalog, second.id.clone()).unwrap();
+        assert_eq!(
+            settled(&controller, &catalog, &second.id).state,
+            InspectionState::Canceled
+        );
+        drop(blocker);
+        queue
+            .control(&first.id, crate::library::model::ActivityAction::Resume)
+            .unwrap();
+        assert_eq!(
+            settled(&controller, &catalog, &first.id).state,
+            InspectionState::Completed
+        );
+        let run = |task| {
+            let job = enqueue(task);
+            let job = settled(&controller, &catalog, &job.id);
             assert_eq!(job.state, InspectionState::Completed, "{}", job.message);
             job
         };
@@ -957,6 +1076,12 @@ mod tests {
             std::fs::read(source.join("different-name.dat")).unwrap(),
             vec![1; 100]
         );
-        assert_eq!(store::jobs(&catalog).unwrap().len(), 6);
+        let history = store::jobs(&catalog).unwrap();
+        assert_eq!(history.len(), 8);
+        assert!(
+            history
+                .iter()
+                .any(|job| job.id == second.id && job.state == InspectionState::Canceled)
+        );
     }
 }

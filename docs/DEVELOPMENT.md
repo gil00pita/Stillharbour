@@ -174,6 +174,13 @@ Rust toolchain. After building the instrumented desktop app, run the
 [media test](../tests/desktop/media-previews.e2e.mjs). The disposable MP4
 has a 3 MiB padding box before its movie index to exercise playback across
 range requests. It contains a generated AAC tone. Automation mutes playback.
+If direct Motion JPEG AVI playback fails, the desktop test checks that the
+alternate viewer advances to a distinct frame and seeks back. On Windows
+with 64-bit VLC 3 in Program Files, the generated MPEG-4 Part 2 AVI must
+render inside Stillharbour. Exercise **Open with → VLC** separately using
+generated media. Verify automatic playback and the full screen toggle on
+each path. The native monitor regression uses a temporary folder. Run
+`cargo test --locked -p stillharbour-core --lib monitor_skips_clean_launch`.
 Verify audible output separately on each target. Restore the production
 frontend build and run release preflight after desktop testing.
 
@@ -343,28 +350,42 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   in selection mode. Use **Done selecting** before checking an **Open** action.
   Start timeline wheel tests with an empty search and a scrollable viewport so
   a failed search assertion cannot leave the next test on one photo.
+- Wait for the welcome screen’s folder button to be enabled before installing
+  a folder-picker mock for `foundation_request`. Startup uses that same
+  command to read settings.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
 - The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
   for a generated solo portrait, a second photo with that person and
   another face, and one AVI. Both images are drawings made with ellipses.
+  Verify the single-folder summary, saved scan scope and images captured
+  at setup, in Activity, during grouping and at review under `.context/screenshots/`.
   After the isolated test build, run
   `npm run desktop:test -- --spec tests/desktop/people.e2e.mjs`.
   Keep the fixture separate from real libraries. The matcher runs in the
   WebView worker with the bundled weights. Keep the worker-only face-api
   dependency in [Vite's initial optimization list](../vite.config.ts).
   With an isolated cold Vite cache, start the matcher once and check that
-  Vite sends no full reload. Check admission with
-  `cargo test --locked -p stillharbour-core --lib people_and_file_scans`
-  and `cargo test --locked -p stillharbour --bin stillharbour people_scan`.
-  The fixture blocks the second
-  worker image, reloads the WebView and checks explicit resume inside the
-  same native process. A development rebuild can restart the entire native
-  process and clear its memory. Clear results and rescan the generated
-  pair to verify saved names independently of the worker and checkpoint.
-  Exercise schema 19 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+  Vite sends no full reload. Use the Activity admission checks below.
+  The fixture blocks the second worker image and checks Activity from
+  Photos before reloading the WebView. It verifies explicit resume and
+  completion in Activity inside the same native process. A development
+  rebuild can restart the entire native process and clear its memory.
+  Reopen People, check that Scan changes skips both generated photos, then
+  rescan all. Clear results and scan the pair to verify reviewed names
+  independently of matching and recovery. Run the per-photo cache tests with
+  `cargo test --locked -p stillharbour-core --lib people_results_survive_reopen`.
+
+- For [Activity scheduling](decisions/ADR-0112-activity-queue.md), run
+  `cargo test --locked -p stillharbour-core --features fixture-probes --lib -- library::activity library::service library::inspection_jobs`,
+  `cargo test --locked -p stillharbour --bin stillharbour -- people_scan::`
+  and `npx vitest run src/components/ActivityDrawer src/components/People src/components/App/App.test.tsx src/components/PreparationBanner src/components/InspectionScreen`.
+  The desktop library-maintenance fixture checks ordering and handoff.
+
+- Exercise schema 20 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
+
 - The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default
@@ -468,29 +489,65 @@ The normal app can review generated photos with no network configuration.
 For a private-network test, provision a dedicated HTTPS origin on a trusted
 desktop. Use a hostname and port saved in Utilities → Devices, with local
 DNS and a certificate trusted by recipients. Keep public forwarding off.
-Configure the same-machine HTTPS reverse proxy to forward only GET requests
-under `/s/` unchanged to `http://127.0.0.1:47831` over HTTP/1.1. Preserve
-Host including port, Origin, Authorization and X-Gallery-Code. Disable
+Forward GET requests under `/s/` and POST only to `/s/upload` unchanged to
+`http://127.0.0.1:47831` over HTTP/1.1. Keep the path prefix. Set an 8 MiB
+body limit and preserve Content-Length for uploads. Preserve
+Host including port, Origin, Authorization, X-Gallery-Id and X-Gallery-Code.
+Keep each `/s/<gallery-id>` path intact. Disable
 caching, header logging, redirects and content rewriting. Restrict clients
 to the private network, rate-limit traffic and isolate this origin from
 other sites and service workers. Do not expose the local port directly.
+
+In a dedicated, access-restricted HTTPS site, route gallery requests before
+any fallback to the main app. This example uses Caddy’s
+[reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+inside the existing private site configuration.
+
+```caddyfile
+@gallery {
+    method GET
+    path /s /s/*
+}
+@contribute {
+    method POST
+    path /s/upload
+}
+handle @gallery {
+    reverse_proxy 127.0.0.1:47831
+}
+handle @contribute {
+    request_body {
+        max_size 8388608
+    }
+    reverse_proxy 127.0.0.1:47831
+}
+handle {
+    respond 404
+}
+```
 
 Launch the desktop app with `STILLHARBOUR_SHARING_ORIGIN` set to the exact
 lowercase HTTPS origin including port, for example
 `https://photos.example:8443`, without a trailing slash. Use a dedicated
 test catalog. Sharing starts only on Create link. A matching value does not
-prove proxy readiness. Verify with generated media in a separate browser.
+prove proxy readiness. With an active generated link, GET `/s/ready` through
+the HTTPS origin must return 204 without a token. An HTML response means a
+frontend fallback intercepted the request. The browser entry never mounts
+the catalog for shared URLs. Keep the development server private and never
+publish it as the gallery. Verify with generated media in a separate browser.
 Revoke links and disable the proxy when finished. See
 [trust boundaries](decisions/ADR-0110-desktop-sharing.md).
 
 Focused checks include `cargo test --locked -p stillharbour -p stillharbour-core --lib --bins sharing`,
 `node --test scripts/tests/sharing-gallery.test.mjs`,
-`npx vitest run src/components/ShareDialog src/components/PhotoViewer`
+`npx vitest run src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
 and the isolated Albums harness above. To exercise the loopback publisher
 with generated photos, set `STILLHARBOUR_SHARING_ORIGIN` to exactly
 `https://photos.invalid:8443` only for `npm run desktop:test:albums`.
 Use an unoccupied loopback port 47831 without an attached proxy. This test
-checks the passcode challenge, manifest, JPEG and revocation locally.
+checks the passcode challenge, manifest, JPEG and revocation locally. It also
+opens Shared, reviews an album, extends a selection, checks the same guest
+address and deletes that share while the album stays active.
 It never resolves the placeholder name. Check `sharingLoopbackChecked` in
 the generated Albums receipt. Do not set this test value for normal use.
 

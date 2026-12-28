@@ -89,6 +89,7 @@ pub struct LibraryOptions {
     pub workers: workers::WorkerPaths,
 }
 struct ActiveScan {
+    initial_preview: Option<super::activity::ActivityTicket>,
     paused: Arc<super::job_control::PauseControl>,
     id: String,
     root_id: String,
@@ -145,13 +146,15 @@ pub struct Library {
     pub(super) metadata_export_cancel: AtomicBool,
     #[cfg(any(test, feature = "copy-workflow"))]
     pub(super) copy_workflow: Arc<crate::executor::CopyWorkflow>,
-    active: Mutex<Option<ActiveScan>>,
+    active: Mutex<Vec<ActiveScan>>,
+    pub(super) activities: Arc<super::activity::ActivityQueue>,
     thumbnail_jobs: Mutex<Vec<rendition_jobs::ThumbnailJob>>,
     thumbnail_job_gate: JobScheduler,
     scan_gate: JobScheduler,
     pub(super) resources: ResourceScheduler,
     original_gate: JobScheduler,
     playback_gate: JobScheduler,
+    motion_index: Mutex<Option<(String, String, crate::media::MotionIndex)>>,
     #[cfg(feature = "ffmpeg-probe")]
     playback_copy: Mutex<Option<playback_copy::SessionCopy>>,
     original_cancel: Mutex<Option<Arc<AtomicBool>>>,
@@ -208,20 +211,31 @@ impl Library {
         )
     }
     pub(super) fn scan_idle(&self) -> bool {
-        self.active.lock().is_ok_and(|active| active.is_none())
+        self.active.lock().is_ok_and(|active| active.is_empty())
+            && self
+                .activities
+                .snapshot()
+                .is_ok_and(|queue| queue.is_empty())
     }
-    /// Hold the same slot as discovery, including while a file scan is paused.
-    /// Waiting in the renderer must not occupy a native worker thread.
-    pub fn try_start_people_scan(&self) -> Result<Option<crate::jobs::JobPermit>> {
-        match self.scan_gate.try_start() {
-            Ok(permit) => {
-                self.ensure_work_admission()?;
-                Ok(Some(permit))
-            }
-            Err(error) if error.code == ErrorCode::Busy => Ok(None),
-            Err(error) => Err(error),
+    pub fn reserve_people_scan(
+        &self,
+    ) -> Result<(super::activity::ActivityTicket, crate::jobs::JobPermit)> {
+        let permit = self.scan_gate.try_start()?;
+        self.ensure_work_admission()?;
+        let id = format!("faces:{}", uuid::Uuid::new_v4());
+        Ok((self.activities.reserve(id, true)?, permit))
+    }
+
+    pub fn activity_control(&self, id: String, action: ActivityAction) -> Result<()> {
+        if matches!(action, ActivityAction::Pause | ActivityAction::Resume)
+            && !id.starts_with("faces:")
+            && !self.inspections.contains(&id)?
+        {
+            return self.set_paused(id, action == ActivityAction::Pause);
         }
+        self.activities.control(&id, action)
     }
+
     pub fn start_monitoring(self: &Arc<Self>) -> Result<()> {
         let mut state = self.monitor.lock().map_err(|_| lock_error())?;
         if state.is_none() {
@@ -333,8 +347,12 @@ impl Library {
         self.sync_workflow.cancel_root(root_id)?;
         #[cfg(any(test, feature = "copy-workflow"))]
         self.copy_workflow.cancel_root(root_id)?;
-        if let Some(active) = self.active.lock().map_err(|_| lock_error())?.as_ref()
-            && active.root_id == root_id
+        if let Some(active) = self
+            .active
+            .lock()
+            .map_err(|_| lock_error())?
+            .iter()
+            .find(|a| a.root_id == root_id)
             && !active.cancel.swap(true, Ordering::Relaxed)
         {
             store::cancel_requested(&self.catalog, active.id.clone())?;
@@ -418,15 +436,15 @@ impl Library {
                     continue;
                 }
             }
-            match self.scan_gate.try_start() {
+            match self.scan_gate.try_start_exclusive() {
                 Ok(permit) => break permit,
                 Err(error) if error.code == ErrorCode::Busy && removing.is_some() => {
                     if self
                         .active
                         .lock()
                         .map_err(|_| lock_error())?
-                        .as_ref()
-                        .is_some_and(|scan| Some(scan.root_id.as_str()) != removing)
+                        .iter()
+                        .any(|scan| Some(scan.root_id.as_str()) != removing)
                     {
                         return Err(AppError::new(
                             ErrorCode::Busy,
@@ -613,13 +631,15 @@ impl Library {
             destination_gate: Mutex::new(()),
             metadata_export_session: uuid::Uuid::new_v4().to_string(),
             metadata_export_cancel: AtomicBool::new(false),
-            active: Mutex::new(None),
+            active: Mutex::new(Vec::new()),
+            activities: Arc::default(),
             thumbnail_jobs: Mutex::new(Vec::new()),
             thumbnail_job_gate: JobScheduler::new(1)?,
-            scan_gate: JobScheduler::new(1)?,
+            scan_gate: JobScheduler::new(8)?,
             resources: ResourceScheduler::default(),
             original_gate: JobScheduler::new(1)?,
             playback_gate: JobScheduler::new(4)?,
+            motion_index: Mutex::new(None),
             #[cfg(feature = "ffmpeg-probe")]
             playback_copy: Mutex::new(None),
             original_cancel: Mutex::new(None),
@@ -904,6 +924,37 @@ impl Library {
         filter: ScanFilter,
         permit: crate::jobs::JobPermit,
     ) -> Result<ScanJob> {
+        self.admit_scan(id, filter, permit, None)?
+            .ok_or_else(lock_error)
+    }
+
+    pub(super) fn check_for_changes(
+        self: &Arc<Self>,
+        id: String,
+        stop: &AtomicBool,
+    ) -> Result<Option<ScanJob>> {
+        let permit = self.scan_gate.try_start()?;
+        self.ensure_work_admission()?;
+        // An idle comparison never jumps ahead of requested work. Register a
+        // turn so work submitted mid-comparison waits without rejecting it.
+        let comparison = self.activities.reserve("monitor".into(), true)?;
+        if comparison.try_turn()? != ActivityState::Running {
+            return Err(AppError::new(
+                ErrorCode::Busy,
+                "Background change check deferred.",
+            ));
+        }
+        let filter = store::root(&self.catalog, id.clone())?.view.filter;
+        self.admit_scan(id, filter, permit, Some(stop))
+    }
+
+    fn admit_scan(
+        self: &Arc<Self>,
+        id: String,
+        filter: ScanFilter,
+        permit: crate::jobs::JobPermit,
+        monitor: Option<&AtomicBool>,
+    ) -> Result<Option<ScanJob>> {
         let mut root = store::root(&self.catalog, id.clone())?;
         let file = native::open_root(&root.path, Some(&root.identity))?;
         if native::volume_token(&file)? != root.volume {
@@ -935,14 +986,70 @@ impl Library {
         #[cfg(any(unix, windows))]
         let managed_identity =
             filesystem::identity(&native::open_root(&self.options.data_directory, None)?)?;
+        let mut incremental_total = None;
+        if let Some(stop) = monitor
+            && root.view.last_scan.is_some()
+        {
+            let canceled = permit.cancellation();
+            let result = super::scan::filename_inventory::pending_files(
+                &self.catalog,
+                &root,
+                &file,
+                &self.options.data_directory,
+                &managed_identity,
+                &canceled,
+                stop,
+            );
+            if stop.load(Ordering::Relaxed) || canceled.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
+            // A failed comparison proves nothing about absence. Let the normal
+            // handle-anchored scan record issues and preserve uncertain scopes.
+            match result {
+                Ok(None) => return Ok(None),
+                Ok(Some(count)) => incremental_total = Some(count),
+                Err(_) => {}
+            }
+        }
         // Publish the durable row and its owner under one lock. Status must not
         // mistake a newly admitted scan for work whose worker has disappeared.
         let mut active = self.active.lock().map_err(|_| lock_error())?;
-        let job = store::begin_job(&self.catalog, id, filter.clone())?;
+        if let Some(current) = active.iter().find(|a| a.root_id == id) {
+            if store::root(&self.catalog, id)?.view.filter != filter {
+                return Err(AppError::new(
+                    ErrorCode::Busy,
+                    "Finish or cancel this library’s scan before changing its filters.",
+                ));
+            }
+            return store::job(&self.catalog, current.id.clone()).map(Some);
+        }
+        let monitor_scan = monitor.is_some() && root.view.last_scan.is_some();
+        let mut job = if monitor_scan {
+            store::begin_scan(&self.catalog, id, filter.clone(), false)?
+        } else {
+            store::begin_job(&self.catalog, id, filter.clone())?
+        };
         root.view.filter = filter;
         let cancel = permit.cancellation();
-        let paused = Arc::new(super::job_control::PauseControl::default());
-        *active = Some(ActiveScan {
+        let ticket = self.activities.reserve(job.id.clone(), true)?;
+        let initial_state = ticket.try_turn()?;
+        if initial_state == ActivityState::Queued {
+            job.state = "queued".into();
+            job.message = "Waiting to scan files".into();
+            super::job_control::state(&self.catalog, &job.id, &job.state, &job.message)?;
+        }
+        let initial_preview = if root.view.last_scan.is_none()
+            && let Some(preview) =
+                store::initial_preparation_job(&self.catalog, root.view.id.clone())?
+            && preview.state == "queued"
+        {
+            Some(self.activities.reserve(preview.id, false)?)
+        } else {
+            None
+        };
+        let paused = Arc::new(super::job_control::PauseControl::new(ticket, initial_state));
+        active.push(ActiveScan {
+            initial_preview,
             paused: paused.clone(),
             id: job.id.clone(),
             root_id: root.view.id.clone(),
@@ -969,7 +1076,9 @@ impl Library {
                     #[cfg(any(unix, windows))]
                     data_identity: managed_identity,
                     paused,
-                    total_files: None,
+                    total_files: incremental_total,
+                    incremental: monitor_scan,
+                    observed: Vec::new(),
                     processed_files: 0,
                     indexing_started: None,
                     canceled: cancel.clone(),
@@ -980,7 +1089,15 @@ impl Library {
                     errors: 0,
                     batch: Vec::with_capacity(32),
                 };
-                if let Err(error) = context.run() {
+                let result =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| context.run()))
+                        .unwrap_or_else(|_| {
+                            Err(AppError::new(
+                                ErrorCode::WorkerFailed,
+                                "The scan worker stopped unexpectedly.",
+                            ))
+                        });
+                if let Err(error) = result {
                     let _ = store::finish_job(
                         &owner.catalog,
                         job_id.clone(),
@@ -1002,7 +1119,23 @@ impl Library {
                     && store::job(&owner.catalog, job_id.clone())
                         .is_ok_and(|job| matches!(job.state.as_str(), "completed" | "partial"))
                 {
-                    if let Err(error) = owner.enqueue_thumbnails(thumbnail_root.clone(), false) {
+                    let scope = if monitor_scan {
+                        rendition_jobs::Preparation::Pending
+                    } else {
+                        rendition_jobs::Preparation::All
+                    };
+                    let needs_previews = !monitor_scan
+                        || !matches!(
+                            store::thumbnail_inventory(
+                                &owner.catalog,
+                                thumbnail_root.clone(),
+                                true
+                            ),
+                            Ok((_, 0))
+                        );
+                    if needs_previews
+                        && let Err(error) = owner.enqueue_thumbnails(thumbnail_root.clone(), scope)
+                    {
                         let _ = store::stop_initial_preparation(
                             &owner.catalog,
                             thumbnail_root,
@@ -1019,11 +1152,14 @@ impl Library {
                     );
                 }
                 if let Ok(mut active) = owner.active.lock() {
-                    *active = None;
+                    active.retain(|scan| scan.id != job_id);
                 }
             });
         if let Err(error) = spawned {
-            *self.active.lock().map_err(|_| lock_error())? = None;
+            self.active
+                .lock()
+                .map_err(|_| lock_error())?
+                .retain(|scan| scan.id != response.id);
             store::finish_job(
                 &self.catalog,
                 response.id.clone(),
@@ -1036,15 +1172,24 @@ impl Library {
             )
             .caused_by(error));
         }
-        Ok(response)
+        Ok(Some(response))
     }
     pub fn set_paused(&self, id: String, pause: bool) -> Result<()> {
         let jobs = self.thumbnail_jobs.lock().map_err(|_| lock_error())?;
         let active = self.active.lock().map_err(|_| lock_error())?;
         let (paused, canceled) = if let Some(job) = jobs.iter().find(|job| job.id == id) {
             (&job.paused, &job.cancel)
-        } else if let Some(job) = active.as_ref().filter(|job| job.id == id) {
+        } else if let Some(job) = active.iter().find(|job| job.id == id) {
             (&job.paused, &job.cancel)
+        } else if id.starts_with("thumbnail:initial:") {
+            return self.activities.control(
+                &id,
+                if pause {
+                    ActivityAction::Pause
+                } else {
+                    ActivityAction::Resume
+                },
+            );
         } else {
             return Err(invalid("This job is no longer running. Retry it instead."));
         };
@@ -1096,12 +1241,25 @@ impl Library {
                     "Preview preparation paused. Resume when ready.".into(),
                 )?
             {
+                if let Some(scan) = self
+                    .active
+                    .lock()
+                    .map_err(|_| lock_error())?
+                    .iter_mut()
+                    .find(|scan| scan.root_id == root)
+                {
+                    scan.initial_preview = None;
+                }
                 return Ok(());
             }
         }
 
-        if let Some(active) = self.active.lock().map_err(|_| lock_error())?.as_ref()
-            && active.id == id
+        if let Some(active) = self
+            .active
+            .lock()
+            .map_err(|_| lock_error())?
+            .iter()
+            .find(|a| a.id == id)
         {
             active.cancel.store(true, Ordering::Relaxed);
             store::cancel_requested(&self.catalog, id)?;
@@ -1127,7 +1285,7 @@ impl Library {
         let thumbnails = self.thumbnail_jobs.lock().map_err(|_| lock_error())?;
         let active = self.active.lock().map_err(|_| lock_error())?;
         let mut ids: Vec<String> = thumbnails.iter().map(|job| job.id.clone()).collect();
-        if let Some(scan) = active.as_ref() {
+        for scan in active.iter() {
             ids.push(scan.id.clone());
             ids.push(format!("thumbnail:initial:{}", scan.root_id));
         }
@@ -1157,10 +1315,10 @@ impl Library {
             }
         }
 
-        if let Ok(active) = self.active.lock()
-            && let Some(active) = active.as_ref()
-        {
-            active.cancel.store(true, Ordering::Relaxed);
+        if let Ok(active) = self.active.lock() {
+            for scan in active.iter() {
+                scan.cancel.store(true, Ordering::Relaxed);
+            }
         }
         if let Ok(queue) = self.thumbnails.state.lock() {
             queue.cancel.store(true, Ordering::Relaxed);
@@ -1185,19 +1343,15 @@ impl Library {
     pub fn status(self: &Arc<Self>) -> Result<LibraryStatus> {
         let _cache = self.cache_gate.read().map_err(|_| lock_error())?;
         self.reconcile_job_owners()?;
-        let active_id = self
+        let active_roots: Vec<_> = self
             .active
             .lock()
             .map_err(|_| lock_error())?
-            .as_ref()
-            .map(|a| a.id.clone());
-        let jobs = store::jobs(&self.catalog)?;
-        let running_root = active_id
-            .as_ref()
-            .and_then(|id| jobs.iter().find(|job| &job.id == id))
-            .map(|job| job.root_id.as_str());
+            .iter()
+            .map(|scan| scan.root_id.clone())
+            .collect();
         for root in store::roots(&self.catalog)? {
-            if running_root == Some(root.view.id.as_str()) {
+            if active_roots.contains(&root.view.id) {
                 continue;
             }
             let availability = Self::availability(&root);
@@ -1213,7 +1367,7 @@ impl Library {
                 store::set_availability(&self.catalog, root.view.id, availability.into())?;
             }
         }
-        if active_id.is_none() {
+        if active_roots.is_empty() {
             let next = self.recovery.lock().map_err(|_| lock_error())?.pop_front();
             if let Some(id) = next {
                 let root = store::root(&self.catalog, id.clone())?;
@@ -1251,10 +1405,11 @@ impl Library {
             _ => None,
         };
         Ok(LibraryStatus {
+            activity_queue: Some(self.activities.snapshot()?),
             backup_active: self.snapshots.active_job(),
             folder_sync_active,
             playback_job: self.playback_job()?,
-            inspection_jobs: Some(super::inspection_store::jobs(&self.catalog)?),
+            inspection_jobs: Some(self.inspection_jobs()?),
             import_destination: Some(super::import_destination::load(&self.catalog)?),
             original_jobs: Some(super::original_jobs::list(&self.catalog)?),
             copy_jobs: Some(super::operation_jobs::list(&self.catalog)?),
@@ -1331,7 +1486,7 @@ impl Library {
                 ));
             }
         }
-        let permit = self.scan_gate.try_start()?;
+        let permit = self.scan_gate.try_start_exclusive()?;
         self.ensure_work_admission()?;
         self.check_overlap(&canonical, &identity, Some(&id))?;
         self.stop_library_jobs(&id)?;
@@ -1372,8 +1527,17 @@ impl Library {
     }
     /// Freeze exactly the requested rows. The caller reviews the rendered pixels
     /// before publication, so later tag, album and rotation edits cannot leak in.
-    pub fn share_assets(&self, source: ShareSource) -> Result<Vec<AssetSummary>> {
-        self.catalog.call(move |db| store::share_assets(db, source))
+    pub fn share_assets(&self, source: ShareSource) -> Result<(Option<String>, Vec<AssetSummary>)> {
+        self.catalog.call(move |db| {
+            let album = match &source {
+                ShareSource::Album { query, .. } => Some(match &query.album_id {
+                    Some(id) => super::catalog_metadata::collection(db, id)?.name,
+                    None => query.tag.clone(),
+                }),
+                _ => None,
+            };
+            Ok((album, store::share_assets(db, source)?))
+        })
     }
     pub fn catalog_metadata(
         &self,
@@ -1409,6 +1573,26 @@ impl Library {
     }
     pub fn add_tags(&self, selection: AssetSelection, tags: Vec<String>) -> Result<u32> {
         store::add_tags(&self.catalog, selection, tags)
+    }
+    pub fn people_cache(
+        &self,
+        root: Option<String>,
+        after: Option<String>,
+    ) -> Result<PeopleCachePage> {
+        store::cache_page(&self.catalog, root, after)
+    }
+    pub fn people_cache_hits(&self, ids: Vec<String>) -> Result<Vec<String>> {
+        store::cache_hits(&self.catalog, ids)
+    }
+    pub fn cache_people_photo(&self, photo: CachedPhoto) -> Result<()> {
+        store::cache_photo(&self.catalog, photo)
+    }
+    pub fn clear_people_cache(&self, root: Option<String>) -> Result<()> {
+        store::clear_cache(&self.catalog, root)
+    }
+
+    pub fn merge_people(&self, photos: Vec<MergeFace>, name: String) -> Result<u32> {
+        store::merge_people(&self.catalog, photos, name)
     }
     pub fn tag_person(&self, photos: Vec<ReviewedFace>, name: String) -> Result<u32> {
         store::save_person(&self.catalog, photos, None, Some(name.trim().into()))
@@ -1991,7 +2175,8 @@ mod maintenance_tests {
     fn status_preserves_live_jobs_and_the_pending_discovery_handoff() {
         let (_data, library, root) = removal_fixture();
         let scan = store::begin_job(&library.catalog, root.clone(), ScanFilter::default()).unwrap();
-        *library.active.lock().unwrap() = Some(ActiveScan {
+        library.active.lock().unwrap().push(ActiveScan {
+            initial_preview: None,
             id: scan.id.clone(),
             root_id: root.clone(),
             paused: Arc::new(super::super::job_control::PauseControl::default()),
@@ -2024,7 +2209,7 @@ mod maintenance_tests {
                 paused: Arc::new(super::super::job_control::PauseControl::default()),
                 cancel: Arc::new(AtomicBool::new(false)),
             });
-        *library.active.lock().unwrap() = None;
+        library.active.lock().unwrap().clear();
         for state in [
             "queued",
             "running",
@@ -2128,7 +2313,8 @@ mod maintenance_tests {
         let permit = library.scan_gate.try_start().unwrap();
         let cancel = permit.cancellation();
         let job = store::begin_job(&library.catalog, root.into(), ScanFilter::default()).unwrap();
-        *library.active.lock().unwrap() = Some(ActiveScan {
+        library.active.lock().unwrap().push(ActiveScan {
+            initial_preview: None,
             paused: Arc::new(super::super::job_control::PauseControl::default()),
             id: job.id.clone(),
             root_id: root.into(),
@@ -2150,25 +2336,82 @@ mod maintenance_tests {
                 "Stopped at fixture boundary".into(),
             )
             .unwrap();
-            *owner.active.lock().unwrap() = None;
+            owner.active.lock().unwrap().clear();
             drop(permit);
         });
         (job.id, worker)
     }
     #[test]
-    fn people_and_file_scans_share_one_slot_until_released() {
+    fn file_scan_waits_behind_people_and_can_be_paused_before_it_starts() {
         let (_data, library, root) = removal_fixture();
-        let file_scan = library.scan_gate.try_start().unwrap();
-        assert!(library.try_start_people_scan().unwrap().is_none());
-        drop(file_scan);
-        let people = library.try_start_people_scan().unwrap().unwrap();
-        assert!(library.try_start_people_scan().unwrap().is_none());
+        let (faces, _permit) = library.reserve_people_scan().unwrap();
+        assert_eq!(faces.try_turn().unwrap(), ActivityState::Running);
+        let scan = library.scan(root.clone(), ScanFilter::default()).unwrap();
+        assert_eq!(scan.state, "queued");
         assert_eq!(
-            library.scan(root, ScanFilter::default()).unwrap_err().code,
-            ErrorCode::Busy
+            library.scan(root, ScanFilter::default()).unwrap().id,
+            scan.id
         );
-        drop(people);
-        assert!(library.scan_gate.try_start().is_ok());
+        library.set_paused(scan.id.clone(), true).unwrap();
+        assert_eq!(
+            store::job(&library.catalog, scan.id.clone()).unwrap().state,
+            "paused"
+        );
+        drop(faces);
+        library.set_paused(scan.id.clone(), false).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !library.scan_idle() || !library.thumbnail_jobs.lock().unwrap().is_empty() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            store::job(&library.catalog, scan.id).unwrap().state,
+            "completed"
+        );
+    }
+
+    #[test]
+    fn first_scan_reserves_previews_and_starts_queued_people_only_on_a_safe_turn() {
+        let (_data, library, root) = removal_fixture();
+        let held = library.activities.reserve("fixture".into(), true).unwrap();
+        assert_eq!(held.try_turn().unwrap(), ActivityState::Running);
+        let job = library.scan(root.clone(), ScanFilter::default()).unwrap();
+        let preview = format!("thumbnail:initial:{root}");
+        let (faces, _permit) = library.reserve_people_scan().unwrap();
+        let queue = library.status().unwrap().activity_queue.unwrap();
+        assert_eq!(queue[1].id, job.id);
+        assert_eq!(queue[2].id, preview);
+        assert!(!queue[2].ready);
+        assert_eq!(queue[3].id, faces.id());
+        library
+            .activity_control(preview.clone(), ActivityAction::Pause)
+            .unwrap();
+        assert_eq!(faces.try_turn().unwrap(), ActivityState::Queued);
+        drop(held);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while faces.try_turn().unwrap() != ActivityState::Running {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            store::job(&library.catalog, job.id).unwrap().state,
+            "completed"
+        );
+        let queue = library.activities.snapshot().unwrap();
+        assert_eq!(queue[0].state, ActivityState::Paused);
+        assert!(queue[0].ready);
+        library
+            .activity_control(preview, ActivityAction::Resume)
+            .unwrap();
+        assert_eq!(
+            library.activities.snapshot().unwrap()[0].state,
+            ActivityState::Queued
+        );
+        drop(faces);
+        while !library.scan_idle() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
@@ -2177,7 +2420,8 @@ mod maintenance_tests {
         let job = store::begin_job(&library.catalog, root.clone(), ScanFilter::default()).unwrap();
         let paused = Arc::new(super::super::job_control::PauseControl::default());
         let cancel = Arc::new(AtomicBool::new(false));
-        *library.active.lock().unwrap() = Some(ActiveScan {
+        library.active.lock().unwrap().push(ActiveScan {
+            initial_preview: None,
             id: job.id.clone(),
             root_id: root,
             paused: paused.clone(),
@@ -2228,7 +2472,7 @@ mod maintenance_tests {
             );
         }
         assert!(library.set_paused(job.id.clone(), false).is_err());
-        *library.active.lock().unwrap() = None;
+        library.active.lock().unwrap().clear();
         // A process restart cannot leave a durable paused job looking live.
         store::recover_jobs(&library.catalog).unwrap();
         assert_eq!(
@@ -2322,6 +2566,87 @@ mod maintenance_tests {
     }
 
     #[test]
+    fn monitor_skips_clean_launch_and_only_processes_changed_files() {
+        let (data, library, root) = removal_fixture();
+        let source = data.path().join("generated-source");
+        let nested = source.join("nested");
+        fs::create_dir(&nested).unwrap();
+        fs::write(nested.join("edit.txt"), b"before").unwrap();
+        fs::write(nested.join("remove.txt"), b"retained").unwrap();
+        fs::write(source.join(".hidden.txt"), b"ignored").unwrap();
+        let wait = |job: ScanJob| {
+            let deadline = Instant::now() + Duration::from_secs(15);
+            while !library.scan_idle() {
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let done = store::job(&library.catalog, job.id).unwrap();
+            assert_eq!(done.state, "completed", "{}", done.message);
+            done
+        };
+        let check = || {
+            library
+                .check_for_changes(root.clone(), &AtomicBool::new(false))
+                .unwrap()
+        };
+        let first = wait(library.scan(root.clone(), ScanFilter::default()).unwrap());
+        assert_eq!(first.processed_files, Some(3));
+        let scan_count = || {
+            library
+                .catalog
+                .call(|db| {
+                    Ok(db.query_row(
+                        "SELECT count(*) FROM scans WHERE id NOT LIKE 'thumbnail:%'",
+                        [],
+                        |row| row.get::<_, i64>(0),
+                    )?)
+                })
+                .unwrap()
+        };
+        assert!(check().is_none());
+        assert_eq!(scan_count(), 1);
+        fs::write(nested.join("edit.txt"), b"edited").unwrap();
+        fs::write(nested.join("new.txt"), b"addition").unwrap();
+        fs::write(source.join(".hidden.txt"), b"still ignored").unwrap();
+        let updated = wait(check().expect("same-size edit and addition"));
+        assert_eq!(
+            (
+                updated.total_files,
+                updated.processed_files,
+                updated.discovered
+            ),
+            (Some(2), Some(2), 2)
+        );
+        assert!(check().is_none());
+        fs::rename(nested.join("remove.txt"), data.path().join("retained.txt")).unwrap();
+        let removed = wait(check().expect("removal only"));
+        assert_eq!(removed.processed_files, Some(0));
+        assert_eq!(
+            library
+                .catalog
+                .call(|db| Ok(db.query_row(
+                    "SELECT presence FROM assets WHERE name='remove.txt'",
+                    [],
+                    |r| r.get::<_, String>(0)
+                )?))
+                .unwrap(),
+            "missing"
+        );
+        assert!(check().is_none());
+        fs::create_dir(nested.join("empty")).unwrap();
+        assert_eq!(wait(check().expect("empty directory")).discovered, 0);
+        assert!(check().is_none());
+        assert_eq!(
+            fs::read(source.join("original.txt")).unwrap(),
+            b"generated source retained"
+        );
+        assert_eq!(
+            wait(library.scan(root, ScanFilter::default()).unwrap()).discovered,
+            3
+        );
+    }
+
+    #[test]
     fn filename_inventory_counts_without_metadata_and_retry_keeps_sources() {
         let (data, library, root) = removal_fixture();
         fs::write(
@@ -2386,7 +2711,7 @@ mod maintenance_tests {
                 .active
                 .lock()
                 .unwrap()
-                .as_ref()
+                .first()
                 .unwrap()
                 .cancel
                 .load(Ordering::Relaxed)
@@ -2413,7 +2738,8 @@ mod maintenance_tests {
         let permit = library.scan_gate.try_start().unwrap();
         let cancel = permit.cancellation();
         let job = store::begin_job(&library.catalog, root.clone(), ScanFilter::default()).unwrap();
-        *library.active.lock().unwrap() = Some(ActiveScan {
+        library.active.lock().unwrap().push(ActiveScan {
+            initial_preview: None,
             paused: Arc::new(super::super::job_control::PauseControl::default()),
             id: job.id,
             root_id: root.clone(),
@@ -2437,7 +2763,7 @@ mod maintenance_tests {
         assert!(cancel.load(Ordering::Relaxed));
         assert!(library.root_exists(root).unwrap() && library.root_exists(other).unwrap());
         assert!(!library.maintenance.load(Ordering::Acquire));
-        *library.active.lock().unwrap() = None;
+        library.active.lock().unwrap().clear();
         drop(permit);
         assert!(library.scan_gate.try_start().is_ok());
     }

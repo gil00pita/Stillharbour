@@ -31,6 +31,7 @@ describe('Separate display and filter panels — generated native fixture', () =
     this.timeout(120000);
     const output = '.context/display-menu';
     await mkdir(output, { recursive: true });
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: false }),
     );
@@ -38,7 +39,6 @@ describe('Separate display and filter panels — generated native fixture', () =
       window.__wdio_mocks__ ??= {};
       window.__wdio_mocks__.foundation_request = () => ({ kind: 'directory', data: selection });
     }, selection);
-    await $('.welcome button.primary').waitForEnabled();
     await $('.welcome button.primary').click();
     await $('.root-setup input[required]').setValue('Generated display menu');
     await $('button=Save & Start scanning').click();

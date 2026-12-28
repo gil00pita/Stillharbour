@@ -4,6 +4,7 @@ import { browser, $ } from '@wdio/globals';
 describe('Generated movies and tagged image', () => {
   it('scans default extensions, plays and seeks a movie, and displays camera details', async function () {
     this.timeout(90000);
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: false, media: true }),
     );
@@ -54,7 +55,8 @@ describe('Generated movies and tagged image', () => {
             browser.execute(
               () =>
                 document.querySelector('.video-preview video')?.readyState >= 1 ||
-                document.querySelector('.video-preview img')?.naturalWidth === 64,
+                (document.querySelector('.video-preview img')?.naturalWidth === 64 &&
+                  Boolean(document.querySelector('.video-preview input[type="range"]'))),
             ),
           { timeout: 15000, timeoutMsg: 'No video metadata or fallback poster for ' + name },
         );
@@ -66,7 +68,7 @@ describe('Generated movies and tagged image', () => {
             if (!video) return null;
             return [
               video.controls,
-              video.paused,
+              video.autoplay,
               video.videoWidth,
               video.duration,
               video.getBoundingClientRect().bottom <=
@@ -82,7 +84,6 @@ describe('Generated movies and tagged image', () => {
             const video = document.querySelector('video');
             video.muted = true;
             video.volume = 0.5;
-            void video.play();
           });
           await browser.waitUntil(async () =>
             browser.execute(() => document.querySelector('video')?.currentTime > 0.05),
@@ -112,15 +113,35 @@ describe('Generated movies and tagged image', () => {
             if (audio.decoded !== null) assert.ok(audio.decoded > 0, 'Expected decoded audio');
           }
         } else {
-          assert.equal(await $('button=Retry playback').isDisplayed(), true);
-          await browser.waitUntil(async () =>
-            (await $('.video-preview [role="status"]').getText()).includes(
-              'The original is available',
-            ),
-          );
+          const position = await $('.video-preview input[type="range"]');
+          assert.equal(await position.getAttribute('max'), '1');
+          const frame = await $('.video-preview img');
+          await browser.waitUntil(async () => (await position.getValue()) === '1');
+          const last = await frame.getAttribute('src');
+          await $('button=Play').waitForDisplayed();
+          // The embedded driver synthesizes key events without the native
+          // range input default action. Use the same input path as Display.
+          await browser.execute(() => {
+            const slider = document.querySelector('.video-preview input[type="range"]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(
+              slider,
+              0,
+            );
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          await browser.waitUntil(async () => (await frame.getAttribute('src')) !== last);
+          assert.equal(await position.getValue(), '0');
           assert.equal(await $('button=Prepare playback copy').isExisting(), false);
           assert.equal(await $('.video-preview .viewer-quality').isExisting(), false);
         }
+      }
+      if (codec) {
+        assert.equal(await $('button=Open with').isDisplayed(), true);
+        await $('.video-preview button[aria-label="Full screen"]').click();
+        await $('.photo-viewer[data-fullscreen="true"]').waitForDisplayed();
+        assert.equal(await $('.viewer-toolbar').isDisplayed(), false);
+        await $('.video-preview button[aria-label="Exit full screen"]').click();
+        await $('.viewer-toolbar').waitForDisplayed();
       }
       if (!(await $('.photo-viewer .inspector').isExisting()))
         await $('button[aria-label="Info"]').click();
@@ -150,9 +171,61 @@ describe('Generated movies and tagged image', () => {
       await $('.photo-viewer[open]').waitForExist({ reverse: true });
       assert.equal(await $('video').isExisting(), false);
     }
+    const legacy = await $(tile('Legacy.AVI'));
+    await legacy.waitForDisplayed();
+    await legacy.click();
+    await browser.waitUntil(
+      async () =>
+        browser.execute(() =>
+          Boolean(
+            document.querySelector('.video-preview video')?.readyState >= 1 ||
+            document.querySelector('.video-preview canvas') ||
+            document.querySelector('.video-preview')?.textContent.includes('can’t be decoded here'),
+          ),
+        ),
+      { timeout: 15000 },
+    );
+    if (await $('.video-preview canvas').isExisting()) {
+      await $('button=Pause').waitForDisplayed({ timeout: 10000 });
+      await $('button=Pause').click();
+      await browser.waitUntil(async () =>
+        browser.execute(() => {
+          const canvas = document.querySelector('.video-preview canvas');
+          return (
+            canvas &&
+            !canvas.hidden &&
+            canvas.width === 64 &&
+            canvas.height === 48 &&
+            canvas
+              .getContext('2d')
+              .getImageData(0, 0, 64, 48)
+              .data.some((v, i) => i % 4 !== 3 && v > 50)
+          );
+        }),
+      );
+      await $('button=Mute').click();
+      await $('button=Unmute').waitForDisplayed();
+      await $('button=Open with').click();
+      const vlc = await $('[role="menuitem"][data-value="vlc"]');
+      await vlc.waitForDisplayed();
+      assert.equal((await vlc.getText()).trim(), 'VLC');
+      await browser.saveScreenshot('.context/screenshots/avi-embedded.png');
+      await browser.keys('Escape');
+      await vlc.waitForDisplayed({ reverse: true });
+      await $('.video-preview button[aria-label="Full screen"]').click();
+      await $('.photo-viewer[data-fullscreen="true"]').waitForDisplayed();
+      await $('.video-preview button[aria-label="Exit full screen"]').click();
+      await $('.viewer-toolbar').waitForDisplayed();
+      await $('button=Play').click();
+      await $('button=Replay').waitForDisplayed({ timeout: 10000 });
+      await $('button=Replay').click();
+      await $('button=Pause').waitForDisplayed({ timeout: 10000 });
+    }
+    await $('button[aria-label="Close video player"]').click();
+    await $('.video-preview').waitForExist({ reverse: true });
     const result = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: true }),
     );
-    assert.equal(result.verifiedFiles, 3);
+    assert.equal(result.verifiedFiles, 4);
   });
 });

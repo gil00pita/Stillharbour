@@ -48,6 +48,7 @@ async function showPickerError(message) {
 describe('Viewer controls after an expected generated-preview error', () => {
   it('acknowledges the fixture notification before testing targets and preserves unexpected errors', async function () {
     this.timeout(95000);
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await browser.tauri.execute(async ({ core }) =>
       core.invoke('test_library_fixture', { verify: false }),
     );

@@ -5,6 +5,7 @@ import {
   FOUNDATION_COMMAND,
   LIBRARY_COMMAND,
   type LibraryRequest,
+  type AviAction,
   type LibraryResponse as NativeLibraryResponse,
   type AssetPage,
   type AppError,
@@ -92,7 +93,22 @@ export function nextThumbnailGeneration(): string {
   return currentThumbnailGeneration();
 }
 
+// AVI frames are binary on the same catalog-authorized command. Keep them
+// out of the JSON response path and diagnostic payload accounting.
+export async function aviControl(session: string, action: AviAction): Promise<ArrayBuffer> {
+  const request: Extract<LibraryRequest, { kind: 'avi_control' }> = {
+    kind: 'avi_control',
+    session,
+    action,
+  };
+  const result = await invoke<ArrayBuffer>(LIBRARY_COMMAND, { request });
+  if (!(result instanceof ArrayBuffer)) throw new Error('Invalid AVI playback response.');
+  return result;
+}
+
 export async function library(request: LibraryRequest): Promise<LibraryResponse> {
+  if (request.kind === 'avi_control')
+    throw new Error('Use the binary video player for AVI requests.');
   if (!isTauri())
     throw new Error('Open the Stillharbour desktop app to connect to your local catalog.');
   if (import.meta.env.MODE === 'desktop-test')

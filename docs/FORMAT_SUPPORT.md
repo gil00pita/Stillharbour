@@ -52,6 +52,14 @@ the movie will play. An unsupported clip keeps its available still and Info.
 When playback fails, the viewer checks whether the original is still
 reachable. Info shows recognized AAC, MP3, FLAC and Opus sample descriptions
 in ISO movies. There is no automatic conversion or external player launch.
+For compatible single-RIFF Motion JPEG AVI files the viewer can fall back
+to video-only playback of individual JPEG frames. The bounded frame index
+can reject long or interleaved clips. The Windows viewer can use the
+installed LibVLC 3 runtime for other compatible AVIs, including the generated
+MPEG-4 Part 2 sample. **Open with → VLC** separately hands an authorized
+AVI or supported ISO movie to the installed player on request. See the
+[playback decision](decisions/ADR-0100-video-playback.md).
+
 The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
 only in a separate Windows fixture build. The gallery tests include HEVC MOV
 and MP4, H.264 and HEVC in MKV, and VP8, VP9 and AV1 in WebM. The MKV and WebM

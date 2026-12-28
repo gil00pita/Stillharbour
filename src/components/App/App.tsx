@@ -1,4 +1,5 @@
 import { FirstRunWizard } from '@/components/FirstRunWizard';
+import { SharedPage } from '@/components/SharedPage';
 import { ShareDialog } from '@/components/ShareDialog';
 import {
   PanelLeftOpen,
@@ -6,6 +7,7 @@ import {
   Image as ImageIcon,
   Folder,
   Tags,
+  Share2,
   Map as MapIcon,
   SlidersHorizontal,
   Copy,
@@ -53,7 +55,7 @@ import logo from '../../../assets/branding/stillharbour-logo.svg';
 import { libraryData } from '../../ipc';
 import { BackupScreen } from '@/components/BackupScreen';
 import { StructureFormatter } from '@/components/StructureFormatter';
-import { People } from '@/components/People';
+import { FaceScanActivityProvider, People } from '@/components/People';
 import { useCatalogSwitchState } from '../../backup/catalogSwitchState';
 import { CatalogSwitchStopped } from '@/components/CatalogSwitchStopped';
 import { NotesDraftContext, type NotesDraft } from '../../metadata/notesDrafts';
@@ -69,6 +71,7 @@ type AppSection =
   | 'Devices'
   | 'Structure Formatter'
   | 'Map'
+  | 'Shared'
   | 'People';
 const utilities = [
   'People',
@@ -82,7 +85,13 @@ const utilities = [
 type LibraryLaunch = { query: AssetQuery; selectedId: string | null; generation: number };
 export default function App() {
   const stopped = useCatalogSwitchState();
-  return stopped ? <CatalogSwitchStopped state={stopped} /> : <ConnectedApplication />;
+  return stopped ? (
+    <CatalogSwitchStopped state={stopped} />
+  ) : (
+    <FaceScanActivityProvider>
+      <ConnectedApplication />
+    </FaceScanActivityProvider>
+  );
 }
 
 function ConnectedApplication() {
@@ -287,6 +296,10 @@ function ConnectedApplication() {
             />
             {status && hasLibrary && (
               <People
+                queueState={
+                  status.activityQueue?.find((entry) => entry.id.startsWith('faces:'))?.state
+                }
+                catalogId={foundation?.catalogId}
                 active={section === 'People' && !configuring}
                 roots={status.roots}
                 onRefresh={refresh}
@@ -348,6 +361,7 @@ const navigationIcons = {
   Photos: ImageIcon,
   Folders: Folder,
   Tags,
+  Shared: Share2,
   Map: MapIcon,
   Utilities: SlidersHorizontal,
   Duplicates: Copy,
@@ -525,7 +539,7 @@ function Sidebar({
               role="group"
               aria-label="Collection"
             >
-              {(['Photos', 'Folders', 'Tags'] as const).map((item) => (
+              {(['Photos', 'Folders', 'Tags', 'Shared'] as const).map((item) => (
                 <Button
                   key={item}
                   aria-label={item === 'Tags' ? 'Albums / Tags' : item}
@@ -1036,6 +1050,7 @@ function WorkspaceContent({
     );
   // People stays mounted alongside the routed pages for the lifetime of this catalog.
   if (section === 'People') return null;
+  if (section === 'Shared') return status ? <SharedPage /> : null;
   if (section === 'Structure Formatter')
     return status ? (
       <StructureFormatter

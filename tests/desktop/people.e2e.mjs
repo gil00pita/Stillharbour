@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { browser, $ } from '@wdio/globals';
+import { browser, $, $$ } from '@wdio/globals';
 
 describe('People · generated portraits only', () => {
   it('matches a face across photos, tags both people in a shared photo and skips video', async function () {
@@ -32,9 +32,11 @@ describe('People · generated portraits only', () => {
       { timeout: 45000 },
     );
     await $('button[aria-label="People"]').click();
-    await $('label*=Generated portraits').waitForDisplayed();
-    await $('label*=Generated portraits').click();
+    await $('bdi=Generated portraits').waitForDisplayed();
+    assert.match(await $('main').getText(), /3 items/);
+    assert.equal(await $('main input[type="radio"]').isExisting(), false);
     await $('button=Scan photos').waitForEnabled();
+    await browser.saveScreenshot('.context/screenshots/people-scope.png');
     // Simulate a WebView interruption after the first real detection. The
     // replacement document will get an unmodified Worker prototype.
     await browser.execute(() => {
@@ -56,8 +58,19 @@ describe('People · generated portraits only', () => {
     await $('button*=Person 1').waitForDisplayed({ timeout: 65000 });
     const saved = await invoke('library_request', { request: { kind: 'read_people_scan' } });
     assert.equal(saved.data.scanned, 1);
-    assert.ok(saved.data.rootId);
+    const status = await invoke('library_request', { request: { kind: 'status' } });
+    assert.equal(saved.data.rootId, status.data.roots[0].id);
     assert.ok(saved.data.detections.length);
+    await $('button[aria-label="Photos"]').click();
+    await $('button[aria-label="Activity"]').click();
+    const faceJob = await $('.activity-drawer [data-job-kind="faces"]');
+    await faceJob.waitForDisplayed();
+    assert.match(await faceJob.getText(), /1 photo scanned/);
+    await faceJob.$('[role="progressbar"]').waitForDisplayed();
+    await faceJob.$('button=Details').click();
+    await faceJob.$('button=Cancel face scan').waitForDisplayed();
+    await browser.saveScreenshot('.context/screenshots/people-activity.png');
+    await $('button[aria-label="Close activity"]').click();
     await browser.refresh();
     await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
     await $('button[aria-label="People"]').click();
@@ -70,10 +83,25 @@ describe('People · generated portraits only', () => {
     );
     assert.match(await $('main').getText(), /2 photos scanned · 0 skipped/);
     assert.match(await $('main').getText(), /2 people/);
+    await $('button[aria-label="Activity"]').click();
+    await $('.activity-drawer [data-job-kind="faces"]').waitForDisplayed();
+    assert.match(
+      await $('.activity-drawer [data-job-kind="faces"]').getText(),
+      /Face scan completed/,
+    );
+    await $('button[aria-label="Close activity"]').click();
     const checkGrid = async () => {
+      await browser.waitUntil(() =>
+        browser.execute(() => {
+          const images = [...document.querySelectorAll('main button [data-face-portrait] img')];
+          return (
+            images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0)
+          );
+        }),
+      );
       const tiles = await browser.execute(() =>
-        Array.from(document.querySelectorAll('main button img'), (image) => {
-          const { width, height, top } = image.getBoundingClientRect();
+        Array.from(document.querySelectorAll('main button [data-face-portrait]'), (tile) => {
+          const { width, height, top } = tile.getBoundingClientRect();
           return { width, height, top };
         }),
       );
@@ -88,9 +116,27 @@ describe('People · generated portraits only', () => {
       }
     };
     await checkGrid();
+    await browser.saveScreenshot('.context/screenshots/people-groups.png');
+    const personChecks = await $$('main input[type="checkbox"][aria-label^="Select Person"]');
+    assert.equal(personChecks.length, 2);
+    await personChecks[1].click();
+    await $('button=Hide person').click();
+    await $('button=Hidden').click();
+    await $('button[aria-label^="Show Person"]').click();
+    await browser.waitUntil(async () => (await $('main').getText()).includes('2 people'));
+    const restored = await $$('main input[type="checkbox"][aria-label^="Select Person"]');
+    await restored[0].click();
+    await restored[1].click();
+    await $('button=Merge people').waitForEnabled();
+    await browser.saveScreenshot('.context/screenshots/people-selected.png');
+    await $('button=Merge people').click();
+    await $('button=Show photos').waitForDisplayed();
+    assert.match(await $('main').getText(), /Two faces in the same photo/);
+    await $('button=Back to people').click();
     await $('button*=2 photos').click();
     await $('button=Show photos').waitForDisplayed();
     await checkGrid();
+    await browser.saveScreenshot('.context/screenshots/people-review.png');
     await $('button=Show photos').click();
     await browser.waitUntil(async () =>
       browser.execute(() => {
@@ -121,6 +167,35 @@ describe('People · generated portraits only', () => {
     await $('button=Tag 1 photo').click();
     await $('button=Confirm').click();
     await browser.waitUntil(async () => (await $('main').getText()).includes('Tagged 1 photo'));
+    // Restore saved matches without starting inference, then verify the
+    // unchanged library needs no worker or new detections.
+    await browser.refresh();
+    await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
+    await $('button[aria-label="People"]').click();
+    await $('button=Scan changes').waitForEnabled();
+    assert.match(await $('button*=Sam').getText(), /2 photos/);
+    await browser.execute(() => {
+      window.__faceRequests = 0;
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...args) {
+        if (typeof message === 'string') window.__faceRequests++;
+        return post.call(this, message, ...args);
+      };
+    });
+    await $('button=Scan changes').click();
+    await browser.waitUntil(
+      async () =>
+        (await $('main').getText()).includes('2 photos reused') &&
+        (await $('main').getText()).includes('0 photos scanned'),
+    );
+    await $('button=Rescan all').waitForEnabled();
+    assert.equal(await browser.execute(() => window.__faceRequests), 0);
+    await browser.saveScreenshot('.context/screenshots/people-saved.png');
+    await $('button=Rescan all').click();
+    await browser.waitUntil(async () => await browser.execute(() => window.__faceRequests === 2), {
+      timeout: 65000,
+    });
+    await $('button=Clear results').waitForEnabled({ timeout: 65000 });
     // A fresh worker has no saved identities. Recover both links from the
     // catalog even though the shared photo has both whole-photo tags.
     await $('button=Clear results').click();

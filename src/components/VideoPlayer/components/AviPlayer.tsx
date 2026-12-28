@@ -1,0 +1,180 @@
+import { Box, Field, Flex, Image, Input, Text } from '@chakra-ui/react';
+import { Pause, Play } from 'lucide-react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { AppIcon } from '@/components/AppIcon';
+import { Button } from '@/components/Button';
+import { CachedPreviewImage } from '@/components/CachedPreviewImage';
+import type { AssetSummary, AviFrames } from '../../../bindings';
+import { errorMessage, libraryData } from '../../../ipc';
+
+import { clock } from './clock';
+import { EmbeddedAvi } from './EmbeddedAvi';
+
+// Embedded Motion JPEG images can play without converting the original. Keep
+// just one small batch and one read in flight, including during rapid seeks.
+export function AviPlayer({
+  asset: { id, revision, name },
+  poster,
+  retry,
+  fullscreen,
+  pauseRef,
+}: {
+  pauseRef?: React.Ref<() => void>;
+  fullscreen?: React.ReactNode;
+  asset: AssetSummary;
+  poster: string | undefined;
+  retry: () => void;
+}) {
+  const [batch, setBatch] = useState<AviFrames & { start: number }>();
+  const [embedded, setEmbedded] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [playing, setPlaying] = useState(true);
+  const [frame, setFrame] = useState(0);
+  const wanted = useRef(0);
+  const image = batch?.images[frame - batch.start];
+  const needFrames = !image && !problem;
+
+  useEffect(() => {
+    if (!needFrames) return;
+    let active = true;
+    async function load() {
+      while (active) {
+        const start = wanted.current;
+        const result = await libraryData(
+          { kind: 'avi_frames', asset_id: id, revision, start },
+          'avi_playback',
+        );
+        if (!active) return;
+        setEmbedded(result.embedded);
+        if (!result.frames) {
+          setProblem(
+            'This AVI can’t be decoded here. On Windows, Stillharbour can use the 64-bit VLC 3 decoder installed in Program Files.',
+          );
+          setPlaying(false);
+          return;
+        }
+        if (wanted.current !== start) continue;
+        setBatch({ ...result.frames, start });
+        return;
+      }
+    }
+    void load().catch((error) => {
+      if (!active) return;
+      setPlaying(false);
+      setProblem(errorMessage(error));
+    });
+    return () => {
+      active = false;
+    };
+  }, [id, revision, needFrames]);
+
+  function seek(index: number) {
+    wanted.current = index;
+    setFrame(index);
+  }
+
+  useEffect(() => {
+    if (!playing || !batch || needFrames || (embedded && batch.hasAudio)) return;
+    const { fps, count } = batch;
+    const start = wanted.current;
+    const origin = performance.now();
+    let tick: number;
+    function advance(now: number) {
+      const index = start + Math.floor((Math.max(0, now - origin) * fps) / 1000);
+      if (index >= count) {
+        seek(count - 1);
+        setPlaying(false);
+        return;
+      }
+      if (index !== wanted.current) seek(index);
+      tick = requestAnimationFrame(advance);
+    }
+    tick = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(tick);
+  }, [playing, batch, needFrames, embedded]);
+
+  const useDecoder = embedded && (batch?.hasAudio || !!problem);
+  useImperativeHandle(useDecoder ? null : pauseRef, () => () => setPlaying(false), []);
+  if (useDecoder) {
+    return (
+      <EmbeddedAvi
+        pauseRef={pauseRef ?? null}
+        fullscreen={fullscreen}
+        id={id}
+        revision={revision}
+        name={name}
+        poster={poster}
+        retry={retry}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Flex flex="1" minH="0" align="center" justify="center" bg="black">
+        {batch && !problem ? (
+          <Image
+            alt={name}
+            src={'data:image/jpeg;base64,' + (image ?? batch.images.at(-1))}
+            w="full"
+            h="full"
+            objectFit="contain"
+            onError={() => {
+              setPlaying(false);
+              setProblem('This AVI contains an unreadable frame.');
+            }}
+          />
+        ) : (
+          poster && (
+            <CachedPreviewImage src={poster} alt={name} w="full" h="full" objectFit="contain" />
+          )
+        )}
+      </Flex>
+      <Flex align="center" justify="center" gap="3" wrap="wrap" px="4" py="2" fontSize="sm">
+        {batch && !problem ? (
+          <>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!playing && frame === batch.count - 1) seek(0);
+                setPlaying(!playing);
+              }}
+            >
+              <AppIcon icon={playing ? Pause : Play} size={16} />
+              {playing ? 'Pause' : 'Play'}
+            </Button>
+            <Field.Root flex="1" minW="6rem">
+              <Field.Label srOnly>Seek video</Field.Label>
+              <Input
+                unstyled
+                type="range"
+                w="full"
+                min={0}
+                max={batch.count - 1}
+                step={1}
+                value={frame}
+                aria-valuetext={clock(frame / batch.fps)}
+                onChange={(event) => {
+                  setPlaying(false);
+                  seek(event.currentTarget.valueAsNumber);
+                }}
+              />
+            </Field.Root>
+            <Box fontVariantNumeric="tabular-nums">
+              {clock(frame / batch.fps)} / {clock(batch.count / batch.fps)}
+            </Box>
+            {batch.hasAudio && <Text color="fg.muted">Video only</Text>}
+          </>
+        ) : (
+          <Text role="status">{problem || 'Checking AVI playback…'}</Text>
+        )}
+        {problem && (
+          <Button type="button" onClick={retry}>
+            Retry playback
+          </Button>
+        )}
+        {fullscreen}
+      </Flex>
+    </>
+  );
+}

@@ -10,7 +10,9 @@ the whole file or exposing a filesystem path to the renderer.
 
 ## Decision
 
-Use the desktop webview's media element and native controls. Start paused.
+Use the desktop webview's media element and native controls. Start playback
+when the user opens a video. All players share the native viewer's full screen
+state and Escape behavior. Hide navigation and panels in full screen.
 Keep its source stable across poster, Info and filmstrip updates. Release it
 when leaving the item. Use the cached poster and an explicit retry action
 when the decoder cannot play the original.
@@ -26,8 +28,8 @@ return an empty error for invalid requests. Disable response caching.
 
 ## Consequences
 
-The ordinary build adds no transcoder, general file service or external player
-permission. Playback and audio depend on the installed desktop media engine.
+The ordinary build adds no transcoder or general file service. Direct
+playback and audio depend on the installed desktop media engine.
 After a failed load, the viewer checks current source authorization again
 and explains whether the original is reachable. The separate
 [fixture evaluation](ADR-0103-video-compatibility.md) uses a different
@@ -43,3 +45,30 @@ showed its poster, details and retry action. The fixture check confirmed
 that the three original files remained unchanged. A second instrumented
 probe verified fullscreen entry and exit, volume adjustment and audio
 decoding. Audible output and macOS playback still require verification.
+
+## AVI fallback, 2026-12-28
+
+After a failed direct load and successful availability check, the default
+viewer can display individual JPEG samples from a complete single-RIFF AVI.
+Reuse the seekable RIFF reader with its 4,096 read limit. Cache offsets for
+one asset and revision, and recheck catalog identity, root, header and file
+revision on each request. Return at most 12 frames and 2 MiB of compressed
+JPEG data per batch. The viewer advances using the stream frame rate and
+discards its batch on navigation. No derived movie or persistent copy is
+created. This fallback is video only. Show a notice for audio chunks.
+
+For other AVI codecs or sound, the [Windows worker](../../src-tauri/src/avi_worker.rs)
+can load an installed LibVLC 3 runtime from Program Files. Start one supervised
+child with a checked read-only file handle and a fixed AVI demuxer. The
+worker receives bounded playback commands, draws into memory and returns
+at most one 960 × 540 RGBA frame per response. Recheck the source while
+polling. Stop on navigation, catalog change, invalid response, timeout or
+shutdown. This process boundary contains decoder crashes. It does not
+provide a security sandbox or guarantee support for every AVI.
+
+Only **Open with → VLC** starts a separate player. Use the fixed installation
+location, a verified read-only video handle and the matching AVI or MP4
+demuxer. Disable network metadata lookup, subtitle discovery and instance
+reuse. Pause inline playback after launch. The external window then has
+its own lifetime. No executable is bundled or downloaded.
+The FFmpeg experiment and packaged qualification gates remain separate.

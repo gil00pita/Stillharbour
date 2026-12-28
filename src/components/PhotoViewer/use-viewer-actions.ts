@@ -7,6 +7,7 @@ type Action =
   | 'recognize_text'
   | 'open_default'
   | 'open_with'
+  | 'open_vlc'
   | 'copy_name'
   | 'copy_path'
   | 'print'
@@ -63,6 +64,7 @@ export function useViewerActions(
     null,
   );
   const generation = useRef(0);
+  const pauseVideo = useRef<(() => void) | null>(null);
   const textOpen = text?.id === id;
   const reset = useCallback(() => {
     generation.current++;
@@ -96,6 +98,11 @@ export function useViewerActions(
             message: action === 'copy_path' ? 'File path copied.' : 'File name copied.',
             error: false,
           });
+        return;
+      }
+      if (action === 'open_vlc') {
+        await library({ kind: 'open_video_in_vlc', asset_id: asset.id, revision: asset.revision });
+        if (current === generation.current) pauseVideo.current?.();
         return;
       }
       if (!edge) return;
@@ -145,6 +152,7 @@ export function useViewerActions(
     run,
     reset,
     pending,
+    pauseVideo,
     textOpen,
     text: textOpen ? text.value : '',
     notice: notice?.id === id ? notice : null,

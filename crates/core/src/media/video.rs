@@ -10,6 +10,7 @@ use std::{
 };
 mod avc;
 mod avi;
+pub(crate) use avi::MotionIndex;
 #[cfg(feature = "ffmpeg-probe")]
 pub(super) mod ffmpeg;
 mod iso;
@@ -133,6 +134,21 @@ struct Track {
     orientation: u8,
     frame: Option<Range<u64>>,
     config: Option<Vec<u8>>,
+}
+
+/// For the isolated AVI viewer only. Verify the inherited descriptor and
+/// use the visible track dimensions, excluding any decoder row padding.
+#[cfg(windows)]
+pub fn avi_viewer_input() -> Result<(std::os::windows::io::OwnedHandle, u32, u32)> {
+    let budget = memory_budget()?;
+    let mut source = Source::new(inherited()?)?;
+    let head = source.bytes(0, 12)?;
+    if &head[..4] != b"RIFF" || &head[8..] != b"AVI " {
+        return Err(invalid());
+    }
+    let track = avi::track(&mut source, &head, false)?;
+    source.input.rewind()?;
+    Ok((budget, track.width, track.height))
 }
 
 pub(super) fn metadata() -> Result<Value> {

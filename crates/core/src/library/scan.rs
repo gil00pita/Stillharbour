@@ -13,7 +13,7 @@ use crate::{
     jobs::resources::{Class, ResourceScheduler, Work},
 };
 #[cfg(any(unix, windows))]
-use std::io::{Read, Seek, SeekFrom};
+use std::io::Read;
 use std::{
     fs::File,
     path::{Path, PathBuf},
@@ -36,6 +36,8 @@ pub struct ScanContext {
     pub data_identity: filesystem::FileIdentity,
     pub paused: Arc<super::job_control::PauseControl>,
     pub total_files: Option<u32>,
+    pub incremental: bool,
+    pub(super) observed: Vec<incremental::Stamp>,
     pub processed_files: u32,
     pub indexing_started: Option<Instant>,
     pub canceled: Arc<AtomicBool>,
@@ -273,6 +275,15 @@ impl ScanContext {
     }
 
     pub fn run(mut self) -> Result<()> {
+        self.boundary()?;
+        if self.canceled.load(Ordering::Acquire) {
+            return store::finish_job(
+                &self.catalog,
+                self.job.id,
+                "canceled".into(),
+                "Scan canceled before discovery.".into(),
+            );
+        }
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
@@ -286,10 +297,13 @@ impl ScanContext {
         // A separate handle-anchored pass reads names/attributes, never file contents.
         // Failure leaves the total unknown; the authoritative scan records issues.
         self.progress()?;
-        self.total_files = self.count_names(&root, PathBuf::new(), 0).ok();
+        if !self.incremental {
+            self.total_files = self.count_names(&root).ok();
+        }
         self.indexing_started = self.total_files.map(|_| Instant::now());
         self.progress()?;
         self.walk(root, PathBuf::new(), 0, &runtime)?;
+        self.flush_observed(&runtime)?;
         self.flush(&runtime)?;
         // An open directory handle is not proof that its volume/root still exists
         // at the authorised location after traversal. Revalidate before absence.
@@ -505,11 +519,7 @@ impl ScanContext {
                 continue;
             }
             if placeholder {
-                let revision = blake3::hash(
-                    format!("placeholder:{}:{}:{}", stat.st_dev, stat.st_ino, size).as_bytes(),
-                )
-                .to_hex()
-                .to_string();
+                let revision = placeholder_revision(&stat);
                 let extension = relative_entry
                     .extension()
                     .unwrap_or_default()
@@ -539,47 +549,32 @@ impl ScanContext {
                 }
                 continue;
             }
-            let result = (|| -> Result<Discovery> {
-                let mut file = native::child_file(&parent, name, false)?;
-                let metadata = file.metadata()?;
-                if !metadata.is_file() {
-                    return Err(AppError::new(
-                        ErrorCode::Conflict,
-                        "Entry changed during enumeration.",
-                    ));
+            if self.incremental {
+                match native::child_file(&parent, name, false)
+                    .and_then(|file| native::revision(&file))
+                {
+                    Ok(revision) => self.observe(
+                        incremental::Stamp {
+                            path: relative_entry,
+                            revision,
+                        },
+                        runtime,
+                    )?,
+                    Err(error) => {
+                        self.issue(&relative_entry, error)?;
+                        store::uncertain(
+                            &self.catalog,
+                            self.root.view.id.clone(),
+                            relative_entry,
+                            self.job.id.clone(),
+                        )?;
+                    }
                 }
-                let identity = filesystem::identity(&file)?;
-                let revision = native::revision(&file)?;
-                let mut header = [0u8; 32];
-                let n = if placeholder {
-                    0
-                } else {
-                    file.read(&mut header)?
-                };
-                file.seek(SeekFrom::Start(0))?;
-                let detected = image::guess_format(&header[..n])
-                    .ok()
-                    .map(|f| format!("{f:?}").to_ascii_lowercase());
-                let extension = relative_entry
-                    .extension()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_ascii_lowercase();
-                let media = detected.is_some() || is_media_extension(&extension);
-                Ok(Discovery {
-                    relative: relative_entry.clone(),
-                    revision,
-                    native_file: format!("{}:{}", identity.volume, identity.file),
-                    links: identity.links,
-                    bytes: i64::try_from(metadata.len()).map_err(|_| {
-                        AppError::new(ErrorCode::Unsupported, "File size exceeds catalog range.")
-                    })?,
-                    modified: native::unix_time(metadata.modified().ok()),
-                    born: native::unix_time(metadata.created().ok()),
-                    detected,
-                    media,
-                    placeholder,
-                })
+                continue;
+            }
+            let result = (|| -> Result<Discovery> {
+                let file = native::child_file(&parent, name, false)?;
+                discover_file(file, &relative_entry, None)
             })();
             match result {
                 Ok(entry) => {
@@ -628,6 +623,42 @@ impl ScanContext {
     }
 }
 
+fn discover_file(mut file: File, path: &Path, expected: Option<&str>) -> Result<Discovery> {
+    let metadata = file.metadata()?;
+    let identity = filesystem::identity(&file)?;
+    let revision = native::revision(&file)?;
+    if !metadata.is_file() || expected.is_some_and(|observed| observed != revision) {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "File changed during discovery.",
+        ));
+    }
+    let mut header = [0; 32];
+    let n = file.read(&mut header)?;
+    let detected = image::guess_format(&header[..n])
+        .ok()
+        .map(|f| format!("{f:?}").to_ascii_lowercase());
+    let ext = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    Ok(Discovery {
+        relative: path.to_owned(),
+        revision,
+        native_file: format!("{}:{}", identity.volume, identity.file),
+        links: identity.links,
+        bytes: i64::try_from(metadata.len()).map_err(|_| {
+            AppError::new(ErrorCode::Unsupported, "File size exceeds catalog range.")
+        })?,
+        modified: native::unix_time(metadata.modified().ok()),
+        born: native::unix_time(metadata.created().ok()),
+        media: detected.is_some() || is_media_extension(&ext),
+        detected,
+        placeholder: false,
+    })
+}
+
 fn indexing_time(processed: u32, total: u32, elapsed: Duration) -> String {
     // The inventory is advisory. A growing folder can exceed it before the
     // scan has finished, so never infer completion from the counter.
@@ -659,6 +690,19 @@ fn is_media_extension(extension: &str) -> bool {
 #[cfg(windows)]
 #[path = "scan_windows.rs"]
 mod windows;
+
+#[cfg(unix)]
+fn placeholder_revision(stat: &rustix::fs::Stat) -> String {
+    blake3::hash(
+        format!(
+            "placeholder:{}:{}:{}",
+            stat.st_dev, stat.st_ino, stat.st_size
+        )
+        .as_bytes(),
+    )
+    .to_hex()
+    .to_string()
+}
 
 #[cfg(test)]
 mod tests {
@@ -698,4 +742,7 @@ mod tests {
 }
 
 #[path = "filename_inventory.rs"]
-mod filename_inventory;
+pub(super) mod filename_inventory;
+
+#[path = "incremental.rs"]
+pub(super) mod incremental;
