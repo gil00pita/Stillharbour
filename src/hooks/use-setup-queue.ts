@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { exactDuplicateOptions } from '@/inspection/duplicate-defaults';
 import { libraryData } from '@/ipc';
 import { activeScanJob } from '@/utils/job-activity';
@@ -6,7 +6,6 @@ import type { useFoundation } from './use-foundation';
 
 export function useSetupQueue(app: ReturnType<typeof useFoundation>) {
   const { status, pending, takeService, refresh, showError } = app;
-  const [faceActive, setFaceActive] = useState(false);
   const ready = Boolean(
     status?.roots.some((root) => root.fileCount > 0) &&
     status.roots.every((root) => root.availability === 'online') &&
@@ -43,9 +42,7 @@ export function useSetupQueue(app: ReturnType<typeof useFoundation>) {
   }, [duplicatesReady]);
 
   return {
-    faceActive,
-    setFaceActive,
     faceReady: ready && pending.includes('faces'),
-    count: pending.length + Number(faceActive),
+    count: pending.length,
   };
 }

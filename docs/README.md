@@ -24,6 +24,7 @@ mobile backup experiments and the next safe restart point.
 | Document                                                     | Purpose                                                         |
 | ------------------------------------------------------------ | --------------------------------------------------------------- |
 | [Development](DEVELOPMENT.md)                                | Setup, commands, focused validation and native test isolation   |
+| [Project skills](SKILLS.md)                                  | Recommended skills for common Stillharbour tasks                |
 | [Architecture](ARCHITECTURE.md)                              | Runtime boundaries, catalog ownership and experimental features |
 | [TypeScript and Chakra conventions](TYPESCRIPT_STRUCTURE.md) | Component layout, styling and form contracts                    |
 | [Dependency inventory](DEPENDENCIES.md)                      | Pins, helper manifests, notices and advisory checks             |

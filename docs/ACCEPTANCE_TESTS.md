@@ -24,12 +24,33 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 
 ## People
 
+- Scan generated portraits and a no-face picture. Close and reopen the catalog.
+  Check that saved groups load without a matcher. **Scan changes** should
+  reuse all unchanged photos, including the no-face result. Add one photo,
+  replace one and rotate one. After file discovery, run detection on exactly
+  the affected photos. Exclude missing entries and retry failed previews.
+  Check Pause and Resume from People and Activity on the same ticket.
+  **Rescan all** repeats detection. **Clear results** preserves reviewed tags.
+  Check that no crop or descriptor is stored and no group ID grants a name.
+- Upgrade a disposable schema 19 catalog through the verified snapshot path.
+  Check retained copies, interrupted upgrades and rejection of modified schema.
 - While a file scan owns the [native scanner](../crates/core/src/library/service.rs),
   queue a face scan. Check that no matcher, preview request or checkpoint
-  change occurs while waiting. Leave People and finish the file scan. Verify
-  one automatic start. Cancelling a queued resume must preserve recovery.
+  change occurs while waiting. Leave People and finish the file scan and any
+  higher-priority previews. Verify one automatic start. Cancelling a queued resume must preserve recovery.
   Release the scanner on completion, error, cancellation and WebView reload.
   A late release must not stop a newer scan.
+- In [App tests](../src/components/App/App.test.tsx), check that Activity
+  counts the file scan and queued face scan separately. Cancel the face
+  scan from Details and verify that the file scan continues. While viewing
+  Photos, check the selected folder and live progress against People.
+  Verify the latest completed, cancelled or failed face scan moves to
+  recent activity and drops out of the badge. In the desktop People test,
+  check progress before reload and completion after explicit resume.
+- Hide one person in a shared photo, scan again, then restore through Hidden.
+  Check that other faces and tags stay visible. Check group selection across
+  pages, bottom pagination, duplicate-photo blocking and one confirmation
+  for multiple names. A stale merge must roll back every affected row.
 - With a cold development cache, the first scan must load the worker without
   a document reload or a reload confirmation. Test an intentional reload
   separately for checkpoint recovery.
@@ -99,6 +120,9 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 - [Dialog cases](../src/components/ShareDialog/ShareDialog.test.tsx) cover
   cancel, repeat warning, per-catalog opt-out on Continue, reset, preview
   failure, missing or mismatched origin, publication and revocation.
+  Publish two galleries. Verify distinct paths, the complete address in Copy
+  link and Share gallery link, no password in either action and denial for a
+  mismatched gallery ID. An incomplete address must request no private data.
 - [Native albums](../tests/desktop/albums.e2e.mjs) must keep the same dialog
   open from Continue through both generated album previews, remember the
   warning opt-out on reopening, cancel before
@@ -111,7 +135,23 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   [HTTP tests](../src-tauri/src/sharing/server.rs) cover authorization,
   wrong host, invalid image index, passcode, expiry, revocation and loopback shutdown.
   [Browser tests](../scripts/tests/sharing-gallery.test.mjs) cover credential
-  placement, text rendering, navigation and an interrupted gallery.
+  placement, text rendering, navigation, expiry messages and an interrupted gallery.
+  Verify both native and SPA fallback URLs never request desktop IPC. Require
+  a valid password before revealing the title or any pixels. Test custom date
+  bounds, individual download authorization and opt-in same-origin uploads.
+  Reject bad credentials, oversized bodies, mismatched content, invalid images
+  and revoked uploads. Check that received copies remain private, can be
+  discarded, and never modify the reviewed gallery or catalog.
+- Publish a photo, selection and album. Verify **Shared** shows separate
+  entries with the reviewed names, counts, permissions and expiry. Edit the
+  album and verify **Review photos** still shows the original snapshot. Keep
+  private names and thumbnails out of the guest manifest. Check loading,
+  retry, empty and failed change states.
+- Extend one link and verify its existing address and credentials still work,
+  the open gallery updates its deadline and permissions are unchanged. Reject
+  shorter, equal, stale, expired, deleted and out-of-range requests. Cancel
+  deletion, then confirm it. Check new guest requests fail, other shares
+  still work and originals, album membership and received photos are intact.
 - Before wider exposure verify real HTTPS and browser access on a private
   network, host replacement, certificate failures, restart and revocation on
   both platforms. Use only disposable generated images.
@@ -394,6 +434,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   the cache warning with paused work and the absence of a confirmation action
   for mismatched or malformed maintenance previews.
 
+- Reopen an unchanged generated library. Check that the monitor creates no
+  discovery job. Add a nested file and edit another without changing its size.
+  Only those two files should count toward progress. Verify that a removal
+  alone needs no file indexing, a new empty folder appears and offline folders
+  retain history. A subsequent manual scan still checks the full filtered set.
 - Library status must reconcile ownerless scans and thumbnail jobs across every
   unfinished state, including records beyond the visible history limit. Retain
   counts, issues, inventory and previews; preserve live queue entries, paused
@@ -632,20 +677,23 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Run the [media preview test](../tests/desktop/media-previews.e2e.mjs) on
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
   39-extension defaults including MOV, M4V, 3GP and 3G2, mixed-case names, film markers, gallery posters,
-  codec, duration, frame rate and camera settings. Open the MP4 paused, play,
-  pause and seek across a clip with its index beyond the first response.
+  codec, duration, frame rate and camera settings. Open the MP4 and verify
+  automatic playback. Pause and seek across a clip with its index beyond
+  the first response. Enter and exit full screen from the video controls.
+  Escape must restore the viewer without losing position.
   Check that the playback controls remain clear of viewer actions. Keep
   seeking keys local to the player and release the stream on close or
   navigation. Verify unsupported playback retains the available poster, Info
   and retry. Reject stale, offline, replaced and non-video sources, invalid
   ranges and unknown policies. Compare original bytes after the test.
-  If the webview cannot play the generated AVI, require the paused Motion
-  JPEG player, two distinct frames, playback and seeking back to frame zero.
+  If the webview cannot play the generated Motion JPEG AVI, verify automatic
+  frame advancement, two distinct frames and seeking back to frame zero.
   Reject invalid frame indices, incomplete chunks, stale revisions, images
-  and MP4 files on the AVI commands. For other AVI codecs keep retry and
-  show **Play in VLC** only where available. Check that no external player
-  launches implicitly, startup errors remain visible and the handoff uses
-  a read-only handle. Check playback with sound separately on Windows.
+  and MP4 files on the AVI commands. With the Windows decoder installed,
+  verify in-app MPEG-4 AVI frames, pause, mute, seek, replay and cleanup.
+  Without a decoder, keep retry available. Only **Open with → VLC** may
+  start a separate player. Verify a read-only handle, pause on success and
+  visible errors on failure. Check audible output separately.
   In the [Windows library cases](../crates/core/tests/windows_library.rs),
   verify generated M4V, 3GP and 3G2 scans, thumbnail readiness, matching
   range bytes and MIME types, and failed playback admission for unreadable
@@ -688,12 +736,12 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   conversions, alpha preservation, padded EXIF and partial fields. Recheck
   existing scan filters and old cache policy failures on rescan.
   Check the Activity badge against the number of unfinished tasks in one
-  render. At zero hide the badge and In progress heading. Empty history
+  render. At zero hide the badge and unfinished-work heading. Empty history
   shows No recent activity. Check Today, Yesterday and older local dates
   in descending order, with unknown dates last. Verify that a task appears
   only once as it finishes.
   Supply the initial thumbnail job first in the status response, followed by
-  a running scan. The scan must appear first in In progress. Both jobs count
+  a running scan. The scan must appear first in the Activity queue. Both jobs count
   toward the badge. Queued jobs show no moving fill or percentage. Hide
   all-zero counts while queued and show them when work starts. Expand
   the queued card, finish the scan and start the thumbnail job. Verify the
@@ -702,9 +750,19 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   title cycle without shifting the heading or changing its accessible name.
   Check for static dots with reduced motion. Only running jobs show the dots.
   Pause and resume the job and confirm the dots disappear and return.
-  In thumbnail job details, check that Pause and Cancel thumbnails match
-  in colour, border and icon size. Verify a circled pause symbol and a
-  slashed circle respectively, with both text labels visible.
+  Confirm that Pause is available before expanding the card and that Cancel
+  thumbnails remains in Details.
+- Hold generated preview preparation. Queue People and a Storage inspection.
+  Confirm one running worker. Move Storage up, pause People, then pause the
+  preview. Check that Storage runs automatically, People remains paused and
+  the preview retains its progress. Cancel People, resume previews and check
+  that no canceled request restarts. Verify disabled move controls at each
+  end and stable card expansion after reordering. Cover worker failure and
+  cancellation while paused. A paused inspection must retain its record and
+  let other task types proceed. Two waiting inspections must not conflict
+  with the catalog's single unfinished inspection constraint.
+- Pause face matching after a photo. Verify no new photos are read while
+  paused, then resume the same ticket and verify no duplicate detections.
   Check that **Thumbnail generation queued** is the heading and the library
   is the caption. Running, paused, stopping and past cards must also lead
   with the action or result. Check the status in accessible progress text.

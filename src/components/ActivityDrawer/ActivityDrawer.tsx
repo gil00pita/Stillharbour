@@ -39,6 +39,9 @@ import { ReopenPreparedCopy } from '@/components/VerifiedCopyWorkflow';
 import { OriginalJobProgress } from '@/components/OriginalJobProgress';
 import { OriginalHistoryReview } from '@/components/OriginalHistoryReview';
 import { InspectionJobProgress } from '@/components/InspectionJobProgress';
+import { useFaceScanActivity } from '@/components/People';
+import { QueueControls } from './components/QueueControls';
+import { FaceScanJob } from './components/FaceScanJob';
 
 import { activeJobCount, activeScanJob, currentJobOrder } from '../../utils/job-activity';
 
@@ -127,11 +130,33 @@ export function ActivityDrawer({
       </Flex>
     </JobCard>
   );
-  const activeCount = activeJobCount(status);
+  const faceScan = useFaceScanActivity();
+  const activeCount = activeJobCount(status, faceScan);
+  const queue = status?.activityQueue ?? [];
+  const waiting = queue.filter(({ state }) => state === 'queued' || state === 'paused');
+  const faceEntry = queue.find((entry) => entry.id.startsWith('faces:'));
+  function controls(id: string, state: string) {
+    const entry = queue.find((item) => item.id === id);
+    if (!entry || state === 'cancel_requested') return null;
+    return <QueueControls entry={entry} waiting={waiting} onRefresh={onRefresh} />;
+  }
+  const faceCard = faceScan && (
+    <FaceScanJob
+      key={`faces-${faceScan.startedAt}`}
+      job={faceScan}
+      queueState={'cancel' in faceScan ? faceEntry?.state : undefined}
+      controls={'cancel' in faceScan && faceEntry && controls(faceEntry.id, faceScan.state)}
+    />
+  );
   const scanCard = (job: ScanJob) => (
     <JobEntry
       key={`scan-${job.id}`}
-      job={job}
+      job={
+        activeScanJob(job) && job.state !== 'cancel_requested'
+          ? { ...job, state: queue.find((entry) => entry.id === job.id)?.state ?? job.state }
+          : job
+      }
+      controls={activeScanJob(job) && controls(job.id, job.state)}
       showIssues={job.id === issueJobId}
       onCloseIssues={() => setIssueJobId(null)}
       label={status?.roots.find((root) => root.id === job.rootId)?.label ?? 'Library'}
@@ -147,8 +172,11 @@ export function ActivityDrawer({
   // Sort a new list, keeping the backend order for ties and the same card
   // keys through queue handoffs.
   const currentCards = [
+    ...(faceScan && 'cancel' in faceScan
+      ? [{ id: faceEntry?.id, state: faceScan.state, card: faceCard }]
+      : []),
     ...(preparing ? [{ state: 'running', card: playbackCard }] : []),
-    ...active.map((job) => ({ state: job.state, card: scanCard(job) })),
+    ...active.map((job) => ({ id: job.id, state: job.state, card: scanCard(job) })),
     ...activeCopies.map((job) => ({
       state: job.state,
       card: <CopyJobProgress collapsible key={`copy-${job.id}`} job={job} onRefresh={onRefresh} />,
@@ -156,9 +184,16 @@ export function ActivityDrawer({
     ...inspections
       .filter((job) => ['queued', 'running', 'cancel_requested'].includes(job.state))
       .map((job) => ({
+        id: job.id,
         state: job.state,
         card: (
-          <InspectionJobProgress key={`inspection-${job.id}`} job={job} onRefresh={onRefresh} />
+          <InspectionJobProgress
+            key={`inspection-${job.id}`}
+            job={job}
+            onRefresh={onRefresh}
+            queueState={queue.find((item) => item.id === job.id)?.state}
+            controls={controls(job.id, job.state)}
+          />
         ),
       })),
     ...originalJobs
@@ -167,8 +202,18 @@ export function ActivityDrawer({
         state: job.state,
         card: <OriginalJobProgress collapsible key={`original-${job.id}`} job={job} />,
       })),
-  ].sort((left, right) => currentJobOrder(left.state) - currentJobOrder(right.state));
+  ].sort((left, right) => {
+    function order(item: { state: string; id?: string | undefined }) {
+      const position = waiting.findIndex((entry) => entry.id === item.id);
+      if (position >= 0) return 4 + position;
+      return currentJobOrder(item.state);
+    }
+    return order(left) - order(right);
+  });
   const history = [
+    ...(faceScan && faceCard && !('cancel' in faceScan)
+      ? [{ startedAt: faceScan.startedAt, card: faceCard }]
+      : []),
     ...recent.map((job) => ({ startedAt: job.startedAt, card: scanCard(job) })),
     ...copyJobs
       .filter((job) => !copyJobActive(job))
@@ -216,7 +261,7 @@ export function ActivityDrawer({
   if (activeCount) {
     timeline.push(
       <Heading key="active" as="h2" unstyled mb="3">
-        In progress ({activeCount})
+        {queue.length ? 'Activity queue' : 'In progress'} ({activeCount})
       </Heading>,
     );
     for (const { card } of currentCards) timeline.push(card);
@@ -376,6 +421,7 @@ export function ActivityDrawer({
 
 function JobEntry({
   job,
+  controls,
   showIssues,
   onCloseIssues,
   label,
@@ -383,6 +429,7 @@ function JobEntry({
   onRetried,
 }: {
   job: ScanJob;
+  controls?: ReactNode;
   showIssues: boolean;
   onCloseIssues: () => void;
   label: string;
@@ -501,6 +548,7 @@ function JobEntry({
         <>
           <ScanJobProgress job={job} label={label} showLibrary />
           <JobCounts job={job} />
+          {controls}
           {actionError && (
             <Text
               role="alert"
@@ -526,7 +574,7 @@ function JobEntry({
         </Text>
         {(isActive || !retryInDetails) && (
           <Flex className="job-actions" align="center" gap="2" wrap="wrap">
-            {isActive && !stopping && (
+            {isActive && !stopping && !controls && (
               <Button
                 type="button"
                 variant={paused ? 'solid' : 'outline'}

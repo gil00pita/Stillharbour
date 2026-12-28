@@ -11,27 +11,23 @@ const labels = {
 
 export function SetupTasks({
   pending,
-  faceActive,
   locked,
   onRemove,
   onOpen,
 }: {
   locked: boolean;
   pending: SetupService[];
-  faceActive: boolean;
   onRemove: (service: SetupService) => void;
   onOpen: (page: 'People' | 'Backups' | 'Devices') => void;
 }) {
-  const tasks: SetupService[] = faceActive ? ['faces', ...pending] : pending;
   return (
     <Box mb="4">
       <Heading as="h2" unstyled mb="3">
-        Library setup ({tasks.length})
+        Library setup ({pending.length})
       </Heading>
-      {tasks.map((task) => {
-        const running = task === 'faces' && faceActive;
+      {pending.map((task) => {
         const page =
-          task === 'backup' ? 'Backups' : task === 'mobile' ? 'Devices' : running ? 'People' : null;
+          task === 'backup' ? 'Backups' : task === 'mobile' ? 'Devices' : null;
         return (
           <Box
             key={task}
@@ -50,9 +46,7 @@ export function SetupTasks({
                 ? 'Choose a snapshot profile and repository. Backup execution is disabled in this build.'
                 : task === 'mobile'
                   ? 'Phone pairing and uploads aren’t supported in this build. You can review the saved address.'
-                  : running
-                    ? 'Open People to see progress or cancel the scan.'
-                    : 'Queued until photos are indexed, folders are online and the scanner is available.'}
+                  : 'Queued until photos are indexed, folders are online and the scanner is available.'}
             </Text>
             <Flex gap="2" wrap="wrap">
               {page && (
@@ -60,11 +54,9 @@ export function SetupTasks({
                   Open {page}
                 </Button>
               )}
-              {!running && (
                 <Button onClick={() => onRemove(task)}>
                   {page ? 'Dismiss reminder' : 'Cancel scan'}
                 </Button>
-              )}
             </Flex>
           </Box>
         );

@@ -48,7 +48,8 @@ describe('First-run queue · generated portraits only', () => {
     await browser.refresh();
     await $('button[aria-label="People"]').waitForEnabled({ timeout: 30000 });
     await $('button[aria-label="People"]').click();
-    await $('button=Scan photos').waitForEnabled();
+    await $('button=Scan changes').waitForEnabled();
+    assert.match(await $('main').getText(), /2 photos reused/);
     assert.deepEqual(
       (await inspections()).map((run) => run.id),
       [job.id],

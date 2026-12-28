@@ -10,6 +10,7 @@ describe('Confirmed favorite heart burst', () => {
         command,
         args,
       );
+    await $('.welcome button.primary').waitForEnabled({ timeout: 30000 });
     const selection = await invoke('test_library_fixture', { verify: false });
     await browser.execute((selection) => {
       window.__wdio_mocks__ ??= {};

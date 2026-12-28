@@ -299,10 +299,7 @@ fn run(owner: Weak<Library>, state: Monitor, managed: PathBuf) {
                 {
                     continue;
                 }
-                let Some(root) = status.roots.iter().find(|r| &r.id == id) else {
-                    continue;
-                };
-                match library.scan(id.clone(), root.filter.clone()) {
+                match library.check_for_changes(id.clone(), &state.stop) {
                     Ok(_) => {
                         let entry = roots.get_mut(id).unwrap();
                         entry.pending.started(now);

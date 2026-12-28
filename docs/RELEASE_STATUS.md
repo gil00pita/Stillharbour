@@ -4,6 +4,10 @@ Stillharbour is in development. The default application enables browsing,
 catalog organization, reviewed new metadata exports and read-only analysis.
 It does not enable original-file mutation or production backup/recovery execution.
 
+The [Activity queue](decisions/ADR-0112-activity-queue.md) coordinates file
+scans, preview generation, People and library inspections in the open catalog.
+Queued tasks support priority changes and pause. Queue order is session-only.
+
 Utilities lists Backup (including Restore), Folder Sync and Devices separately. The [mobile receipt
 and Immich HTTPS experiments](MOBILE_BACKUP_PLAN.md) run only in Rust tests.
 First run saves a layout, an optional address and opt-in tasks for Activity.
@@ -12,8 +16,9 @@ Backup and mobile sync entries are setup reminders. Settings offers a
 confirmed browser handoff and DNS check. The desktop build has no phone
 pairing, network receiver, DNS updater or background upload.
 
-[Desktop sharing](decisions/ADR-0110-desktop-sharing.md) can serve read-only
-previews to a separately configured HTTPS proxy on this computer. No listener
+[Desktop sharing](decisions/ADR-0110-desktop-sharing.md) can serve reviewed previews and receive optional
+private photo contributions through a separately configured HTTPS proxy on
+this computer. Received JPEG copies are temporary. No listener
 starts by default. External access, public internet hosting and packaged
 operation remain unqualified.
 
@@ -27,8 +32,13 @@ is limited to generated Windows fixtures. The ordinary viewer checks source
 availability on playback failure. FFmpeg, HDR conversion and temporary MP4
 preparation remain excluded from shipping builds.
 
+<<<<<<< HEAD
 [Confirmed face positions](decisions/ADR-0109-face-positions.md) and
 [photo corrections](decisions/ADR-0111-photo-metadata.md) use catalog
+=======
+[Saved face matches](decisions/ADR-0113-people-scan-cache.md) and
+[confirmed positions](decisions/ADR-0109-face-positions.md) use catalog
+>>>>>>> origin/avi-playback-and-people-ui
 schema 20. Opening a supported older catalog retains a pre-migration copy.
 Older builds cannot open the upgraded catalog. The separate restore validator
 requires the current schema. No original metadata writes are enabled.

@@ -30,6 +30,12 @@ pub(crate) fn migrate(db: &Connection) -> Result<()> {
         CASE json_extract(c.edits,'$.longitude') WHEN 180 THEN -180 ELSE json_extract(c.edits,'$.longitude') END
       FROM photo_corrections c JOIN assets a ON a.id=c.asset_id AND a.revision=c.revision
       WHERE json_extract(c.edits,'$.latitude') IS NOT NULL;
+    "#)?;
+    create_issue_view(db)
+}
+
+pub(crate) fn create_issue_view(db: &Connection) -> Result<()> {
+    db.execute_batch(r#"
     CREATE VIEW photo_metadata_issues AS
       WITH observations AS (
         SELECT a.id AS asset_id,a.sequence AS seq,a.tags,a.camera,a.date_source,a.raw_date,

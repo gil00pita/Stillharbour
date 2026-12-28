@@ -1,3 +1,4 @@
+pub mod activity;
 mod backup_compare;
 #[cfg(any(test, feature = "backup-workflow", feature = "fixture-probes"))]
 mod backup_recovery;

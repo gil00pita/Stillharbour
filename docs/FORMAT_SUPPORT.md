@@ -61,9 +61,10 @@ reachable. Info shows recognized AAC, MP3, FLAC and Opus sample descriptions
 in ISO movies. There is no automatic conversion or external player launch.
 For compatible single-RIFF Motion JPEG AVI files the viewer can fall back
 to video-only playback of individual JPEG frames. The bounded frame index
-can reject long or interleaved clips. On Windows, **Play in VLC** passes
-an authorized AVI to an existing system installation only on request.
-Playback in VLC depends on its installed decoders. See the
+can reject long or interleaved clips. The Windows viewer can use the
+installed LibVLC 3 runtime for other compatible AVIs, including the generated
+MPEG-4 Part 2 sample. **Open with → VLC** separately hands an authorized
+AVI or supported ISO movie to the installed player on request. See the
 [playback decision](decisions/ADR-0100-video-playback.md).
 
 The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs

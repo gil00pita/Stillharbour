@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
-import { library, libraryData } from '../../ipc';
+import { aviControl, library, libraryData } from '../../ipc';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
 import { VIDEO_PLAYBACK_POLICY, type PlaybackStatus } from '../../bindings';
 import { VideoPlayer } from '@/components/VideoPlayer';
 
 vi.mock('../../ipc', () => ({
   libraryData: vi.fn(),
+  aviControl: vi.fn(),
   library: vi.fn(),
   errorMessage: (error: Error) => error.message,
 }));
@@ -33,6 +34,7 @@ const command = vi.mocked(libraryData);
 function open() {
   const view = render(<VideoPlayer asset={asset} poster={undefined} onRetry={vi.fn()} />);
   const video = screen.getByLabelText(asset.name);
+  expect(video).toHaveAttribute('autoplay');
   expect(video).toHaveAttribute('src', expect.stringContaining(VIDEO_PLAYBACK_POLICY));
   expect(command).not.toHaveBeenCalled();
   fireEvent.error(video);
@@ -42,33 +44,34 @@ function open() {
 beforeEach(() => {
   command.mockReset();
   vi.mocked(library).mockReset();
+  vi.mocked(aviControl).mockReset();
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
 
 function openAvi() {
   const avi = { ...asset, extension: 'AVI', detectedFormat: 'AVI' };
-  render(<VideoPlayer asset={avi} poster={undefined} onRetry={vi.fn()} />);
+  const view = render(<VideoPlayer asset={avi} poster={undefined} onRetry={vi.fn()} />);
   fireEvent.error(screen.getByLabelText(avi.name));
+  return view;
 }
 
-it('plays indexed Motion JPEG frames, seeks and hands off sound only when requested', async () => {
+it('automatically plays indexed Motion JPEG frames and seeks without a decoder', async () => {
   command
     .mockResolvedValueOnce({ ...base, state: 'unsupported' })
     .mockResolvedValueOnce({
-      vlc: true,
+      embedded: false,
       frames: { count: 3, fps: 2, images: ['a', 'b'], hasAudio: true },
     })
     .mockResolvedValueOnce({
-      vlc: true,
+      embedded: false,
       frames: { count: 3, fps: 2, images: ['c'], hasAudio: true },
     });
   vi.mocked(library).mockResolvedValue({ kind: 'done' });
   openAvi();
   const seek = await screen.findByRole('slider', { name: 'Seek video' });
   expect(screen.getByRole('img')).toHaveAttribute('src', 'data:image/jpeg;base64,a');
-  expect(screen.getByText(/Use VLC for sound/)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  expect(screen.getByText('Video only')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
   fireEvent.change(seek, { target: { value: '2' } });
   await waitFor(() =>
@@ -79,22 +82,15 @@ it('plays indexed Motion JPEG frames, seeks and hands off sound only when reques
     'avi_playback',
   );
   expect(library).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Play in VLC' }));
-  await waitFor(() =>
-    expect(library).toHaveBeenCalledWith({
-      kind: 'play_avi_in_vlc',
-      asset_id: asset.id,
-      revision: asset.revision,
-    }),
-  );
+  expect(aviControl).not.toHaveBeenCalled();
 });
 
 it('keeps an unsupported AVI retryable without offering an unavailable player', async () => {
   command
     .mockResolvedValueOnce({ ...base, state: 'unsupported' })
-    .mockResolvedValueOnce({ vlc: false, frames: null });
+    .mockResolvedValueOnce({ embedded: false, frames: null });
   openAvi();
-  expect(await screen.findByText(/Only compatible Motion JPEG/)).toBeVisible();
+  expect(await screen.findByText(/can’t be decoded here/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Play in VLC' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry playback' }));
   expect(screen.getByLabelText(asset.name)).toHaveAttribute('controls');
@@ -108,20 +104,69 @@ it('does not try another decoder when the AVI is offline', async () => {
   expect(library).not.toHaveBeenCalled();
 });
 
-it('reports VLC launch failures and never auto-opens an unsupported codec', async () => {
+function decoder() {
   command
     .mockResolvedValueOnce({ ...base, state: 'unsupported' })
-    .mockResolvedValueOnce({ vlc: true, frames: null });
-  vi.mocked(library).mockRejectedValueOnce(new Error('Could not start VLC.'));
-  openAvi();
-  const button = await screen.findByRole('button', { name: 'Play in VLC' });
-  expect(library).not.toHaveBeenCalled();
-  fireEvent.click(button);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not start VLC.');
-  expect(button).toBeEnabled();
+    .mockResolvedValueOnce({ embedded: true, frames: null });
+  return vi.mocked(aviControl);
+}
+
+it('autoplays decoded frames, handles playback controls and stops on navigation', async () => {
+  const packet = new Uint32Array([3, 100, 2000, 1, 1, 0xff00ffff]).buffer;
+  const control = decoder().mockResolvedValue(packet);
+  const paint = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    () => ({ putImageData: paint }) as unknown as ReturnType<HTMLCanvasElement['getContext']>,
+  );
+  vi.stubGlobal('ImageData', class {});
+  const view = openAvi();
+  const pause = await screen.findByRole('button', { name: 'Pause' });
+  const session = control.mock.calls[0]![0];
+  expect(control).toHaveBeenCalledWith(session, {
+    kind: 'start',
+    asset_id: asset.id,
+    revision: asset.revision,
+  });
+  expect(paint).toHaveBeenCalled();
+  expect(screen.queryByText(/Play in VLC|another decoder/)).toBeNull();
+  fireEvent.click(pause);
+  fireEvent.change(screen.getByRole('slider', { name: 'Seek video' }), { target: { value: 805 } });
+  fireEvent.click(screen.getByText('Mute'));
+  await waitFor(() => expect(control).toHaveBeenCalledWith(session, { kind: 'mute', muted: true }));
+  expect(control).toHaveBeenCalledWith(session, { kind: 'seek', millis: 805 });
+  expect(control).toHaveBeenCalledWith(session, { kind: 'pause' });
+  view.unmount();
+  expect(control).toHaveBeenCalledWith(session, { kind: 'stop' });
 });
+
+it('cancels a pending start without letting late frames reach the next video', async () => {
+  let ready!: (bytes: ArrayBuffer) => void;
+  const control = decoder()
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        ready = resolve;
+      }),
+    )
+    .mockResolvedValue(new ArrayBuffer(0));
+  const view = openAvi();
+  await waitFor(() => expect(control).toHaveBeenCalledOnce());
+  view.unmount();
+  await act(async () => ready(new ArrayBuffer(0)));
+  expect(control).toHaveBeenCalledTimes(2);
+  expect(control.mock.calls[1]![1]).toEqual({ kind: 'stop' });
+});
+
+it('reports an unsuccessful embedded decoder without launching an external player', async () => {
+  decoder().mockRejectedValue(new Error('Cannot decode this file.'));
+  openAvi();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Cannot decode this file.');
+  expect(library).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Retry playback' })).toBeEnabled();
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

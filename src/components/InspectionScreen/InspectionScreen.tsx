@@ -114,6 +114,17 @@ export function InspectionScreen({
   const epoch = useRef(0);
   const running = active(job);
   const jobId = job?.id ?? null;
+  const activity = status.activityQueue?.find((entry) => entry.id === jobId);
+  const queueMessage =
+    job?.state === 'cancel_requested'
+      ? null
+      : activity?.state === 'paused'
+        ? 'Inspection paused. Resume in Activity.'
+        : activity?.state === 'pause_requested'
+          ? 'Pausing inspection…'
+          : activity?.state === 'queued'
+            ? 'Inspection queued. Manage priority in Activity.'
+            : null;
   const loadResults = useCallback(async (record: InspectionJob, token: number) => {
     try {
       const [summary, rows, matches] = await Promise.all([
@@ -167,7 +178,7 @@ export function InspectionScreen({
         if (latest.state === 'failed' || latest.state === 'canceled') return;
         if (jobs.some(active)) {
           setNotice(
-            'Another inspection is running. Saved results remain available; scan again when it finishes.',
+            'Another inspection is in Activity. You can queue a new scan while viewing saved results.',
           );
           return;
         }
@@ -441,13 +452,13 @@ export function InspectionScreen({
     >
       <Box flex="1 1 16rem" minW="0">
         <Text role="status" fontWeight="medium" m="0" overflowWrap="anywhere">
-          {job.message}
+          {queueMessage ?? job.message}
         </Text>
         <Text fontSize="sm" m="0">
           {job.filesObserved.toLocaleString()} observed · {job.filesChecked.toLocaleString()}{' '}
           examined · {displayBytes(job.bytesRead)} read · {job.issues.toLocaleString()} issues
         </Text>
-        {job.state === 'running' && (
+        {job.state === 'running' && !queueMessage && (
           <chakra.progress display="block" w="full" mt="2" aria-label="Inspection in progress" />
         )}
       </Box>

@@ -16,6 +16,8 @@ mod color;
 mod cr2;
 mod video;
 pub(crate) use video::MotionIndex;
+#[cfg(windows)]
+pub use video::avi_viewer_input;
 #[cfg(feature = "ffmpeg-probe")]
 pub(crate) use video::ffmpeg::COPY_LIMIT;
 #[cfg(feature = "ffmpeg-probe")]

@@ -86,7 +86,7 @@ dynamic DNS record alone does not connect a phone. On your home network,
 configure local DNS to resolve the name to the desktop’s private IPv4 address.
 Keep router port forwarding off. **Check DNS** asks before sending the name
 to the system resolver. It does not check a certificate or contact a phone.
-The app cannot receive uploads yet.
+Phone pairing is unavailable. Guests can send individual photos through a shared gallery if you allow uploads.
 
 The circles beside Backup, Folder Sync and Devices show current activity.
 Green means a job is active. Grey means idle or unavailable. Hover for status.
@@ -115,6 +115,12 @@ or **Scan settings** to open the folder in File Explorer on Windows or Finder
 on macOS. If the folder is unavailable, check the drive or use **Change
 location** to reconnect it. Opening the folder does not start a scan.
 
+When Stillharbour opens, it checks folder entries and file details for changes
+made while it was closed. An unchanged folder needs no scan job. New and
+modified files appear in scan progress. Stillharbour also checks for missing
+files and keeps the last known contents of disconnected folders. Use
+**Save & Rescan** to run a full check or apply different filters.
+
 Advanced settings include extensions, hidden files/folders, exclusions, dates and
 size limits. Minimum and maximum sizes each contain an amount and unit selector.
 New scan defaults include MP4, MOV, AVI, M4V, 3GP and 3G2. Existing libraries
@@ -135,9 +141,10 @@ cached previews.
 
 ## Video previews and camera details
 
-A film icon marks videos in the gallery. Open a video and select **Play**.
-Use the controls along the bottom to pause, seek, adjust volume or enter
-fullscreen. Opening **Info** or the filmstrip keeps your place. Switching
+A film icon marks videos in the gallery. Open a video to start playback.
+Use **Full screen** on the video or its control bar to fill the screen.
+Press **Escape** or select **Exit full screen** to return to the viewer.
+Opening **Info** or the filmstrip keeps your place. Switching
 to another item or closing the viewer stops playback.
 
 Some videos can show a thumbnail even when your device cannot play them.
@@ -147,11 +154,14 @@ videos can use other codecs and may have no thumbnail. If the original is offlin
 reconnect the drive and select **Retry playback**.
 
 If your device can’t play an AVI directly, Stillharbour can show compatible
-Motion JPEG clips with play, pause and seek controls. This fallback shows
-video only. For sound, longer clips or other AVI codecs, select **Play in VLC**
-on Windows if VLC is installed in the standard Program Files location.
-VLC opens in a separate window with read-only access to the video. Close that
-window to stop playback before opening another video in VLC.
+Motion JPEG clips without sound. On Windows, Stillharbour can also use
+the decoders from a 64-bit VLC 3 installation in Program Files to play
+other compatible AVI clips and audio inside Stillharbour.
+
+To use a separate window, select **Open with → VLC**. This requires VLC
+in Program Files on Windows or Applications on macOS. Stillharbour pauses
+its own player when VLC starts. Close that VLC window before opening another
+video in VLC.
 
 Select **Info** in the viewer to see available dimensions, codec, duration
 and frame rate. The video may still have details even if its preview is
@@ -411,8 +421,13 @@ An edit made against an older catalog version needs a fresh review.
 ## Share photos from this computer
 
 Use **More options → Share link** in the viewer, **Share link** on a
-selection, or **Share album** in an open album. The existing **Share**
-action still sends a single preview to the system share sheet.
+selection, or **Share album** in an open album. **Share image file** sends
+a single preview to the system share sheet.
+
+Choose **Create link**, then **Copy link** or **Share gallery link** where
+available. Each published photo, selection or album gets a separate address.
+Send the entire address, including the part after `#`. The desktop app address
+(`http://127.0.0.1:1420/` during development) cannot open a guest gallery.
 
 The first warning explains that anyone with the link and required passcode
 can view and forward it. Recipients can save copies or take screenshots.
@@ -425,15 +440,57 @@ time limit. Album sharing includes the whole album even when filters hide
 some photos. If previews are unavailable, open those photos first. Select
 photos separately to exclude videos or unavailable items. Only the reviewed
 previews are included. They may be smaller than the originals. Later additions
-and changes stay private. If you require a passcode, send it separately.
+and changes stay private.
+
+Choose 24 hours, seven days, thirty days or **Choose a date**. A chosen date
+ends at 11:59 pm in your time zone. Guests see the time remaining and their
+local expiry time. Use **Set a password** to choose your own, or require a
+generated passcode. Send the secret separately. Stillharbour cannot show a
+custom password again.
+
+Guests can view the reviewed photos in a browser without installing the app.
+**Allow downloads** adds **Download photo** to the full photo viewer.
+Turning it off cannot prevent screenshots or saving displayed pixels.
+**Allow photo uploads** lets guests choose **Add photos** on a phone or
+computer. They can send JPEG or PNG files up to 8 MiB and 20 megapixels.
+The desktop keeps only JPEG copies up to 4096 pixels on the long edge
+and drops embedded metadata. Other guests never see the uploads.
+
+Open **Utilities → Devices → Received photos** and choose **Refresh uploads**.
+Use **Open copy**, then **Save As** in your photo app to keep a photo.
+Save before quitting or switching catalogs. This temporary inbox holds
+up to 24 photos and 48 MiB across all galleries. Revoking or expiring a link
+doesn't remove received photos. **Discard upload** removes a received copy.
+The inbox never adds files to the photo library automatically.
 
 **Create link** requires a saved address in **Settings → Hostname** and a
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
+<<<<<<< HEAD
 even before their time limit. Use **Settings → Desktop sharing → Shared links** to
 copy or revoke a link. Changing the saved address does not revoke a link.
 Revocation stops new requests and cannot recall copies already sent.
+=======
+even before their time limit. Changing the saved address does not revoke a link.
+
+## Manage shared photos and albums
+
+Open **Shared** in the sidebar to see active links for this catalog. Each entry
+shows the album or photo name, gallery title, expiry and guest permissions.
+**Review photos** shows the exact selection at publication, even if the album
+has changed. You can also copy the link and see a generated passcode here.
+
+- Choose **Extend expiry**, select a later date within one year and choose
+  **Save new date**. Recipients keep the same address, password and permissions.
+  Open galleries check for updates every minute and when they return to view.
+- Choose **Delete share** and **Confirm deletion** to stop new requests for
+  that link. Your photos, albums, other links and received uploads stay intact.
+  Copies already saved by guests cannot be recalled.
+
+Expired and deleted links disappear. Closing Stillharbour or switching catalogs
+also ends all links. To share again, create a new link from the photo or album.
+>>>>>>> origin/avi-playback-and-people-ui
 
 ## Organize albums
 
@@ -460,22 +517,49 @@ It uses photo previews, including available cached previews of offline photos.
 Videos are skipped. The progress bar counts library items checked, including
 videos. **Cancel scan** stops the search and keeps the groups found so far.
 
-If a file scan is running, **Face scan queued** means People will start
-automatically when the file scan ends. If the file scan is paused, resume
-or stop it in Activity. **Cancel scan** in People cancels only the face
-scan request. To start a new file scan while People is working, first
-finish or cancel the face scan.
+Choose **Pause scan** on People to finish the current photo and pause. Use
+**Resume scan** to continue when the queue allows.
+
+People saves suggested face positions and groups in this catalog. Full
+catalog copies include these results. No extra portrait images or recognition
+vectors are saved. After a library scan, select **Scan changes** to check
+new or modified photos. Unchanged photos, including those without faces,
+are skipped. A rotation or matcher update can also make a photo eligible.
+Select **Rescan all** to check every eligible photo in the current scope again.
+
+**Face scan queued** means People will start automatically when its turn
+comes. You can leave People while waiting. Open **Activity** to pause the
+request or move it ahead of another waiting task. **Cancel scan** in People
+cancels only the face scan. A file scan requested during face matching can
+also wait in the queue.
+
+While browsing other pages, open **Activity** to check the selected folders,
+items checked, photos scanned and skipped items. To stop only the face
+scan, open its **Details** and choose **Cancel face scan**. Activity shows
+the latest face scan result until you start another one, switch catalogs
+or reload the window.
 
 You can switch to Photos or any other page while the scan waits or runs. Return
 to **People** to see the latest matches or the finished results. If you
 were reviewing a group, your selection and draft name are still there.
 New matches stay unchecked.
 
+Use the checkbox on a portrait to select it. Select several portraits
+across pages and choose **Merge people**. Review the photos, deselect
+incorrect matches, enter one name and confirm the proposed replacements.
+Only one face per photo can have that name. Page controls sit below each grid.
+
+Choose **Hide person** on a portrait’s review page or hide the checked groups
+together. Open **Hidden** and choose **Show in People** to bring a group back.
+Hiding affects People on this computer only. It leaves photos, tags and
+albums unchanged. It remembers the positions you hid in these photo versions.
+New photos, rotations or changed detections can still appear for review.
+
 If the window reloads during a scan, reopen **People** and choose **Resume
 scan**. Stillharbour rebuilds the face previews and continues after the last
 checked item. This works while the same desktop process and catalog remain
-open. A full app restart clears the scan. Confirmed names and face positions
-survive a restart. A reload clears draft names and selections.
+open. Closing the app ends the running scan. When you reopen People,
+completed matches return from the catalog. A reload clears draft names and selections.
 If the library order has changed, discard the interrupted scan and start again.
 
 1. Open **Person 1**, **Person 2** or another portrait. You can work while the
@@ -521,8 +605,9 @@ Small or obscured faces can be missed and similar people can be grouped
 together. The matcher considers up to 16 faces per photo. Check skipped
 photos and omitted faces in the results. If a photo changed, rescan before
 tagging. For large scans, review each batch before choosing **Scan next batch**.
-That replaces the current groups. **Clear results** or closing the library
-discards temporary groups. A later scan shows saved names when the face
+Each batch replaces the current view. **Clear results** removes saved
+matches in the selected scope and keeps your confirmed names and tags.
+A later scan shows saved names when the face
 positions match clearly on the same photo. Missed faces still have their
 saved positions in Photo details. Similar faces in other photos need your
 confirmation.
@@ -669,8 +754,22 @@ earlier reports in the tool’s **Scan history**.
 
 Open **Activity** at the bottom of the sidebar to check work across the
 library without leaving your page. Its badge counts running, queued, paused
-and stopping tasks reported by the library. The badge disappears at zero.
+and stopping tasks, including face scans. The badge disappears at zero.
 Folder Sync comparisons have their own history and do not contribute to the badge.
+
+The **Activity queue** runs one task at a time across file scans, thumbnail
+generation, face scans, and checks in Duplicates, Integrity and Storage.
+Waiting tasks start automatically in the order shown. Use **Move up in queue**
+or **Move down in queue** to change the order. The current task keeps running.
+
+Choose **Pause** on a running or waiting task. If you see **Pausing…**,
+Stillharbour is finishing the current step. Once paused, the next ready task
+can start. **Resume** makes the task eligible again at its position. You can
+move paused tasks too. Initial previews need the file scan to finish. If you
+pause an inspection, other inspections wait for it to finish or be canceled.
+
+Priority and pauses apply to this session. Closing the app ends the queue.
+Check Activity and People for available recovery options when you reopen it.
 
 The drawer lists unfinished work first. Recent outcomes follow, grouped by
 the day each task started, newest first. Open **Details** for saved issues,
@@ -699,9 +798,9 @@ dimensions and embedded details. Thumbnail generation decodes the image
 pixels separately. If a photo has readable details but damaged pixels, you
 can still see its details and find the preview error in the thumbnail job.
 
-Select **Details** on a job card to see its controls. On an active scan or
-thumbnail job, choose **Pause**, **Resume**, **Cancel scan** or **Cancel
-thumbnails**. **Hide details** closes the card without interrupting the job.
+Choose **Pause** or **Resume** directly on a queue card. Open **Details**
+for **Cancel scan**, **Cancel thumbnails** or the corresponding task’s
+cancel action. **Hide details** closes the card without interrupting the job.
 You can keep several cards open while following their progress.
 
 While indexing, the job name and estimated time remaining appear above the

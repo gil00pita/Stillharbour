@@ -5,6 +5,7 @@ import { useId, type Ref } from 'react';
 import { Button } from '@/components/Button';
 import type { LibraryStatus } from '../../bindings';
 import { activeJobCount } from '../../utils/job-activity';
+import { useFaceScanActivity } from '@/components/People';
 
 export function ActivityButton({
   status,
@@ -20,7 +21,7 @@ export function ActivityButton({
   buttonRef: Ref<HTMLButtonElement>;
 }) {
   const id = useId();
-  const count = activeJobCount(status) + setupCount;
+  const count = activeJobCount(status, useFaceScanActivity()) + setupCount;
   return (
     <>
       <Button

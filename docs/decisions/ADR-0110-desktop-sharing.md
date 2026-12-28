@@ -1,6 +1,9 @@
 # ADR 0110 — Desktop-hosted photo galleries
 
-2026-12-28. Stillharbour hosts read-only galleries on the owner's computer.
+2026-12-28. Stillharbour hosts galleries on the owner’s computer.
+[ADR 0111](ADR-0111-guest-permissions.md) extends the initial read-only
+protocol below with guest permissions, an optional password, custom expiry,
+a browser fallback and a private upload inbox.
 Sharing is independent of the test-only mobile receiver. No phone account,
 backup credential, provider account or remote catalog access is involved.
 

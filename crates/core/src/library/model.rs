@@ -190,6 +190,18 @@ pub struct PlaybackStatus {
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AviAction {
+    Start { asset_id: String, revision: String },
+    Poll,
+    Pause,
+    Resume,
+    Seek { millis: u32 },
+    Mute { muted: bool },
+    Stop,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AviFrames {
     pub images: Vec<String>,
@@ -198,9 +210,37 @@ pub struct AviFrames {
     pub has_audio: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ActivityAction {
+    Pause,
+    Resume,
+    MoveUp,
+    MoveDown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ActivityState {
+    Running,
+    PauseRequested,
+    Queued,
+    Paused,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct ActivityEntry {
+    pub id: String,
+    pub state: ActivityState,
+    pub ready: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub activity_queue: Option<Vec<ActivityEntry>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub backup_active: Option<bool>,
@@ -358,6 +398,13 @@ pub struct PhotoRotation {
     pub source_changed: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MergeFace {
+    pub photo: ReviewedFace,
+    pub previous: Option<String>,
+}
+
 /// A reviewed position in the current rotated, centred preview square.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -378,7 +425,42 @@ pub struct NamedFace {
 /// Volatile detection results only. No pixels, descriptors, labels or approval.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CachedMatch {
+    pub key: String,
+    pub region: [f64; 4],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CachedPhoto {
+    pub id: String,
+    pub revision: String,
+    pub rotation_version: u32,
+    pub faces: Vec<CachedMatch>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CachedPersonPhoto {
+    pub asset: AssetSummary,
+    pub named_faces: Vec<NamedFace>,
+    pub faces: Vec<CachedMatch>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PeopleCachePage {
+    pub checked: u32,
+    pub photos: Vec<CachedPersonPhoto>,
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PeopleDetection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub cache_key: Option<String>,
     pub id: String,
     pub revision: String,
     pub rotation_version: u32,
@@ -389,6 +471,9 @@ pub struct PeopleDetection {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PeopleCheckpoint {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rescan_all: Option<bool>,
     pub root_id: Option<String>,
     pub cursor: Option<String>,
     pub processed: Vec<String>,
@@ -741,12 +826,59 @@ impl std::fmt::Debug for ShareDraft {
 
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct ShareAccess {
+    pub password: Option<String>,
+    pub expires: Option<String>,
+    pub download: bool,
+    pub upload: bool,
+}
+
+impl std::fmt::Debug for ShareAccess {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ShareAccess [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GuestUpload {
+    pub id: String,
+    pub gallery: String,
+    pub preview: String,
+}
+
+impl std::fmt::Debug for GuestUpload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GuestUpload [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedPhoto {
+    pub name: String,
+    pub preview: String,
+}
+
+impl std::fmt::Debug for SharedPhoto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedPhoto [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct SharedLink {
     pub id: String,
+    pub album: Option<String>,
+    pub cover: SharedPhoto,
     pub title: String,
     pub count: u32,
     pub url: String,
     pub passcode: Option<String>,
+    pub password_required: bool,
+    pub download: bool,
+    pub upload: bool,
     pub expires: String,
 }
 
@@ -759,7 +891,28 @@ impl std::fmt::Debug for SharedLink {
 #[derive(Debug, Deserialize, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LibraryRequest {
+    ActivityControl {
+        job_id: String,
+        action: ActivityAction,
+    },
+    PeopleCachePage {
+        root_id: Option<String>,
+        after: Option<String>,
+    },
+    PeopleCacheHits {
+        asset_ids: Vec<String>,
+    },
+    CachePeoplePhoto {
+        id: String,
+        photo: CachedPhoto,
+    },
+    ClearPeopleCache {
+        root_id: Option<String>,
+    },
     BeginPeopleScan {},
+    PollPeopleScan {
+        id: String,
+    },
     EndPeopleScan {
         id: String,
     },
@@ -779,8 +932,24 @@ pub enum LibraryRequest {
         title: String,
         days: u32,
         protected: bool,
+        access: Option<ShareAccess>,
+    },
+    ShareInbox,
+    ShareOpenUpload {
+        id: String,
+    },
+    ShareDiscardUpload {
+        id: String,
     },
     ShareList,
+    ShareContents {
+        id: String,
+    },
+    ShareExtend {
+        id: String,
+        expected_expires: String,
+        expires: String,
+    },
     ShareRevoke {
         id: String,
     },
@@ -793,9 +962,13 @@ pub enum LibraryRequest {
         revision: String,
         start: u32,
     },
-    PlayAviInVlc {
+    OpenVideoInVlc {
         asset_id: String,
         revision: String,
+    },
+    AviControl {
+        session: String,
+        action: AviAction,
     },
     PreparePlayback {
         asset_id: String,
@@ -1262,6 +1435,10 @@ pub enum LibraryRequest {
         selection: AssetSelection,
         tags: Vec<String>,
     },
+    MergePeople {
+        photos: Vec<MergeFace>,
+        name: String,
+    },
     TagPerson {
         photos: Vec<ReviewedFace>,
         name: String,
@@ -1287,16 +1464,25 @@ pub enum LibraryRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum LibraryResponse {
+    PeopleCache(PeopleCachePage),
+    PeopleCacheHits(Vec<String>),
     PeopleScanSlot(Option<String>),
+    PeopleScanWaiting(String),
     PeopleScan(Option<Box<PeopleCheckpoint>>),
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),
     SharedLinks(Vec<SharedLink>),
+    SharedPhotos(Vec<SharedPhoto>),
+    ShareInbox(Vec<GuestUpload>),
     Playback(PlaybackStatus),
     AviPlayback {
         frames: Option<AviFrames>,
-        vlc: bool,
+        embedded: bool,
     },
+    // Binary IPC response. Never serialize video frames into JSON.
+    #[serde(skip)]
+    #[ts(skip)]
+    AviPixels(Vec<u8>),
     ViewerText(String),
     ViewerPng(String),
     ViewerFullscreen(bool),

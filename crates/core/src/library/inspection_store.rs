@@ -109,13 +109,50 @@ fn load(db: &Connection, id: &str) -> Result<InspectionJob> {
         message,
     })
 }
-pub(crate) fn create(catalog: &Catalog, input: InspectionInput) -> Result<InspectionJob> {
+pub(super) fn draft(input: InspectionInput) -> Result<InspectionJob> {
     input.validate()?;
-    let id = uuid::Uuid::new_v4().to_string();
     let now = super::store::now();
-    let payload = serde_json::to_string(&input)
+    Ok(InspectionJob {
+        id: uuid::Uuid::new_v4().to_string(),
+        input,
+        state: InspectionState::Queued,
+        started_at: now.clone(),
+        updated_at: now,
+        finished_at: None,
+        files_observed: 0,
+        files_checked: 0,
+        bytes_read: "0".into(),
+        issues: 0,
+        limited: false,
+        message: "Inspection queued. Originals unchanged.".into(),
+    })
+}
+
+pub(super) fn admit(
+    catalog: &Catalog,
+    job: &InspectionJob,
+    canceled: bool,
+) -> Result<InspectionJob> {
+    let id = job.id.clone();
+    let started = job.started_at.clone();
+    let now = super::store::now();
+    let payload = serde_json::to_string(&job.input)
         .map_err(|error| invalid("Could not bind inspection input.").caused_by(error))?;
-    catalog.call(move |db| { db.execute("INSERT INTO inspection_jobs(id,input,state,started_at,updated_at,message) VALUES(?1,?2,'queued',?3,?3,'Inspection queued; originals unchanged')", params![id,payload,now])?; load(db, &id) })
+    let (state, message) = if canceled {
+        ("canceled", "Inspection canceled before reading files.")
+    } else {
+        ("queued", "Inspection queued. Originals unchanged.")
+    };
+    catalog.call(move |db| {
+        db.execute("INSERT INTO inspection_jobs(id,input,state,started_at,updated_at,finished_at,message) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+            params![id,payload,state,started,now,canceled.then_some(&now),message])?;
+        load(db, &id)
+    })
+}
+
+#[cfg(test)]
+fn create(catalog: &Catalog, input: InspectionInput) -> Result<InspectionJob> {
+    admit(catalog, &draft(input)?, false)
 }
 pub(crate) fn job(catalog: &Catalog, id: String) -> Result<InspectionJob> {
     crate::operations::validate_id(&id)?;

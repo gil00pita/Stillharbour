@@ -21,6 +21,7 @@ import { PeopleSelect } from './PeopleSelect';
 import { useTagSuggestions } from '@/hooks/use-tag-suggestions';
 import { errorMessage, libraryData } from '../../../ipc';
 import type { ReviewedFace } from '../../../bindings';
+import { FacePortrait } from './FacePortrait';
 import { photoTransform } from '../../../library/photoRotation';
 import { previewUrl } from '../../../library/previews';
 import { photoCount, type PersonEdit, type Face, type Group } from '../scan';
@@ -28,6 +29,8 @@ import { photoCount, type PersonEdit, type Face, type Group } from '../scan';
 export function Review({
   group,
   groups,
+  mergeIds,
+  onHide,
   scanning,
   saving,
   setSaving,
@@ -35,16 +38,24 @@ export function Review({
 }: {
   group: Group;
   groups: Group[];
+  mergeIds: Group['id'][];
+  onHide: () => void;
   scanning: boolean;
   saving: boolean;
   setSaving: (saving: boolean) => void;
   onSaved: (edit: PersonEdit) => void;
 }) {
-  const [selection, setSelection] = useState(() => new Set(group.name ? [] : group.faces));
-  const [additional, setAdditional] = useState(new Set<Group['id']>());
+  const merging = mergeIds.length > 1;
+  const initial = groups.filter((item) => mergeIds.includes(item.id));
+  const [selection, setSelection] = useState(
+    () => new Set(merging ? initial.flatMap((item) => item.faces) : group.name ? [] : group.faces),
+  );
+  const [additional, setAdditional] = useState(
+    () => new Set(mergeIds.filter((id) => id !== group.id)),
+  );
   const [choosing, setChoosing] = useState(false);
   const [existing, setExisting] = useState('');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => initial.find((item) => item.name)?.name ?? '');
   const [photos, setPhotos] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState<PersonEdit | null>(null);
@@ -59,10 +70,18 @@ export function Review({
   const count = faces.length;
   const single = faces.length === 1 ? faces[0] : undefined;
   const editableTags =
-    single && !group.name ? single.tags.filter((tag) => !single.linkedNames.includes(tag)) : [];
-  const previous = group.name || existing;
+    single && !group.name && !merging
+      ? single.tags.filter((tag) => !single.linkedNames.includes(tag))
+      : [];
+  const previous = merging ? '' : group.name || existing;
   const tooLong = new TextEncoder().encode(label).length > 128;
-  const canSave = !saving && count > 0 && label && label !== previous && !tooLong;
+  const canSave =
+    !saving &&
+    count > 0 &&
+    label &&
+    label !== previous &&
+    !tooLong &&
+    (!merging || faces.some((face) => face.savedName !== label));
   const candidates = groups.filter(
     (candidate) =>
       candidate !== group && !additional.has(candidate.id) && (!group.name || candidate.name),
@@ -80,7 +99,7 @@ export function Review({
   function review(replacement: string | null) {
     if (saving || !count || (replacement !== null ? !canSave || conflict : !previous)) return;
     setError('');
-    setPending({ faces, name: replacement, ...(previous && { previous }) });
+    setPending({ faces, name: replacement, merging, ...(previous && { previous }) });
   }
   async function confirm(edit: PersonEdit) {
     if (saving) return;
@@ -94,7 +113,19 @@ export function Review({
     setPending(null);
     setSaving(true);
     try {
-      if (previous) {
+      if (edit.merging && replacement) {
+        await libraryData(
+          {
+            kind: 'merge_people',
+            photos: refs.map((photo, index) => ({
+              photo,
+              previous: edit.faces[index]!.savedName ?? null,
+            })),
+            name: replacement,
+          },
+          'updated',
+        );
+      } else if (previous) {
         await libraryData(
           { kind: 'edit_person', photos: refs, previous, name: replacement },
           'updated',
@@ -187,24 +218,20 @@ export function Review({
         gap="5"
       >
         <Box className="person-heading">
-          <Image
-            src={group.faces[0]!.portrait}
-            alt=""
-            w="16"
-            objectFit="cover"
-            flexShrink="0"
-            aspectRatio="1"
-            borderRadius="50%"
-          />
+          <FacePortrait face={group.faces[0]!} flexShrink="0" w="16" borderRadius="50%" />
           <Stack gap="1.5" minW="0">
             <Heading as="h2" fontSize="lg" fontWeight={600} overflowWrap="anywhere">
-              {group.name ?? `Person ${Number(group.id) + 1}`}
+              {merging
+                ? 'Merge ' + mergeIds.length + ' people'
+                : (group.name ?? `Person ${Number(group.id) + 1}`)}
             </Heading>
             <Text fontSize="sm" color="fg.muted">
-              {group.name
-                ? 'Select photos to replace or remove this name.'
-                : 'Select the faces that belong together.'}
-              {scanning && !group.name && ' New matches arrive unselected.'}
+              {merging
+                ? 'Review the faces and choose one name for the selection.'
+                : group.name
+                  ? 'Select photos to replace or remove this name.'
+                  : 'Select the faces that belong together.'}
+              {scanning && (merging || !group.name) && ' New matches arrive unselected.'}
             </Text>
           </Stack>
         </Box>
@@ -249,12 +276,12 @@ export function Review({
               loading={saving}
             >
               {count
-                ? `${previous ? 'Replace on' : target ? 'Merge' : 'Tag'} ${photoCount(count)}`
+                ? `${previous ? 'Replace on' : target || merging ? 'Merge' : 'Tag'} ${photoCount(count)}`
                 : previous
                   ? 'Replace name'
                   : 'Tag photos'}
             </Button>
-            {candidates.length > 0 && (
+            {!merging && candidates.length > 0 && (
               <Button type="button" disabled={saving} onClick={() => setChoosing(true)}>
                 <AppIcon icon={Merge} size={16} />
                 Merge people
@@ -293,6 +320,11 @@ export function Review({
             </Text>
           )}
         </chakra.form>
+        {!merging && (
+          <Button disabled={saving} onClick={onHide}>
+            Hide person
+          </Button>
+        )}
         {previous && (
           <Button
             type="button"
@@ -325,13 +357,28 @@ export function Review({
                   </Dialog.Header>
                   <Dialog.Body>
                     <Dialog.Description color="fg">
-                      {pending.previous
-                        ? pending.name
-                          ? `Replace “${pending.previous}” with “${pending.name}” on`
-                          : `Remove “${pending.previous}” from`
-                        : `Add “${pending.name}” to`}{' '}
+                      {pending.merging
+                        ? 'Merge as “' + pending.name + '” on'
+                        : pending.previous
+                          ? pending.name
+                            ? `Replace “${pending.previous}” with “${pending.name}” on`
+                            : `Remove “${pending.previous}” from`
+                          : `Add “${pending.name}” to`}{' '}
                       {photoCount(pending.faces.length)}?
                     </Dialog.Description>
+                    {pending.merging &&
+                      [
+                        ...new Set(
+                          pending.faces
+                            .map((f) => f.savedName)
+                            .filter((label) => label && label !== pending.name),
+                        ),
+                      ].map((old) => (
+                        <Text key={old}>
+                          Replace “{old}” on{' '}
+                          {photoCount(pending.faces.filter((f) => f.savedName === old).length)}.
+                        </Text>
+                      ))}
                     <Text mt="3" color="fg.muted" fontSize="sm">
                       {pending.name
                         ? 'Stillharbour saves the name as a photo tag and links it to each selected face in this catalog.'
@@ -410,14 +457,7 @@ export function Review({
                       />
                     </>
                   ) : (
-                    <Image
-                      src={face.portrait}
-                      alt=""
-                      width="full"
-                      aspectRatio="1"
-                      objectFit="cover"
-                      display="block"
-                    />
+                    <FacePortrait face={face} width="full" />
                   )}
 
                   <Flex

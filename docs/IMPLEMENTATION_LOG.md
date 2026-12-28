@@ -3245,6 +3245,7 @@ passed in the subsequent default run. TypeScript, changed file lint and
 formatting, 22 release tests and `git diff --check` passed. Remote checks
 on the earlier revision do not qualify these later local changes.
 
+<<<<<<< HEAD
 ## 2026-12-28 — First-run services and hostname settings
 
 Moved hostname preferences and desktop link management from Devices to
@@ -3335,3 +3336,241 @@ core and shell Clippy, binding drift, changed-file ESLint and Prettier,
 local documentation links and Git whitespace checks passed. The production
 frontend built with the existing large chunk warning. Release preflight
 passed. Full GitHub CI on both platforms remains the merge gate.
+=======
+## 2026-12-28 — Show face scans in Activity
+
+People now publishes the current request, scope, counts and cancel action
+to the App, Activity button and drawer. The sidebar and job list count
+queued and running face scans alongside file scans. The latest outcome
+stays in the current window until the next scan or catalog change.
+The existing worker, native scanner and recovery rules are unchanged.
+Updated the spec, user guide, acceptance criteria and development notes.
+
+All 99 focused frontend tests passed, including progress across navigation,
+queued and running cancellation, and failure history. The isolated Windows
+People case showed real worker progress in Activity and completion after
+reload and resume with generated portraits. Changed-file lint, formatting,
+production build, release preflight and `git diff --check` passed. Vite
+still reports large chunks. Both-platform CI and packaging remain separate.
+
+## 2026-12-28 — Keep desktop folder mocks out of startup
+
+On PR 53 the macOS Favorites fixture could intercept settings reads with a
+directory response. Wait for the enabled welcome button before installing
+the picker mock in Favorites, control consistency, display menu, page chrome,
+storage, timeline and viewer controls. All seven isolated Windows desktop
+specs passed with generated fixtures. The original macOS workspace job also
+reported hosted runner capacity failure. Fresh CI is required before merge.
+
+## 2026-12-28 — Hide and merge people across pages
+
+Added group checkboxes, a review for multiple people and bottom pagination
+in People. Hidden matches use per-catalog, device-local preferences for the
+explicitly chosen photo revisions, rotation versions and positions. They
+can be restored in Hidden. Names and source files are unchanged by hiding.
+The core People store, service, model, generated bindings and desktop adapter
+validate each previous name and face position in one merge transaction.
+Updated ADR 0104, the spec, user guide and acceptance cases.
+
+The 24 catalog metadata tests passed, including mixed-name merge rollback.
+The Windows People fixture passed with generated portraits, including hiding,
+restoring, multi-selection, shared-photo conflict detection and scanning.
+The preference cannot identify strangers in new photos. Recognition accuracy
+and packaged builds remain unqualified.
+
+## 2026-12-28 — Route gallery links and enforce guest permissions
+
+The browser entry now separates gallery routes from desktop startup. The
+sharing adapter, guest page, ShareDialog, guest inbox, viewer handoff and
+typed IPC add custom passwords and dates, visible expiry, download controls
+and optional private uploads. The server checks authorization on every
+request. Re-encoded contributions stay in a bounded, session-only inbox.
+Updated ADRs 0110 and 0111, dependency and release notes, guides, spec,
+acceptance cases and test scripts. Kept desktop TLS proxy setup explicit.
+
+All 897 frontend tests, 26 release and guest script tests, five native
+sharing tests, TypeScript, lint, generated bindings, formatting, production
+build and release preflight passed. Vite still reports large chunks. The
+Windows Albums fixture passed with generated media and a loopback publisher.
+A separate local Chrome HTTPS fixture opened the protected gallery directly
+and through the desktop index fallback at desktop and mobile viewport widths.
+It sent a generated JPEG and checked the owner inbox. The final temporary
+copy change bounds handoffs per upload. External Save As, the owner’s actual
+proxy, physical phones, wider exposure and installed packages remain untested.
+Full GitHub CI is required before merge.
+
+## 2026-12-28 — Manage active photo and album links
+
+Added Shared to the sidebar. App, SharedPage and ShareDialog show the
+owner’s reviewed photos, album name, gallery address, permissions and
+expiry. The core library, generated bindings and native host retain a private
+snapshot per active grant. Extension checks the prior expiry and both clocks,
+preserves credentials and rejects ended grants. Confirmed deletion revokes
+one link without changing albums, files or received uploads. The guest page
+refreshes the authenticated deadline. Updated the guide, spec, development
+checks, acceptance cases and ADR 0111. No permanent link history was added.
+
+All 901 frontend tests, 27 script tests, six native sharing tests, 24 catalog
+metadata tests, bindings, TypeScript, changed-file lint, Rust formatting,
+Clippy, production build and release preflight passed. Vite reported large
+chunks. Windows Albums and page chrome passed with disposable fixtures.
+A local Chrome HTTPS check covered direct and fallback galleries, a live
+extension to ten days and a private upload. Real proxy, phone and installed
+package checks remain open. Full Windows and macOS CI is required before merge.
+
+## 2026-12-28 — Focus project skills on Stillharbour development
+
+Reviewed 285 repository skills and kept 20 for desktop development, catalog
+queries, accessibility, testing, security review, CI and documentation.
+[Project skills](SKILLS.md) ranks eight everyday choices and describes the
+remaining twelve. Linked it from the documentation index and removed optional
+references to retired skills from three retained guides.
+
+Removed 265 folders from `.agents/skills`. Kept recovery copies locally and
+verified all 1,483 removed file paths against the tracked inventory. Personal
+and system skills are unchanged. Checked the 20 manifests, 43 supporting file
+references, guide and index links, formatting and Git whitespace. No application
+code or workflow changed. Native tests were outside this documentation and
+tooling change. Full GitHub CI remains required before merge.
+
+## 2026-12-28 — Keep AVI playback in Stillharbour
+
+Added an optional Windows AVI decoder in `src-tauri/src/avi_worker.rs` and
+`src-tauri/src/playback/embedded.rs`. Updated media admission, typed library
+commands, generated bindings, IPC, the player and generated media fixtures.
+The supervised worker uses the installed 64-bit LibVLC 3 runtime and a
+read-only AVI handle. It returns bounded frames to the viewer. Direct playback
+and the built-in Motion JPEG player remain available without that runtime.
+[ADR 0100](decisions/ADR-0100-video-playback.md), dependency notes, format
+coverage and the guides describe the limits.
+
+The generated MPEG-4 Part 2 AVI decoded inside the Windows test app. A
+separate worker probe exercised pause, mute, seek, resume and end of stream.
+No user video was accessed. Actual codec coverage, audible output, macOS
+and packaged builds still need qualification.
+
+## 2026-12-28 — Give each published gallery its own address
+
+Updated the desktop publisher, sharing server, gallery script, Share dialog,
+photo viewer and related tests. Each gallery now has its own public path.
+Copy link and Share gallery link include the private fragment. The public
+identifier alone grants no access. Updated [ADR 0111](decisions/ADR-0111-guest-permissions.md)
+and the sharing instructions. The configured HTTPS origin and proxy are
+still required. The development server address cannot serve as a guest link.
+
+Windows generated album and photo publication, native authorization tests,
+guest script tests and a local HTTPS Chrome check passed. The Chrome check
+covered the direct route and the frontend fallback at a phone viewport,
+including password entry and private contributions. No public host, user
+library or physical phone was used.
+
+## 2026-12-28 — Check for changes before automatic scans
+
+Updated the folder monitor, filename inventory, Windows directory reader,
+revision comparison, scan service, catalog store, thumbnail jobs and tests.
+The monitor uses the existing scan slot and read lease. It compares bounded
+batches of native paths and revisions before admitting a scan job. A clean
+root needs no job. A changed root still requires safe directory traversal
+to reconcile removals. Only changed or stale files go through discovery,
+and automatic preview generation selects pending work. Manual rescans and
+recovery retain their existing scope.
+
+The monitor regression covered a clean check, nested same-size edit,
+addition, removal, empty directory and manual rescan. Reopening a temporary
+NTFS catalog processed two changed photos and two previews while preserving
+the unchanged original. The Windows library and media process suites passed
+with two manual probes ignored. macOS filesystem verification remains open.
+
+## 2026-12-28 — Autoplay and full screen for videos
+
+Updated PhotoViewer, VideoPlayer, both AVI players and their tests.
+Opening a video starts playback. All routes expose a full screen toggle,
+preserve the player across full screen transitions and restore the viewer on
+Escape. The Windows desktop test passed on generated MP4, Motion JPEG AVI
+and MPEG-4 AVI files. The frontend tests covered Escape and navigation.
+The gallery continues to request posters only.
+
+## 2026-12-28 — Offer VLC in Open with and investigate PR checks
+
+Added a video entry to Open with, a typed external playback request and a
+fixed VLC adapter. The viewer pauses after a successful launch. The native
+adapter checks the source and supplies a read-only handle and matching
+demuxer. The Windows desktop test verified the menu. Frontend tests covered
+success and failure. Separate VLC 3.0.23 probes decoded generated MP4 and
+AVI files to the end with dummy outputs. The external graphical window and
+macOS player were not exercised.
+
+Local validation for the combined work passed on Windows. The frontend
+suite passed all 905 tests, and the release policy suite passed 28. The
+filtered core suite passed 260 with 13 ignored. Windows library and media
+process integration passed 15 with two ignored. The app passed nine playback,
+worker and sharing tests. TypeScript, ESLint, Rust formatting, Clippy, binding
+consistency, Git whitespace checks, the production build and release preflight
+passed. The production build retained its large-chunk warning.
+
+GitHub reported that three macOS arm64 jobs for PR #53 could not acquire
+a hosted runner. Retried the affected runs without changing any required
+checks. The implementation is in `dfc4d32`. Require a green Windows and
+macOS run on the updated PR head before merge. Release gates remain open.
+
+## 2026-12-28 — Run one library activity at a time
+
+The owner requested an Activity queue, then pause for each task and priority
+controls for waiting work. Added the catalog scheduler and safe checkpoints in
+`crates/core/src/library`, shared versus exclusive admissions in `jobs.rs`,
+typed queue requests and status, Tauri face ticket polling and cancellation,
+and controls in Activity, People, inspections and preparation. Updated the
+desktop fixtures, frontend tests, specification, acceptance checks, guide,
+development notes and [ADR 0112](decisions/ADR-0112-activity-queue.md).
+
+First previews wait for discovery. The first eligible job runs when the
+current owner finishes or acknowledges pause. A paused inspection keeps the
+one unfinished inspection record allowed by schema 19. Other inspections
+wait in memory until eligible. No queue replay or new mutation authority.
+
+Windows validation used generated files. The frontend passed 909 tests,
+release policies passed 28 and the filtered core suite passed 264 with 13
+ignored. TypeScript, changed-file ESLint, Clippy, formatting and Git whitespace
+checks passed. The Windows desktop Activity, People and library-maintenance
+fixtures passed, including moving Storage ahead of a paused face scan.
+The latter desktop run preceded the final per-photo progress timing and
+same-root filter guard. The app passed both People checkpoint tests.
+The prior PR head lost a macOS arm64 workspace runner. Retried the failed
+workflow without changing required checks. Both-platform CI on the new head
+is required before merge. Packaged and real-library testing remain outside
+this evidence.
+
+## 2026-12-28 — Save People results and scan changed photos
+
+The owner requested reusable face scans, a full rerun, pause on People and
+green GitHub checks. Added the schema 20 migration and derived results in
+`catalog.rs`, `library/store/people_cache.rs`, library models and service.
+Updated the bindings, Tauri scan ownership and checkpoints, People, Activity,
+preview loading, catalog fixtures and Windows desktop scenarios. Updated the
+specification, acceptance tests, decisions, guide, development and release
+notes. See [ADR 0113](decisions/ADR-0113-people-scan-cache.md).
+
+Each successful photo stores its revision, rotation, policy and suggested
+positions with anonymous group IDs, including an empty result for no faces.
+Full catalog copies contain this data. No portrait or recognition vector is
+stored in that table. People reopens saved groups. **Scan changes** uses
+the latest file scan and batches unchanged IDs. When matching new photos,
+the worker rebuilds a reference from a saved position for each available
+group in the loaded batch. **Rescan all** bypasses reuse. **Clear results**
+keeps confirmed tags. Pause and resume use the same queue as Activity.
+
+On generated Windows fixtures, all three desktop scenarios passed after
+checking the visible portrait crop and its loaded image. They cover reload,
+zero new detections for two unchanged photos, a forced rerun, pause and
+resume in People, queue priority and Activity history. The filtered core
+suite passed 313 tests with 13 ignored, the Windows library and media
+integration suites passed 15 with two ignored, and three Tauri checkpoint
+tests passed. The frontend passed 911 tests and release policies passed 28.
+TypeScript, changed-file ESLint, formatting, Clippy, binding verification,
+production build, release checks and Git whitespace checks passed.
+
+GitHub reported no available hosted macOS arm64 workspace runner on
+both attempts for the previous head. Require passing Windows and macOS
+CI on the updated PR before merge. No real library, installed package or
+signed release was tested. Older builds cannot open the upgraded catalog.
+>>>>>>> origin/avi-playback-and-people-ui

@@ -37,6 +37,9 @@ impl LibraryFixture {
 
     /// Generated video test patterns and a tagged wide-gamut camera JPEG.
     pub fn generate_media() -> Result<Self> {
+        Self::viewer_media(false)
+    }
+    pub fn viewer_media(include_mpeg4: bool) -> Result<Self> {
         use image::ImageEncoder;
         let directory = tempfile::Builder::new()
             .prefix("stillharbour-media-")
@@ -101,6 +104,12 @@ impl LibraryFixture {
             ))
             .map_err(|_| failure())?;
         std::fs::write(root.join("Camera.jpg"), bytes)?;
+        if include_mpeg4 {
+            std::fs::write(
+                root.join("Legacy.AVI"),
+                include_bytes!("../tests/fixtures/generated-mpeg4.avi"),
+            )?;
+        }
         let baseline = manifest(root)?;
         Ok(Self {
             directory,

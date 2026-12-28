@@ -78,6 +78,18 @@ impl Library {
         })
     }
 
+    /// An explicitly requested external viewer only receives an already
+    /// authorized video handle and a fixed, header-checked container type.
+    pub fn external_video(&self, id: &str, revision: &str) -> Result<(fs::File, &'static str)> {
+        self.with_video_source(id, revision, false, &self.maintenance, |file, kind| {
+            let mut header = [0; 12];
+            file.read_exact(&mut header)?;
+            let mime = video_mime(kind, &header)?;
+            file.rewind()?;
+            Ok((file.try_clone()?, mime))
+        })
+    }
+
     pub fn avi_frames(
         &self,
         id: &str,

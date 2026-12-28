@@ -1717,7 +1717,7 @@ async function pauseResumeJob(receipt) {
   assert.ok(job, 'Held thumbnail job must be running');
   await $('button[aria-label="Activity"]').click();
   const row = await $('.job-row[data-job-kind="thumbnails"]');
-  assert.equal(await row.$('button=Pause').isExisting(), false);
+  assert.equal(await row.$('button=Pause').isDisplayed(), true);
   await row.$('button=Details').click();
   await row.$('button=Cancel thumbnails').waitForDisplayed();
   await row.$('button=Pause').click();
@@ -2072,7 +2072,7 @@ describe('native read-only library', () => {
     const status = await browser.tauri.execute(async ({ core }) =>
       core.invoke('foundation_request', { request: { kind: 'status' } }),
     );
-    assert.equal(status.data.catalogSchema, 19);
+    assert.equal(status.data.catalogSchema, 20);
     assert.equal(await $('.brand-version').getText(), status.data.version);
     assert.equal(await $('.sidebar-footer .brand-version').isExisting(), false);
     assert.equal(
@@ -2352,7 +2352,7 @@ describe('native read-only library', () => {
         completedAfterRelease: true,
         sourcesPreserved: true,
       });
-      assert.equal(receipt.catalogJournal.catalogSchema, 19);
+      assert.equal(receipt.catalogJournal.catalogSchema, 20);
       assert.equal(receipt.renamePlanning.scope, 'simulated-pure-planning-only');
       assert.deepEqual(receipt.relocation, {
         scope: 'generated-relocation-infrastructure-only',

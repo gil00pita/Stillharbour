@@ -26,7 +26,13 @@ export function PreparationBanner({
   const items: { root: LibraryRoot; job: ScanJob | undefined }[] = [];
   for (const root of roots) {
     const jobs = status.jobs.filter((job) => job.rootId === root.id && activeScanJob(job));
-    for (const job of jobs) items.push({ root, job });
+    for (const job of jobs) {
+      const entry = status.activityQueue?.find((item) => item.id === job.id);
+      items.push({
+        root,
+        job: entry && job.state !== 'cancel_requested' ? { ...job, state: entry.state } : job,
+      });
+    }
     if (!jobs.length && root.preparingPreviews) items.push({ root, job: undefined });
   }
   if (!items.length) return null;

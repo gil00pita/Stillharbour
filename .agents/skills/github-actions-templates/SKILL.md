@@ -314,9 +314,7 @@ jobs:
             }
 ```
 
+## Related skills
 
-## Related Skills
-
-- `gitlab-ci-patterns` - For GitLab CI workflows
-- `deployment-pipeline-design` - For pipeline architecture
-- `secrets-management` - For secrets handling
+- `dependency-upgrade` for changes to pinned dependencies and CI tooling.
+- `debugging-strategies` for diagnosing failed checks.

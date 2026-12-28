@@ -101,54 +101,66 @@ export function ViewerHeader({
           </Text>
         )}
       </Box>
-      <IconButton
-        unstyled
-        type="button"
-        aria-label={fullLabel}
-        title={fullLabel}
-        aria-disabled={fullscreen.pending}
-        onClick={(event) => {
-          // Keep Escape inside the viewer while the native window changes state.
-          event.currentTarget.focus({ preventScroll: true });
-          void fullscreen.toggle();
-        }}
-      >
-        <AppIcon icon={fullscreen.active ? Minimize2 : Maximize2} />
-      </IconButton>
       {!video && (
-        <Menu.Root positioning={{ placement: 'bottom-end' }} {...openWithMenu}>
-          <Menu.Trigger asChild>
-            <Button unstyled type="button" className="viewer-dropdown" fontSize="sm" gap="2" px="3">
-              Open with <AppIcon icon={ChevronDown} size={14} />
-            </Button>
-          </Menu.Trigger>
-          <Portal>
-            <Menu.Positioner>
-              <Menu.Content aria-label="Open with" width="64">
-                <Text px="2" py="1.5" fontSize="xs" color="fg.secondary">
-                  {edge
-                    ? `Temporary PNG preview up to ${edge} px. Use Save As to keep changes.`
-                    : 'Waiting for a cached preview.'}
-                </Text>
-                <Menu.Item
-                  value="default"
-                  disabled={disabled}
-                  onClick={() => void actions.run('open_default')}
-                >
-                  Default app
-                </Menu.Item>
-                <Menu.Item
-                  value="choose"
-                  disabled={disabled}
-                  onClick={() => void actions.run('open_with')}
-                >
-                  {openLabel}
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Positioner>
-          </Portal>
-        </Menu.Root>
+        <IconButton
+          unstyled
+          type="button"
+          aria-label={fullLabel}
+          title={fullLabel}
+          aria-disabled={fullscreen.pending}
+          onClick={(event) => {
+            // Keep Escape inside the viewer while the native window changes state.
+            event.currentTarget.focus({ preventScroll: true });
+            void fullscreen.toggle();
+          }}
+        >
+          <AppIcon icon={fullscreen.active ? Minimize2 : Maximize2} />
+        </IconButton>
       )}
+      <Menu.Root positioning={{ placement: 'bottom-end' }} {...openWithMenu}>
+        <Menu.Trigger asChild>
+          <Button unstyled type="button" className="viewer-dropdown" fontSize="sm" gap="2" px="3">
+            Open with <AppIcon icon={ChevronDown} size={14} />
+          </Button>
+        </Menu.Trigger>
+        <Portal>
+          <Menu.Positioner>
+            <Menu.Content aria-label="Open with" width="64">
+              {video ? (
+                <Menu.Item
+                  value="vlc"
+                  disabled={!!actions.pending}
+                  onClick={() => void actions.run('open_vlc')}
+                >
+                  <AppIcon icon={Monitor} /> VLC
+                </Menu.Item>
+              ) : (
+                <>
+                  <Text px="2" py="1.5" fontSize="xs" color="fg.secondary">
+                    {edge
+                      ? `Temporary PNG preview up to ${edge} px. Use Save As to keep changes.`
+                      : 'Waiting for a cached preview.'}
+                  </Text>
+                  <Menu.Item
+                    value="default"
+                    disabled={disabled}
+                    onClick={() => void actions.run('open_default')}
+                  >
+                    Default app
+                  </Menu.Item>
+                  <Menu.Item
+                    value="choose"
+                    disabled={disabled}
+                    onClick={() => void actions.run('open_with')}
+                  >
+                    {openLabel}
+                  </Menu.Item>
+                </>
+              )}
+            </Menu.Content>
+          </Menu.Positioner>
+        </Portal>
+      </Menu.Root>
       <Menu.Root positioning={{ placement: 'bottom-end' }} {...optionsMenu}>
         <Menu.Trigger asChild>
           <IconButton unstyled type="button" aria-label="More options" title="More options">
@@ -174,12 +186,12 @@ export function ViewerHeader({
                   </Menu.Item>
                   <Menu.Item
                     value="share"
-                    aria-label="Share"
+                    aria-label="Share image file"
                     disabled={disabled || !actions.canShare}
                     onClick={() => void actions.run('share')}
                   >
                     <AppIcon icon={Share2} />
-                    Share
+                    Share image file
                     {!actions.canShare && (
                       <Text as="span" fontSize="xs">
                         Unavailable on this device

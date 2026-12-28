@@ -15,7 +15,9 @@ use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter, typ
 use std::path::{Path, PathBuf};
 
 mod people;
-pub(super) use people::save_person;
+mod people_cache;
+pub(super) use people::{merge_people, save_person};
+pub(super) use people_cache::{cache_hits, cache_page, cache_photo, clear_cache};
 
 // Return only display fields. Derive one flag inside SQLite from retained EXIF;
 // never send raw metadata or native path blobs through the page/neighbor reader.
@@ -188,8 +190,20 @@ fn migrate_to(db: &mut Connection, target: u32, _test_boundaries: bool) -> Resul
         tx.pragma_update(None, "user_version", 19)?;
     }
     if current < 20 && target >= 20 {
-        super::catalog_metadata::corrections::migrate(&tx)?;
+        people_cache::migrate(&tx)?;
         tx.pragma_update(None, "user_version", 20)?;
+    }
+    if current < 21 && target >= 21 {
+        // Startup has already verified the complete v20 layout. One branch shipped
+        // the corrections tables first, the other the derived People cache.
+        if current == 20 && tx.table_exists(None, "photo_corrections")? {
+            people_cache::migrate(&tx)?;
+            tx.execute_batch("DROP VIEW photo_metadata_issues;")?;
+            super::catalog_metadata::corrections::create_issue_view(&tx)?;
+        } else {
+            super::catalog_metadata::corrections::migrate(&tx)?;
+        }
+        tx.pragma_update(None, "user_version", 21)?;
     }
     #[cfg(test)]
     if _test_boundaries {
@@ -358,12 +372,22 @@ pub fn job(catalog: &Catalog, id: String) -> Result<ScanJob> {
     catalog.call(move |db| Ok(db.query_row("SELECT * FROM scans WHERE id=?", [id], job_row)?))
 }
 pub fn begin_job(catalog: &Catalog, root_id: String, filter: ScanFilter) -> Result<ScanJob> {
+    begin_scan(catalog, root_id, filter, true)
+}
+pub(super) fn begin_scan(
+    catalog: &Catalog,
+    root_id: String,
+    filter: ScanFilter,
+    retry_unavailable: bool,
+) -> Result<ScanJob> {
     catalog.call(move|db|{
     let id=uuid::Uuid::new_v4().to_string();let started=now();
     let tx=db.transaction()?;
     tx.execute("INSERT OR IGNORE INTO scans(id,root_id,state,message,started_at) SELECT 'thumbnail:initial:'||id,id,'queued','Waiting for discovery to finish',? FROM roots WHERE id=? AND last_scan IS NULL",params![started,root_id])?;
     tx.execute("UPDATE roots SET filter=?,availability='scanning' WHERE id=?",params![serde_json::to_string(&filter).map_err(|e|invalid("Invalid filter.").caused_by(e))?,root_id])?;
-    tx.execute("UPDATE assets SET preview_state='pending',preview_error=NULL WHERE root_id=? AND preview_state='unavailable'",[&root_id])?;
+    if retry_unavailable {
+        tx.execute("UPDATE assets SET preview_state='pending',preview_error=NULL WHERE root_id=? AND preview_state='unavailable'",[&root_id])?;
+    }
     tx.execute("INSERT INTO scans(id,root_id,state,message,started_at) VALUES(?,?,'running','Discovering files',?)",params![id,root_id,started])?;
     tx.commit()?;
     Ok(ScanJob{total_files:None,processed_files:None,kind:Some(JobKind::Scan),id,root_id,state:"running".into(),discovered:0,indexed:0,skipped:0,errors:0,message:"Discovering files".into(),started_at:started})
@@ -668,10 +692,7 @@ pub struct Metadata {
     pub raw: String,
     pub digest: Option<String>,
 }
-pub fn legacy_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
-    catalog.call(move |db| {
-        Ok(db.query_row(
-            "SELECT coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
+pub(super) const LEGACY_METADATA: &str = "coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
                CASE WHEN json_valid(raw_metadata) THEN
                  CASE coalesce(json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy'),'legacy-helper')
                    WHEN 'legacy-helper' THEN ?4
@@ -687,8 +708,13 @@ pub fn legacy_metadata(catalog: &Catalog, id: String, revision: String) -> Resul
                    WHEN 'ffmpeg-video-fixture-v2' THEN NOT ?3
                  END
                END
-             END,0) FROM assets WHERE id=?1 AND revision=?2",
-            params![id, revision, cfg!(feature = "ffmpeg-probe"), cfg!(target_os="macos")], |r| r.get(0),
+             END,0)";
+pub fn legacy_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
+    catalog.call(move |db| {
+        Ok(db.query_row(
+            &format!("SELECT {LEGACY_METADATA} FROM assets WHERE id=?1 AND revision=?2"),
+            params![id, revision, cfg!(feature = "ffmpeg-probe"), cfg!(target_os="macos")],
+            |r| r.get(0),
         )?)
     })
 }
@@ -1945,11 +1971,15 @@ pub fn initial_preparation_job(catalog: &Catalog, root: String) -> Result<Option
             .optional()?)
     })
 }
-pub fn thumbnail_inventory(catalog: &Catalog, root_id: String) -> Result<(i64, u32)> {
+pub fn thumbnail_inventory(
+    catalog: &Catalog,
+    root_id: String,
+    pending_only: bool,
+) -> Result<(i64, u32)> {
     catalog.call(move |db| {
         Ok(db.query_row(
-            "SELECT coalesce(max(rowid),0),count(*) FROM assets WHERE root_id=? AND is_media=1 AND presence NOT IN ('excluded','missing')",
-            [root_id],
+            "SELECT coalesce(max(rowid),0),count(*) FROM assets WHERE root_id=? AND is_media=1 AND presence NOT IN ('excluded','missing') AND (NOT ? OR preview_state='pending')",
+            params![root_id,pending_only],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?)
     })
@@ -1959,8 +1989,9 @@ pub fn thumbnail_page(
     root_id: String,
     after: i64,
     high: i64,
+    pending_only: bool,
 ) -> Result<Vec<(i64, ThumbnailKey)>> {
-    catalog.call(move |db| Ok(db.prepare("SELECT rowid,id,revision FROM assets WHERE root_id=?1 AND is_media=1 AND presence NOT IN ('excluded','missing') AND rowid>?2 AND rowid<=?3 ORDER BY rowid LIMIT 64")?.query_map(params![root_id,after,high],|row|Ok((row.get(0)?,ThumbnailKey {asset_id:row.get(1)?,revision:row.get(2)?,edge:256})))?.collect::<rusqlite::Result<_>>()?))
+    catalog.call(move |db| Ok(db.prepare("SELECT rowid,id,revision FROM assets WHERE root_id=?1 AND is_media=1 AND presence NOT IN ('excluded','missing') AND rowid>?2 AND rowid<=?3 AND (NOT ?4 OR preview_state='pending') ORDER BY rowid LIMIT 64")?.query_map(params![root_id,after,high,pending_only],|row|Ok((row.get(0)?,ThumbnailKey {asset_id:row.get(1)?,revision:row.get(2)?,edge:256})))?.collect::<rusqlite::Result<_>>()?))
 }
 pub fn thumbnail_job_state(
     catalog: &Catalog,
@@ -1999,6 +2030,67 @@ pub fn preview_dimensions(
 #[cfg(test)]
 mod preview_policy_tests {
     use super::*;
+    #[test]
+    fn people_results_survive_reopen_but_never_follow_a_changed_photo_or_policy() {
+        let owned = tempfile::tempdir().unwrap();
+        let catalog = fixture_catalog(&owned);
+        let ids = || vec!["fixture".to_owned()];
+        let mut photo = CachedPhoto {
+            id: "fixture".into(),
+            revision: "revision".into(),
+            rotation_version: 0,
+            faces: vec![],
+        };
+        cache_photo(&catalog, photo.clone()).unwrap();
+        assert_eq!(cache_hits(&catalog, ids()).unwrap(), ids());
+        let empty = cache_page(&catalog, None, None).unwrap();
+        assert_eq!(empty.checked, 1);
+        assert!(empty.photos.is_empty());
+        photo.faces.push(CachedMatch {
+            key: uuid::Uuid::new_v4().to_string(),
+            region: [0.1, 0.1, 0.2, 0.2],
+        });
+        cache_photo(&catalog, photo.clone()).unwrap();
+        drop(catalog);
+        let catalog = Catalog::open(owned.path().join("Fixture.stillharbour")).unwrap();
+        let saved = cache_page(&catalog, Some("root".into()), None).unwrap();
+        assert_eq!(saved.photos[0].faces[0].key, photo.faces[0].key);
+        assert!(saved.photos[0].named_faces.is_empty());
+        assert!(
+            cache_page(&catalog, Some("other".into()), None)
+                .unwrap()
+                .photos
+                .is_empty()
+        );
+        photo.rotation_version = 1;
+        assert!(cache_photo(&catalog, photo.clone()).is_err());
+        photo.rotation_version = 0;
+        catalog
+            .call(|db| {
+                db.execute("UPDATE people_scan_cache SET policy='old'", [])?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        cache_photo(&catalog, photo.clone()).unwrap();
+        catalog
+            .call(|db| {
+                db.execute("UPDATE assets SET revision='new'", [])?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        assert_eq!(cache_page(&catalog, None, None).unwrap().checked, 0);
+        assert!(cache_photo(&catalog, photo.clone()).is_err());
+        photo.revision = "new".into();
+        cache_photo(&catalog, photo.clone()).unwrap();
+        photo.faces[0].region[0] = 2.;
+        assert!(cache_photo(&catalog, photo).is_err());
+        clear_cache(&catalog, Some("root".into())).unwrap();
+        assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        assert_eq!(asset(&catalog, "fixture".into()).unwrap().revision, "new");
+    }
+
     fn fixture_catalog(owned: &tempfile::TempDir) -> Catalog {
         let catalog = Catalog::open(owned.path().join("Fixture.stillharbour")).unwrap();
         catalog.call(|db| {

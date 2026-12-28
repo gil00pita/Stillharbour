@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA_VERSION: u32 = 20;
+pub const SCHEMA_VERSION: u32 = 21;
 const CATALOG_QUEUE_CAPACITY: usize = 16;
 const APPLICATION_ID: i32 = 0x53544842; // STHB
 const INITIAL_SCHEMA: &str = "CREATE TABLE catalog_identity (singleton INTEGER PRIMARY KEY CHECK(singleton=1), uuid TEXT NOT NULL UNIQUE); CREATE TABLE job_events (sequence INTEGER PRIMARY KEY, job_id TEXT NOT NULL, state TEXT NOT NULL);";
@@ -40,6 +40,30 @@ fn compiled_schema_fingerprint(version: u32) -> Result<Vec<crate::catalog_restor
     connection.pragma_update(None, "user_version", 1)?;
     crate::library::store::migrate_through(&mut connection, version)?;
     crate::catalog_restore::schema_objects(&connection)
+}
+
+// Both feature branches used version 20. Compare every object, including the
+// exact view definition from the earlier metadata build, before taking a
+// snapshot or running a migration. Unknown combinations remain unsupported.
+fn matches_compiled_schema(db: &Connection, version: u32) -> Result<bool> {
+    let actual = crate::catalog_restore::schema_objects(db)?;
+    if actual == compiled_schema_fingerprint(version)? {
+        return Ok(true);
+    }
+    if version != 20 {
+        return Ok(false);
+    }
+    let mut metadata_only = compiled_schema_fingerprint(21)?;
+    metadata_only.retain(|object| object.table != "people_scan_cache");
+    if actual == metadata_only {
+        return Ok(true);
+    }
+    for object in &mut metadata_only {
+        if object.kind == "view" && object.name == "photo_metadata_issues" {
+            object.sql = Some(include_str!("catalog_v20_metadata_view.sql").trim().replace("\r\n", "\n"));
+        }
+    }
+    Ok(actual == metadata_only)
 }
 
 pub(crate) fn initialize_portable(db: &mut Connection, id: &str) -> Result<()> {
@@ -602,10 +626,9 @@ fn open_database(path: &Path, expected: Option<&ExistingCatalog>) -> Result<Cata
         ));
     }
     let app_id: i32 = connection.query_row("PRAGMA application_id", [], |row| row.get(0))?;
-    if expected.is_some()
+    if (expected.is_some() || version == 20)
         && version != 0
-        && crate::catalog_restore::schema_objects(&connection)?
-            != compiled_schema_fingerprint(version)?
+        && !matches_compiled_schema(&connection, version)?
     {
         return Err(AppError::new(
             ErrorCode::InvalidInput,
@@ -1781,7 +1804,7 @@ mod tests {
         panic!("The fixture crash boundary was not reached");
     }
     fn legacy_profile_fixture(path: &Path, version: u32) -> String {
-        assert!(matches!(version, 9..=19));
+        assert!(matches!(version, 9..=20));
         let catalog = Catalog::open(path.to_owned()).unwrap();
         let id = catalog.summary().unwrap().id;
         catalog.call(move |db| {
@@ -2069,7 +2092,7 @@ fn strip_m4_workflow_schema(db: &Connection) -> rusqlite::Result<()> {
 #[cfg(test)]
 fn strip_geographic_schema(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
-        "DROP VIEW photo_locations; DROP VIEW photo_metadata_issues; DROP TABLE photo_corrections; DROP TABLE photo_correction_history; DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; DROP TABLE photo_rotations;",
+        "DROP TABLE people_scan_cache; DROP VIEW photo_locations; DROP VIEW photo_metadata_issues; DROP TABLE photo_corrections; DROP TABLE photo_correction_history; DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; DROP TABLE photo_rotations;",
     )?;
     db.execute_batch("DROP TRIGGER catalog_tags_changed; DROP TABLE catalog_tag_context; DROP TABLE catalog_tag_overrides; DROP TABLE catalog_tag_history; DROP TABLE catalog_tag_category_history; DROP TABLE catalog_metadata_plans; DROP TABLE catalog_export_journal;")?;
     db.execute_batch("DROP TABLE asset_notes; DROP TABLE asset_note_history; DROP TABLE catalog_collection_members; DROP TABLE catalog_collections; DROP TABLE catalog_tag_categories;")?;
@@ -2178,6 +2201,8 @@ mod geographic_migration_tests {
             (18, true),
             (19, false),
             (19, true),
+            (20, false),
+            (20, true),
         ] {
             let owned = tempfile::tempdir().unwrap();
             let path = owned.path().join("Bound.stillharbour");

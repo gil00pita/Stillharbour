@@ -1312,3 +1312,46 @@ fn oversized_imported_tag_history_cannot_partially_restore_annotations() {
         vec!["Family"]
     );
 }
+
+#[test]
+fn merge_people_is_atomic_with_mixed_confirmed_names_and_unlinked_faces() {
+    use crate::library::model::MergeFace;
+    let (_temp, catalog, ids) = fixture();
+    let photo = |i: usize| ReviewedFace {
+        id: ids[i].clone(),
+        revision: "original-revision".into(),
+        rotation_version: 0,
+        region: [0.1, 0.3, 0.2, 0.3],
+    };
+    store::save_person(&catalog, vec![photo(0)], None, Some("Ari".into())).unwrap();
+    let review = |previous: Option<&str>| {
+        vec![
+            MergeFace {
+                photo: photo(0),
+                previous: Some("Ari".into()),
+            },
+            MergeFace {
+                photo: photo(1),
+                previous: previous.map(String::from),
+            },
+        ]
+    };
+    let tags = |i: usize| {
+        store::query(&catalog, AssetQuery::default(), None, 10)
+            .unwrap()
+            .assets
+            .into_iter()
+            .find(|a| a.id == ids[i])
+            .unwrap()
+            .tags
+    };
+    assert!(store::merge_people(&catalog, review(Some("missing")), "Alex".into()).is_err());
+    assert!(tags(0).contains(&"Ari".into()));
+    assert!(!tags(0).contains(&"Alex".into()));
+    assert_eq!(
+        store::merge_people(&catalog, review(None), "Alex".into()).unwrap(),
+        2
+    );
+    assert!(!tags(0).contains(&"Ari".into()));
+    assert!(tags(0).contains(&"Alex".into()) && tags(1).contains(&"Alex".into()));
+}

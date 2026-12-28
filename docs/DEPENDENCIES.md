@@ -196,15 +196,17 @@ prefixes in disposable child processes with a ten-second timeout. This bounds a
 regression's test hang; it is not a parser throughput or release-safety claim.
 See the implementation log for fresh installation/audit/check outcomes and CI limits.
 
-## Optional Windows AVI player
+## Optional VLC runtime
 
-The [AVI handoff](decisions/ADR-0100-video-playback.md) uses an existing
-VLC installation under the Windows Program Files known folder. Stillharbour
-does not install, bundle, link or update VLC. No downloaded executable,
-file association or PATH search is used. VLC 3.0.23 was exercised locally
-with the generated Motion JPEG and MPEG-4 Part 2 AVI fixtures using the
-read-only standard input handle, fixed AVI demuxer and dummy video and audio
-outputs. This is separate from the fixture SDK and packaged qualification.
+The [Windows AVI worker](decisions/ADR-0100-video-playback.md) dynamically
+loads the [LibVLC 3 video API](https://videolan.videolan.me/vlc-3.0/group__libvlc__media__player.html)
+from the user's existing 64-bit VideoLAN installation in Program Files.
+The catalog process never loads the decoder. Tested locally with VLC 3.0.23
+and a generated MPEG-4 Part 2 AVI. A separate **Open with → VLC** action
+uses the standard Windows or macOS installation. Neither path searches
+PATH or uses a file association. Stillharbour does not download, bundle
+or update VLC. The installed runtime, plugins and their licenses remain
+separate from shipping resources. Packaged qualification remains open.
 
 ## FFmpeg fixture SDK
 
@@ -247,8 +249,11 @@ requires a minimal build with networking disabled and a separate review.
 
 The desktop package directly pins Hyper 1.13.1 (HTTP/1 server), hyper-util
 0.1.22 (Tokio adapter), http-body-util 0.1.5 (bounded response bodies) and
-subtle 2.6.1 (secret comparison). It enables Tokio networking and the image
-JPEG encoder. All were already locked in Cargo.lock. TLS termination belongs
+subtle 2.6.1 (secret comparison). The desktop also directly pins the
+already locked ring 0.17.14 for an ephemeral HMAC-SHA256 verifier using
+the operating system random source. Its native code uses the existing Cargo
+build and target-specific toolchain. No standalone binary is added.
+It enables Tokio networking and the image JPEG and PNG decoders and JPEG encoder. All were already locked in Cargo.lock. TLS termination belongs
 to an owner-managed proxy and no proxy or key is distributed. See
 [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
 

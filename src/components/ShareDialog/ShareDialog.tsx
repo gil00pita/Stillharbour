@@ -15,7 +15,7 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
 import { readSetup } from '@/utils/setup-preferences';
-import type { ShareDraft, SharedLink, ShareSource } from '../../bindings';
+import type { GuestUpload, ShareDraft, SharedLink, ShareSource } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 
 function warningKey(catalogId: string) {
@@ -58,14 +58,24 @@ function Panel({
       <Portal>
         <Dialog.Backdrop />
         <Dialog.Positioner>
-          <Dialog.Content maxH="90dvh" mx="4">
-            <Dialog.Header>
+          <Dialog.Content
+            maxH="90dvh"
+            mx="4"
+            maxW="2xl"
+            display="flex"
+            flexDirection="column"
+            overflow="hidden"
+            css={{ '& p': { marginBlock: 0 } }}
+          >
+            <Dialog.Header flexShrink="0">
               <Dialog.Title>{title}</Dialog.Title>
             </Dialog.Header>
-            <Dialog.Body>
-              <Stack gap="4">{children}</Stack>
+            <Dialog.Body overflowY="auto" minH="0">
+              <Stack gap="4" pb="2">
+                {children}
+              </Stack>
             </Dialog.Body>
-            <Dialog.Footer>
+            <Dialog.Footer flexShrink="0" borderTopWidth="1px">
               <Button type="button" disabled={busy} onClick={onClose}>
                 {action ? 'Cancel' : 'Close'}
               </Button>
@@ -92,7 +102,16 @@ function Option({
   const id = useId();
   return (
     <Field.Root id={id} disabled={disabled}>
-      <Field.Label htmlFor={id} cursor="pointer" gap="2">
+      <Field.Label
+        htmlFor={id}
+        cursor="pointer"
+        gap="2"
+        display="flex"
+        flexDirection="row"
+        alignItems="center"
+        fontSize="sm"
+        minH="6"
+      >
         <chakra.input
           id={id}
           type="checkbox"
@@ -181,6 +200,21 @@ export function ShareDialog({
   const [title, setTitle] = useState(scope.kind === 'photo' ? 'Shared photo' : 'Shared photos');
   const [days, setDays] = useState('7');
   const [protectedLink, setProtected] = useState(false);
+  const [password, setPassword] = useState('');
+  const [custom, setCustom] = useState(false);
+  const [date, setDate] = useState('');
+  const [download, setDownload] = useState(false);
+  const [upload, setUpload] = useState(false);
+  const expiry = days === 'date' ? new Date(date + 'T23:59:59.999').getTime() : null;
+  const [reviewedAt] = useState(Date.now);
+  const invalidDate =
+    expiry !== null &&
+    (!Number.isFinite(expiry) || expiry <= reviewedAt || expiry > reviewedAt + 366 * 86400000);
+  const invalidPassword =
+    custom &&
+    (Array.from(password).length < 8 ||
+      !password.trim() ||
+      new TextEncoder().encode(password).length > 128);
   const [draft, setDraft] = useState<ShareDraft | null>(null);
   const [link, setLink] = useState<SharedLink | null>(null);
   const [busy, setBusy] = useState(false);
@@ -216,7 +250,8 @@ export function ShareDialog({
   }, [scope, warning]);
 
   async function publish() {
-    if (!origin || draft?.origin !== origin || publishing.current) return;
+    if (!origin || draft?.origin !== origin || publishing.current || invalidDate || invalidPassword)
+      return;
     publishing.current = true;
     setBusy(true);
     setError('');
@@ -228,12 +263,19 @@ export function ShareDialog({
             id: draft.id,
             origin,
             title: title.trim(),
-            days: Number(days),
+            days: days === 'date' ? 7 : Number(days),
             protected: protectedLink,
+            access: {
+              expires: expiry === null ? null : String(expiry),
+              password: custom ? password : null,
+              download,
+              upload,
+            },
           },
           'shared_link',
         ),
       );
+      setPassword('');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -270,8 +312,8 @@ export function ShareDialog({
       <Panel title="Shared link" onClose={onClose}>
         <LinkInfo link={link} />
         <Text>
-          Check the link on the recipient’s network before sending it. Manage links in Settings →
-          Desktop sharing.
+          Check the link on the recipient’s network before sending it. Manage links on the Shared
+          page.
         </Text>
       </Panel>
     );
@@ -285,7 +327,7 @@ export function ShareDialog({
         <Button
           type="button"
           className="primary"
-          disabled={!ready || busy || !title.trim()}
+          disabled={!ready || busy || !title.trim() || invalidDate || invalidPassword}
           onClick={() => void publish()}
         >
           {busy ? 'Creating…' : 'Create link'}
@@ -296,29 +338,99 @@ export function ShareDialog({
       {draft && (
         <>
           <ReviewedPhotos draft={draft} />
-          <Field.Root required>
-            <Field.Label>Gallery title</Field.Label>
-            <Input
-              disabled={busy}
-              value={title}
-              maxLength={60}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </Field.Root>
-          <Field.Root>
-            <Field.Label>Link expires after</Field.Label>
-            <NativeSelect disabled={busy} value={days} onChange={(e) => setDays(e.target.value)}>
-              <option value="1">24 hours</option>
-              <option value="7">7 days</option>
-              <option value="30">30 days</option>
-            </NativeSelect>
-          </Field.Root>
-          <Option
-            label="Require a generated passcode"
-            disabled={busy}
-            value={protectedLink}
-            change={setProtected}
-          />
+          <Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap="4">
+            <Field.Root required>
+              <Field.Label>Gallery title</Field.Label>
+              <Input
+                disabled={busy}
+                value={title}
+                maxLength={60}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </Field.Root>
+            <Field.Root>
+              <Field.Label>Link expires after</Field.Label>
+              <NativeSelect disabled={busy} value={days} onChange={(e) => setDays(e.target.value)}>
+                <option value="1">24 hours</option>
+                <option value="7">7 days</option>
+                <option value="30">30 days</option>
+                <option value="date">Choose a date…</option>
+              </NativeSelect>
+            </Field.Root>
+          </Grid>
+          {days === 'date' && (
+            <Field.Root required invalid={invalidDate} disabled={busy}>
+              <Field.Label>Expiry date</Field.Label>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Field.HelperText>
+                Access ends at the end of this day in your time zone. Choose a date within one year.
+              </Field.HelperText>
+              {date && <Field.ErrorText>Choose today or a date within one year.</Field.ErrorText>}
+            </Field.Root>
+          )}
+          <Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap="4">
+            <Stack gap="2" p="4" borderWidth="1px" borderRadius="panel">
+              <Text fontWeight="semibold">Password protection</Text>
+              <Option
+                label="Set a password"
+                disabled={busy}
+                value={custom}
+                change={(v) => {
+                  setCustom(v);
+                  setProtected(false);
+                  setPassword('');
+                }}
+              />
+              {custom ? (
+                <Field.Root required disabled={busy} invalid={!!password && invalidPassword}>
+                  <Field.Label>Gallery password</Field.Label>
+                  <Input
+                    type="password"
+                    autoComplete="new-password"
+                    maxLength={128}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <Field.HelperText>
+                    At least 8 characters, up to 128 bytes. Send it separately. You can’t retrieve
+                    it later.
+                  </Field.HelperText>
+                  <Field.ErrorText>Choose a longer password within the byte limit.</Field.ErrorText>
+                </Field.Root>
+              ) : (
+                <Option
+                  label="Require a generated passcode"
+                  disabled={busy}
+                  value={protectedLink}
+                  change={setProtected}
+                />
+              )}
+            </Stack>
+            <Stack gap="2" p="4" borderWidth="1px" borderRadius="panel">
+              <Text fontWeight="semibold">Guest permissions</Text>
+              <Text fontSize="sm" color="fg.muted">
+                Guests can always view and capture what they see.
+              </Text>
+              <Option
+                label="Allow downloads"
+                disabled={busy}
+                value={download}
+                change={setDownload}
+              />
+              <Option
+                label="Allow photo uploads"
+                disabled={busy}
+                value={upload}
+                change={setUpload}
+              />
+              {upload && (
+                <Text fontSize="sm" color="fg.muted">
+                  Save uploads from Settings → Received photos before closing the app or switching
+                  catalogs.
+                </Text>
+              )}
+            </Stack>
+          </Grid>
           <HostStatus origin={origin} ready={ready} />
         </>
       )}
@@ -331,7 +443,7 @@ export function ShareDialog({
   );
 }
 
-function LinkInfo({ link }: { link: SharedLink }) {
+export function GalleryAddress({ link }: { link: SharedLink }) {
   const [message, setMessage] = useState('');
   async function copy() {
     try {
@@ -343,16 +455,12 @@ function LinkInfo({ link }: { link: SharedLink }) {
   }
   return (
     <Stack gap="2">
-      <Text fontWeight="medium" overflowWrap="anywhere">
-        {link.title}
-      </Text>
-      <Text fontSize="sm">
-        {link.count === 1 ? '1 photo' : link.count + ' photos'} · Expires by{' '}
-        {new Date(Number(link.expires)).toLocaleString()}
-      </Text>
       <Field.Root>
         <Field.Label>Gallery address</Field.Label>
         <Input readOnly value={link.url} onFocus={(e) => e.target.select()} />
+        <Field.HelperText>
+          Use Copy link to send the full address for this gallery, including the part after #.
+        </Field.HelperText>
       </Field.Root>
       {link.passcode && (
         <Text>
@@ -363,14 +471,71 @@ function LinkInfo({ link }: { link: SharedLink }) {
         <Button type="button" onClick={() => void copy()}>
           Copy link
         </Button>
+        {typeof navigator.share === 'function' && (
+          <Button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.share({ title: link.title, url: link.url });
+              } catch (e) {
+                if (!(e instanceof DOMException && e.name === 'AbortError'))
+                  setMessage('Could not share the address. Use Copy link instead.');
+              }
+            }}
+          >
+            Share gallery link
+          </Button>
+        )}
         {message && <Text role="status">{message}</Text>}
       </Flex>
     </Stack>
   );
 }
 
+function LinkInfo({ link }: { link: SharedLink }) {
+  return (
+    <Stack gap="2">
+      <Text fontWeight="medium" overflowWrap="anywhere">
+        {link.title}
+      </Text>
+      <Text fontSize="sm">
+        {link.count === 1 ? '1 photo' : link.count + ' photos'} · Expires by{' '}
+        {new Date(Number(link.expires)).toLocaleString()}
+      </Text>
+      <Text fontSize="sm" color="fg.muted">
+        {link.download ? 'View and download' : 'View only'}
+        {link.upload ? ' · Guests can upload photos' : ''}
+        {link.passwordRequired ? ' · Password required' : ''}
+      </Text>
+      <GalleryAddress link={link} />
+    </Stack>
+  );
+}
+
 export function SharedLinks({ catalogId }: { catalogId: string | null }) {
   const [links, setLinks] = useState<SharedLink[] | null>(null);
+  const [inbox, setInbox] = useState<GuestUpload[] | null>(null);
+  async function received(action: 'refresh' | 'open' | 'discard', id = '') {
+    setBusy(true);
+    setError('');
+    try {
+      if (action === 'open') {
+        const result = await library({ kind: 'share_open_upload', id });
+        if (result.kind !== 'done') throw new Error('Could not open the received photo.');
+      } else {
+        setInbox(
+          await libraryData(
+            action === 'discard' ? { kind: 'share_discard_upload', id } : { kind: 'share_inbox' },
+            'share_inbox',
+          ),
+        );
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [hidden, setHidden] = useState(() => !needsWarning(catalogId));
@@ -400,6 +565,50 @@ export function SharedLinks({ catalogId }: { catalogId: string | null }) {
       <Button type="button" disabled={busy} onClick={() => void refresh()}>
         Shared links
       </Button>
+      <Button disabled={busy} onClick={() => void received('refresh')}>
+        Received photos
+      </Button>
+      {inbox && (
+        <Panel
+          title="Received photos"
+          busy={busy}
+          onClose={() => {
+            setInbox(null);
+            setError('');
+          }}
+        >
+          <Text>
+            Only you see these photos. Open a temporary JPEG and use Save As in your photo app to
+            keep it. Unsaved uploads disappear when you close Stillharbour or switch catalogs.
+          </Text>
+          <Button disabled={busy} onClick={() => void received('refresh')}>
+            Refresh uploads
+          </Button>
+          {!inbox.length && <Text>No photos received yet.</Text>}
+          {inbox.map((photo, index) => (
+            <Flex key={photo.id} gap="3" align="center" wrap="wrap">
+              <Image
+                src={'data:image/jpeg;base64,' + photo.preview}
+                alt={'Received photo ' + (index + 1)}
+                boxSize="20"
+                objectFit="contain"
+              />
+              <Stack gap="2" flex="1" minW="0">
+                <Text overflowWrap="anywhere">{photo.gallery}</Text>
+                <Flex gap="2" wrap="wrap">
+                  <Button disabled={busy} onClick={() => void received('open', photo.id)}>
+                    Open copy
+                  </Button>
+                  <Button disabled={busy} onClick={() => void received('discard', photo.id)}>
+                    Discard upload
+                  </Button>
+                </Flex>
+              </Stack>
+            </Flex>
+          ))}
+          {error && <Text role="alert">{error}</Text>}
+        </Panel>
+      )}
       {catalogId && hidden && (
         <Button
           type="button"
@@ -415,7 +624,7 @@ export function SharedLinks({ catalogId }: { catalogId: string | null }) {
           Show sharing warning again
         </Button>
       )}
-      {error && links === null && <Text role="alert">{error}</Text>}
+      {error && links === null && inbox === null && <Text role="alert">{error}</Text>}
       {links && (
         <Panel
           title="Shared links"
