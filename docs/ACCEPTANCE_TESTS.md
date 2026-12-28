@@ -129,6 +129,16 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Reject bad credentials, oversized bodies, mismatched content, invalid images
   and revoked uploads. Check that received copies remain private, can be
   discarded, and never modify the reviewed gallery or catalog.
+- Publish a photo, selection and album. Verify **Shared** shows separate
+  entries with the reviewed names, counts, permissions and expiry. Edit the
+  album and verify **Review photos** still shows the original snapshot. Keep
+  private names and thumbnails out of the guest manifest. Check loading,
+  retry, empty and failed change states.
+- Extend one link and verify its existing address and credentials still work,
+  the open gallery updates its deadline and permissions are unchanged. Reject
+  shorter, equal, stale, expired, deleted and out-of-range requests. Cancel
+  deletion, then confirm it. Check new guest requests fail, other shares
+  still work and originals, album membership and received photos are intact.
 - Before wider exposure verify real HTTPS and browser access on a private
   network, host replacement, certificate failures, restart and revocation on
   both platforms. Use only disposable generated images.

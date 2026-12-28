@@ -14,6 +14,8 @@ vi.mock('../../ipc', async (original) => ({
 const origin = 'https://photos.example:8443';
 const link = {
   id: 'link',
+  album: 'Private name',
+  cover: { name: 'Sun.jpg', preview: 'AA==' },
   title: 'Shared photos',
   count: 2,
   url: origin + '/s/#test',

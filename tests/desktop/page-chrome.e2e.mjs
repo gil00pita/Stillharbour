@@ -350,6 +350,7 @@ describe('Page chrome and explicit photo selection — generated native fixture'
         'Photos',
         'Albums / Tags',
         'Folders',
+        'Shared',
         'Map',
         'Duplicates',
         'Integrity',

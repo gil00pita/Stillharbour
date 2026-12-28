@@ -76,6 +76,32 @@ test('gallery keeps credentials out of paths, gates all images and treats the ti
   assert.equal(calls.at(-1).path, '/s/download/1');
 });
 
+test('an open gallery picks up extensions and revocation without loading photos again', async (t) => {
+  let days = 1;
+  let photos = 0;
+  const doc = page(t, async (path) => {
+    if (path === '/s/gallery')
+      return days
+        ? Response.json({ title: 'Trip', count: 1, expires: Date.now() + days * 86400000 })
+        : new Response('', { status: 404 });
+    photos++;
+    return new Response('photo', { headers: { 'Content-Type': 'image/jpeg' } });
+  });
+  await tick();
+  Object.defineProperty(doc, 'hidden', { value: false });
+  const visible = () => doc.dispatchEvent(new doc.defaultView.Event('visibilitychange'));
+  days = 10;
+  visible();
+  await tick();
+  assert.match(doc.querySelector('#remaining').textContent, /10 days/);
+  assert.equal(photos, 1);
+  days = 0;
+  visible();
+  await tick();
+  assert.equal(doc.querySelectorAll('section button').length, 0);
+  assert.match(doc.querySelector('#state').textContent, /unavailable/);
+});
+
 test('gallery refuses to show partial results when a link is revoked', async (t) => {
   const doc = page(t, async (path) =>
     path === '/s/gallery'

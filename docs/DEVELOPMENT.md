@@ -528,12 +528,14 @@ Revoke links and disable the proxy when finished. See
 
 Focused checks include `cargo test --locked -p stillharbour -p stillharbour-core --lib --bins sharing`,
 `node --test scripts/tests/sharing-gallery.test.mjs`,
-`npx vitest run src/components/ShareDialog src/components/PhotoViewer`
+`npx vitest run src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
 and the isolated Albums harness above. To exercise the loopback publisher
 with generated photos, set `STILLHARBOUR_SHARING_ORIGIN` to exactly
 `https://photos.invalid:8443` only for `npm run desktop:test:albums`.
 Use an unoccupied loopback port 47831 without an attached proxy. This test
-checks the passcode challenge, manifest, JPEG and revocation locally.
+checks the passcode challenge, manifest, JPEG and revocation locally. It also
+opens Shared, reviews an album, extends a selection, checks the same guest
+address and deletes that share while the album stays active.
 It never resolves the placeholder name. Check `sharingLoopbackChecked` in
 the generated Albums receipt. Do not set this test value for normal use.
 

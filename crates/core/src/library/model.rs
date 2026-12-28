@@ -766,8 +766,23 @@ impl std::fmt::Debug for GuestUpload {
 
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct SharedPhoto {
+    pub name: String,
+    pub preview: String,
+}
+
+impl std::fmt::Debug for SharedPhoto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedPhoto [redacted]")
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct SharedLink {
     pub id: String,
+    pub album: Option<String>,
+    pub cover: SharedPhoto,
     pub title: String,
     pub count: u32,
     pub url: String,
@@ -817,6 +832,14 @@ pub enum LibraryRequest {
         id: String,
     },
     ShareList,
+    ShareContents {
+        id: String,
+    },
+    ShareExtend {
+        id: String,
+        expected_expires: String,
+        expires: String,
+    },
     ShareRevoke {
         id: String,
     },
@@ -1332,6 +1355,7 @@ pub enum LibraryResponse {
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),
     SharedLinks(Vec<SharedLink>),
+    SharedPhotos(Vec<SharedPhoto>),
     ShareInbox(Vec<GuestUpload>),
     Playback(PlaybackStatus),
     AviPlayback {

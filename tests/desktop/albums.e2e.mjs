@@ -34,6 +34,7 @@ async function checkSharing(invoke, album) {
     protected: true,
     access: { password: null, expires: null, download: true, upload: true },
   });
+  let albumLink;
   const read = (path, passcode) =>
     new Promise((resolve, reject) => {
       const headers = {
@@ -69,7 +70,61 @@ async function checkSharing(invoke, album) {
     assert.equal(image.status, 200);
     assert.equal(image.body.readUInt16BE(0), 0xffd8);
     assert.equal(image.body.includes(Buffer.from('Exif\0\0')), false);
+    const reviewed = await request({
+      kind: 'share_prepare',
+      source: { kind: 'album', query: album.query, count: album.photoCount },
+    });
+    albumLink = await request({
+      kind: 'share_publish',
+      id: reviewed.id,
+      origin: testOrigin,
+      title: 'Weekend outdoors',
+      days: 7,
+      protected: false,
+      access: { password: null, expires: null, download: false, upload: false },
+    });
+    assert.equal(albumLink.album, 'Outdoors');
+    assert.equal(link.album, null);
+    const photos = await request({ kind: 'share_contents', id: albumLink.id });
+    assert.equal(photos.length, 2);
+    assert.deepEqual(photos[0], albumLink.cover);
+    assert(photos[0].name);
+    await $('button[aria-label="Shared"]').click();
+    const selection = await $('[data-share-id="' + link.id + '"]');
+    const row = await $('[data-share-id="' + albumLink.id + '"]');
+    await row.waitForDisplayed();
+    assert.match(await row.getText(), /Outdoors/);
+    await browser.saveScreenshot('.context/screenshots/shared-page.png');
+    await row.$('button=Review photos').click();
+    await row.$('input[readonly]').waitForDisplayed();
+    assert.equal((await row.$$('img')).length, 3);
+    await row.$('button=Review photos').click();
+    await selection.$('button=Extend expiry').click();
+    await selection.$('button=Save new date').click();
+    await browser.waitUntil(async () => !(await $('button=Save new date').isExisting()));
+    const updated = (await request({ kind: 'share_list' })).find((item) => item.id === link.id);
+    assert(Number(updated.expires) > Number(link.expires));
+    assert.equal(updated.url, link.url);
+    assert.equal(
+      JSON.parse((await read('/s/gallery', link.passcode)).body).expires,
+      updated.expires,
+    );
+    await $('[data-share-id="' + link.id + '"]')
+      .$('button=Delete share')
+      .click();
+    await $('button=Confirm deletion').click();
+    await browser.waitUntil(
+      async () => !(await $('[data-share-id="' + link.id + '"]').isExisting()),
+    );
+    assert.equal((await read('/s/gallery', link.passcode)).status, 404);
+    assert.deepEqual(
+      (await request({ kind: 'share_list' })).map((item) => item.id),
+      [albumLink.id],
+    );
+    await $('button[aria-label="Albums / Tags"]').click();
+    await $('button=All albums').waitForDisplayed();
   } finally {
+    if (albumLink) await request({ kind: 'share_revoke', id: albumLink.id });
     const remaining = await request({ kind: 'share_revoke', id: link.id });
     assert.equal(remaining.length, 0);
   }

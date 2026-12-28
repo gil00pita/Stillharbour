@@ -32,6 +32,21 @@ Only download-enabled grants can fetch attachment responses. Viewers can
 still save visible pixels. Require the same authorization for every image,
 download and upload. Closing the app or switching catalogs ends all links.
 
+## Managing active links
+
+Keep the album label, photo display names and small thumbnails in the
+same in-memory snapshot as the approved images. Return this data only
+through owner IPC. List one cover per grant and fetch the full set by
+grant ID on demand. The public manifest has an explicit field list.
+
+Change the expiry under the host lock after pruning ended grants. Require
+the previously displayed expiry and a strictly later timestamp within the
+publication limit. Cap the monotonic extension by both the approved increase
+and the remaining wall-clock lifetime. Do not rotate credentials or rebuild
+images. Guest pages recheck the authenticated manifest on return and at
+one-minute intervals. Failures never authorize a longer lifetime.
+Revocation removes only the chosen grant. There is no persistent history.
+
 ## Receiving guest photos
 
 Permit one bounded same-origin POST at a time through the existing listener.

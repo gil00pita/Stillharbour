@@ -1374,8 +1374,17 @@ impl Library {
     }
     /// Freeze exactly the requested rows. The caller reviews the rendered pixels
     /// before publication, so later tag, album and rotation edits cannot leak in.
-    pub fn share_assets(&self, source: ShareSource) -> Result<Vec<AssetSummary>> {
-        self.catalog.call(move |db| store::share_assets(db, source))
+    pub fn share_assets(&self, source: ShareSource) -> Result<(Option<String>, Vec<AssetSummary>)> {
+        self.catalog.call(move |db| {
+            let album = match &source {
+                ShareSource::Album { query, .. } => Some(match &query.album_id {
+                    Some(id) => super::catalog_metadata::collection(db, id)?.name,
+                    None => query.tag.clone(),
+                }),
+                _ => None,
+            };
+            Ok((album, store::share_assets(db, source)?))
+        })
     }
     pub fn catalog_metadata(
         &self,

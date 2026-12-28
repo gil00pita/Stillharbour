@@ -3306,3 +3306,22 @@ It sent a generated JPEG and checked the owner inbox. The final temporary
 copy change bounds handoffs per upload. External Save As, the owner’s actual
 proxy, physical phones, wider exposure and installed packages remain untested.
 Full GitHub CI is required before merge.
+
+## 2026-12-28 — Manage active photo and album links
+
+Added Shared to the sidebar. App, SharedPage and ShareDialog show the
+owner’s reviewed photos, album name, gallery address, permissions and
+expiry. The core library, generated bindings and native host retain a private
+snapshot per active grant. Extension checks the prior expiry and both clocks,
+preserves credentials and rejects ended grants. Confirmed deletion revokes
+one link without changing albums, files or received uploads. The guest page
+refreshes the authenticated deadline. Updated the guide, spec, development
+checks, acceptance cases and ADR 0111. No permanent link history was added.
+
+All 901 frontend tests, 27 script tests, six native sharing tests, 24 catalog
+metadata tests, bindings, TypeScript, changed-file lint, Rust formatting,
+Clippy, production build and release preflight passed. Vite reported large
+chunks. Windows Albums and page chrome passed with disposable fixtures.
+A local Chrome HTTPS check covered direct and fallback galleries, a live
+extension to ten days and a private upload. Real proxy, phone and installed
+package checks remain open. Full Windows and macOS CI is required before merge.

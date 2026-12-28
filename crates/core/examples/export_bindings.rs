@@ -43,6 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ShareDraft::decl(&config),
         ShareAccess::decl(&config),
         GuestUpload::decl(&config),
+        SharedPhoto::decl(&config),
         SharedLink::decl(&config),
         RotationDirection::decl(&config),
         AlbumSummary::decl(&config),

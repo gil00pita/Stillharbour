@@ -381,9 +381,24 @@ The inbox never adds files to the photo library automatically.
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
-even before their time limit. Use **Utilities → Devices → Shared links** to
-copy or revoke a link. Changing the saved address does not revoke a link.
-Revocation stops new requests and cannot recall copies already sent.
+even before their time limit. Changing the saved address does not revoke a link.
+
+## Manage shared photos and albums
+
+Open **Shared** in the sidebar to see active links for this catalog. Each entry
+shows the album or photo name, gallery title, expiry and guest permissions.
+**Review photos** shows the exact selection at publication, even if the album
+has changed. You can also copy the link and see a generated passcode here.
+
+- Choose **Extend expiry**, select a later date within one year and choose
+  **Save new date**. Recipients keep the same address, password and permissions.
+  Open galleries check for updates every minute and when they return to view.
+- Choose **Delete share** and **Confirm deletion** to stop new requests for
+  that link. Your photos, albums, other links and received uploads stay intact.
+  Copies already saved by guests cannot be recalled.
+
+Expired and deleted links disappear. Closing Stillharbour or switching catalogs
+also ends all links. To share again, create a new link from the photo or album.
 
 ## Organize albums
 

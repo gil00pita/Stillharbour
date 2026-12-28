@@ -56,9 +56,38 @@ function countdown() {
     'You have ' + time + ' ' + unit + (time === 1 ? '' : 's') + ' to ' + action + ' these photos.';
   el('#deadline').textContent = 'Expires ' + new Date(Number(gallery.expires)).toLocaleString();
   el('#notice').hidden = false;
-  timer = setTimeout(countdown, Math.min(left, 60000));
+  // Recheck just before expiry so a recent extension reaches the open page.
+  timer =
+    left > 5000
+      ? setTimeout(refreshExpiry, Math.min(left - 5000, 60000))
+      : setTimeout(countdown, left);
 }
-document.addEventListener('visibilitychange', countdown);
+
+let refreshing = false;
+async function refreshExpiry() {
+  if (!gallery) return;
+  if (refreshing) return countdown();
+  refreshing = true;
+  // Keep the previous deadline in force while waiting on an offline host.
+  clearTimeout(timer);
+  const remaining = Number(gallery.expires) - Date.now() - serverOffset;
+  timer = setTimeout(countdown, Math.max(0, Math.min(remaining, 60000)));
+  try {
+    const response = await request('gallery');
+    if (response.status === 404 || response.status === 401) return unavailable();
+    if (!response.ok) return;
+    const data = await response.json();
+    if (gallery && Number.isFinite(Number(data.expires))) gallery.expires = data.expires;
+  } catch {
+    // A temporary network failure cannot extend the last known deadline.
+  } finally {
+    refreshing = false;
+    countdown();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void refreshExpiry();
+});
 
 function show(index) {
   if (!urls[index] || !gallery) return;

@@ -312,8 +312,8 @@ export function ShareDialog({
       <Panel title="Shared link" onClose={onClose}>
         <LinkInfo link={link} />
         <Text>
-          Check the link on the recipient’s network before sending it. Manage links in Utilities →
-          Devices.
+          Check the link on the recipient’s network before sending it. Manage links on the Shared
+          page.
         </Text>
       </Panel>
     );
@@ -443,7 +443,7 @@ export function ShareDialog({
   );
 }
 
-function LinkInfo({ link }: { link: SharedLink }) {
+export function GalleryAddress({ link }: { link: SharedLink }) {
   const [message, setMessage] = useState('');
   async function copy() {
     try {
@@ -455,18 +455,6 @@ function LinkInfo({ link }: { link: SharedLink }) {
   }
   return (
     <Stack gap="2">
-      <Text fontWeight="medium" overflowWrap="anywhere">
-        {link.title}
-      </Text>
-      <Text fontSize="sm">
-        {link.count === 1 ? '1 photo' : link.count + ' photos'} · Expires by{' '}
-        {new Date(Number(link.expires)).toLocaleString()}
-      </Text>
-      <Text fontSize="sm" color="fg.muted">
-        {link.download ? 'View and download' : 'View only'}
-        {link.upload ? ' · Guests can upload photos' : ''}
-        {link.passwordRequired ? ' · Password required' : ''}
-      </Text>
       <Field.Root>
         <Field.Label>Gallery address</Field.Label>
         <Input readOnly value={link.url} onFocus={(e) => e.target.select()} />
@@ -482,6 +470,26 @@ function LinkInfo({ link }: { link: SharedLink }) {
         </Button>
         {message && <Text role="status">{message}</Text>}
       </Flex>
+    </Stack>
+  );
+}
+
+function LinkInfo({ link }: { link: SharedLink }) {
+  return (
+    <Stack gap="2">
+      <Text fontWeight="medium" overflowWrap="anywhere">
+        {link.title}
+      </Text>
+      <Text fontSize="sm">
+        {link.count === 1 ? '1 photo' : link.count + ' photos'} · Expires by{' '}
+        {new Date(Number(link.expires)).toLocaleString()}
+      </Text>
+      <Text fontSize="sm" color="fg.muted">
+        {link.download ? 'View and download' : 'View only'}
+        {link.upload ? ' · Guests can upload photos' : ''}
+        {link.passwordRequired ? ' · Password required' : ''}
+      </Text>
+      <GalleryAddress link={link} />
     </Stack>
   );
 }

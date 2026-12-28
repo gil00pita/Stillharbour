@@ -919,6 +919,14 @@ async fn library_request(
                 viewer_actions.open_guest_copy(&id, &sharing.upload_copy(&id)?)?;
                 LibraryResponse::Done
             }
+            LibraryRequest::ShareContents { id } => {
+                LibraryResponse::SharedPhotos(sharing.contents(&id)?)
+            }
+            LibraryRequest::ShareExtend {
+                id,
+                expected_expires,
+                expires,
+            } => LibraryResponse::SharedLinks(sharing.extend(&id, &expected_expires, &expires)?),
             LibraryRequest::ShareList => LibraryResponse::SharedLinks(sharing.links(None)?),
             LibraryRequest::ShareRevoke { id } => {
                 LibraryResponse::SharedLinks(sharing.links(Some(&id))?)

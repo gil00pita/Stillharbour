@@ -320,7 +320,7 @@ fn validated_query(kind: CollectionKind, query: Option<AssetQuery>) -> Result<Op
         )),
     }
 }
-fn collection(db: &Connection, id: &str) -> Result<CatalogCollection> {
+pub(super) fn collection(db: &Connection, id: &str) -> Result<CatalogCollection> {
     identity(id)?;
     let (version,kind,name,raw,archived,count):(u32,String,String,Option<String>,i64,u32)=db.query_row("SELECT version,kind,CASE WHEN length(CAST(name AS BLOB))<=128 THEN name END,CASE WHEN query_json IS NULL OR length(CAST(query_json AS BLOB))<=8192 THEN query_json END,archived,(SELECT count(*) FROM catalog_collection_members m WHERE m.collection_id=c.id) FROM catalog_collections c WHERE id=?",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))).optional()?.ok_or_else(||invalid("This catalog collection no longer exists."))?;
     let kind = match kind.as_str() {

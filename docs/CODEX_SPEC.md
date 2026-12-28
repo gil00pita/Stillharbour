@@ -601,7 +601,17 @@ expiry date. Grant viewing by default. Enforce opt-in preview downloads and
 guest uploads independently on the server. A contribution goes only to a
 bounded owner inbox, never into the shared set or the catalog. Show that
 received copies last only for this session. Allow opening a re-encoded copy
-for saving in a system app and discarding it. Support link revocation. Closing the app ends every link. See [ADR 0110](decisions/ADR-0110-desktop-sharing.md).
+for saving in a system app and discarding it.
+
+Show active links on a dedicated Shared page. Keep the reviewed album name,
+filenames and thumbnails private to the owner. Allow reviewing each snapshot,
+copying its link, confirming revocation and extending its current expiry within
+one year. Preserve the link, credentials, permissions and contents on extension.
+Reject stale changes and never restore an ended link. Open galleries refresh
+their expiry. Deleting a share leaves the catalog and accepted uploads intact.
+Closing the app or switching catalogs ends every link.
+See [ADR 0110](decisions/ADR-0110-desktop-sharing.md) and
+[ADR 0111](decisions/ADR-0111-guest-permissions.md).
 
 ## Closed execution gates
 

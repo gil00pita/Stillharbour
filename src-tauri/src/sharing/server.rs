@@ -333,6 +333,11 @@ mod tests {
     const ORIGIN: &str = "https://photos.example:8443";
     fn draft() -> Draft {
         Draft {
+            album: Some("Private album".into()),
+            photos: vec![super::super::SharedPhoto {
+                name: "Private photo.jpg".into(),
+                preview: "owner".into(),
+            }],
             id: "review".into(),
             created: Instant::now(),
             images: vec![Bytes::from_static(b"approved pixels")],
@@ -396,6 +401,78 @@ mod tests {
         expired.deadline = Instant::now();
         host.lock().unwrap().galleries.push(expired);
         assert!(sharing.links(None).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn sharing_extension_keeps_the_grant_and_private_snapshot_but_never_revives_a_link() {
+        let sharing = Sharing::default();
+        let make = || {
+            Host::default()
+                .new_gallery(&draft(), ORIGIN, "Holiday".into(), 7, true, None)
+                .unwrap()
+        };
+        let gallery = make();
+        let old_deadline = gallery.deadline;
+        let link = gallery.link.clone();
+        let id = &link.id;
+        let old = link.expires.parse::<u64>().unwrap();
+        let later = (old + 86400000).to_string();
+        sharing.host.lock().unwrap().galleries.push(gallery);
+        assert_eq!(link.album.as_deref(), Some("Private album"));
+        assert_eq!(sharing.contents(id).unwrap()[0].name, "Private photo.jpg");
+        for bad in [
+            "invalid".into(),
+            link.expires.clone(),
+            (old - 1).to_string(),
+            (old + 366 * 86400000).to_string(),
+        ] {
+            assert!(sharing.extend(id, &link.expires, &bad).is_err());
+        }
+        let changed = sharing.extend(id, &link.expires, &later).unwrap().remove(0);
+        assert_eq!(changed.expires, later);
+        assert_eq!(changed.url, link.url);
+        assert_eq!(changed.passcode, link.passcode);
+        assert_eq!(changed.download, link.download);
+        assert_eq!(changed.upload, link.upload);
+        assert!(sharing.host.lock().unwrap().galleries[0].deadline > old_deadline);
+        assert!(
+            sharing
+                .extend(id, &link.expires, &(old + 172800000).to_string())
+                .is_err()
+        );
+        let request = Request::get("/s/gallery")
+            .header("Host", "photos.example:8443")
+            .header(
+                "Authorization",
+                format!("Bearer {}", link.url.split_once('#').unwrap().1),
+            )
+            .header("X-Gallery-Code", link.passcode.as_deref().unwrap())
+            .body(())
+            .unwrap();
+        let body = route(&request, &sharing.host, ORIGIN)
+            .unwrap()
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes();
+        let manifest: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(manifest["expires"], later);
+        assert!(!manifest.to_string().contains("Private"));
+        assert!(manifest.get("cover").is_none());
+        sharing.links(Some(id)).unwrap();
+        assert!(sharing.contents(id).is_err());
+        assert!(
+            sharing
+                .extend(id, &later, &(old + 172800000).to_string())
+                .is_err()
+        );
+        let mut expired = make();
+        let prior = expired.link.clone();
+        expired.deadline = Instant::now();
+        sharing.host.lock().unwrap().galleries.push(expired);
+        assert!(sharing.extend(&prior.id, &prior.expires, &later).is_err());
+        assert!(sharing.contents(&prior.id).is_err());
     }
 
     fn options(download: bool, upload: bool) -> super::super::ShareAccess {

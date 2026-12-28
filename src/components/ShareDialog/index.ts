@@ -1,1 +1,1 @@
-export { ShareDialog, SharedLinks } from './ShareDialog';
+export { ShareDialog, SharedLinks, GalleryAddress } from './ShareDialog';

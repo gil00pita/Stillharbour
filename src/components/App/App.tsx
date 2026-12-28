@@ -1,4 +1,5 @@
 import { FirstRunWizard } from '@/components/FirstRunWizard';
+import { SharedPage } from '@/components/SharedPage';
 import { ShareDialog } from '@/components/ShareDialog';
 import {
   PanelLeftOpen,
@@ -6,6 +7,7 @@ import {
   Image as ImageIcon,
   Folder,
   Tags,
+  Share2,
   Map as MapIcon,
   SlidersHorizontal,
   Copy,
@@ -69,6 +71,7 @@ type AppSection =
   | 'Devices'
   | 'Structure Formatter'
   | 'Map'
+  | 'Shared'
   | 'People';
 const utilities = [
   'People',
@@ -355,6 +358,7 @@ const navigationIcons = {
   Photos: ImageIcon,
   Folders: Folder,
   Tags,
+  Shared: Share2,
   Map: MapIcon,
   Utilities: SlidersHorizontal,
   Duplicates: Copy,
@@ -532,7 +536,7 @@ function Sidebar({
               role="group"
               aria-label="Collection"
             >
-              {(['Photos', 'Folders', 'Tags'] as const).map((item) => (
+              {(['Photos', 'Folders', 'Tags', 'Shared'] as const).map((item) => (
                 <Button
                   key={item}
                   aria-label={item === 'Tags' ? 'Albums / Tags' : item}
@@ -1043,6 +1047,7 @@ function WorkspaceContent({
     );
   // People stays mounted alongside the routed pages for the lifetime of this catalog.
   if (section === 'People') return null;
+  if (section === 'Shared') return status ? <SharedPage /> : null;
   if (section === 'Structure Formatter')
     return status ? (
       <StructureFormatter
