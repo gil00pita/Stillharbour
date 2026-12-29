@@ -33,7 +33,7 @@ function setup(
   const onRelink = vi.fn(async () => {});
   const onAddFolder = vi.fn();
   const onRescan = vi.fn(async () => {});
-  render(
+  const page = (updates: Partial<ComponentProps<typeof SettingsScreen>> = {}) => (
     <SettingsScreen
       preferences={fixturePreferences()}
       status={status}
@@ -48,9 +48,13 @@ function setup(
       locationBusy={false}
       onError={vi.fn()}
       {...overrides}
-    />,
+      {...updates}
+    />
   );
-  return { onSave, onRelink, onAddFolder, onRescan };
+  const view = render(page());
+  const rerender = (updates: Partial<ComponentProps<typeof SettingsScreen>>) =>
+    view.rerender(page(updates));
+  return { onSave, onRelink, onAddFolder, onRescan, rerender };
 }
 it('groups the formatter action with its folder structure heading and explanation', () => {
   const onStructure = vi.fn();
@@ -59,6 +63,35 @@ it('groups the formatter action with its folder structure heading and explanatio
   expect(section.getByText(/Originals stay in place/)).toBeVisible();
   fireEvent.click(section.getByRole('button', { name: 'Structure Formatter' }));
   expect(onStructure).toHaveBeenCalledOnce();
+});
+
+it('keeps one import destination and its draft through repeated catalog updates', () => {
+  const roots = [{ ...status.roots[0]!, mode: 'managed' as const, availability: 'online' }];
+  const save = vi.fn();
+  const { rerender } = setup(undefined, {
+    catalogId: 'current-catalog',
+    status: { ...status, roots },
+    onSaveImportDestination: save,
+  });
+  const destination = () => screen.getByRole('combobox', { name: 'Preferred import destination' });
+  const select = destination();
+  fireEvent.change(select, { target: { value: 'root' } });
+  for (let revision = 2; revision <= 25; revision++) {
+    rerender({ status: { ...status, roots, revision: String(revision) } });
+  }
+  expect(screen.getAllByRole('heading', { name: 'Import destination' })).toHaveLength(1);
+  expect(screen.getAllByRole('heading', { name: 'Danger zone' })).toHaveLength(1);
+  expect(destination()).toBe(select);
+  expect(select).toHaveValue('root');
+  expect(screen.getByRole('button', { name: 'Save import destination' })).toBeEnabled();
+  expect(save).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Review reset' }));
+  expect(screen.getByLabelText('Type RESET to confirm')).toBeVisible();
+  rerender({ catalogId: 'other-catalog' });
+  expect(screen.queryByLabelText('Type RESET to confirm')).not.toBeInTheDocument();
+  expect(destination()).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Save import destination' })).toBeDisabled();
 });
 
 it('blocks a pending destination if the library becomes read-only before submission', () => {

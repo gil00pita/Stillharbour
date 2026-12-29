@@ -245,7 +245,7 @@ export function SettingsScreen({
           onError={onError}
         />
         <ImportDestinationSettings
-          key={catalogId ?? 'unavailable'}
+          key={`import-destination:${catalogId ?? 'unavailable'}`}
           catalogId={catalogId}
           preference={status?.importDestination ?? null}
           roots={status?.roots ?? []}
@@ -343,7 +343,7 @@ export function SettingsScreen({
           )}
         </chakra.form>
         <DangerZone
-          key={catalogId}
+          key={`danger-zone:${catalogId ?? 'unavailable'}`}
           catalogId={catalogId ?? null}
           status={status}
           disabled={formsBusy}
