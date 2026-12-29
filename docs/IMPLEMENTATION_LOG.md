@@ -4,6 +4,41 @@ Records after the current-documentation cleanup belong here. The complete earlie
 history, including failed checks and incomplete gates, is preserved in the
 [2026-11-09 archive](changelog/2026-11-09/docs/IMPLEMENTATION_LOG.md).
 
+## 2026-12-29 — Share link flow, access counts and flexible expiry
+
+**Request:** fix the `original.localhost/…` address seen when sharing a photo;
+share through a modal with downloader/provider permissions, expiry, password
+and an easy link; show access counts on Shared; allow a date or a number of
+hours/days, and expiry extension.
+
+Added **Share photo** to the viewer header and blocked the viewer context menu.
+`original.localhost` is the in-app image source, not a generated share link; the
+WebView menu as its origin is inferred and not reproduced natively. The result
+view now shows only the link and any generated passcode. Added Downloader and
+Provider labels, hours/days expiry and extension, and per-link open count and
+last-open time (`model.rs`, `sharing.rs`, `server.rs`, `gallery.js`, bindings,
+ShareDialog, SharedPage, PhotoViewer, `DurationInput`, `duration-ms.ts`). Links
+and counts stay session-only per ADR 0110/0111; persistence was not added.
+
+Passed: `npm test -- src/components src/App` (823 tests), Rust `sharing` tests
+(13), gallery and login script tests (11), lint, typecheck, `bindings:check`,
+`cargo fmt`, Prettier on changed files and `git diff --check`. Not run: full
+`npm run check`, build, native desktop or real HTTPS guest checks. Both-platform
+CI and the sharing network checks remain the next gate.
+
+## 2026-12-29 — Align private browser Photos page
+
+**Request:** make the web server page match the desktop Photos page.
+
+Aligned the standalone browser header, Photos title, typography, spacing, light/dark
+palette and responsive photo grid. The web page remains independent of the desktop
+catalog UI and only shows the existing cached previews. Updated the browser login
+test, specification, acceptance checks and user guide.
+
+`node --test scripts/tests/online-login.test.mjs` passed (5 tests); Prettier and
+`git diff --check` passed. No native browser visual check was run; comparing both
+themes and narrow screens remains part of the browser acceptance check.
+
 ## 2026-12-19 — Fix Windows desktop test failures
 
 The Windows Foundation job failed in two metadata tests because the select-arrow

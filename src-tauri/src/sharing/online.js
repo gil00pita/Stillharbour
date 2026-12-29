@@ -41,6 +41,7 @@
     clearPhotos();
     library.hidden = true;
     form.hidden = false;
+    byId('logout').hidden = true;
     input.value = '';
     input.disabled = false;
     submit.disabled = false;
@@ -144,6 +145,7 @@
       token = session;
       form.hidden = true;
       library.hidden = false;
+      byId('logout').hidden = false;
       heartbeat = setInterval(checkSession, 15000);
       expiry = setTimeout(() => lock(ended), 30 * 60000);
       await showPage(0);

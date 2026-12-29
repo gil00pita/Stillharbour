@@ -737,7 +737,11 @@ readiness check. If the proxy serves the frontend in place of the gallery,
 explain how to correct the route without requesting credentials.
 
 Default to seven days
-with one and thirty days available, or a custom end date within one year.
+with one and thirty days available, or a custom end date or number of hours or
+days within one year. Label the download and upload permissions Downloader and
+Provider. After publication show only the link to send and any generated
+passcode. Offer Share photo in the viewer header and suppress the viewer
+context menu so app-internal image addresses are not mistaken for links.
 Allow an optional generated passcode or sender-chosen password. The guest
 route must open independently of desktop IPC and show remaining time and the
 expiry date. Grant viewing by default. Enforce opt-in preview downloads and
@@ -749,7 +753,11 @@ for saving in a system app and discarding it.
 Show active links on a dedicated Shared page. Keep the reviewed album name,
 filenames and thumbnails private to the owner. Allow reviewing each snapshot,
 copying its link, confirming revocation and extending its current expiry within
-one year. Preserve the link, credentials, permissions and contents on extension.
+one year, by a later date or by added hours or days. Show each link's address,
+whether it has been accessed, how many times and when last. Count successful
+authorized gallery openings only, not rejected credentials, image requests or
+expiry rechecks, and never expose counts to guests. Counts share the link's
+session lifetime. Preserve the link, credentials, permissions and contents on extension.
 Reject stale changes and never restore an ended link. Open galleries refresh
 their expiry. Deleting a share leaves the catalog and accepted uploads intact.
 Closing the app or switching catalogs ends every link.
@@ -774,7 +782,10 @@ identifiers, catalog commands and uploads. Keep credentials out of URLs,
 diagnostics and persistent application storage. Bound authentication attempts,
 sessions and preview work. Changing the password or turning off browser access
 revokes browser sessions independently of guest links. Quit, app reset and
-catalog replacement must clear both forms of access. See
+catalog replacement must clear both forms of access. Give the standalone browser
+view the Photos page's visual language: shared header, typography, spacing,
+palette and photo grid, adapting to the browser's light or dark preference.
+Keep it independent of the desktop catalog UI and its runtime. See
 [ADR 0116](decisions/ADR-0116-private-browser-login.md).
 
 ## Closed execution gates

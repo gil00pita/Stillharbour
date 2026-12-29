@@ -9,11 +9,18 @@
     <script defer src="/online/app.js"></script>
   </head>
   <body>
+    <header class="app-header">
+      <div class="brand">
+        <img src="/online/logo.svg" alt="" width="32" height="34" />
+        <span>Stillharbour</span>
+      </div>
+      <h1 tabindex="-1" id="title">Photos</h1>
+      <button id="logout" hidden>Sign out</button>
+    </header>
     <main>
-      <form id="login" method="post">
-        <img src="/online/logo.svg" alt="" width="65" height="68" />
-        <h1>Stillharbour</h1>
-        <p>Sign in to view previews from your desktop library.</p>
+      <form id="login" method="post" aria-labelledby="login-title">
+        <h2 id="login-title">Sign in to your library</h2>
+        <p>Browse read-only previews from your desktop library.</p>
         <label for="password">Login password</label>
         <input
           id="password"
@@ -26,12 +33,7 @@
         <noscript>Enable JavaScript to sign in.</noscript>
       </form>
       <section hidden id="library" aria-labelledby="title">
-        <header>
-          <img src="/online/logo.svg" alt="" width="44" height="46" />
-          <h1 tabindex="-1" id="title">Stillharbour</h1>
-          <button id="logout">Sign out</button>
-        </header>
-        <p>Read-only previews · Sign-in lasts up to 30 minutes</p>
+        <p class="library-note">Read-only previews · Sign-in lasts up to 30 minutes</p>
         <div id="photos"></div>
         <nav aria-label="Library pages">
           <button id="prev">Previous</button>

@@ -170,7 +170,7 @@ fn authorize<'a>(
     headers: &hyper::HeaderMap,
     state: &'a mut Host,
     endpoint: &Endpoint,
-) -> std::result::Result<&'a Gallery, StatusCode> {
+) -> std::result::Result<&'a mut Gallery, StatusCode> {
     // A connection accepted just before shutdown may outlive its listener.
     if state
         .listening
@@ -287,6 +287,14 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, endpoint: &Endpoint) -> Re
         Ok(g) => g,
         Err(status) => return Ok(denied(status)),
     };
+    // The guest page marks its periodic expiry checks so they don't count as visits.
+    if path == "/s/gallery" && !headers.contains_key("x-gallery-recheck") {
+        gallery.link.opens = gallery.link.opens.saturating_add(1);
+        gallery.link.last_opened = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|time| time.as_millis().to_string());
+    }
     let link = &gallery.link;
     if path == "/s/gallery" {
         let data = serde_json::json!({"title":link.title,"count":gallery.images.len(),
@@ -509,6 +517,16 @@ mod tests {
                 .insert("Host", "other.example".parse().unwrap());
             assert_eq!(check(wrong), 404);
         }
+        // Only the one successful manifest visit above counts: not rejected
+        // credentials, photo requests or the guest page's expiry rechecks.
+        let mut recheck = request("/s/gallery", token, code);
+        recheck
+            .headers_mut()
+            .insert("x-gallery-recheck", "1".parse().unwrap());
+        assert_eq!(check(recheck), 200);
+        let seen = sharing.links(None).unwrap().remove(0);
+        assert_eq!(seen.opens, 1);
+        assert!(seen.last_opened.is_some());
         for path in [
             "/s/photo/1",
             "/s/photo/0?q=1",

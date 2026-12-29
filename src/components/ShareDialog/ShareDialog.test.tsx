@@ -24,6 +24,8 @@ const link = {
   download: false,
   upload: false,
   expires: '2000000000000',
+  opens: 0,
+  lastOpened: null,
 };
 const source = {
   kind: 'album' as const,
@@ -231,7 +233,7 @@ it('requires a valid custom date and password and sends only chosen permissions'
   await screen.findByLabelText('Link expires after');
   fireEvent.change(screen.getByLabelText('Link expires after'), { target: { value: 'date' } });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Set a password' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Allow photo uploads' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Provider: allow photo uploads' }));
   const submit = screen.getByRole('button', { name: 'Create link' });
   expect(submit).toBeDisabled();
   const date = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
@@ -252,6 +254,29 @@ it('requires a valid custom date and password and sends only chosen permissions'
         upload: true,
         download: false,
       },
+    }),
+    'shared_link',
+  );
+});
+
+it('expires a custom number of hours or days after creation', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(1_900_000_000_000);
+  open();
+  click('Continue');
+  await screen.findByLabelText('Link expires after');
+  fireEvent.change(screen.getByLabelText('Link expires after'), { target: { value: 'custom' } });
+  const amount = screen.getByLabelText(/Link lasts for/);
+  const submit = screen.getByRole('button', { name: 'Create link' });
+  for (const invalid of ['', '0', '1.5', '8785']) {
+    fireEvent.change(amount, { target: { value: invalid } });
+    expect(submit).toBeDisabled();
+  }
+  fireEvent.change(amount, { target: { value: '36' } });
+  fireEvent.click(submit);
+  await screen.findByDisplayValue(link.url);
+  expect(libraryData).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      access: expect.objectContaining({ expires: String(1_900_000_000_000 + 36 * 3600000) }),
     }),
     'shared_link',
   );

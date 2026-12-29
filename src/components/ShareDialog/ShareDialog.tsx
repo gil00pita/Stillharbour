@@ -12,8 +12,10 @@ import {
   Text,
 } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
+import { DurationInput } from '@/components/DurationInput';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
+import { durationMs, type DurationUnit } from '@/utils/duration-ms';
 import {
   DEFAULT_LOCAL_PORT,
   mobileOrigin,
@@ -220,6 +222,10 @@ export function ShareDialog({
   const [password, setPassword] = useState('');
   const [custom, setCustom] = useState(false);
   const [date, setDate] = useState('');
+  const [amount, setAmount] = useState('12');
+  const [unit, setUnit] = useState<DurationUnit>('hours');
+  const duration = days === 'custom' ? durationMs(amount, unit) : null;
+  const invalidDuration = days === 'custom' && duration === null;
   const [download, setDownload] = useState(false);
   const [upload, setUpload] = useState(false);
   const expiry = days === 'date' ? new Date(date + 'T23:59:59.999').getTime() : null;
@@ -282,6 +288,7 @@ export function ShareDialog({
       !draft ||
       publishing.current ||
       invalidDate ||
+      invalidDuration ||
       invalidPassword
     )
       return;
@@ -297,10 +304,16 @@ export function ShareDialog({
             origin,
             local_port: Number(address.localPort ?? DEFAULT_LOCAL_PORT),
             title: title.trim(),
-            days: days === 'date' ? 7 : Number(days),
+            days: days === 'date' || days === 'custom' ? 7 : Number(days),
             protected: protectedLink,
             access: {
-              expires: expiry === null ? null : String(expiry),
+              // A custom duration counts from the moment the link is created.
+              expires:
+                duration !== null
+                  ? String(Date.now() + duration)
+                  : expiry === null
+                    ? null
+                    : String(expiry),
               password: custom ? password : null,
               download,
               upload,
@@ -344,11 +357,7 @@ export function ShareDialog({
   if (link)
     return (
       <Panel title="Shared link" onClose={onClose}>
-        <LinkInfo link={link} />
-        <Text>
-          Check the link on the recipient’s network before sending it. Manage links on the Shared
-          page.
-        </Text>
+        <GalleryAddress link={link} />
       </Panel>
     );
   return (
@@ -360,7 +369,9 @@ export function ShareDialog({
         <Button
           type="button"
           className="primary"
-          disabled={!ready || busy || !title.trim() || invalidDate || invalidPassword}
+          disabled={
+            !ready || busy || !title.trim() || invalidDate || invalidDuration || invalidPassword
+          }
           onClick={() => void publish()}
         >
           {busy ? 'Creating…' : 'Create link'}
@@ -387,10 +398,21 @@ export function ShareDialog({
                 <option value="1">24 hours</option>
                 <option value="7">7 days</option>
                 <option value="30">30 days</option>
+                <option value="custom">Number of hours or days…</option>
                 <option value="date">Choose a date…</option>
               </NativeSelect>
             </Field.Root>
           </Grid>
+          {days === 'custom' && (
+            <DurationInput
+              label="Link lasts for"
+              amount={amount}
+              unit={unit}
+              disabled={busy}
+              onAmount={setAmount}
+              onUnit={setUnit}
+            />
+          )}
           {days === 'date' && (
             <Field.Root required invalid={invalidDate} disabled={busy}>
               <Field.Label>Expiry date</Field.Label>
@@ -445,13 +467,13 @@ export function ShareDialog({
                 Guests can always view and capture what they see.
               </Text>
               <Option
-                label="Allow downloads"
+                label="Downloader: allow downloads"
                 disabled={busy}
                 value={download}
                 change={setDownload}
               />
               <Option
-                label="Allow photo uploads"
+                label="Provider: allow photo uploads"
                 disabled={busy}
                 value={upload}
                 change={setUpload}

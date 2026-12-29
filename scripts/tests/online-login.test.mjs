@@ -48,6 +48,23 @@ test('login refuses network HTTP and reports authentication errors without expos
   }
 });
 
+test('the private library keeps the Photos-style browser shell for sign-in and previews', async (t) => {
+  const { get, submit } = page(t, async (path) =>
+    path === '/online/login'
+      ? new Response(token)
+      : Response.json({ images: ['AA=='], more: false, previous: false }),
+  );
+  assert.equal(get('title').textContent, 'Photos');
+  assert.equal(get('login-title').textContent, 'Sign in to your library');
+  assert.equal(get('logout').hidden, true);
+  await submit();
+  assert.equal(get('title').textContent, 'Photos');
+  assert.equal(get('logout').hidden, false);
+  get('logout').click();
+  await tick();
+  assert.equal(get('logout').hidden, true);
+});
+
 test('the local listener accepts browser sign-in only at explicit loopback hosts and ports', async (t) => {
   for (const url of ['http://127.0.0.1:47831/', 'http://localhost:8132/']) {
     const { get, submit } = page(t, async () => new Response('', { status: 401 }), url);

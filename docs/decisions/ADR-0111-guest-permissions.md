@@ -53,6 +53,11 @@ images. Guest pages recheck the authenticated manifest on return and at
 one-minute intervals. Failures never authorize a longer lifetime.
 Revocation removes only the chosen grant. There is no persistent history.
 
+Each grant keeps an in-memory open count and last-open time for the owner. An
+authorized manifest request counts unless the guest page marks it as an expiry
+recheck with `X-Gallery-Recheck`. The header is client-controlled, so the count
+is usage information, not an audit trail.
+
 ## Receiving guest photos
 
 Permit one bounded same-origin POST at a time through the existing listener.

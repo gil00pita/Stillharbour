@@ -173,6 +173,13 @@ taskbar before and after minimizing and restoring the packaged app.
   album and verify **Review photos** still shows the original snapshot. Keep
   private names and thumbnails out of the guest manifest. Check loading,
   retry, empty and failed change states.
+- Share a photo from the viewer header. Verify right-click offers no image
+  address menu, the result shows only the link (and generated passcode), and
+  the link opens. Publish with a number of hours and days; reject zero,
+  fractional and over-one-year values. Extend by added time and by date.
+- Verify **Shared** reads **Not accessed yet**, then counts each opening and
+  reload after **Refresh**. Wrong passwords, image requests and the open page's
+  periodic checks must not change the count.
 - Extend one link and verify its existing address and credentials still work,
   the open gallery updates its deadline and permissions are unchanged. Reject
   shorter, equal, stale, expired, deleted and out-of-range requests. Cancel
@@ -329,8 +336,11 @@ taskbar before and after minimizing and restoring the packaged app.
   missing or foreign POST Origin, absent or insecure forwarded protocol,
   oversized body, guest token and repeated bad passwords. Check bounded
   pagination, unavailable images, re-encoded JPEGs, no paths or metadata,
-  keyboard preview and sign-out. Check expiry, rotation and server shutdown
-  deny the old token, including after re-enabling. Discard stale responses.
+  keyboard preview and sign-out. Compare the header, Photos title, grid spacing
+  and light/dark palette with the desktop Photos page; verify narrow screens
+  retain the same visual hierarchy without horizontal overflow. Check expiry,
+  rotation and server shutdown deny the old token, including after re-enabling.
+  Discard stale responses.
   Keep a guest gallery active throughout, then revoke it. Check a fresh
   launch has no login password or active web server. Verify original bytes.
   See the [private proxy fixture](DEVELOPMENT.md#desktop-sharing).

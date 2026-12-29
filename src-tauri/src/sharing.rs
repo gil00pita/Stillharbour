@@ -448,6 +448,8 @@ impl Host {
                 .map_err(|_| invalid("Check the desktop clock."))?
                 .as_millis()
                 .to_string(),
+            opens: 0,
+            last_opened: None,
         };
         Ok(Gallery {
             photos: draft.photos.clone(),

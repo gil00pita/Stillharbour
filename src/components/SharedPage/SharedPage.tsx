@@ -3,9 +3,12 @@ import { Box, Field, Flex, Grid, Heading, Image, Stack, Text } from '@chakra-ui/
 import { CalendarPlus, Images, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
+import { DurationInput } from '@/components/DurationInput';
 import { Input } from '@/components/Input';
+import { NativeSelect } from '@/components/NativeSelect';
 import { PageHeader } from '@/components/PageHeader';
 import { GalleryAddress } from '@/components/ShareDialog';
+import { durationMs, type DurationUnit } from '@/utils/duration-ms';
 import type { LibraryRequest, SharedLink, SharedPhoto } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
 
@@ -26,36 +29,69 @@ function ExtendExpiry({ link, busy, change }: Actions) {
   const min = localDate(new Date(localDate(current) + 'T23:59:59.999').getTime() + 1);
   const proposed = localDate(current + 7 * day);
   const [date, setDate] = useState(proposed > max ? max : proposed);
-  const expires = new Date(date + 'T23:59:59.999').getTime();
+  const [mode, setMode] = useState<'date' | 'duration'>('date');
+  const [amount, setAmount] = useState('1');
+  const [unit, setUnit] = useState<DurationUnit>('days');
+  const added = durationMs(amount, unit);
+  const expires =
+    mode === 'date' ? new Date(date + 'T23:59:59.999').getTime() : current + (added ?? NaN);
   const invalid = !Number.isFinite(expires) || expires <= current || expires > limit;
-  if (min > max)
-    return (
-      <Text role="status">
-        This link already expires at the latest available date. You can extend it closer to expiry.
-      </Text>
-    );
   return (
-    <Flex align="end" gap="3" wrap="wrap">
-      <Field.Root invalid={invalid} flex="1" minW="12rem">
-        <Field.Label>New expiry date</Field.Label>
-        <Input
-          maxW="64"
-          type="date"
-          value={date}
-          min={min}
-          max={max}
+    <Stack gap="3" align="start">
+      <Field.Root maxW="64">
+        <Field.Label>Extend by</Field.Label>
+        <NativeSelect
           disabled={busy}
-          onChange={(event) => setDate(event.target.value)}
-        />
-        {invalid ? (
-          <Field.ErrorText>Choose a later date within one year.</Field.ErrorText>
-        ) : (
-          <Field.HelperText>
-            Access ends at the end of that day in your time zone. The link and password stay the
-            same.
-          </Field.HelperText>
-        )}
+          value={mode}
+          onChange={(event) => setMode(event.target.value as 'date' | 'duration')}
+        >
+          <option value="date">Choosing a date</option>
+          <option value="duration">Adding hours or days</option>
+        </NativeSelect>
       </Field.Root>
+      {mode === 'duration' ? (
+        <>
+          <DurationInput
+            label="Time to add"
+            amount={amount}
+            unit={unit}
+            disabled={busy}
+            onAmount={setAmount}
+            onUnit={setUnit}
+          />
+          <Text fontSize="sm" color={added !== null && invalid ? 'fg.error' : 'fg.muted'}>
+            {added !== null && invalid
+              ? 'The new expiry must be within one year from now.'
+              : 'Time is added to the current expiry. The link and password stay the same.'}
+          </Text>
+        </>
+      ) : min > max ? (
+        <Text role="status">
+          This link already expires at the latest available date. You can extend it closer to
+          expiry.
+        </Text>
+      ) : (
+        <Field.Root invalid={invalid}>
+          <Field.Label>New expiry date</Field.Label>
+          <Input
+            maxW="64"
+            type="date"
+            value={date}
+            min={min}
+            max={max}
+            disabled={busy}
+            onChange={(event) => setDate(event.target.value)}
+          />
+          {invalid ? (
+            <Field.ErrorText>Choose a later date within one year.</Field.ErrorText>
+          ) : (
+            <Field.HelperText>
+              Access ends at the end of that day in your time zone. The link and password stay the
+              same.
+            </Field.HelperText>
+          )}
+        </Field.Root>
+      )}
       <Button
         className="primary"
         disabled={invalid || busy}
@@ -68,9 +104,9 @@ function ExtendExpiry({ link, busy, change }: Actions) {
           })
         }
       >
-        Save new date
+        {mode === 'date' ? 'Save new date' : 'Add time'}
       </Button>
-    </Flex>
+    </Stack>
   );
 }
 
@@ -119,7 +155,6 @@ function Contents({ link }: { link: SharedLink }) {
           </Box>
         ))}
       </Grid>
-      <GalleryAddress link={link} />
     </Stack>
   );
 }
@@ -177,8 +212,27 @@ function ShareRow({ link, busy, change }: Actions) {
                 ? 'Password required'
                 : 'Anyone with the link'}
           </Text>
+          <Text fontWeight="medium">
+            {link.opens === 0
+              ? 'Not accessed yet'
+              : link.opens === 1
+                ? 'Accessed 1 time'
+                : 'Accessed ' + link.opens + ' times'}
+          </Text>
+          {link.lastOpened && (
+            <Text color="fg.muted">
+              Last{' '}
+              {new Date(Number(link.lastOpened)).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </Text>
+          )}
         </Box>
       </Flex>
+      <Box mt="3">
+        <GalleryAddress link={link} />
+      </Box>
       <Flex gap="2" mt="3" wrap="wrap">
         <Button
           disabled={busy}
@@ -316,8 +370,8 @@ export function SharedPage() {
           }}
         >
           <Text color="fg.muted">
-            These links show the photos you chose when sharing. Links stop working when you close
-            Stillharbour or switch catalogs.
+            These links show the photos you chose when sharing. Links and their access counts end
+            when you close Stillharbour or switch catalogs. Refresh to update the counts.
           </Text>
           {error && (
             <Text role="alert" color="fg.error">

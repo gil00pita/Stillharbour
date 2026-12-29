@@ -108,6 +108,18 @@ export function ViewerHeader({
         <IconButton
           unstyled
           type="button"
+          aria-label="Share photo"
+          title="Share photo"
+          disabled={!!actions.pending}
+          onClick={onShare}
+        >
+          <AppIcon icon={Share2} />
+        </IconButton>
+      )}
+      {!video && (
+        <IconButton
+          unstyled
+          type="button"
           aria-label={fullLabel}
           title={fullLabel}
           aria-disabled={fullscreen.pending}

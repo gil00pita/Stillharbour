@@ -901,6 +901,8 @@ pub struct SharedLink {
     pub download: bool,
     pub upload: bool,
     pub expires: String,
+    pub opens: u32,
+    pub last_opened: Option<String>,
 }
 
 impl std::fmt::Debug for SharedLink {

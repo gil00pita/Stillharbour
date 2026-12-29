@@ -76,7 +76,7 @@ async function refreshExpiry() {
   const remaining = Number(gallery.expires) - Date.now() - serverOffset;
   timer = setTimeout(countdown, Math.max(0, Math.min(remaining, 60000)));
   try {
-    const response = await request('gallery');
+    const response = await request('gallery', undefined, true);
     if (response.status === 404 || response.status === 401) return unavailable();
     if (!response.ok) return;
     const data = await response.json();
@@ -185,10 +185,10 @@ async function openGallery() {
     if (password)
       headers['X-Gallery-Code'] =
         'utf8.' + btoa(String.fromCharCode(...new TextEncoder().encode(password)));
-    request = (path, file) =>
+    request = (path, file, recheck) =>
       fetch('/s/' + path, {
         ...(file ? { method: 'POST', body: file } : {}),
-        headers,
+        headers: recheck ? { ...headers, 'X-Gallery-Recheck': '1' } : headers,
         redirect: 'error',
         credentials: 'omit',
         cache: 'no-store',
