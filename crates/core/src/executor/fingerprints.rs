@@ -341,6 +341,8 @@ mod tests {
             .unwrap()
             .modified()
             .unwrap();
+        // Windows change time is coarse; let the clock advance so the edit is observable.
+        std::thread::sleep(std::time::Duration::from_millis(50));
         std::fs::write(run.path().join("b"), b"edit").unwrap();
         std::fs::OpenOptions::new()
             .write(true)

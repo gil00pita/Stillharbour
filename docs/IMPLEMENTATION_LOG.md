@@ -4,6 +4,18 @@ Records after the current-documentation cleanup belong here. The complete earlie
 history, including failed checks and incomplete gates, is preserved in the
 [2026-11-09 archive](changelog/2026-11-09/docs/IMPLEMENTATION_LOG.md).
 
+## 2026-12-29 — Fix failing checks on PR 55
+
+**Request:** fix GitHub issues. No issues were open; PR 55 had failing checks.
+
+The native albums test now uses the Downloader and Provider checkbox labels. The
+fingerprint change-detection test waits before its same-size edit so the coarse
+Windows change time can advance; production code is unchanged. The macOS jobs
+were cancelled because no hosted runner was acquired, so they have no results.
+
+Passed: the fingerprint tests locally and `git diff --check`. The native albums
+spec was not run locally. Full CI on both platforms remains the next gate.
+
 ## 2026-12-29 — Keep the Shared list across restarts
 
 **Request:** keep the shared list after the app closes; delete it when the user
