@@ -1056,13 +1056,19 @@ async fn dispatch_library(
             LibraryRequest::SharePublish {
                 id,
                 origin,
+                local_port,
                 title,
                 days,
                 protected,
                 access,
-            } => LibraryResponse::SharedLink(
-                sharing.publish(&id, origin, title, days, protected, access)?,
-            ),
+            } => LibraryResponse::SharedLink(sharing.publish(
+                &id,
+                sharing::Endpoint::configured(origin, local_port)?,
+                title,
+                days,
+                protected,
+                access,
+            )?),
             LibraryRequest::ShareInbox => LibraryResponse::ShareInbox(sharing.inbox(None)?),
             LibraryRequest::ShareDiscardUpload { id } => {
                 let inbox = sharing.inbox(Some(&id))?;

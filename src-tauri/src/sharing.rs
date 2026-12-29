@@ -36,9 +36,36 @@ struct Draft {
     images: Vec<Bytes>,
 }
 
+const DEFAULT_LOCAL_PORT: u16 = 47831;
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct Endpoint {
+    origin: String,
+    local_port: u16,
+}
+
+impl Endpoint {
+    pub(super) fn configured(origin: String, local_port: Option<u16>) -> Result<Self> {
+        if configured_origin().as_ref() != Some(&origin) {
+            return Err(invalid(
+                "Configure a matching HTTPS sharing host before creating links.",
+            ));
+        }
+        Self::new(origin, local_port)
+    }
+
+    fn new(origin: String, local_port: Option<u16>) -> Result<Self> {
+        let local_port = local_port.unwrap_or(DEFAULT_LOCAL_PORT);
+        if local_port < 1024 {
+            return Err(invalid("Choose a local proxy port from 1024 to 65535."));
+        }
+        Ok(Self { origin, local_port })
+    }
+}
+
 #[derive(Default)]
 struct Host {
-    running: bool,
+    listening: Option<Endpoint>,
     galleries: Vec<Gallery>,
     inbox: Vec<uploads::Upload>,
 }
@@ -196,17 +223,12 @@ impl Sharing {
     pub fn publish(
         &self,
         id: &str,
-        origin: String,
+        endpoint: Endpoint,
         title: String,
         days: u32,
         protected: bool,
         access: Option<ShareAccess>,
     ) -> Result<SharedLink> {
-        if configured_origin().as_ref() != Some(&origin) {
-            return Err(invalid(
-                "Configure a matching HTTPS sharing host before creating links.",
-            ));
-        }
         let mut slot = self.draft.try_lock().map_err(busy)?;
         let draft = slot
             .as_ref()
@@ -216,10 +238,25 @@ impl Sharing {
             })?;
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
-        let gallery = host.new_gallery(draft, &origin, title, days, protected, access)?;
-        if !host.running {
-            server::start(self.host.clone(), origin)?;
-            host.running = true;
+        if let Some(active) = &host.listening
+            && active != &endpoint
+        {
+            return Err(AppError::new(
+                ErrorCode::Busy,
+                if host.galleries.is_empty() {
+                    "The previous sharing port is closing. Try again in a moment.".to_owned()
+                } else {
+                    format!(
+                        "Active links use local port {}. Restore that port in Settings or revoke those links before switching ports.",
+                        active.local_port
+                    )
+                },
+            ));
+        }
+        let gallery = host.new_gallery(draft, &endpoint.origin, title, days, protected, access)?;
+        if host.listening.is_none() {
+            server::start(self.host.clone(), endpoint.clone())?;
+            host.listening = Some(endpoint);
         }
         let link = gallery.link.clone();
         host.galleries.push(gallery);

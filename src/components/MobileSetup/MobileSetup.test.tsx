@@ -44,6 +44,41 @@ it('preserves a previous custom HTTPS port and switches between clean addresses'
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('');
 });
 
+it('saves a separate loopback port per catalog without changing the public URL', async () => {
+  const catalog = 'generated';
+  saveSetup(catalog, {
+    ...readSetup(catalog),
+    mobile: { provider: 'custom', hostname: 'xyz.example', port: '443' },
+  });
+  const view = render(<DevicePreferences catalogId={catalog} />);
+  const local = screen.getByRole('textbox', { name: 'Local proxy port' });
+  const save = screen.getByRole('button', { name: 'Save address' });
+  expect(local).toHaveValue('47831');
+  for (const value of ['', '0', '80', '443', '1023', '08132', '65536', '33/4']) {
+    fireEvent.change(local, { target: { value } });
+    expect(save).toBeDisabled();
+    expect(screen.getByText('https://xyz.example')).toBeVisible();
+    expect(local).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/^http:\/\/127\.0\.0\.1:/)).toBeNull();
+  }
+  fireEvent.change(local, { target: { value: '8132' } });
+  expect(screen.getByText('http://127.0.0.1:8132')).toBeVisible();
+  expect(screen.getByText('https://xyz.example')).toBeVisible();
+  fireEvent.click(screen.getByText('Custom port'));
+  expect(await screen.findByText('https://xyz.example:8443')).toBeVisible();
+  expect(local).toHaveValue('8132');
+  fireEvent.click(screen.getByText('HTTPS (443)'));
+  await screen.findByText('https://xyz.example');
+  fireEvent.click(save);
+  expect(readSetup(catalog).mobile).toMatchObject({ port: '443', localPort: '8132' });
+  expect(readSetup('other').mobile).toBeNull();
+  view.unmount();
+  render(<DevicePreferences catalogId={catalog} />);
+  expect(screen.getByRole('textbox', { name: 'Local proxy port' })).toHaveValue('8132');
+  fireEvent.click(screen.getByText('Forget address'));
+  expect(screen.getByRole('textbox', { name: 'Local proxy port' })).toHaveValue('47831');
+});
+
 it('allows only the two standard web ports and canonical high ports', () => {
   for (const port of ['80', '443', '1024', '65535']) expect(validPort(port)).toBe(true);
   for (const port of [

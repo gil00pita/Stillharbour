@@ -287,6 +287,15 @@ taskbar before and after minimizing and restoring the packaged app.
   Verify sharing requires HTTPS even when an HTTP draft matches. Check
   default HTTPS proxy origins with and without `:443` produce links without
   a port. Reject mismatched hosts, ports and origins, including HTTPS on 80.
+- In Settings and the wizard, select HTTPS (443), enter a local proxy port
+  of 8132, switch providers, review, save and reopen. Check the external URL
+  has no port and the target is `http://127.0.0.1:8132`. Try a custom external
+  port and verify independence. Reject local ports outside 1024–65535 in both
+  the UI and native command. Older settings and omitted IPC ports use 47831.
+  Check the listener starts only on publication. Use an occupied loopback
+  port to check failure and retry. With an active gallery, reject changing
+  ports for a new link and keep the first gallery reachable. Reject a stale
+  connection from a different listener. Revoke the last link and check closure.
 - Test provider and DNS handoffs. Cancel native browser and DNS prompts before
   dispatch. Test failed, public, mixed and private answers. Verify Devices
   has no provider or desktop sharing controls. Add hostname and Edit hostname

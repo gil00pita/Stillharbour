@@ -9,6 +9,7 @@ import {
   emptyMobile,
   layouts,
   mobileOrigin,
+  proxyTarget,
   readSetup,
   saveSetup,
   services,
@@ -192,6 +193,9 @@ export function FirstRunWizard({
                 <Text fontWeight="semibold">{draft?.[0]}</Text>
                 <Text>{preview.name}</Text>
                 <Text>{mobile.hostname ? mobileOrigin(mobile) : 'No hostname'}</Text>
+                {mobile.hostname && mobile.port !== '80' && (
+                  <Text>Local proxy target · {proxyTarget(mobile)}</Text>
+                )}
                 <Text>
                   {selected.length
                     ? 'Activity queue: ' + selected.map((item) => options[item][0]).join(', ')

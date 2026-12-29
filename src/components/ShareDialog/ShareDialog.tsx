@@ -14,7 +14,13 @@ import {
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
-import { mobileOrigin, readSetup } from '@/utils/setup-preferences';
+import {
+  DEFAULT_LOCAL_PORT,
+  mobileOrigin,
+  proxyTarget,
+  readSetup,
+  type MobileAddress,
+} from '@/utils/setup-preferences';
 import type { GuestUpload, ShareDraft, SharedLink, ShareSource } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 
@@ -160,7 +166,8 @@ function ReviewedPhotos({ draft }: { draft: ShareDraft }) {
   );
 }
 
-function HostStatus({ origin, ready }: { origin: string | null; ready: boolean }) {
+function HostStatus({ address, ready }: { address: MobileAddress | null; ready: boolean }) {
+  const origin = address ? mobileOrigin(address) : null;
   return (
     <Box bg="bg.subtle" p="3" borderRadius="md" overflowWrap="anywhere">
       {!origin
@@ -172,6 +179,11 @@ function HostStatus({ origin, ready }: { origin: string | null; ready: boolean }
             : 'Hosting is off. Configure the desktop HTTPS proxy and set STILLHARBOUR_SHARING_ORIGIN to ' +
               origin +
               ' before starting Stillharbour.'}
+      {address && address.port !== '80' && (
+        <Text m="0" mt="1" fontSize="sm" color="fg.muted">
+          Local proxy target · {proxyTarget(address)}
+        </Text>
+      )}
     </Box>
   );
 }
@@ -253,7 +265,16 @@ export function ShareDialog({
   }, [scope, warning]);
 
   async function publish() {
-    if (!ready || !origin || !draft || publishing.current || invalidDate || invalidPassword) return;
+    if (
+      !ready ||
+      !address ||
+      !origin ||
+      !draft ||
+      publishing.current ||
+      invalidDate ||
+      invalidPassword
+    )
+      return;
     publishing.current = true;
     setBusy(true);
     setError('');
@@ -264,6 +285,7 @@ export function ShareDialog({
             kind: 'share_publish',
             id: draft.id,
             origin,
+            local_port: Number(address.localPort ?? DEFAULT_LOCAL_PORT),
             title: title.trim(),
             days: days === 'date' ? 7 : Number(days),
             protected: protectedLink,
@@ -432,7 +454,7 @@ export function ShareDialog({
               )}
             </Stack>
           </Grid>
-          <HostStatus origin={origin} ready={ready} />
+          <HostStatus address={address} ready={ready} />
         </>
       )}
       {error && (

@@ -26,7 +26,14 @@ galleries together 144 MiB and eight links. These limits count JPEG bytes,
 excluding decoding, IPC, thumbnails and outstanding responses.
 
 The [HTTP service](../../src-tauri/src/sharing/server.rs) owns no library,
-database or filesystem handle. Its only listener is IPv4 loopback on port 47831. The trusted local proxy provides HTTPS on a dedicated origin. There
+database or filesystem handle. As of 2026-12-29, its only listener binds
+IPv4 loopback on a catalog-scoped local proxy port. The optional `local_port`
+on `share_publish` accepts 1024–65535 and defaults to 47831 for older clients.
+The external HTTPS origin stays independently validated. A busy port fails
+without consuming the draft. Only one endpoint may be active. Reject
+conflicting publications and fence older connections from a subsequent
+listener on another port. The trusted local proxy provides HTTPS on a
+dedicated origin. There
 is no app TLS key, direct LAN bind, automatic firewall change or port forwarding.
 Allow eight concurrent connections, one GET per connection, bounded request
 buffers and a 15-second connection lifetime. Stop after the last link ends.

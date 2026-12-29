@@ -540,8 +540,11 @@ The normal app can review generated photos with no network configuration.
 For a private-network test, provision a dedicated HTTPS origin on a trusted
 desktop. Use a hostname and port saved in Settings → Hostname, with local
 DNS and a certificate trusted by recipients. Keep public forwarding off.
-Forward GET requests under `/s/` and POST only to `/s/upload` unchanged to
-`http://127.0.0.1:47831` over HTTP/1.1. Keep the path prefix. Set an 8 MiB
+Choose a separate **Local proxy port** (1024–65535). The default is 47831,
+including previously saved addresses. This example uses 8132. Forward GET
+requests under `/s/` and POST only to `/s/upload` unchanged to
+`http://127.0.0.1:8132` over HTTP/1.1. Use the selected port in both upstream
+rules below. Keep the path prefix. Set an 8 MiB
 body limit and preserve Content-Length for uploads. Preserve
 Host including any nonstandard port, Origin, Authorization, X-Gallery-Id
 and X-Gallery-Code.
@@ -565,13 +568,13 @@ inside the existing private site configuration.
     path /s/upload
 }
 handle @gallery {
-    reverse_proxy 127.0.0.1:47831
+    reverse_proxy 127.0.0.1:8132
 }
 handle @contribute {
     request_body {
         max_size 8388608
     }
-    reverse_proxy 127.0.0.1:47831
+    reverse_proxy 127.0.0.1:8132
 }
 handle {
     respond 404
@@ -583,7 +586,12 @@ lowercase HTTPS origin without a trailing slash. For **HTTPS (443)** use
 `https://photos.example`. Explicit `:443` also produces a portless origin.
 For **Custom port**, include the configured port, e.g. `https://photos.example:8443`.
 An HTTP address on port 80 can be saved in Settings but cannot publish
-galleries. Setting the address never binds the external port. Use a dedicated
+galleries. The origin names the external site. The local port is sent to
+the native listener only on publication. Do not put it in the origin or
+use the Vite development server as the production proxy. Changing the local
+port takes effect after the last active link ends and the previous listener
+closes. If the port is busy, free it and retry the review or select a new
+port and reconfigure the proxy. Use a dedicated
 test catalog. Sharing starts only on Create link. A matching value does not
 prove proxy readiness. With an active generated link, GET `/s/ready` through
 the HTTPS origin must return 204 without a token. An HTML response means a

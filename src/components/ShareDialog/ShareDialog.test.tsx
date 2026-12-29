@@ -131,6 +131,7 @@ it('keeps warning by default and publishes only the reviewed draft on explicit a
       title: 'Shared photos',
       days: 7,
       origin,
+      local_port: 47831,
       protected: true,
       access: { password: null, expires: null, download: false, upload: false },
     },
@@ -145,16 +146,17 @@ it('publishes a matching default HTTPS address without a port', async () => {
   const clean = 'https://photos.example';
   saveSetup('one', {
     ...readSetup('one'),
-    mobile: { provider: 'custom', hostname: 'photos.example', port: '443' },
+    mobile: { provider: 'custom', hostname: 'photos.example', port: '443', localPort: '8132' },
   });
   vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: clean });
   open();
   click('Continue');
   expect(await screen.findByText('Desktop host · https://photos.example')).toBeVisible();
+  expect(screen.getByText('Local proxy target · http://127.0.0.1:8132')).toBeVisible();
   click('Create link');
   await waitFor(() =>
     expect(libraryData).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'share_publish', origin: clean }),
+      expect.objectContaining({ kind: 'share_publish', origin: clean, local_port: 8132 }),
       'shared_link',
     ),
   );

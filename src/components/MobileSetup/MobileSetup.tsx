@@ -6,6 +6,9 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { checkMobileHost, errorMessage, openImportLink } from '../../ipc';
 import {
   emptyMobile,
+  DEFAULT_LOCAL_PORT,
+  proxyTarget,
+  validLocalPort,
   mobileOrigin,
   validHostname,
   validPort,
@@ -41,7 +44,8 @@ export function MobileSetup({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const provider = providers[value.provider];
-  const valid = validAddress(value);
+  const valid = validHostname(value) && validPort(value.port);
+  const localPort = value.localPort ?? DEFAULT_LOCAL_PORT;
   function edit(next: MobileAddress) {
     setMessage('');
     setError('');
@@ -161,6 +165,32 @@ export function MobileSetup({
           ? 'HTTP is unencrypted. You can save this address, but photo sharing and mobile sync require HTTPS.'
           : 'Use a trusted HTTPS certificate for this hostname.'}
       </Text>
+      <Field.Root gap="2" invalid={!validLocalPort(localPort)}>
+        <Field.Label unstyled fontSize="inherit" lineHeight="inherit" color="inherit">
+          Local proxy port
+        </Field.Label>
+        <Flex align="center" gap="3" wrap="wrap" w="full">
+          <Box flex="0 0 8rem">
+            <Input
+              inputMode="numeric"
+              maxLength={5}
+              disabled={disabled || working}
+              value={localPort}
+              onChange={(e) => edit({ ...value, localPort: e.target.value })}
+            />
+          </Box>
+          {validLocalPort(localPort) && (
+            <Text m="0" overflowWrap="anywhere" fontWeight="medium">
+              {proxyTarget(value)}
+            </Text>
+          )}
+        </Flex>
+        <Field.ErrorText>Use a local port from 1024 to 65535.</Field.ErrorText>
+        <Field.HelperText>
+          Forward /s/ from your HTTPS proxy to this address. Keep the path and Host header.
+          Stillharbour listens only while links are active.
+        </Field.HelperText>
+      </Field.Root>
       <Flex gap="3" align="center" wrap="wrap">
         <Button
           type="button"

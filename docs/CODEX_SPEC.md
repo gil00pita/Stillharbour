@@ -357,7 +357,10 @@ and clear stale DNS feedback. Default new addresses to HTTPS (443). Offer
 HTTP (80) for saving an unencrypted address and Custom port for HTTPS on
 1024–65535. Retain existing custom ports. Show the scheme and omit default
 ports in the preview, wizard review and Devices. Saving an HTTP address
-grants no sharing or transfer authority.
+grants no sharing or transfer authority. Offer a separate Local proxy port in
+the wizard and Settings. Retain it per catalog and computer through hostname,
+provider and external port changes. Show the local target separately in
+setup review and sharing. Forget address resets both ports.
 Enable Forget address only for a stored address. Forgetting clears the
 form and any DNS feedback, including a lookup that finishes later.
 Require native confirmation for a provider handoff or DNS lookup. A private
@@ -711,7 +714,14 @@ Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
 a matching configured HTTPS origin and a valid draft. Treat omitted HTTPS
 ports and explicit `:443` as the same origin and omit `:443` from links.
-Require the exact port for custom HTTPS origins. Default to seven days
+Require the exact port for custom HTTPS origins. On publication only, bind
+the gallery listener to IPv4 loopback on the chosen local port (1024–65535,
+default 47831). Keep that port out of the external address. Never silently
+switch or substitute ports. If binding fails, retain the review for retry.
+Preserve active links on their existing listener and reject a different port
+until that listener stops.
+
+Default to seven days
 with one and thirty days available, or a custom end date within one year.
 Allow an optional generated passcode or sender-chosen password. The guest
 route must open independently of desktop IPC and show remaining time and the

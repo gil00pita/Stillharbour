@@ -2,7 +2,13 @@ import { presets, yearMonthPreset } from '@/components/OrganizationPresets';
 
 export const layouts = presets.slice(0, 3);
 export type Provider = 'duckdns' | 'noip' | 'custom';
-export type MobileAddress = { provider: Provider; hostname: string; port: string };
+export const DEFAULT_LOCAL_PORT = '47831';
+export type MobileAddress = {
+  provider: Provider;
+  hostname: string;
+  port: string;
+  localPort?: string;
+};
 export const services = ['faces', 'duplicates', 'backup', 'mobile'] as const;
 export type SetupService = (typeof services)[number];
 export type SetupPreferences = {
@@ -10,7 +16,12 @@ export type SetupPreferences = {
   mobile: MobileAddress | null;
   pending?: SetupService[];
 };
-export const emptyMobile: MobileAddress = { provider: 'duckdns', hostname: '', port: '443' };
+export const emptyMobile: MobileAddress = {
+  provider: 'duckdns',
+  hostname: '',
+  port: '443',
+  localPort: DEFAULT_LOCAL_PORT,
+};
 
 export function validHostname({ provider, hostname }: MobileAddress) {
   return (
@@ -24,19 +35,29 @@ export function validHostname({ provider, hostname }: MobileAddress) {
   );
 }
 
-export function validPort(port: string) {
+export function validLocalPort(port: string) {
   return (
-    port === '443' ||
-    port === '80' ||
-    (typeof port === 'string' &&
-      /^[1-9]\d{3,4}$/.test(port) &&
-      Number(port) >= 1024 &&
-      Number(port) <= 65535)
+    typeof port === 'string' &&
+    /^[1-9]\d{3,4}$/.test(port) &&
+    Number(port) >= 1024 &&
+    Number(port) <= 65535
   );
 }
 
+export function validPort(port: string) {
+  return port === '443' || port === '80' || validLocalPort(port);
+}
+
 export function validAddress(value: MobileAddress) {
-  return validHostname(value) && validPort(value.port);
+  return (
+    validHostname(value) &&
+    validPort(value.port) &&
+    (value.localPort === undefined || validLocalPort(value.localPort))
+  );
+}
+
+export function proxyTarget({ localPort = DEFAULT_LOCAL_PORT }: MobileAddress) {
+  return 'http://127.0.0.1:' + localPort;
 }
 
 // Preserve the original settings format. Existing custom ports always use HTTPS.
@@ -65,6 +86,7 @@ export function readSetup(catalog?: string | null): SetupPreferences {
               provider: value.mobile.provider,
               hostname: value.mobile.hostname,
               port: value.mobile.port,
+              localPort: value.mobile.localPort ?? DEFAULT_LOCAL_PORT,
             }
           : null,
     };

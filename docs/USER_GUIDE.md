@@ -475,9 +475,15 @@ The inbox never adds files to the photo library automatically.
 
 **Create link** requires a saved address in **Settings → Hostname** and a
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
-For links without a port number, select **HTTPS (443)** and configure the
-proxy for the same hostname on port 443. Saving the address leaves the
-proxy and firewall unchanged. Check the link on the intended network before sending it. Leave Stillharbour
+For a link such as `https://photos.example.org/s/…`, choose **HTTPS (443)**.
+Set **Local proxy port** to the port your reverse proxy forwards to on this
+computer. For example, enter `8132` to forward gallery requests under `/s/`
+to `http://127.0.0.1:8132`. Preserve the path and original Host header.
+The default local port is `47831`. Saving does not configure the proxy or
+firewall. Stillharbour starts listening when you create a link. Before
+switching ports, revoke existing links in **Shared** or let them expire.
+
+Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
 even before their time limit. Changing the saved address does not revoke a link.
 

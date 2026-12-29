@@ -783,6 +783,9 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   expect(await screen.findByText(/DNS returned one private/)).toBeVisible();
   expect(checkMobileHost).toHaveBeenCalledWith('family.duckdns.org');
   expect(screen.getByRole('radio', { name: 'HTTPS (443)' })).toBeChecked();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Local proxy port' }), {
+    target: { value: '8132' },
+  });
   fireEvent.click(screen.getByText('No-IP'));
   await waitFor(() => expect(screen.getByRole('radio', { name: 'No-IP' })).toBeChecked());
   expect(host).toHaveValue('family.duckdns.org');
@@ -794,6 +797,7 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   await waitFor(() => expect(screen.getByRole('radio', { name: 'DuckDNS' })).toBeChecked());
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(screen.getByText('https://family.duckdns.org')).toBeVisible();
+  expect(screen.getByText('Local proxy target · http://127.0.0.1:8132')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Review your library' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
@@ -822,6 +826,7 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   expect(screen.getByText('Saved address: https://family.duckdns.org')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Edit hostname' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
+  expect(screen.getByRole('textbox', { name: 'Local proxy port' })).toHaveValue('8132');
   fireEvent.click(screen.getByRole('button', { name: 'Forget address' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('');
   expect(readSetup('fixture').pending).toEqual(['backup', 'mobile']);
