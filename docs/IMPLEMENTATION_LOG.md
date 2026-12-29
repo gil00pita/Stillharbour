@@ -3834,3 +3834,21 @@ the branch whitespace check passed.
 Only this log changed after the merge. No application or test inputs
 changed, so local runtime tests were not repeated. Full Windows and macOS
 CI remain required before PR #54 can merge.
+
+## 2026-12-29 — Repair the desktop checks for PR #54
+
+Four Windows failures in run `52516092651` compared schema 21 with 20.
+Foundation and the M5 metadata helpers now share an independent schema 21
+expectation for startup, journal and export checks. A generated utility
+run also confirmed that native completion can precede the rendered report.
+The utility test waits for Scan details before checking focus and scroll
+position. Updated the development notes. No application code, migration,
+timeout or CI gate changed.
+
+An isolated Windows build passed all 12 applicable cases across Foundation,
+Map, metadata export and utility scans. The 16 macOS-only cases were skipped
+on Windows. Utility scans passed a second run. All 79 focused Vitest cases,
+ESLint, formatting, whitespace, the restored production frontend build and
+release preflight passed with the existing Vite chunk warning. GitHub reported
+hosted runner capacity cancellations for the earlier macOS jobs. Fresh CI on
+both platforms remains required.

@@ -3,6 +3,7 @@ import { browser, $, $$ } from '@wdio/globals';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { EXPECTED_CATALOG_SCHEMA } from './catalog-schema.mjs';
 import { warmPhotoForScroll } from './warmPhoto.mjs';
 import {
   assertViewerCanvasFocus,
@@ -2072,7 +2073,7 @@ describe('native read-only library', () => {
     const status = await browser.tauri.execute(async ({ core }) =>
       core.invoke('foundation_request', { request: { kind: 'status' } }),
     );
-    assert.equal(status.data.catalogSchema, 20);
+    assert.equal(status.data.catalogSchema, EXPECTED_CATALOG_SCHEMA);
     assert.equal(await $('.brand-version').getText(), status.data.version);
     assert.equal(await $('.sidebar-footer .brand-version').isExisting(), false);
     assert.equal(
@@ -2352,7 +2353,7 @@ describe('native read-only library', () => {
         completedAfterRelease: true,
         sourcesPreserved: true,
       });
-      assert.equal(receipt.catalogJournal.catalogSchema, 20);
+      assert.equal(receipt.catalogJournal.catalogSchema, EXPECTED_CATALOG_SCHEMA);
       assert.equal(receipt.renamePlanning.scope, 'simulated-pure-planning-only');
       assert.deepEqual(receipt.relocation, {
         scope: 'generated-relocation-infrastructure-only',

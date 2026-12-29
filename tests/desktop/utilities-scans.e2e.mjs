@@ -137,7 +137,12 @@ describe('Utility scan lifecycle', () => {
       );
       assert(['completed', 'partial'].includes(first.state), first.message);
       assert(await native({ kind: 'inspection_report', job_id: first.id }));
-      if (section !== 'Storage') await checkReportNavigation('Scan settings', 'Scan results');
+      if (section !== 'Storage') {
+        // Native completion can precede the utility's next poll. Wait for the
+        // report to replace progress before measuring focus and scroll offsets.
+        await $('section[aria-label="Scan results"]').$('summary=Scan details').waitForDisplayed();
+        await checkReportNavigation('Scan settings', 'Scan results');
+      }
       await $('button[aria-label="Photos"]').click();
       await $(`button[aria-label="${section}"]`).click();
       await browser.waitUntil(

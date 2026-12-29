@@ -384,6 +384,9 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   command to read settings.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
+- For Duplicates and Integrity, wait for **Scan details** inside **Scan results**
+  before checking the report navigation. The native job can finish while the
+  utility still shows progress and the section positions are changing.
 - Run `npm run desktop:test -- --spec tests/desktop/setup-queue.e2e.mjs --spec tests/desktop/utilities-scans.e2e.mjs`
   to check the first-run handoff and the Devices shortcut. The queue case
   seeds only the local service requests for a generated catalog. It imports
@@ -430,6 +433,9 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 - Exercise schema 21 and both version 20 layouts with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export both_v20_catalogs`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
+  Review the [desktop schema expectation](../tests/desktop/catalog-schema.mjs)
+  with each migration. The Foundation, Map and metadata export tests check
+  the fresh catalog, operation journal and exported catalog against it.
 
 - For issue filters and the compact display menu, build with
   `npm run desktop:test:build`, then run
