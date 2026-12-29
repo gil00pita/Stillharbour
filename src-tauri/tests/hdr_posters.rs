@@ -62,3 +62,18 @@ fn windows_hdr_posters_match_the_generated_colour_references() {
         assert!(pixels.pixels().any(|p| p[0] > 120 && p[1] < 32));
     }
 }
+
+#[test]
+#[ignore = "requires the installed 64-bit LibVLC 3 runtime"]
+fn decoder_probe_uses_no_media_and_rejects_arguments() {
+    for (args, success) in [(vec![], true), (vec!["extra"], false)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_stillharbour"))
+            .env_clear()
+            .arg("--check-video-decoder-v1")
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.success(), success);
+        assert!(output.stdout.is_empty());
+    }
+}

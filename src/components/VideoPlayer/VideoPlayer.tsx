@@ -1,3 +1,4 @@
+import { VideoPlaybackHelp } from '@/components/VideoSupport';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Box, Button, HStack, IconButton, Text, chakra } from '@chakra-ui/react';
@@ -163,6 +164,9 @@ export function VideoPlayer({
                 ? 'The playback copy couldn’t be played.'
                 : problem || status?.message || 'Can’t play this video. Checking the original…'}
             </Text>
+            {mode === 'idle' && !problem && status?.state === 'unsupported' && (
+              <VideoPlaybackHelp />
+            )}
             {mode === 'idle' &&
               status &&
               ['can_prepare', 'failed', 'canceled'].includes(status.state) && (

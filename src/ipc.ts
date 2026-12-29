@@ -13,6 +13,7 @@ import {
   type FoundationResponse,
   type FoundationStatus,
   type FoundationRequest,
+  type VideoSupport,
 } from './bindings';
 
 async function request(request: FoundationRequest): Promise<FoundationResponse> {
@@ -54,6 +55,12 @@ export async function resetAppData(
 export async function getStatus(): Promise<FoundationStatus> {
   const response = await request({ kind: 'status' });
   if (response.kind !== 'status') throw new Error('Unexpected native response. Reopen the app.');
+  return response.data;
+}
+
+export async function checkVideoSupport(): Promise<VideoSupport> {
+  const response = await request({ kind: 'check_video_support' });
+  if (response.kind !== 'video_support') throw new Error('Couldn’t check video support.');
   return response.data;
 }
 

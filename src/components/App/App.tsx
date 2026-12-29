@@ -1,3 +1,4 @@
+import { VideoSupportProvider } from '@/components/VideoSupport';
 import { SetupTasks } from './components/SetupTasks';
 import { useSetupQueue } from '@/hooks/use-setup-queue';
 import { FirstRunWizard } from '@/components/FirstRunWizard';
@@ -91,7 +92,9 @@ export default function App() {
     <CatalogSwitchStopped state={stopped} />
   ) : (
     <FaceScanActivityProvider>
-      <ConnectedApplication />
+      <VideoSupportProvider>
+        <ConnectedApplication />
+      </VideoSupportProvider>
     </FaceScanActivityProvider>
   );
 }

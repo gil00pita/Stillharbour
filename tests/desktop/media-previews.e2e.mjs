@@ -14,6 +14,17 @@ describe('Generated movies and tagged image', () => {
     }, selection);
     await $('.welcome button.primary').click();
     await $('.selected-folder').waitForDisplayed();
+    // Exercise the missing-player notice without changing the host installation.
+    await browser.execute(() => {
+      window.__wdio_mocks__.foundation_request = ({ request }) => {
+        if (request.kind !== 'check_video_support') throw new Error('Unexpected setup request');
+        delete window.__wdio_mocks__.foundation_request;
+        return {
+          kind: 'video_support',
+          data: { platform: 'windows', vlc: false, decoder: 'missing' },
+        };
+      };
+    });
     await $('.root-setup input[required]').setValue('Generated movies');
     await $('button=Save & Start scanning').click();
     const tile = (name) => `.asset-open[aria-label="Open ${name}"]`;
@@ -38,6 +49,24 @@ describe('Generated movies and tagged image', () => {
         { timeout: 45000, timeoutMsg: 'Expected a generated preview for ' + name },
       );
     }
+    const install = await $('button=Get VLC');
+    await install.waitForDisplayed();
+    await browser.saveScreenshot('.context/screenshots/video-support-missing.png');
+    const support = await browser.tauri.execute(({ core }) =>
+      core.invoke('foundation_request', { request: { kind: 'check_video_support' } }),
+    );
+    assert.equal(support.kind, 'video_support');
+    const refresh = await $('button=Check again');
+    await refresh.click();
+    if (
+      support.data.vlc &&
+      (support.data.platform !== 'windows' || support.data.decoder === 'ready')
+    ) {
+      await install.waitForExist({ reverse: true, timeout: 10000 });
+    }
+    const dismiss = await $('button[aria-label="Dismiss video notification"]');
+    await dismiss.click();
+    await dismiss.waitForExist({ reverse: true });
     await browser.saveScreenshot('.context/screenshots/video-gallery.png');
     assert.equal(await $('video').isExisting(), false);
     for (const [name, codec] of [
@@ -187,6 +216,7 @@ describe('Generated movies and tagged image', () => {
     );
     const hasDecoder = await $('.video-preview canvas').isExisting();
     if (hasDecoder) {
+      assert.equal(support.data.decoder, 'ready');
       await $('button=Pause').waitForDisplayed({ timeout: 10000 });
       await $('button=Pause').click();
       await browser.waitUntil(async () =>

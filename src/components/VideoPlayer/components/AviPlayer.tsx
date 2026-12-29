@@ -1,3 +1,4 @@
+import { VideoPlaybackHelp } from '@/components/VideoSupport';
 import { Box, Field, Flex, Image, Input, Text } from '@chakra-ui/react';
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ export function AviPlayer({
   const [batch, setBatch] = useState<AviFrames & { start: number }>();
   const [embedded, setEmbedded] = useState(false);
   const [problem, setProblem] = useState('');
+  const [unsupported, setUnsupported] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [frame, setFrame] = useState(0);
   const wanted = useRef(0);
@@ -47,9 +49,8 @@ export function AviPlayer({
         if (!active) return;
         setEmbedded(result.embedded);
         if (!result.frames) {
-          setProblem(
-            'This AVI can’t be decoded here. On Windows, Stillharbour can use the 64-bit VLC 3 decoder installed in Program Files.',
-          );
+          setUnsupported(true);
+          setProblem('This AVI can’t be decoded here.');
           setPlaying(false);
           return;
         }
@@ -168,6 +169,7 @@ export function AviPlayer({
         ) : (
           <Text role="status">{problem || 'Checking AVI playback…'}</Text>
         )}
+        {unsupported && <VideoPlaybackHelp />}
         {problem && (
           <Button type="button" onClick={retry}>
             Retry playback

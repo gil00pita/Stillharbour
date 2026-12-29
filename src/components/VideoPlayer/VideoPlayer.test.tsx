@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
-import { aviControl, library, libraryData } from '../../ipc';
+import { VideoSupportProvider } from '@/components/VideoSupport';
+import { aviControl, library, libraryData, checkVideoSupport } from '../../ipc';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
 import { VIDEO_PLAYBACK_POLICY, type PlaybackStatus } from '../../bindings';
 import { VideoPlayer } from '@/components/VideoPlayer';
 
 vi.mock('../../ipc', () => ({
+  checkVideoSupport: vi.fn(),
   libraryData: vi.fn(),
   aviControl: vi.fn(),
   library: vi.fn(),
@@ -229,4 +231,27 @@ it('drops a late response after navigation', async () => {
   });
   expect(command).toHaveBeenCalledOnce();
   expect(screen.queryByLabelText(asset.name)).toBeNull();
+});
+
+it('only suggests VLC after an accessible original fails to decode', async () => {
+  vi.mocked(checkVideoSupport).mockResolvedValue({
+    platform: 'windows',
+    vlc: true,
+    decoder: 'ready',
+  });
+  command
+    .mockResolvedValueOnce({ ...base, state: 'unavailable', message: 'Reconnect the drive.' })
+    .mockResolvedValueOnce({ ...base, state: 'unsupported', message: 'Player unsupported.' });
+  render(
+    <VideoSupportProvider>
+      <VideoPlayer asset={asset} poster={undefined} onRetry={vi.fn()} />
+    </VideoSupportProvider>,
+  );
+  fireEvent.error(screen.getByLabelText(asset.name));
+  expect(await screen.findByText('Reconnect the drive.')).toBeVisible();
+  expect(checkVideoSupport).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry playback' }));
+  fireEvent.error(screen.getByLabelText(asset.name));
+  expect(await screen.findByText('Try Open with → VLC.')).toBeVisible();
+  expect(checkVideoSupport).toHaveBeenCalledOnce();
 });

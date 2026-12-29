@@ -32,7 +32,10 @@ pub(super) fn installation() -> Option<PathBuf> {
 }
 
 pub(crate) fn decoder() -> Option<PathBuf> {
-    let root = installation()?;
+    decoder_at(&installation()?)
+}
+
+fn decoder_at(root: &std::path::Path) -> Option<PathBuf> {
     let dll = root.join("libvlc.dll");
     (dll.is_file() && root.join("libvlccore.dll").is_file() && root.join("plugins").is_dir())
         .then_some(dll)
@@ -44,15 +47,22 @@ pub(super) fn check_decoder() -> VideoDecoder {
     let Some(root) = installation() else {
         return VideoDecoder::Unknown;
     };
+    inspect(&root, probe)
+}
+
+fn inspect(
+    root: &std::path::Path,
+    verify: impl FnOnce(&std::path::Path) -> io::Result<VideoDecoder>,
+) -> VideoDecoder {
     match root.try_exists() {
         Ok(false) => return VideoDecoder::Missing,
         Err(_) => return VideoDecoder::Unknown,
         Ok(true) => {}
     }
-    if decoder().is_none() {
+    if decoder_at(root).is_none() {
         return VideoDecoder::Incompatible;
     }
-    probe(&root).unwrap_or(VideoDecoder::Unknown)
+    verify(root).unwrap_or(VideoDecoder::Unknown)
 }
 
 fn probe(root: &std::path::Path) -> io::Result<VideoDecoder> {
@@ -247,6 +257,30 @@ fn read_reply(input: &mut impl Read) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn support_requires_a_working_runtime_not_just_player_files() {
+        let scratch = tempfile::tempdir().unwrap();
+        let root = scratch.path().join("VLC");
+        let never = |_: &std::path::Path| -> io::Result<VideoDecoder> {
+            panic!("cannot probe absent libraries")
+        };
+        assert_eq!(inspect(&root, never), VideoDecoder::Missing);
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("vlc.exe"), []).unwrap();
+        assert_eq!(inspect(&root, never), VideoDecoder::Incompatible);
+        for name in ["libvlc.dll", "libvlccore.dll"] {
+            std::fs::write(root.join(name), []).unwrap();
+        }
+        std::fs::create_dir(root.join("plugins")).unwrap();
+        assert_eq!(
+            inspect(&root, |_| Err(io::ErrorKind::TimedOut.into())),
+            VideoDecoder::Unknown
+        );
+        for result in [VideoDecoder::Incompatible, VideoDecoder::Ready] {
+            assert_eq!(inspect(&root, |_| Ok(result)), result);
+        }
+    }
+
     #[test]
     fn decoder_replies_are_bounded_before_allocation() {
         let packet = |w: u32, h: u32| {
