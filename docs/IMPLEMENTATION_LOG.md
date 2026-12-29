@@ -3770,3 +3770,22 @@ TypeScript, focused ESLint, desktop Clippy, Rust formatting, production
 frontend build and release preflight passed with the existing Vite chunk
 warning. No DNS provider, live proxy, real library or phone was contacted.
 Native end-to-end, macOS, full CI and packaged checks remain open.
+
+## 2026-12-29 — Separate the local sharing port from the HTTPS address
+
+Added Local proxy port to MobileSetup, first-run review, catalog-scoped
+preferences and ShareDialog. The generated share publication request and
+native dispatch carry a validated port independently of the external
+origin. The sharing server still binds IPv4 loopback only on publication.
+Earlier settings and requests default to 47831. A bind failure retains
+the draft. Active links keep their listener and block conflicting ports.
+Updated ADR 0110, the spec, acceptance checks, user and development guides.
+
+All 120 focused Vitest, six guest gallery and ten Rust sharing tests passed.
+The isolated Edge form used xyz.com with HTTPS on 443 and a local port of 8132. It verified provider changes, reload and narrow layouts without
+contacting the example host. A Rust test on a temporary loopback port
+verified occupied-port retry, serving an approved fixture, endpoint isolation
+and listener shutdown. Binding generation and verification, TypeScript,
+ESLint, Rust formatting, desktop Clippy, production build and release
+preflight passed with the existing Vite chunk warning. Live proxy and
+certificate verification, native end-to-end, macOS and full CI remain open.
