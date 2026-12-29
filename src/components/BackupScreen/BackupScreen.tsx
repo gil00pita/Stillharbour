@@ -1,4 +1,4 @@
-import { readSetup } from '@/utils/setup-preferences';
+import { mobileOrigin, readSetup } from '@/utils/setup-preferences';
 import { Box, Flex, Heading, Stack, Tabs, Text } from '@chakra-ui/react';
 import { ChevronRight, Folder, HardDriveDownload, History, Smartphone } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -72,10 +72,11 @@ export function BackupScreen({
               </Heading>
               <Text color="fg.muted" overflowWrap="anywhere">
                 {address
-                  ? `Saved address: https://${address.hostname}:${address.port}`
+                  ? `Saved address: ${mobileOrigin(address)}`
                   : 'Your phone needs a hostname to find this computer. Add one in Settings before setting up mobile backup.'}
               </Text>
               <Text color="fg.muted" my="3">
+                {address?.port === '80' && 'Mobile backup requires HTTPS. '}
                 Phone pairing and uploads aren’t supported in this build.
               </Text>
               <Button className="primary" disabled={!onHostname} onClick={onHostname}>

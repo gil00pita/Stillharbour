@@ -62,20 +62,22 @@ fn busy<T>(_: T) -> AppError {
 
 fn configured_origin() -> Option<String> {
     let origin = std::env::var("STILLHARBOUR_SHARING_ORIGIN").ok()?;
-    valid_origin(&origin).then_some(origin)
+    sharing_origin(&origin).map(str::to_owned)
 }
-fn valid_origin(origin: &str) -> bool {
-    let Some((host, port)) = origin
-        .strip_prefix("https://")
-        .and_then(|s| s.rsplit_once(':'))
-    else {
-        return false;
-    };
-    valid_mobile_host(host)
-        && host == host.to_ascii_lowercase()
-        && port
-            .parse::<u16>()
-            .is_ok_and(|p| p >= 1024 && p.to_string() == port)
+
+// Match browser origin serialization without admitting credentials, paths,
+// arbitrary schemes or additional privileged ports.
+fn sharing_origin(origin: &str) -> Option<&str> {
+    let authority = origin.strip_prefix("https://")?;
+    let (host, port) = authority.rsplit_once(':').unwrap_or((authority, "443"));
+    if !valid_mobile_host(host) || host != host.to_ascii_lowercase() {
+        return None;
+    }
+    if port == "443" {
+        return Some(origin.strip_suffix(":443").unwrap_or(origin));
+    }
+    let number = port.parse::<u16>().ok()?;
+    (number >= 1024 && number.to_string() == port).then_some(origin)
 }
 
 fn visible_pixels(image: DynamicImage) -> DynamicImage {

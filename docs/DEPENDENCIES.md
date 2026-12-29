@@ -62,6 +62,9 @@ The exact npm pin [@vladmandic/face-api 1.7.15](https://github.com/vladmandic/fa
 supplies the browser runtime, bundled TensorFlow.js 4.22.0, manifests and
 three quantized weight files. Vite includes them in the worker loaded on
 request. No model download, external helper or CSP change is required.
+The same pin includes the [WebGL and CPU backends](https://www.tensorflow.org/js/guide/platform_environment).
+Verify backend selection, the WebGL context check and weight disposal on
+upgrades since the fork provides incomplete TypeScript runtime declarations.
 Retain the [fork MIT notice](../public/licenses/face-api-MIT.txt),
 [upstream MIT notice](../public/licenses/face-api-js-MIT.txt) and
 [TensorFlow.js Apache license](../public/licenses/tensorflow-js-Apache-2.0.txt).
@@ -207,6 +210,11 @@ uses the standard Windows or macOS installation. Neither path searches
 PATH or uses a file association. Stillharbour does not download, bundle
 or update VLC. The installed runtime, plugins and their licenses remain
 separate from shipping resources. Packaged qualification remains open.
+
+The Windows compatibility check initializes the installed runtime in a
+separate worker with no media input. It verifies the VLC 3 ABI and loads
+the fixed avcodec, MP4, AVI, swscale and vmem plug-ins. This check is
+separate from the WebView’s advertised playback capabilities.
 
 For HDR thumbnails the same worker requests three aligned 10-bit planes
 through LibVLC video format callbacks. The [HEVC parser](https://docs.rs/oxideav-bitstream/0.0.7/oxideav_bitstream/hevc/)

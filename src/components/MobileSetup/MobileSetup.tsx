@@ -6,6 +6,9 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { checkMobileHost, errorMessage, openImportLink } from '../../ipc';
 import {
   emptyMobile,
+  mobileOrigin,
+  validHostname,
+  validPort,
   readSetup,
   saveSetup,
   validAddress,
@@ -19,6 +22,8 @@ const providers = {
   custom: { name: 'Custom', url: '', example: 'photos.example.org' },
 };
 
+type Connection = 'https' | 'http' | 'custom';
+
 export function MobileSetup({
   value,
   onChange,
@@ -28,6 +33,10 @@ export function MobileSetup({
   onChange: (address: MobileAddress) => void;
   disabled?: boolean;
 }) {
+  const [connection, setConnection] = useState<Connection>(() =>
+    value.port === '443' ? 'https' : value.port === '80' ? 'http' : 'custom',
+  );
+  const [customPort, setCustomPort] = useState('8443');
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -37,6 +46,13 @@ export function MobileSetup({
     setMessage('');
     setError('');
     onChange(next);
+  }
+  function changeConnection(next: Connection) {
+    if (next === connection) return;
+    // Leave custom input editable while typing e.g. 8080 or 4433.
+    if (connection === 'custom') setCustomPort(value.port);
+    setConnection(next);
+    edit({ ...value, port: next === 'https' ? '443' : next === 'http' ? '80' : customPort });
   }
   async function review(kind: 'browser' | 'dns') {
     setWorking(true);
@@ -50,7 +66,7 @@ export function MobileSetup({
       const privateOnly = await checkMobileHost(value.hostname);
       if (privateOnly)
         setMessage(
-          'DNS returned one private IPv4 address. The desktop and its HTTPS certificate still need verification.',
+          'DNS returned one private IPv4 address. This check doesn’t verify the server or its certificate.',
         );
       else
         setError(
@@ -73,7 +89,7 @@ export function MobileSetup({
         ]}
         disabled={disabled || working}
         value={value.provider}
-        onChange={(provider) => edit({ ...value, provider, hostname: '' })}
+        onChange={(provider) => edit({ ...value, provider })}
       />
       {provider.url && (
         <Flex wrap="wrap" align="center" gap="3">
@@ -91,48 +107,61 @@ export function MobileSetup({
         </Flex>
       )}
       <Text m="0" color="fg.muted">
-        Point local DNS to this computer’s private IPv4 address. Use a trusted HTTPS certificate and
-        leave port forwarding off.
+        Point local DNS to this computer’s private IPv4 address. Leave port forwarding off.
       </Text>
+      <Field.Root gap="2" invalid={!!value.hostname && !validHostname(value)}>
+        <Field.Label unstyled fontSize="inherit" lineHeight="inherit" color="inherit">
+          Hostname
+        </Field.Label>
+        <Input
+          autoComplete="off"
+          placeholder={provider.example}
+          maxLength={253}
+          disabled={disabled || working}
+          value={value.hostname}
+          onChange={(e) => edit({ ...value, hostname: e.target.value.trim().toLowerCase() })}
+        />
+        <Field.ErrorText>
+          Enter a hostname like {provider.example}, without a URL, port or token.
+        </Field.ErrorText>
+      </Field.Root>
       <Flex gap="3" align="start" wrap="wrap">
-        <Field.Root
-          flex="1 1 14rem"
-          invalid={!!value.hostname && !validAddress({ ...value, port: '8443' })}
-        >
-          <Field.Label>Hostname</Field.Label>
-          <Input
-            autoComplete="off"
-            placeholder={provider.example}
-            maxLength={253}
+        <Box flex="1 1 17rem" minW="0">
+          <SegmentedControl<Connection>
+            label="Connection"
+            choices={[
+              { label: 'HTTPS (443)', value: 'https' },
+              { label: 'HTTP (80)', value: 'http' },
+              { label: 'Custom port', value: 'custom' },
+            ]}
             disabled={disabled || working}
-            value={value.hostname}
-            onChange={(e) => edit({ ...value, hostname: e.target.value.trim().toLowerCase() })}
+            value={connection}
+            onChange={changeConnection}
           />
-          <Field.ErrorText>
-            Enter a hostname like {provider.example}, without a URL, port or token.
-          </Field.ErrorText>
-        </Field.Root>
-        <Field.Root
-          flex="0 0 7rem"
-          invalid={!validAddress({ ...value, hostname: provider.example })}
-        >
-          <Field.Label>HTTPS port</Field.Label>
-          <Input
-            inputMode="numeric"
-            maxLength={5}
-            value={value.port}
-            disabled={disabled || working}
-            onChange={(e) => edit({ ...value, port: e.target.value })}
-          />
-          <Field.ErrorText>1024–65535</Field.ErrorText>
-        </Field.Root>
+        </Box>
+        {connection === 'custom' && (
+          <Field.Root gap="2" flex="0 0 8rem" invalid={!validPort(value.port)}>
+            <Field.Label unstyled fontSize="inherit" lineHeight="inherit" color="inherit">
+              Port
+            </Field.Label>
+            <Input
+              minH="calc({sizes.control} + {spacing.2} + 2px)"
+              inputMode="numeric"
+              maxLength={5}
+              value={value.port}
+              disabled={disabled || working}
+              onChange={(e) => edit({ ...value, port: e.target.value })}
+            />
+            <Field.ErrorText>Use 80, 443 or 1024–65535.</Field.ErrorText>
+          </Field.Root>
+        )}
       </Flex>
-      {valid && (
-        <Text m="0" overflowWrap="anywhere" fontWeight="medium">
-          https://{value.hostname}:{value.port}
-        </Text>
-      )}
-      <Box>
+      <Text m="0" color="fg.muted" fontSize="sm">
+        {value.port === '80'
+          ? 'HTTP is unencrypted. You can save this address, but photo sharing and mobile sync require HTTPS.'
+          : 'Use a trusted HTTPS certificate for this hostname.'}
+      </Text>
+      <Flex gap="3" align="center" wrap="wrap">
         <Button
           type="button"
           disabled={disabled || working || !valid}
@@ -140,7 +169,12 @@ export function MobileSetup({
         >
           Check DNS
         </Button>
-      </Box>
+        {valid && (
+          <Text m="0" overflowWrap="anywhere" fontWeight="medium">
+            {mobileOrigin(value)}
+          </Text>
+        )}
+      </Flex>
       {message && (
         <Text m="0" role="status">
           {message}

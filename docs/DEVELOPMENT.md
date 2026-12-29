@@ -197,7 +197,7 @@ frontend build and run release preflight after desktop testing.
 ```sh
 cargo test --locked -p stillharbour-core --features fixture-probes --lib -- media:: playback::
 cargo test --locked -p stillharbour --bin stillharbour -- playback::
-npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoPlayer src/components/ActivityDrawer src/library/media-details.test.tsx
+npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoSupport src/components/AssetBrowser src/components/VideoPlayer src/components/ActivityDrawer src/library/media-details.test.tsx
 cargo test --locked -p stillharbour-core --features fixture-probes --test media_process --test windows_library
 cargo build --locked -p stillharbour-core --bin stillharbour-media-worker
 npm run desktop:test:build
@@ -206,10 +206,12 @@ npm run build
 npm run release:check
 ```
 
-On Windows with 64-bit VLC 3 in Program Files, run the colour check
-against generated HEVC PQ and HLG clips. It starts the actual desktop
-worker with a read-only handle. Use an isolated target if another app
-session is open. Run this before building the instrumented desktop,
+On Windows with 64-bit VLC 3 in Program Files, run the decoder check and
+the colour check against generated HEVC PQ and HLG clips. The first checks
+the worker without a media handle. The second passes a read-only fixture
+handle. The desktop media test simulates missing VLC once before repeating
+the check against the real installation. It also tests picture clicks.
+Use an isolated target if another app session is open. Run this before building the instrumented desktop,
 since Cargo may rebuild the executable.
 
 ```sh
@@ -407,6 +409,17 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   rescan all. Clear results and scan the pair to verify reviewed names
   independently of matching and recovery. Run the per-photo cache tests with
   `cargo test --locked -p stillharbour-core --lib people_results_survive_reopen`.
+  Run `npx vitest run src/components/People`
+  for backend fallback, multi-example grouping and cache recovery. Check
+  the displayed WebGL or CPU backend on the generated portraits. To exercise
+  fallback in an isolated test worker, deny WebGL contexts at startup and,
+  separately, use `WEBGL_lose_context` between photos and during a draw. Verify
+  that the current photo completes once and subsequent photos use CPU.
+  Confirm the label in both Activity and People. A WebView can ignore a
+  browser launch flag. Keep any injected context denial in an isolated test
+  copy of the worker and restore the production build after testing.
+  Do not infer hardware availability or whole-library throughput from the
+  backend label or a synthetic inference benchmark.
 
 - For [Activity scheduling](decisions/ADR-0112-activity-queue.md), run
   `cargo test --locked -p stillharbour-core --features fixture-probes --lib -- library::activity library::service library::inspection_jobs`,
@@ -530,7 +543,8 @@ DNS and a certificate trusted by recipients. Keep public forwarding off.
 Forward GET requests under `/s/` and POST only to `/s/upload` unchanged to
 `http://127.0.0.1:47831` over HTTP/1.1. Keep the path prefix. Set an 8 MiB
 body limit and preserve Content-Length for uploads. Preserve
-Host including port, Origin, Authorization, X-Gallery-Id and X-Gallery-Code.
+Host including any nonstandard port, Origin, Authorization, X-Gallery-Id
+and X-Gallery-Code.
 Keep each `/s/<gallery-id>` path intact. Disable
 caching, header logging, redirects and content rewriting. Restrict clients
 to the private network, rate-limit traffic and isolate this origin from
@@ -564,9 +578,12 @@ handle {
 }
 ```
 
-Launch the desktop app with `STILLHARBOUR_SHARING_ORIGIN` set to the exact
-lowercase HTTPS origin including port, for example
-`https://photos.example:8443`, without a trailing slash. Use a dedicated
+Launch the desktop app with `STILLHARBOUR_SHARING_ORIGIN` set to the matching
+lowercase HTTPS origin without a trailing slash. For **HTTPS (443)** use
+`https://photos.example`. Explicit `:443` also produces a portless origin.
+For **Custom port**, include the configured port, e.g. `https://photos.example:8443`.
+An HTTP address on port 80 can be saved in Settings but cannot publish
+galleries. Setting the address never binds the external port. Use a dedicated
 test catalog. Sharing starts only on Create link. A matching value does not
 prove proxy readiness. With an active generated link, GET `/s/ready` through
 the HTTPS origin must return 204 without a token. An HTML response means a
@@ -578,7 +595,7 @@ Revoke links and disable the proxy when finished. See
 
 Focused checks include `cargo test --locked -p stillharbour -p stillharbour-core --lib --bins sharing`,
 `node --test scripts/tests/sharing-gallery.test.mjs`,
-`npx vitest run src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
+`npx vitest run src/components/MobileSetup src/components/App/App.test.tsx src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
 and the isolated Albums harness above. To exercise the loopback publisher
 with generated photos, set `STILLHARBOUR_SHARING_ORIGIN` to exactly
 `https://photos.invalid:8443` only for `npm run desktop:test:albums`.

@@ -141,6 +141,38 @@ it('keeps warning by default and publishes only the reviewed draft on explicit a
   expect(screen.getByText('Before you share')).toBeVisible();
 });
 
+it('publishes a matching default HTTPS address without a port', async () => {
+  const clean = 'https://photos.example';
+  saveSetup('one', {
+    ...readSetup('one'),
+    mobile: { provider: 'custom', hostname: 'photos.example', port: '443' },
+  });
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: clean });
+  open();
+  click('Continue');
+  expect(await screen.findByText('Desktop host · https://photos.example')).toBeVisible();
+  click('Create link');
+  await waitFor(() =>
+    expect(libraryData).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'share_publish', origin: clean }),
+      'shared_link',
+    ),
+  );
+});
+
+it('does not publish a private gallery over HTTP even if a draft echoes the saved address', async () => {
+  saveSetup('one', {
+    ...readSetup('one'),
+    mobile: { provider: 'custom', hostname: 'photos.example', port: '80' },
+  });
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: 'http://photos.example' });
+  open();
+  click('Continue');
+  expect(await screen.findByText(/Photo sharing requires HTTPS/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+  expect(libraryData).toHaveBeenCalledTimes(1);
+});
+
 it('blocks publication for missing or different host settings', async () => {
   const initial = open('two');
   click('Continue');

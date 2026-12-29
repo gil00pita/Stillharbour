@@ -8,6 +8,7 @@ import { MobileSetup } from '@/components/MobileSetup';
 import {
   emptyMobile,
   layouts,
+  mobileOrigin,
   readSetup,
   saveSetup,
   services,
@@ -190,11 +191,7 @@ export function FirstRunWizard({
               <Stack gap="2" bg="bg.subtle" p="4" borderRadius="control" overflowWrap="anywhere">
                 <Text fontWeight="semibold">{draft?.[0]}</Text>
                 <Text>{preview.name}</Text>
-                <Text>
-                  {mobile.hostname
-                    ? 'https://' + mobile.hostname + ':' + mobile.port
-                    : 'No hostname'}
-                </Text>
+                <Text>{mobile.hostname ? mobileOrigin(mobile) : 'No hostname'}</Text>
                 <Text>
                   {selected.length
                     ? 'Activity queue: ' + selected.map((item) => options[item][0]).join(', ')

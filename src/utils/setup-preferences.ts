@@ -10,9 +10,9 @@ export type SetupPreferences = {
   mobile: MobileAddress | null;
   pending?: SetupService[];
 };
-export const emptyMobile: MobileAddress = { provider: 'duckdns', hostname: '', port: '8443' };
-export function validAddress(value: MobileAddress) {
-  const { provider, hostname, port } = value;
+export const emptyMobile: MobileAddress = { provider: 'duckdns', hostname: '', port: '443' };
+
+export function validHostname({ provider, hostname }: MobileAddress) {
   return (
     ['duckdns', 'noip', 'custom'].includes(provider) &&
     typeof hostname === 'string' &&
@@ -20,13 +20,32 @@ export function validAddress(value: MobileAddress) {
     /^[a-z0-9.-]+$/i.test(hostname) &&
     /\.[a-z]+$/i.test(hostname) &&
     hostname.split('.').every((part) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part)) &&
-    (provider !== 'duckdns' || /^[a-z0-9-]+\.duckdns\.org$/i.test(hostname)) &&
-    typeof port === 'string' &&
-    /^[1-9]\d{3,4}$/.test(port) &&
-    Number(port) >= 1024 &&
-    Number(port) <= 65535
+    (provider !== 'duckdns' || /^[a-z0-9-]+\.duckdns\.org$/i.test(hostname))
   );
 }
+
+export function validPort(port: string) {
+  return (
+    port === '443' ||
+    port === '80' ||
+    (typeof port === 'string' &&
+      /^[1-9]\d{3,4}$/.test(port) &&
+      Number(port) >= 1024 &&
+      Number(port) <= 65535)
+  );
+}
+
+export function validAddress(value: MobileAddress) {
+  return validHostname(value) && validPort(value.port);
+}
+
+// Preserve the original settings format. Existing custom ports always use HTTPS.
+export function mobileOrigin({ hostname, port }: MobileAddress) {
+  const name = hostname.toLowerCase();
+  if (port === '80') return 'http://' + name;
+  return 'https://' + name + (port === '443' ? '' : ':' + port);
+}
+
 function key(catalog: string) {
   return 'stillharbour.setup.v1.' + catalog;
 }

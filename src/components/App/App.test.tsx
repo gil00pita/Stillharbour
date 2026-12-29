@@ -782,7 +782,18 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   fireEvent.click(screen.getByRole('button', { name: 'Check DNS' }));
   expect(await screen.findByText(/DNS returned one private/)).toBeVisible();
   expect(checkMobileHost).toHaveBeenCalledWith('family.duckdns.org');
+  expect(screen.getByRole('radio', { name: 'HTTPS (443)' })).toBeChecked();
+  fireEvent.click(screen.getByText('No-IP'));
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'No-IP' })).toBeChecked());
+  expect(host).toHaveValue('family.duckdns.org');
+  expect(screen.queryByText(/DNS returned one private/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Custom'));
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked());
+  expect(host).toHaveValue('family.duckdns.org');
+  fireEvent.click(screen.getByText('DuckDNS'));
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'DuckDNS' })).toBeChecked());
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect(screen.getByText('https://family.duckdns.org')).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Review your library' })).toHaveFocus();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
@@ -808,7 +819,7 @@ it('reviews mobile DNS and a folder layout before handing off to backup setup', 
   expect(screen.getByRole('region', { name: 'Mobile sync setup' })).toBeVisible();
   expect(screen.getByRole('region', { name: 'Backup setup' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Open Devices' }));
-  expect(screen.getByText(/Saved address: https:/)).toHaveTextContent('family.duckdns.org:8443');
+  expect(screen.getByText('Saved address: https://family.duckdns.org')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Edit hostname' }));
   expect(screen.getByRole('textbox', { name: 'Hostname' })).toHaveValue('family.duckdns.org');
   fireEvent.click(screen.getByRole('button', { name: 'Forget address' }));
@@ -961,7 +972,8 @@ it('guides No-IP setup without sending credentials or implying an active connect
   const host = screen.getByRole('textbox', { name: 'Hostname' });
   await waitFor(() => expect(host).toBeEnabled());
   fireEvent.change(host, { target: { value: 'family.ddns.net' } });
-  const port = screen.getByRole('textbox', { name: 'HTTPS port' });
+  fireEvent.click(screen.getByText('Custom port'));
+  const port = await screen.findByRole('textbox', { name: 'Port' });
   fireEvent.change(port, { target: { value: '65536' } });
   expect(screen.getByRole('button', { name: 'Save address' })).toBeDisabled();
   fireEvent.change(port, { target: { value: '8443' } });
@@ -974,8 +986,20 @@ it('guides No-IP setup without sending credentials or implying an active connect
   );
   expect(screen.getByText(/Mobile sync is off/)).toBeVisible();
   fireEvent.click(screen.getByText('Custom'));
-  await waitFor(() => expect(host).toHaveValue(''));
-  expect(screen.queryByRole('button', { name: 'Open No-IP' })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Open No-IP' })).toBeNull());
+  expect(host).toHaveValue('family.ddns.net');
+  expect(port).toHaveValue('8443');
+  fireEvent.click(screen.getByText('DuckDNS'));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save address' })).toBeDisabled());
+  expect(host).toHaveValue('family.ddns.net');
+  fireEvent.click(screen.getByText('No-IP'));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save address' })).toBeEnabled());
+  fireEvent.click(screen.getByText('HTTP (80)'));
+  expect(await screen.findByText('http://family.ddns.net')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
+  expect(await screen.findByText('Saved address: http://family.ddns.net')).toBeVisible();
+  expect(screen.getByText(/Mobile backup requires HTTPS/)).toBeVisible();
 });
 
 it('blocks navigation away from an unfinished structure change until discarded', async () => {

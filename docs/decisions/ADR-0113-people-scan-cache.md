@@ -18,12 +18,21 @@ Opening People restores groups from bounded pages of the current catalog.
 Render visible portraits from ordinary previews. No detection runs on open.
 An explicit **Scan changes** checks catalog IDs in batches and sends only
 uncached eligible photos to the detector. When new photos need comparison,
-the matcher reconstructs a reference from one saved box per available group.
-Discard its recognition vectors with the worker. **Rescan all** bypasses
+the matcher reconstructs references from up to three saved photos per group.
+Read each selected photo once, combining its saved boxes and skipping crop
+encoding. Discard recognition vectors with the worker. **Rescan all** bypasses
 the lookup for the selected scope. Each successful result replaces the prior
 entry for that photo. Scan completion, cancellation and process exit leave
 completed photo records intact. An interrupted scan keeps its precise cursor
 only in the existing process-local recovery point.
+
+### Grouping policy update (2026-12-29)
+
+The [multi-example matcher](ADR-0104-people.md) uses
+`tiny416-055-recognition-v2`. Ignore v1 results, including no-face entries,
+until a user requests a scan to replace them. This requires no schema change.
+Reviewed names and positions are independent of this policy. Use the same
+policy for WebGL and CPU because both run the same models and grouping rules.
 
 ## Privacy and recovery
 

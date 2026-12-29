@@ -2072,11 +2072,15 @@ mod preview_policy_tests {
         photo.rotation_version = 0;
         catalog
             .call(|db| {
-                db.execute("UPDATE people_scan_cache SET policy='old'", [])?;
+                db.execute(
+                    "UPDATE people_scan_cache SET policy='tiny416-055-recognition-v1'",
+                    [],
+                )?;
                 Ok(())
             })
             .unwrap();
         assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        assert_eq!(cache_page(&catalog, None, None).unwrap().checked, 0);
         cache_photo(&catalog, photo.clone()).unwrap();
         catalog
             .call(|db| {

@@ -59,6 +59,17 @@ the movie will play. An unsupported clip keeps its available still and Info.
 When playback fails, the viewer checks whether the original is still
 reachable. Info shows recognized AAC, MP3, FLAC and Opus sample descriptions
 in ISO movies. There is no automatic conversion or external player launch.
+Click the picture in the viewer to pause or resume playback. You can also
+use the player controls to pause, seek or change the volume where available.
+
+When the gallery includes an available video, Stillharbour checks for VLC
+and asks its built-in player about H.264, AAC, HEVC and 10-bit HEVC. A
+notification explains any limits. **Get VLC** opens VideoLAN’s website
+after confirmation. **Check again** repeats the local checks. After installing
+the Windows decoder, use **Settings → Preview cache** to generate previously
+failed thumbnails. Dismissal lasts until the app closes. Reported playback
+capabilities cannot guarantee that an individual file will play.
+
 For compatible single-RIFF Motion JPEG AVI files the viewer can fall back
 to video-only playback of individual JPEG frames. The bounded frame index
 can reject long or interleaved clips. The Windows viewer can use the

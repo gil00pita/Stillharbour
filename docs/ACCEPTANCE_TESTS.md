@@ -32,6 +32,17 @@ taskbar before and after minimizing and restoring the packaged app.
 
 ## People
 
+- With generated photos, check WebGL selection, disabled WebGL, initialization
+  failure, a shader error and context loss. Verify the current photo completes
+  once, later photos stay on CPU, and a failing CPU scan stops with an error.
+  Check the backend label in People and Activity. A cache-only scan starts no
+  worker and shows no backend. See the [fallback tests](../src/components/People/face-inference.test.tsx).
+- In the [grouping tests](../src/components/People/face-groups.test.tsx),
+  try a second pose followed by a weaker match. Reject chains, near-duplicate
+  evidence, ambiguous extensions and duplicate membership within one photo.
+  On a scan with new photos, restore at most three reference photos per group
+  and decode a shared reference photo once. Verify that the old single-face
+  policy produces no cache hits and that confirmed tags survive a rescan.
 - Scan generated portraits and a no-face picture. Close and reopen the catalog.
   Check that saved groups load without a matcher. **Scan changes** should
   reuse all unchanged photos, including the no-face result. Add one photo,
@@ -265,8 +276,18 @@ taskbar before and after minimizing and restoring the packaged app.
   review results, existing checkpoints survive and restart does not replay
   consumed work. Count each face scan once in Activity. On reopening, check
   that People reuses the saved results without starting a new scan. Confirm duplicate results change no files.
-- Test DuckDNS, No-IP and custom names. Reject URLs, credentials, invalid
-  ports and malformed labels. Cancel native browser and DNS prompts before
+- In Settings and first-run setup, switch between DuckDNS, No-IP and Custom.
+  Keep the typed hostname and port, clear old DNS results and flag a DuckDNS
+  mismatch in place. Reject URLs, credentials, invalid ports and malformed labels.
+  Verify HTTPS (443) is the default and HTTP (80) warns about missing encryption.
+  Neither shows a port suffix. Check the preview, wizard review, saved address
+  after reload and Devices. Keep `:8443` for previously configured custom HTTPS.
+  Switch away and back while editing a custom port. Accept 80, 443 and
+  1024–65535, including typing 8080 without losing focus at 80.
+  Verify sharing requires HTTPS even when an HTTP draft matches. Check
+  default HTTPS proxy origins with and without `:443` produce links without
+  a port. Reject mismatched hosts, ports and origins, including HTTPS on 80.
+- Test provider and DNS handoffs. Cancel native browser and DNS prompts before
   dispatch. Test failed, public, mixed and private answers. Verify Devices
   has no provider or desktop sharing controls. Add hostname and Edit hostname
   must focus Settings → Hostname. Verify sharing revocation and warning reset
@@ -689,7 +710,10 @@ taskbar before and after minimizing and restoring the packaged app.
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
   39-extension defaults including MOV, M4V, 3GP and 3G2, mixed-case names, film markers, gallery posters,
   codec, duration, frame rate and camera settings. Open the MP4 and verify
-  automatic playback. Pause and seek across a clip with its index beyond
+  automatic playback. Click the picture to pause and resume playback in the
+  direct player, Motion JPEG fallback and embedded AVI player. Check mute,
+  seek and full screen do not accidentally toggle playback.
+  Pause and seek across a clip with its index beyond
   the first response. Enter and exit full screen from the video controls.
   Escape must restore the viewer without losing position.
   Check that the playback controls remain clear of viewer actions. Keep
@@ -715,6 +739,13 @@ taskbar before and after minimizing and restoring the packaged app.
   sync sample, rejected invalid offsets and external references, rotation,
   and the bounded single-frame input. Old failures should retry under the
   new policy while previous successful previews stay readable.
+  With an available video, verify one support check per session across
+  gallery and viewer. Simulate missing VLC, incompatible plug-ins and an
+  inconclusive probe. Distinguish them from limited WebView codec support.
+  Check the official link requires approval, recheck detects an installation
+  and dismissal persists across gallery navigation. Check no notification
+  appears for photo-only galleries, offline originals or complete support.
+  Reject extra worker arguments. The check must not open a user video.
   Without a decoder, keep retry available. Only **Open with → VLC** may
   start a separate player. Verify a read-only handle, pause on success and
   visible errors on failure. Check audible output separately.

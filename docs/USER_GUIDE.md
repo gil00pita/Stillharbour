@@ -58,8 +58,9 @@ folders intact and import them after creating the library.
    Neither scan changes originals. **Backup** and **Mobile sync** add setup
    reminders to Activity.
 3. **Hostname** — for mobile sync, choose DuckDNS, No-IP or Custom and enter
-   a hostname such as `family.duckdns.org` and an HTTPS port such as `8443`.
-   Otherwise you can leave the hostname blank. **Open DuckDNS** and **Open
+   a hostname such as `family.duckdns.org`. Leave **HTTPS (443)** selected
+   for an address like `https://family.duckdns.org`. Without mobile sync,
+   you can leave the hostname blank. **Open DuckDNS** and **Open
    No-IP** take you to the provider. Keep passwords and update keys there.
 4. **Review** — check the details and, if you chose Backup, decide whether
    to open Backups on restart or later from Activity. Choose **Create library**
@@ -81,9 +82,15 @@ reminder. No backup, schedule, pairing or upload starts from setup.
 
 The layout and optional address stay on this computer for the current catalog.
 Choose **Add hostname** or **Edit hostname** in **Utilities → Devices** to go
-directly to **Settings → Hostname**. Choose **Forget address** to clear the saved
-address and the last DNS result. A public
-dynamic DNS record alone does not connect a phone. On your home network,
+directly to **Settings → Hostname**. Changing provider keeps your entries.
+DuckDNS needs a name ending in `.duckdns.org`. Choose **Custom port** for an
+HTTPS service such as `https://photos.example.org:8443`. Existing custom
+ports stay as saved. **HTTP (80)** displays `http://photos.example.org`.
+HTTP is unencrypted and cannot be used for photo sharing or mobile sync.
+Choose **Save address** to keep your changes or **Forget address** to clear
+the saved address and last DNS result.
+
+A public dynamic DNS record alone does not connect a phone. On your home network,
 configure local DNS to resolve the name to the desktop’s private IPv4 address.
 Keep router port forwarding off. **Check DNS** asks before sending the name
 to the system resolver. It does not check a certificate or contact a phone.
@@ -468,7 +475,9 @@ The inbox never adds files to the photo library automatically.
 
 **Create link** requires a saved address in **Settings → Hostname** and a
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
-Check the link on the intended network before sending it. Leave Stillharbour
+For links without a port number, select **HTTPS (443)** and configure the
+proxy for the same hostname on port 443. Saving the address leaves the
+proxy and firewall unchanged. Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
 even before their time limit. Changing the saved address does not revoke a link.
 

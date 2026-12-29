@@ -1,41 +1,84 @@
 import type { NamedFace } from '../../bindings';
+import type { FaceBackend } from './face-inference';
 
-// Compare with the first face in each group. A chain of weak matches must
-// not pull two unrelated faces together. Each photo can contribute once.
-export class FaceGroups {
-  private anchors: Float32Array[] = [];
+export const MAX_REFERENCES = 3;
+const DIRECT = 0.5 ** 2;
+const PRIMARY_LIMIT = 0.58 ** 2;
+const SUPPORT = 0.4 ** 2;
+const DISTINCT = 0.1 ** 2;
+const EXTENSION_MARGIN = 0.025;
 
-  hasAnchor(group: number) {
-    return this.anchors[group] !== undefined;
+function distance(a: Float32Array, b: Float32Array, limit = Infinity) {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) {
+    sum += (a[i]! - b[i]!) ** 2;
+    if (sum >= limit) return Infinity;
   }
+  return sum;
+}
+
+// Keep the original example fixed. Only direct matches can teach the group
+// another pose, so accepting a supported match cannot start a chain.
+function remember(examples: Float32Array[], face: Float32Array) {
+  const primary = examples[0]!;
+  if (distance(primary, face) >= DIRECT || examples.some((ref) => distance(ref, face) < DISTINCT))
+    return;
+  if (examples.length < MAX_REFERENCES) {
+    examples.push(face);
+    return;
+  }
+  // Keep the pair that covers the widest range alongside the fixed example.
+  const spread = (a: Float32Array, b: Float32Array) =>
+    Math.min(distance(primary, a), distance(primary, b), distance(a, b));
+  const [, a, b] = examples;
+  const current = spread(a!, b!);
+  const withA = spread(a!, face);
+  const withB = spread(b!, face);
+  if (Math.max(withA, withB) > current) examples[withA >= withB ? 2 : 1] = face;
+}
+
+export class FaceGroups {
+  private readonly references: Float32Array[][] = [];
 
   restore(group: number, descriptor: Float32Array) {
-    this.anchors[group] ??= descriptor;
+    const examples = this.references[group];
+    if (examples) remember(examples, descriptor);
+    else this.references[group] = [descriptor];
   }
 
   reserve(count: number) {
     // Leave holes for unavailable photos. forEach ignores empty slots.
-    this.anchors.length = count;
+    this.references.length = count;
   }
 
   assign(descriptors: Float32Array[]) {
     const used = new Set<number>();
     return descriptors.map((face) => {
-      let best = 0.5 ** 2;
-      let group = this.anchors.length;
-      this.anchors.forEach((anchor, index) => {
+      let best = Infinity;
+      let second = Infinity;
+      let extended = false;
+      let group = this.references.length;
+      this.references.forEach((examples, index) => {
         if (used.has(index)) return;
-        let distance = 0;
-        for (let i = 0; i < anchor.length; i++) {
-          distance += (anchor[i]! - face[i]!) ** 2;
-          if (distance >= best) return;
-        }
-        if (distance < best) {
-          best = distance;
+        const primary = distance(examples[0]!, face, PRIMARY_LIMIT);
+        if (primary === Infinity) return;
+        let nearest = SUPPORT;
+        for (let i = 1; i < examples.length; i++)
+          nearest = Math.min(nearest, distance(examples[i]!, face, nearest));
+        // A weaker first match needs independent close support. Average
+        // squared distances so one very close example can't dominate.
+        const score = nearest < SUPPORT ? Math.min(primary, (primary + nearest) / 2) : primary;
+        if (score < best) {
+          second = best;
+          best = score;
+          extended = primary >= DIRECT;
           group = index;
-        }
+        } else second = Math.min(second, score);
       });
-      if (group === this.anchors.length) this.anchors.push(face);
+      // Leave ambiguous extensions for review in their own group.
+      if (best >= DIRECT || (extended && second - best < EXTENSION_MARGIN))
+        group = this.references.length;
+      this.restore(group, face);
       used.add(group);
       return group;
     });
@@ -61,6 +104,7 @@ export function faceRegion(
 }
 
 export type Matches = {
+  backend?: FaceBackend;
   faces: { group: number; portrait: string; region: ReturnType<typeof faceRegion> }[];
   omitted: number;
 };

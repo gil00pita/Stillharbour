@@ -10,7 +10,14 @@ backup credential, provider account or remote catalog access is involved.
 ## Decision
 
 Use the address saved in Settings → Hostname for link construction only when it matches a
-separately provisioned HTTPS origin. The [desktop adapter](../../src-tauri/src/sharing.rs)
+separately provisioned HTTPS origin. As of 2026-12-29, the desktop adapter
+normalizes an explicit HTTPS port 443 to the same origin as an omitted port.
+For that origin the proxy may preserve a Host header with or without `:443`.
+Custom HTTPS ports 1024–65535 must match exactly. The hostname form also
+accepts HTTP on port 80 as a saved preference. Gallery passwords, bearer
+tokens and private images still require HTTPS.
+
+The [desktop adapter](../../src-tauri/src/sharing.rs)
 creates a bounded, in-memory snapshot of re-encoded JPEGs. Preparing a review
 does not start the server. One draft is valid for ten minutes. Publishing
 consumes that exact draft. Changing album membership, tags or rotation cannot

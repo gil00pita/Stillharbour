@@ -216,6 +216,13 @@ one copy in memory per library, scoped to asset, revision and policy.
 Revalidate the original on every range read. Expose progress, cancellation
 and errors in Activity. No transcoder or copy action ships in the default app.
 
+Check local video support once per app session when the gallery includes
+an available video. Check the external VLC player separately from Windows
+decoder readiness and the WebView’s advertised H.264, AAC, HEVC and 10-bit
+HEVC playback support. Offer a dismissible notification, manual recheck and
+a reviewed link to VideoLAN where appropriate. Never auto-install anything.
+Keep missing or changed originals distinct from unsupported playback.
+
 When direct AVI playback fails but the original is available, use a bounded
 Motion JPEG frame index for play, pause and seek. Label video-only playback
 when audio is present and no compatible audio decoder is available. On Windows
@@ -240,8 +247,10 @@ codec, the first enabled ISO audio track's known codec,
 dimensions and available creation time in Info. A frame is a derived preview
 and never establishes whole-video integrity.
 
-Start playback when the user opens a video. Keep gallery posters silent and
-static. Offer a full screen button on every video player and restore the viewer
+Start playback when the user opens a video. Clicking the picture pauses
+or resumes playback in the direct player and both AVI fallbacks. Preserve
+the dedicated playback controls. Keep gallery posters silent and static.
+Offer a full screen button on every video player and restore the viewer
 on Escape. Support play, pause, seeking and volume where the decoder permits. Keep the player mounted when opening Info or the filmstrip. Stop
 playback on navigation or close. If playback fails, retain the available
 poster and metadata, explain the failure and offer retry. Serve bounded,
@@ -342,7 +351,13 @@ checks, approvals and catalog-switch stop. No phone receiver ships.
 The [mobile target](decisions/ADR-0107-immich-server.md) is Stillharbour as
 the server for existing Immich and Pixels clients. The seven HTTP routes
 are isolated Rust tests. The opt-in HTTPS probe is absent from normal builds.
-Allow a proposed DuckDNS, No-IP or custom hostname and port 1024–65535.
+Keep the entered hostname and port when switching DuckDNS, No-IP or Custom
+in Settings and first-run setup. Revalidate the name for the chosen provider
+and clear stale DNS feedback. Default new addresses to HTTPS (443). Offer
+HTTP (80) for saving an unencrypted address and Custom port for HTTPS on
+1024–65535. Retain existing custom ports. Show the scheme and omit default
+ports in the preview, wizard review and Devices. Saving an HTTP address
+grants no sharing or transfer authority.
 Enable Forget address only for a stored address. Forgetting clears the
 form and any DNS feedback, including a lookup that finishes later.
 Require native confirmation for a provider handoff or DNS lookup. A private
@@ -592,6 +607,21 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
+Prefer local WebGL acceleration for detection, landmarks and recognition.
+If unavailable, use CPU. On a WebGL error or detected context loss, reload
+the bundled models on CPU, retry the affected photo once and keep that
+worker on CPU. Publish each photo once and surface CPU failures. Show the
+active backend in People and Activity once a result returns. Report saved
+reference preparation separately from library items scanned. WebGL may be
+software-rendered. An entirely reused scan has no active backend.
+
+Compare a face with up to three distinct examples per suggested group.
+Keep the first as a fixed reference. Require close independent support for
+a weaker match and keep ambiguous extensions separate for review. Never
+learn additional examples from weak matches or assign names automatically.
+A policy change invalidates previous suggestions for the next requested
+scan. Preserve confirmed tags and reviewed positions.
+
 Queue one requested face scan per open catalog. Reserve a single ticket
 while waiting and support cancellation before matcher startup. Start
 automatically when eligible. Apply the same rule to resume and subsequent
@@ -679,7 +709,9 @@ for this catalog and computer. Allow re-enabling the warning in Settings.
 
 Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
-a matching configured HTTPS origin and a valid draft. Default to seven days
+a matching configured HTTPS origin and a valid draft. Treat omitted HTTPS
+ports and explicit `:443` as the same origin and omit `:443` from links.
+Require the exact port for custom HTTPS origins. Default to seven days
 with one and thirty days available, or a custom end date within one year.
 Allow an optional generated passcode or sender-chosen password. The guest
 route must open independently of desktop IPC and show remaining time and the

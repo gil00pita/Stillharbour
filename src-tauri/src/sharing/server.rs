@@ -110,10 +110,16 @@ fn missing() -> Reply {
 
 fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
     let headers = req.headers();
+    let Some(authority) = origin.strip_prefix("https://") else {
+        return false;
+    };
     req.uri().authority().is_none()
         && req.uri().query().is_none()
         && headers.get_all(header::HOST).iter().count() == 1
-        && headers[header::HOST] == origin["https://".len()..]
+        && headers[header::HOST].to_str().is_ok_and(|host| {
+            host == authority
+                || (!authority.contains(':') && host.strip_suffix(":443") == Some(authority))
+        })
         && headers.get_all(header::ORIGIN).iter().all(|v| v == origin)
         && !headers.contains_key(header::TRANSFER_ENCODING)
         && headers.get_all(header::CONTENT_LENGTH).iter().count() <= 1
@@ -337,7 +343,7 @@ async fn receive(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sharing::{Draft, Sharing, valid_origin};
+    use crate::sharing::{Draft, Sharing, sharing_origin};
     use std::time::Instant;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -356,16 +362,54 @@ mod tests {
     }
 
     #[test]
-    fn sharing_checks_scope_code_expiry_and_revocation_for_every_request() {
-        assert!(valid_origin(ORIGIN));
+    fn sharing_normalizes_default_https_and_keeps_the_proxy_scoped_to_that_origin() {
+        const CLEAN: &str = "https://photos.example";
+        assert_eq!(sharing_origin(CLEAN), Some(CLEAN));
+        assert_eq!(sharing_origin("https://photos.example:443"), Some(CLEAN));
+        assert_eq!(sharing_origin(ORIGIN), Some(ORIGIN));
         for invalid in [
+            "http://photos.example",
+            "http://photos.example:80",
             "http://photos.example:8443",
+            "https://photos.example:80",
+            "https://photos.example:0443",
+            "https://photos.example:443:443",
+            "https://photos.example:65536",
+            "https://photos.example:",
             "https://photos.example:8443/path",
-            "https://photos.example:443",
+            "https://photos.example?private",
             "https://a@photos.example:8443",
+            "https://photos.example#secret",
         ] {
-            assert!(!valid_origin(invalid));
+            assert!(sharing_origin(invalid).is_none());
         }
+
+        let request = |host: &str, origin: &str| {
+            Request::get("/s/ready")
+                .header("Host", host)
+                .header("Origin", origin)
+                .body(())
+                .unwrap()
+        };
+        for host in ["photos.example", "photos.example:443"] {
+            assert!(valid_request(&request(host, CLEAN), CLEAN));
+            assert!(!valid_request(&request(host, ORIGIN), CLEAN));
+            assert!(!valid_request(&request(host, ORIGIN), ORIGIN));
+        }
+        for host in ["other.example", "photos.example:80", "photos.example:8443"] {
+            assert!(!valid_request(&request(host, CLEAN), CLEAN));
+        }
+        let gallery = Sharing::default()
+            .host
+            .lock()
+            .unwrap()
+            .new_gallery(&draft(), CLEAN, "Reviewed".into(), 7, true, None)
+            .unwrap();
+        assert!(gallery.link.url.starts_with("https://photos.example/s/"));
+    }
+
+    #[test]
+    fn sharing_checks_scope_code_expiry_and_revocation_for_every_request() {
         let sharing = Sharing::default();
         let host = &sharing.host;
         let make = |days| {

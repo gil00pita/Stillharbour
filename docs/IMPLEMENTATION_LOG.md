@@ -3685,3 +3685,88 @@ preflight passed with the existing Vite chunk warning.
 
 Only generated media was used. Dynamic HDR, HDR output and macOS decoding
 are outside this change. Full CI and packaged qualification remain open.
+
+## 2026-12-29 — Video support check and notification
+
+Added a typed foundation check in the core contract, generated bindings and
+desktop dispatch. The Windows playback adapter runs a five-second, single
+worker check of the installed LibVLC 3 ABI and required plug-ins without
+media input. The external player check uses the existing standard paths.
+App, AssetBrowser, VideoSupport, IPC and the video viewer share one result
+per session and query the WebView for direct MP4 codec capabilities.
+A dismissible notice offers recheck and a confirmed VideoLAN link.
+It distinguishes an unavailable decoder from a missing player and gives
+no installation diagnosis on timeout. Earlier failed previews can be
+regenerated from Settings. Updated the spec, acceptance, format, dependency
+and development notes and ADR 0100.
+
+The real Windows decoder check and HDR worker tests passed, along with
+eight focused shell tests and 109 frontend tests. The instrumented Windows
+media test simulated missing VLC, checked again against the real host and
+verified dismissal and playback. No software was installed and no external
+site was opened by the app. Desktop Clippy, Rust formatting, bindings, ESLint,
+production frontend build and release preflight passed. Native macOS, CI
+and packaged checks remain open. Player capability reports are advisory.
+
+## 2026-12-29 — Pause video by clicking the picture
+
+Updated VideoPlayer and its AVI components to toggle pause and resume from
+the picture, keeping separate play, seek, audio and full screen controls.
+The AVI picture target uses the same action as its transport button.
+Updated component and desktop tests, product and format documentation,
+acceptance criteria and ADR 0100.
+
+All 147 focused frontend tests passed. The Windows media test exercised
+MP4 picture clicks, seek and full screen, embedded AVI picture pause and
+seven unchanged generated files. A separate headless Edge check on the
+generated MP4 verified that pointer clicks at the centre and edge toggled
+once and the native play control did not also trigger the picture handler.
+ESLint, production frontend build and release preflight passed with the
+existing Vite chunk warning. macOS, full CI and packaged checks remain open.
+
+## 2026-12-29 — Accelerate People and group different poses
+
+Updated the People worker, inference and grouping modules, scan recovery,
+People and Activity summaries, the Rust detection cache policy and their
+tests. Prefer local WebGL and reload weights on CPU for the rest of the
+worker after a graphics failure. Retry the same pixels before publishing
+any results. Compare up to three distinct examples with a fixed first face.
+Rebuild references by photo, without storing descriptors. A requested scan
+replaces older suggestions under policy v2. Reviewed names, positions,
+originals and sidecars are unchanged. Updated the spec, acceptance,
+dependency and development notes and ADRs 0104 and 0113.
+
+All 143 focused Vitest checks passed, including both new suites after matching
+the repository's `.test.tsx` discovery pattern. The core cache regression,
+Clippy for the core library, Rust formatting, focused ESLint, TypeScript,
+production frontend build and release preflight passed. Vite retained its
+existing chunk warning. The normal Windows desktop People test passed with
+WebGL. A browser flag left WebGL available, so a separate test build denied
+WebGL in its worker and verified CPU in Activity and People. Both runs used
+generated portraits and tested grouping, interruption, resume and tagging.
+An Edge probe initially timed out on context loss during drawing. After
+adding a context-loss listener, loss between photos and mid-draw both
+recovered on CPU. A synthetic warm worker benchmark covered detection and
+one saved box only. Real-library throughput, recognition accuracy, macOS,
+full CI and packaged verification remain open.
+
+## 2026-12-29 — Keep hostnames and simplify standard web addresses
+
+Updated MobileSetup, setup preferences, first-run review, Devices and
+ShareDialog. Switching providers keeps the hostname and port and clears
+stale DNS feedback. New addresses default to HTTPS on 443. HTTP on 80
+can be saved with an encryption warning. Custom HTTPS ports remain intact.
+The native sharing adapter and request checks accept the default HTTPS
+origin with or without an explicit 443 and produce portless links. HTTP
+cannot publish a gallery. The proxy, loopback listener and separate
+test-only mobile receiver remain independently configured. Updated the
+spec, acceptance, development and user guides and ADR 0110.
+
+All 119 focused frontend tests, six guest gallery tests, eight Rust sharing
+tests and two native contract tests passed. A generated Edge form check
+verified pointer selection, reload, port display and layout at 360, 580 and
+940 pixels. Fixed the custom field alignment and repeated the check.
+TypeScript, focused ESLint, desktop Clippy, Rust formatting, production
+frontend build and release preflight passed with the existing Vite chunk
+warning. No DNS provider, live proxy, real library or phone was contacted.
+Native end-to-end, macOS, full CI and packaged checks remain open.

@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
-import { readSetup } from '@/utils/setup-preferences';
+import { mobileOrigin, readSetup } from '@/utils/setup-preferences';
 import type { GuestUpload, ShareDraft, SharedLink, ShareSource } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 
@@ -165,11 +165,13 @@ function HostStatus({ origin, ready }: { origin: string | null; ready: boolean }
     <Box bg="bg.subtle" p="3" borderRadius="md" overflowWrap="anywhere">
       {!origin
         ? 'Save a hostname and port in Settings → Hostname to set up sharing.'
-        : ready
-          ? 'Desktop host · ' + origin
-          : 'Hosting is off. Configure the desktop HTTPS proxy and set STILLHARBOUR_SHARING_ORIGIN to ' +
-            origin +
-            ' before starting Stillharbour.'}
+        : origin.startsWith('http://')
+          ? 'Photo sharing requires HTTPS. Choose HTTPS or a secure custom port in Settings → Hostname.'
+          : ready
+            ? 'Desktop host · ' + origin
+            : 'Hosting is off. Configure the desktop HTTPS proxy and set STILLHARBOUR_SHARING_ORIGIN to ' +
+              origin +
+              ' before starting Stillharbour.'}
     </Box>
   );
 }
@@ -221,7 +223,8 @@ export function ShareDialog({
   const publishing = useRef(false);
   const [error, setError] = useState('');
   const address = readSetup(catalogId).mobile;
-  const origin = address ? 'https://' + address.hostname.toLowerCase() + ':' + address.port : null;
+  const origin = address ? mobileOrigin(address) : null;
+  const ready = Boolean(origin?.startsWith('https://') && draft?.origin === origin);
 
   useEffect(() => {
     if (warning) return;
@@ -250,8 +253,7 @@ export function ShareDialog({
   }, [scope, warning]);
 
   async function publish() {
-    if (!origin || draft?.origin !== origin || publishing.current || invalidDate || invalidPassword)
-      return;
+    if (!ready || !origin || !draft || publishing.current || invalidDate || invalidPassword) return;
     publishing.current = true;
     setBusy(true);
     setError('');
@@ -317,7 +319,6 @@ export function ShareDialog({
         </Text>
       </Panel>
     );
-  const ready = Boolean(origin && draft?.origin === origin);
   return (
     <Panel
       title={scope.kind === 'album' ? 'Share album' : 'Share photos'}

@@ -34,7 +34,7 @@ import {
 } from './scan';
 import portraits from './components/people-art.svg';
 import { ScanScope } from './components/ScanScope';
-import { faceScanProgress, useReportFaceScan } from './face-scan-activity';
+import { faceScanProgress, scanCounts, useReportFaceScan } from './face-scan-activity';
 import { GroupPicker } from './components/Gallery';
 import type { ActivityState } from '@/bindings';
 import { Review } from './components/Review';
@@ -797,7 +797,7 @@ function ScanSummary({ results: { progress } }: { results: Results }) {
   return (
     <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">
       {progress.reused ? `${photoCount(progress.reused)} reused · ` : ''}
-      {photoCount(progress.scanned)} scanned · {progress.skipped} skipped
+      {scanCounts(progress)}
       {progress.issue && ' · ' + progress.issue}
       {progress.omitted > 0 && ` · ${progress.omitted} faces omitted`}
     </Text>

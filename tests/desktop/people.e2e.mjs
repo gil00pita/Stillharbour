@@ -81,7 +81,7 @@ describe('People · generated portraits only', () => {
       (await invoke('library_request', { request: { kind: 'read_people_scan' } })).data,
       null,
     );
-    assert.match(await $('main').getText(), /2 photos scanned · 0 skipped/);
+    assert.match(await $('main').getText(), /2 photos scanned · 0 skipped · (WebGL|CPU)/);
     assert.match(await $('main').getText(), /2 people/);
     await $('button[aria-label="Activity"]').click();
     await $('.activity-drawer [data-job-kind="faces"]').waitForDisplayed();
