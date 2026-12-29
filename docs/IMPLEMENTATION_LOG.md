@@ -3626,3 +3626,30 @@ sizes in all three states. All 24 shell tests, shell Clippy, Rust formatting,
 documentation formatting and Git whitespace checks passed. Restored the
 production frontend and passed release preflight with the existing Vite
 chunk size warning. Packaged installer verification and full CI remain open.
+
+## 2026-12-29 — Recover missing MP4 gallery thumbnails
+
+Reproduced the reported preview error with a generated HEVC MP4. The
+screenshot did not identify the original codec. Updated the core video
+reader to locate the first indexed sync sample even after a leading delta
+frame. The Windows desktop worker can pass one self-contained sample to
+the installed LibVLC 3 decoder when the built-in path cannot decode it.
+Two timestamps reference the same bytes to make LibVLC display HEVC.
+The original stays read-only. Unavailable posters now suggest opening
+the video to try playback. Updated the cache policy and generated bindings
+so old failures retry and successful previews remain available.
+
+Changed the core media worker, ISO sample reader, library cache and media
+fixture, the Windows worker and startup dispatch, and the desktop media
+test. Updated build capabilities, format limits, acceptance and ADR 0099.
+The first compile needed an explicit scale parameter type. Regenerated
+bindings after the initial check reported stale output. Both rechecks passed.
+
+All 11 focused core tests, 24 desktop shell tests and three Windows library
+tests passed. A fresh Windows desktop test verified the rotated HEVC poster,
+H.264 playback and seeking, AVI playback and five unchanged fixture files.
+Separate generated MPEG-4 Part 2 and HEVC MP4 probes passed all five
+thumbnail sizes. A 10-bit PQ movie stayed unsupported. Core and shell Clippy,
+Rust formatting, ESLint, Prettier, Git whitespace, production frontend build
+and release preflight passed with the existing Vite chunk warning. No user
+video was read. Native macOS, full CI and packaged qualification remain open.

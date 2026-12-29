@@ -233,13 +233,16 @@ fn decode_poster(
     }
     let bytes = source.bytes(range.start, range.end - range.start)?;
     let mut report = if track.container != "AVI" {
-        let frame = track.config.as_deref()
-            .map_or_else(|| Err(codec()), |config| avc::decode(config, &bytes, (track.width, track.height)));
+        let frame = track.config.as_deref().map_or_else(
+            || Err(codec()),
+            |config| avc::decode(config, &bytes, (track.width, track.height)),
+        );
         let orientation = Orientation::from_exif(track.orientation).ok_or_else(invalid)?;
         match frame {
             Ok(image) => {
                 let mut report = render(image, edge, orientation, None)?;
-                report.color_policy = "H.264 poster, limited range SDR, BT.709 HD or BT.601 SD".into();
+                report.color_policy =
+                    "H.264 poster, limited range SDR, BT.709 HD or BT.601 SD".into();
                 report
             }
             Err(error) if error.message == CODEC => {
@@ -247,7 +250,7 @@ fn decode_poster(
                 let entry = track.sample_entry.as_deref().ok_or_else(codec)?;
                 let movie = sample::movie(entry, &bytes, track.width, track.height);
                 let longest = track.width.max(track.height);
-                let scale = |side| ((side * edge.min(longest) + longest / 2) / longest).max(1);
+                let scale = |side: u32| ((side * edge.min(longest) + longest / 2) / longest).max(1);
                 let (width, height) = (scale(track.width), scale(track.height));
                 let image = decoder(movie, width, height).ok_or_else(codec)?;
                 if image.dimensions() != (width, height) {
@@ -352,6 +355,99 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn sync_sample_after_a_leading_delta_frame_produces_the_same_poster() {
+        let mut bytes = AVC.to_vec();
+        let field = |tag: &[u8; 4]| AVC.windows(4).position(|s| s == tag).unwrap();
+        let read = |at: usize| u32::from_be_bytes(AVC[at..at + 4].try_into().unwrap()) as usize;
+        let sizes = field(b"stsz") + 16;
+        let (first, second) = (read(sizes), read(sizes + 4));
+        let start = read(field(b"stco") + 12);
+        bytes[start..start + first + second].rotate_left(first);
+        bytes[sizes..sizes + 8].rotate_left(4);
+        let sync = field(b"stss") + 12;
+        bytes[sync..sync + 4].copy_from_slice(&2u32.to_be_bytes());
+        assert_eq!(
+            poster(Cursor::new(&bytes), 256).unwrap().png,
+            poster(Cursor::new(AVC), 256).unwrap().png
+        );
+        for bad in [0, 3, u32::MAX] {
+            bytes[sync..sync + 4].copy_from_slice(&bad.to_be_bytes());
+            assert!(poster(Cursor::new(&bytes), 256).is_err());
+        }
+    }
+
+    #[test]
+    fn desktop_decoder_gets_only_one_local_sample_and_rotation_is_applied_once() {
+        let input = include_bytes!("../../tests/fixtures/generated-portrait-hevc.mp4");
+        let mut source = Source::new(Cursor::new(input)).unwrap();
+        let track = source.track(true).unwrap();
+        let report = decode_poster(
+            source,
+            track,
+            256,
+            Some(|movie, width, height| {
+                let mut sample = Source::new(Cursor::new(&movie)).unwrap();
+                let track = sample.track(true).unwrap();
+                assert_eq!(track.orientation, 1);
+                assert_eq!(track.fps, Some(2.0));
+                assert_eq!(track.audio_codec, None);
+                assert_eq!((width, height), (256, 192));
+                let range = track.frame.unwrap();
+                let original = include_bytes!("../../tests/fixtures/generated-portrait-hevc.mp4");
+                let original_range = Source::new(Cursor::new(original))
+                    .unwrap()
+                    .track(true)
+                    .unwrap()
+                    .frame
+                    .unwrap();
+                assert_eq!(
+                    &movie[range.start as usize..range.end as usize],
+                    &original[original_range.start as usize..original_range.end as usize]
+                );
+                assert_eq!(
+                    &movie[range.end as usize + 4..range.end as usize + 8],
+                    b"moov"
+                );
+                Some(image::RgbaImage::new(width, height))
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            (report.thumbnail_width, report.thumbnail_height),
+            (192, 256)
+        );
+        assert!(report.orientation_applied);
+        crate::rendition::validate(&report, 256).unwrap();
+    }
+
+    #[test]
+    fn external_protected_and_out_of_range_samples_never_reach_the_desktop_decoder() {
+        let input = include_bytes!("../../tests/fixtures/generated-portrait-hevc.mp4");
+        for (tag, offset, replacement) in [
+            (b"url ", 7, 0u8),
+            (b"hvc1", 0, b'x'),
+            (b"stco", 12, 0xff),
+            (b"hvcC", 21, 0xfa),
+        ] {
+            let mut bytes = input.to_vec();
+            let position = bytes.windows(4).position(|s| s == tag).unwrap();
+            bytes[position + offset] = replacement;
+            let mut source = Source::new(Cursor::new(&bytes)).unwrap();
+            if let Ok(track) = source.track(true) {
+                assert!(
+                    decode_poster(
+                        source,
+                        track,
+                        256,
+                        Some(|_, _, _| panic!("unsafe fallback"))
+                    )
+                    .is_err()
+                );
+            }
+        }
+    }
+
     #[test]
     fn skips_large_payloads_and_applies_movie_rotation() {
         use std::io::Write;

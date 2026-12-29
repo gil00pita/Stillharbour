@@ -1,5 +1,6 @@
 //! Windows-only decoder worker. Never load a media plugin into the catalog
-//! process. Use the installed LibVLC 3 C ABI with a fixed AVI file descriptor.
+//! process. LibVLC 3 receives an AVI handle for playback or a single
+//! self-contained MP4 sample in memory for a silent poster.
 use std::{
     ffi::{CStr, c_char, c_void},
     fs::File,
@@ -37,12 +38,16 @@ impl Layout {
             .min(1.0);
         let width = (f64::from(width) * scale).round().clamp(1., 960.) as u32;
         let height = (f64::from(height) * scale).round().clamp(1., 540.) as u32;
-        Some(Self {
+        Some(Self::new(width, height))
+    }
+
+    fn new(width: u32, height: u32) -> Self {
+        Self {
             width,
             height,
             pitch: (width * 4).next_multiple_of(32),
             lines: height.next_multiple_of(32),
-        })
+        }
     }
 }
 
@@ -89,15 +94,7 @@ fn reply(state: u32, time: i64, duration: i64) -> io::Result<bool> {
         bytes.extend(field.to_le_bytes())
     }
     if let Some(frame) = picture {
-        let pitch = frame.layout.pitch as usize;
-        // SAFETY: Block is exactly 32 initialized contiguous bytes. The
-        // negotiated pitch and padded line count cover every visible row.
-        let pixels = unsafe {
-            std::slice::from_raw_parts(frame.pixels.as_ptr().cast::<u8>(), frame.pixels.len() * 32)
-        };
-        for row in pixels.chunks_exact(pitch).take(h as usize) {
-            bytes.extend_from_slice(&row[..(w * 4) as usize]);
-        }
+        frame.append_rgba(&mut bytes);
     }
     let mut output = io::stdout().lock();
     output.write_all(&bytes)?;
@@ -105,9 +102,94 @@ fn reply(state: u32, time: i64, duration: i64) -> io::Result<bool> {
     Ok(w > 0)
 }
 
+impl Picture {
+    fn append_rgba(&self, bytes: &mut Vec<u8>) {
+        // SAFETY: Block is exactly 32 initialized contiguous bytes. The
+        // negotiated pitch and padded line count cover every visible row.
+        let pixels = unsafe {
+            std::slice::from_raw_parts(self.pixels.as_ptr().cast::<u8>(), self.pixels.len() * 32)
+        };
+        for row in pixels
+            .chunks_exact(self.layout.pitch as usize)
+            .take(self.layout.height as usize)
+        {
+            bytes.extend_from_slice(&row[..(self.layout.width * 4) as usize]);
+        }
+    }
+}
+
+type Open = unsafe extern "C" fn(Ptr, *mut Ptr, *mut u64) -> i32;
+type ReadMedia = unsafe extern "C" fn(Ptr, *mut u8, usize) -> isize;
+type SeekMedia = unsafe extern "C" fn(Ptr, u64) -> i32;
+type Close = unsafe extern "C" fn(Ptr);
+type Input = Mutex<io::Cursor<Vec<u8>>>;
+
+unsafe extern "C" fn open_sample(opaque: Ptr, data: *mut Ptr, size: *mut u64) -> i32 {
+    // SAFETY: The input is allocated for the entire worker lifetime. LibVLC
+    // provides writable data and size pointers for the stream being opened.
+    let Ok(mut input) = unsafe { &*opaque.cast::<Input>() }.lock() else {
+        return -1;
+    };
+    input.set_position(0);
+    unsafe {
+        *data = opaque;
+        *size = input.get_ref().len() as u64;
+    }
+    0
+}
+
+unsafe extern "C" fn read_sample(opaque: Ptr, dest: *mut u8, len: usize) -> isize {
+    // SAFETY: LibVLC supplies the pointer returned by open_sample and an
+    // output buffer for len bytes. The mutex serializes cursor access.
+    let Ok(mut input) = unsafe { &*opaque.cast::<Input>() }.lock() else {
+        return -1;
+    };
+    if len == 0 {
+        return 0;
+    }
+    if dest.is_null() || len > isize::MAX as usize {
+        return -1;
+    }
+    let position = input.position() as usize;
+    let source = &input.get_ref()[position..];
+    let count = len.min(source.len());
+    // SAFETY: The foreign buffer may be uninitialized. Copy only available
+    // input bytes and never form a Rust slice referencing that buffer.
+    unsafe { std::ptr::copy_nonoverlapping(source.as_ptr(), dest, count) };
+    input.set_position((position + count) as u64);
+    count as isize
+}
+
+unsafe extern "C" fn seek_sample(opaque: Ptr, offset: u64) -> i32 {
+    // SAFETY: Same process-lifetime input as read_sample.
+    let Ok(mut input) = unsafe { &*opaque.cast::<Input>() }.lock() else {
+        return -1;
+    };
+    if offset > input.get_ref().len() as u64 {
+        return -1;
+    }
+    input.set_position(offset);
+    0
+}
+
+pub(crate) fn poster(movie: Vec<u8>, width: u32, height: u32) -> Option<image::RgbaImage> {
+    if !(1..=2048).contains(&width) || !(1..=2048).contains(&height) {
+        return None;
+    }
+    decode(Layout::new(width, height), Some(movie)).ok()?;
+    let picture = LATEST.lock().ok()?.take()?;
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    picture.append_rgba(&mut rgba);
+    image::RgbaImage::from_raw(width, height, rgba)
+}
+
 pub(crate) fn run() -> Result<(), ()> {
     let (_budget, width, height) = stillharbour_core::media::avi_viewer_input().map_err(|_| ())?;
-    let layout = Box::leak(Box::new(Layout::fit(width, height).ok_or(())?));
+    decode(Layout::fit(width, height).ok_or(())?, None)
+}
+
+fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
+    let layout = Box::leak(Box::new(layout));
     let path = crate::playback::decoder().ok_or(())?;
     let wide = |p: &std::path::Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
     let dir = wide(path.parent().ok_or(())?);
@@ -174,7 +256,7 @@ pub(crate) fn run() -> Result<(), ()> {
     let pause = symbol!("libvlc_media_player_set_pause", extern "C" fn(Ptr, i32));
     let seek = symbol!("libvlc_media_player_set_time", extern "C" fn(Ptr, i64));
     let mute = symbol!("libvlc_audio_set_mute", extern "C" fn(Ptr, i32));
-    let options = [
+    let mut options = [
         c"--ignore-config",
         c"--no-media-library",
         c"--no-metadata-network-access",
@@ -185,12 +267,39 @@ pub(crate) fn run() -> Result<(), ()> {
         c"--avcodec-threads=2",
         c"--quiet",
     ]
-    .map(|s| s.as_ptr());
+    .map(|s| s.as_ptr())
+    .to_vec();
+    let poster = movie.is_some();
+    if poster {
+        options.extend([
+            c"--no-audio".as_ptr(),
+            c"--demux=mp4".as_ptr(),
+            c"--avcodec-hw=none".as_ptr(),
+        ]);
+    }
     let instance = new(options.len() as i32, options.as_ptr());
     if instance.is_null() {
         return Err(());
     }
-    let media = media_new(instance, c"fd/avi://0".as_ptr());
+    let media = if let Some(bytes) = movie {
+        let from_callbacks = symbol!(
+            "libvlc_media_new_callbacks",
+            extern "C" fn(Ptr, Open, ReadMedia, SeekMedia, Option<Close>, Ptr) -> Ptr
+        );
+        // Each worker exits after one request. Keep callback state alive until
+        // process exit even if a decoder thread outlives the first picture.
+        let input = Box::into_raw(Box::new(Input::new(io::Cursor::new(bytes))));
+        from_callbacks(
+            instance,
+            open_sample,
+            read_sample,
+            seek_sample,
+            None,
+            input.cast(),
+        )
+    } else {
+        media_new(instance, c"fd/avi://0".as_ptr())
+    };
     if media.is_null() {
         return Err(());
     }
@@ -212,6 +321,22 @@ pub(crate) fn run() -> Result<(), ()> {
         None,
         std::ptr::from_ref(layout).cast_mut().cast(),
     );
+    if poster {
+        if play(player) != 0 {
+            return Err(());
+        }
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(6) {
+            if LATEST.lock().map_err(|_| ())?.is_some() {
+                return Ok(());
+            }
+            if state(player) >= 6 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        return Err(());
+    }
     let mut control = File::from(
         io::stderr()
             .as_handle()

@@ -386,7 +386,11 @@ pub fn worker_v2_arguments(
     crate::rendition::write_frame(std::io::stdout().lock(), report, edge)
 }
 
-fn file_report(edge: u32, hint: PreviewFormat, video_decoder: Option<VideoPosterDecoder>) -> Result<MediaReport> {
+fn file_report(
+    edge: u32,
+    hint: PreviewFormat,
+    video_decoder: Option<VideoPosterDecoder>,
+) -> Result<MediaReport> {
     if matches!(hint, PreviewFormat::Video) {
         return video::file_poster(edge, video_decoder);
     }

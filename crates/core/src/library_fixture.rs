@@ -106,6 +106,10 @@ impl LibraryFixture {
         std::fs::write(root.join("Camera.jpg"), bytes)?;
         if include_mpeg4 {
             std::fs::write(
+                root.join("Portrait.MP4"),
+                include_bytes!("../tests/fixtures/generated-portrait-hevc.mp4"),
+            )?;
+            std::fs::write(
                 root.join("Legacy.AVI"),
                 include_bytes!("../tests/fixtures/generated-mpeg4.avi"),
             )?;

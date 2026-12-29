@@ -69,13 +69,21 @@ fn first_sample(track: &mp4parse::Track, media: &[Range<u64>]) -> Option<Range<u
             (preceding * u64::from(sizes.sample_size), sizes.sample_size)
         } else {
             let n = index as usize;
-            let previous = sizes.sample_sizes.get(n.checked_sub(preceding as usize)?..n)?;
-            (previous.iter().map(|&size| u64::from(size)).sum(), *sizes.sample_sizes.get(n)?)
+            let previous = sizes
+                .sample_sizes
+                .get(n.checked_sub(preceding as usize)?..n)?;
+            (
+                previous.iter().map(|&size| u64::from(size)).sum(),
+                *sizes.sample_sizes.get(n)?,
+            )
         };
         let start = chunk.checked_add(skip)?;
         let end = start.checked_add(u64::from(len))?;
-        return (len > 0 && media.iter().any(|data| chunk >= data.start && end <= data.end))
-            .then_some(start..end);
+        return (len > 0
+            && media
+                .iter()
+                .any(|data| chunk >= data.start && end <= data.end))
+        .then_some(start..end);
     }
     None
 }
@@ -192,9 +200,9 @@ pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Resu
                 _ => None,
             }
         });
-    let sample_entry = track.track_id.and_then(|id| {
-        super::sample::description(&moov[offset..], id, width, height)
-    });
+    let sample_entry = track
+        .track_id
+        .and_then(|id| super::sample::description(&moov[offset..], id, width, height));
     Ok(Track {
         sample_entry,
         #[cfg(feature = "ffmpeg-probe")]

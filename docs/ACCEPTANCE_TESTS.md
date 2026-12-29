@@ -702,6 +702,13 @@ taskbar before and after minimizing and restoring the packaged app.
   Reject invalid frame indices, incomplete chunks, stale revisions, images
   and MP4 files on the AVI commands. With the Windows decoder installed,
   verify in-app MPEG-4 AVI frames, pause, mute, seek, replay and cleanup.
+  Check that the generated HEVC MP4 thumbnail is upright at 192 × 256
+  and that only opening a video creates a player. Without a compatible
+  decoder, expect a short playback hint. Verify all five files are unchanged.
+  In the [poster tests](../crates/core/src/media/video.rs), check a later
+  sync sample, rejected invalid offsets and external references, rotation,
+  and the bounded single-frame input. Old failures should retry under the
+  new policy while previous successful previews stay readable.
   Without a decoder, keep retry available. Only **Open with → VLC** may
   start a separate player. Verify a read-only handle, pause on success and
   visible errors on failure. Check audible output separately.

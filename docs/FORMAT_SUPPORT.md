@@ -27,7 +27,7 @@ notarization or every codec combination. See [release status](RELEASE_STATUS.md)
 | TIFF, GIF, BMP                               | Bounded macOS native preview evidence; no every-frame or multipage validation claim                                                          |
 | Canon CR2 on Windows                         | Reads EXIF and a single embedded JPEG strip in IFD0 of compatible little-endian CR2 v2 files under the worker limits. No sensor development. |
 | Selected RAW files                           | macOS preview evidence for pinned CR2, CR3, NEF, ARW, DNG and RAF samples; no full-resolution RAW developer or all-camera claim              |
-| MP4, MOV, M4V, 3GP, 3G2                      | Track metadata and a still from an independently decodable first H.264 sample with a regular movie index                                     |
+| MP4, MOV, M4V, 3GP, 3G2                      | Track metadata and a still from the first indexed H.264 keyframe. Additional Windows previews depend on installed LibVLC 3.                  |
 | AVI                                          | Track metadata and a still from a compatible Motion JPEG stream                                                                              |
 | Other video codecs                           | Track details can remain available when the desktop media engine cannot play a codec                                                         |
 | Unrecognized, malformed or unsupported media | Originals remain retained; explicit metadata/preview failure states replace invented success                                                 |
@@ -67,6 +67,15 @@ MPEG-4 Part 2 sample. **Open with → VLC** separately hands an authorized
 AVI or supported ISO movie to the installed player on request. See the
 [playback decision](decisions/ADR-0100-video-playback.md).
 
+The Windows desktop can use the 64-bit LibVLC 3 runtime installed in
+Program Files for additional video posters. The supervised worker gives
+it a single local keyframe in memory, with sound disabled. Generated
+samples cover MPEG-4 Part 2 MP4 and 8-bit HEVC MP4 and MOV. This also
+provides a fallback for compatible H.264 samples the built-in decoder
+cannot decode. The app keeps working without VLC. When a poster is
+unavailable, open the item to try direct playback. See the
+[poster decision](decisions/ADR-0099-video-posters.md).
+
 The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
 only in a separate Windows fixture build. The gallery tests include HEVC MOV
 and MP4, H.264 and HEVC in MKV, and VP8, VP9 and AV1 in WebM. The MKV and WebM
@@ -84,7 +93,7 @@ limits video worker process memory to 512 MiB. macOS samples resident memory
 against a 512 MiB threshold. Poster limits are 8,192 per side and 16,777,216
 pixels. H.264 posters use 8-bit SDR with a limited-range BT.709 HD or
 BT.601 SD approximation. Rotated track matrices are handled for quarter
-turns. Fragmented or protected movies, external tracks, HDR, HEVC, complex
+turns. Fragmented or protected movies, external tracks, HDR, complex
 edit lists and exact color reproduction are outside this scope. Metadata
 includes coded dimensions, available duration, average frame rate, codec
 and available movie creation time. A container timestamp may reflect an export.

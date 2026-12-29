@@ -32,7 +32,8 @@ pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) ->
             1 => 20,
             _ => return None,
         };
-        if header.get(offset..offset+4)? == id.to_be_bytes() && selected.replace(track).is_some() {
+        if header.get(offset..offset + 4)? == id.to_be_bytes() && selected.replace(track).is_some()
+        {
             return None;
         }
     }
@@ -40,7 +41,7 @@ pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) ->
     let info = child(media, b"minf")?;
     let references = child(child(info, b"dinf")?, b"dref")?;
     let (kind, flags) = next_box(&mut references.get(8..)?)?;
-    if kind != b"url " || flags != [0,0,0,1] {
+    if kind != b"url " || flags != [0, 0, 0, 1] {
         return None;
     }
     let descriptions = child(child(info, b"stbl")?, b"stsd")?;
@@ -51,19 +52,34 @@ pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) ->
         b"mp4v" => b"esds",
         _ => return None,
     };
-    if entry.get(6..8)? != [0,1]
+    if entry.get(6..8)? != [0, 1]
         || u32::from(u16::from_be_bytes(entry.get(24..26)?.try_into().ok()?)) != width
         || u32::from(u16::from_be_bytes(entry.get(26..28)?.try_into().ok()?)) != height
     {
         return None;
     }
-    let boxes = entry.get(78..)?;
-    let data = child(boxes, config)?;
-    if data.is_empty() || data.len() > 65536 || child(boxes, b"sinf").is_some() {
+    let mut boxes = entry.get(78..)?;
+    let mut configuration = None;
+    while !boxes.is_empty() {
+        let (kind, contents) = next_box(&mut boxes)?;
+        if kind == b"sinf" || (kind == config && configuration.replace(contents).is_some()) {
+            return None;
+        }
+        if kind == b"colr"
+            && matches!(contents.get(..4), Some(b"nclx" | b"nclc"))
+            && matches!(contents.get(6..8), Some([0, 16 | 18]))
+        {
+            return None;
+        }
+    }
+    let data = configuration?;
+    if data.is_empty() || data.len() > 65536 {
         return None;
     }
-    // Exclude higher bit depths and HDR conversion from this SDR path.
-    if config == b"hvcC" && (data.first()? != &1 || data.get(17)? & 7 != 0 || data.get(18)? & 7 != 0) {
+    // The HEVC configuration carries the chroma and luma bit depths.
+    if config == b"hvcC"
+        && (data.first()? != &1 || data.get(17)? & 7 != 0 || data.get(18)? & 7 != 0)
+    {
         return None;
     }
     let mut visual = entry.get(..78)?.to_vec();
@@ -84,7 +100,7 @@ fn atom(out: &mut Vec<u8>, tag: &[u8], body: impl FnOnce(&mut Vec<u8>)) {
     out.extend_from_slice(tag);
     body(out);
     let size = (out.len() - start) as u32;
-    out[start..start+4].copy_from_slice(&size.to_be_bytes());
+    out[start..start + 4].copy_from_slice(&size.to_be_bytes());
 }
 
 fn words(out: &mut Vec<u8>, values: &[u32]) {
@@ -95,44 +111,57 @@ fn words(out: &mut Vec<u8>, values: &[u32]) {
 
 pub(super) fn movie(entry: &[u8], sample: &[u8], width: u32, height: u32) -> Vec<u8> {
     let mut out = Vec::with_capacity(sample.len() + entry.len() + 1024);
-    atom(&mut out, b"ftyp", |b| b.extend_from_slice(b"isom\0\0\0\x01isommp42"));
+    atom(&mut out, b"ftyp", |b| {
+        b.extend_from_slice(b"isom\0\0\0\x01isommp42")
+    });
     let offset = out.len() as u32 + 8;
     atom(&mut out, b"mdat", |b| b.extend_from_slice(sample));
-    let identity = [65536,0,0,0,65536,0,0,0,1 << 30];
+    let identity = [65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30];
     atom(&mut out, b"moov", |b| {
         atom(b, b"mvhd", |b| {
-            words(b, &[0,0,0,1000,1000,65536,1 << 24,0,0]);
+            words(b, &[0, 0, 0, 1000, 1000, 65536, 1 << 24, 0, 0]);
             words(b, &identity);
-            words(b, &[0,0,0,0,0,0,2]);
+            words(b, &[0, 0, 0, 0, 0, 0, 2]);
         });
         atom(b, b"trak", |b| {
             atom(b, b"tkhd", |b| {
-                words(b, &[3,0,0,1,0,1000,0,0,0,0]);
+                words(b, &[3, 0, 0, 1, 0, 1000, 0, 0, 0, 0]);
                 words(b, &identity);
                 words(b, &[width << 16, height << 16]);
             });
             atom(b, b"mdia", |b| {
-                atom(b, b"mdhd", |b| words(b, &[0,0,0,1000,1000,0x55c40000]));
-                atom(b, b"hdlr", |b| b.extend_from_slice(b"\0\0\0\0\0\0\0\0vide\0\0\0\0\0\0\0\0\0\0\0\0\0"));
+                atom(b, b"mdhd", |b| words(b, &[0, 0, 0, 1000, 1000, 0x55c40000]));
+                atom(b, b"hdlr", |b| {
+                    b.extend_from_slice(b"\0\0\0\0\0\0\0\0vide\0\0\0\0\0\0\0\0\0\0\0\0\0")
+                });
                 atom(b, b"minf", |b| {
-                    atom(b, b"vmhd", |b| words(b, &[1,0,0]));
-                    atom(b, b"dinf", |b| atom(b, b"dref", |b| {
-                        words(b, &[0,1]);
-                        atom(b,b"url ", |b| words(b, &[1]));
-                    }));
+                    atom(b, b"vmhd", |b| words(b, &[1, 0, 0]));
+                    atom(b, b"dinf", |b| {
+                        atom(b, b"dref", |b| {
+                            words(b, &[0, 1]);
+                            atom(b, b"url ", |b| words(b, &[1]));
+                        })
+                    });
                     atom(b, b"stbl", |b| {
-                        atom(b,b"stsd", |b| {
-                            words(b, &[0,1]);
-                            b.extend_from_slice(entry);
-                        });
-                        atom(b,b"stts", |b| words(b, &[0,1,1,1000]));
-                        atom(b,b"stsc", |b| words(b, &[0,1,1,1,1]));
-                        atom(b,b"stsz", |b| words(b, &[0,sample.len() as u32,1]));
-                        atom(b,b"stco", |b| words(b, &[0,1,offset]));
+                        sample_table(b, entry, sample.len() as u32, offset)
                     });
                 });
             });
         });
     });
     out
+}
+
+fn sample_table(out: &mut Vec<u8>, entry: &[u8], size: u32, offset: u32) {
+    atom(out, b"stsd", |b| {
+        words(b, &[0, 1]);
+        b.extend_from_slice(entry);
+    });
+    // LibVLC 3 may wait for the next timestamp before displaying HEVC.
+    // Both chunks refer to the same keyframe. No second sample is read
+    // from the original or copied into the in-memory media payload.
+    atom(out, b"stts", |b| words(b, &[0, 1, 2, 500]));
+    atom(out, b"stsc", |b| words(b, &[0, 1, 1, 1, 1]));
+    atom(out, b"stsz", |b| words(b, &[0, size, 2]));
+    atom(out, b"stco", |b| words(b, &[0, 2, offset, offset]));
 }

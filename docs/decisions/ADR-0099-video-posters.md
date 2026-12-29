@@ -38,3 +38,28 @@ bad offsets and truncation. The [Windows library test](../../crates/core/tests/w
 verified scan results, generated thumbnails and unchanged fixture files.
 See the [implementation log](../IMPLEMENTATION_LOG.md) for local checks.
 Native macOS and packaged acceptance remain open.
+
+## Windows MP4 thumbnails, 2026-12-29
+
+A movie can start between keyframes. Locate the first listed sync sample
+through its sample-to-chunk runs, sizes and offsets. Require a known
+description and containment in one media payload. Read only that sample.
+When the sync table is absent, continue to try sample one.
+
+Keep the built-in H.264 decoder first. The Windows desktop can also use
+the existing LibVLC 3 installation for compatible AVC, 8-bit HEVC and
+MPEG-4 Part 2 frames. Only the supervised file worker supplies this
+decoder. The [sample adapter](../../crates/core/src/media/video/sample.rs)
+checks the selected track ID, local data reference, sample description
+and dimensions. It builds a small in-memory movie containing one sample
+and its decoder configuration. Two timestamps reference the same bytes
+so a decoder waiting for a subsequent picture can display the first one.
+The input omits audio, original references, metadata tracks and edits.
+Apply the original rotation once when rendering the PNG.
+
+The [Windows worker](../../src-tauri/src/avi_worker.rs) uses memory callbacks,
+a fixed MP4 demuxer and no audio. It stops waiting after six seconds.
+The parent deadline, inherited handle and memory limits still apply.
+This creates no playback file or external player. It does not enable
+the experimental FFmpeg build. The ordinary v10 thumbnail policy retries
+older failures on demand and keeps successful v8 previews readable.
