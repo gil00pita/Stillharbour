@@ -384,6 +384,9 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   command to read settings.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
+- Before releasing either generated import comparison root, wait for thumbnail
+  jobs to settle. Retry only a typed busy refusal within the fixture deadline.
+  A cache conflict or other maintenance failure must still fail the check.
 - For Duplicates and Integrity, wait for **Scan details** inside **Scan results**
   before checking the report navigation. The native job can finish while the
   utility still shows progress and the section positions are changing.

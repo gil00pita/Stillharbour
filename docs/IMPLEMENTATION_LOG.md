@@ -3852,3 +3852,17 @@ ESLint, formatting, whitespace, the restored production frontend build and
 release preflight passed with the existing Vite chunk warning. GitHub reported
 hosted runner capacity cancellations for the earlier macOS jobs. Fresh CI on
 both platforms remains required.
+
+## 2026-12-29 — Let generated import previews settle before cleanup
+
+Run 52523010743 passed the earlier Windows failures and exposed an active
+thumbnail job during Foundation fixture cleanup. The first retry-only local
+run also caught a cache conflict. Both import cases in foundation.e2e.mjs
+now wait for thumbnail work to settle before requesting native maintenance.
+Only a typed busy response can retry. The original conflict, identity and
+preservation assertions still apply. Updated DEVELOPMENT.md.
+
+The isolated Windows Foundation rerun passed nine cases with 16 macOS-only
+skips. ESLint, Prettier and whitespace checks passed. No production change.
+GitHub reported hosted runner capacity cancellations for macOS desktop and
+quality. Both platforms must still pass CI before merge.
