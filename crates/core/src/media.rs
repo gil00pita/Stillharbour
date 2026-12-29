@@ -367,9 +367,28 @@ pub fn worker_file_arguments(edge: &std::ffi::OsStr, hint: Option<&std::ffi::OsS
     })
 }
 
+/// Transfer signalled for a limited-range BT.2020 non-constant luminance poster.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HdrTransfer {
+    Pq,
+    Hlg,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChromaLocation {
+    Left,
+    TopLeft,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HdrSignal {
+    pub transfer: HdrTransfer,
+    pub chroma: ChromaLocation,
+}
+
 /// Optional isolated desktop adapter. Receives one self-contained sample
 /// and the bounded destination dimensions, never a source handle or path.
-pub type VideoPosterDecoder = fn(Vec<u8>, u32, u32) -> Option<image::RgbaImage>;
+pub type VideoPosterDecoder = fn(Vec<u8>, u32, u32, Option<HdrSignal>) -> Option<image::RgbaImage>;
 
 pub fn worker_v2_arguments(
     edge: &std::ffi::OsStr,

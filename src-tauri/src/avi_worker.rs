@@ -1,6 +1,7 @@
 //! Windows-only decoder worker. Never load a media plugin into the catalog
 //! process. LibVLC 3 receives an AVI handle for playback or a single
 //! self-contained MP4 sample in memory for a silent poster.
+mod hdr;
 use std::{
     ffi::{CStr, c_char, c_void},
     fs::File,
@@ -9,6 +10,7 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
+use stillharbour_core::media::HdrSignal;
 use windows_sys::Win32::System::LibraryLoader::{
     AddDllDirectory, GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR,
     LOAD_LIBRARY_SEARCH_SYSTEM32, LOAD_LIBRARY_SEARCH_USER_DIRS, LoadLibraryExW,
@@ -26,6 +28,7 @@ struct Layout {
     height: u32,
     pitch: u32,
     lines: u32,
+    planar: bool,
 }
 
 impl Layout {
@@ -47,6 +50,7 @@ impl Layout {
             height,
             pitch: (width * 4).next_multiple_of(32),
             lines: height.next_multiple_of(32),
+            planar: false,
         }
     }
 }
@@ -66,16 +70,21 @@ unsafe extern "C" fn lock(opaque: Ptr, planes: *mut Ptr) -> Ptr {
     // SAFETY: the immutable layout lives until worker exit. The picture
     // belongs exclusively to LibVLC from lock to the matching unlock.
     let layout = unsafe { *opaque.cast::<Layout>() };
+    let count = if layout.planar { 3 } else { 1 };
+    let blocks = (layout.pitch / 32 * layout.lines) as usize;
     let mut picture = Box::new(Picture {
         layout,
-        pixels: vec![Block([0; 32]); (layout.pitch / 32 * layout.lines) as usize],
+        pixels: vec![Block([0; 32]); blocks * count],
     });
-    unsafe { *planes = picture.pixels.as_mut_ptr().cast() };
+    // SAFETY: Each negotiated plane has its own aligned, padded region.
+    for plane in 0..count {
+        unsafe { *planes.add(plane) = picture.pixels.as_mut_ptr().add(plane * blocks).cast() };
+    }
     Box::into_raw(picture).cast()
 }
 
 unsafe extern "C" fn unlock(_: Ptr, picture: Ptr, _: *const Ptr) {
-    // SAFETY: the single RGBA plane has been written. There is no display
+    // SAFETY: all negotiated planes have been written. There is no display
     // callback, so no plugin will dereference the picture after unlock.
     let picture = unsafe { Box::from_raw(picture.cast::<Picture>()) };
     if let Ok(mut slot) = LATEST.lock() {
@@ -172,12 +181,25 @@ unsafe extern "C" fn seek_sample(opaque: Ptr, offset: u64) -> i32 {
     0
 }
 
-pub(crate) fn poster(movie: Vec<u8>, width: u32, height: u32) -> Option<image::RgbaImage> {
+pub(crate) fn poster(
+    movie: Vec<u8>,
+    width: u32,
+    height: u32,
+    signal: Option<HdrSignal>,
+) -> Option<image::RgbaImage> {
     if !(1..=2048).contains(&width) || !(1..=2048).contains(&height) {
         return None;
     }
-    decode(Layout::new(width, height), Some(movie)).ok()?;
+    let mut layout = Layout::new(width, height);
+    if signal.is_some() {
+        layout.planar = true;
+        layout.pitch = (width * 2).next_multiple_of(32);
+    }
+    decode(layout, Some(movie)).ok()?;
     let picture = LATEST.lock().ok()?.take()?;
+    if let Some(signal) = signal {
+        return hdr::render(&picture, signal);
+    }
     let mut rgba = Vec::with_capacity((width * height * 4) as usize);
     picture.append_rgba(&mut rgba);
     image::RgbaImage::from_raw(width, height, rgba)
@@ -307,13 +329,21 @@ fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
     if player.is_null() {
         return Err(());
     }
-    format(
-        player,
-        c"RGBA".as_ptr(),
-        layout.width,
-        layout.height,
-        layout.pitch,
-    );
+    if layout.planar {
+        let set_format = symbol!(
+            "libvlc_video_set_format_callbacks",
+            extern "C" fn(Ptr, hdr::Setup, Option<Close>)
+        );
+        set_format(player, hdr::setup, None);
+    } else {
+        format(
+            player,
+            c"RGBA".as_ptr(),
+            layout.width,
+            layout.height,
+            layout.pitch,
+        );
+    }
     callbacks(
         player,
         lock,

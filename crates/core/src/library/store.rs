@@ -2458,6 +2458,7 @@ mod preview_policy_tests {
             "old-policy",
             "p2-v2-bounded-pyramid-srgb8-preview",
             "p2-v8-cr2-embedded-preview",
+            "p2-v10-mp4-keyframe-preview",
         ] {
             let other = serde_json::to_string(&PreviewFailure {
                 edges: Default::default(),

@@ -63,3 +63,23 @@ The parent deadline, inherited handle and memory limits still apply.
 This creates no playback file or external player. It does not enable
 the experimental FFmpeg build. The ordinary v10 thumbnail policy retries
 older failures on demand and keeps successful v8 previews readable.
+
+## Windows HDR posters, 2026-12-29
+
+For HEVC Main 10, [inspect the colour signals](../../crates/core/src/media/video/hdr.rs)
+in the container and sequence parameter set. Unspecified values may be
+resolved by explicit stream values. Require a consistent limited-range
+BT.2020 non-constant luminance PQ or HLG signal and progressive 4:2:0
+with left or top-left chroma. Reject changes of sequence parameters,
+dynamic metadata, extra layers and unverified colour before decoding.
+
+Request I0AL planes from LibVLC 3. Accept only that 10-bit format, with
+aligned, padded plane storage sized to the requested tier. The [Windows
+renderer](../../src-tauri/src/avi_worker/hdr.rs) interpolates chroma,
+linearizes PQ or HLG, converts primaries and applies a shared Hable gain
+before encoding opaque sRGB. Use the 100 nit reference and 1,000 nit
+nominal peak from the generated colour checks. These previews are
+approximate. They never change playback, sidecars or source pixels.
+
+The v11 policy retries earlier failures on demand and accepts successful
+v10 previews. The separate FFmpeg experiment remains fixture-only.

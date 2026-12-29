@@ -230,7 +230,10 @@ seekable file worker. Show a film marker and a still frame in the gallery for
 compatible H.264 and Motion JPEG tracks. Use the first indexed sync sample
 even when it follows other pictures. On Windows with LibVLC 3 installed,
 try a silent poster from one local sample for compatible MPEG-4 Part 2,
-8-bit HEVC or unsupported H.264 frames. Retry previously failed thumbnails
+8-bit HEVC or unsupported H.264 frames. For limited-range HEVC Main 10
+4:2:0 with consistent BT.2020 PQ or HLG tags, tone-map that still to sRGB.
+Do not infer HDR from bit depth, guess conflicting colours, change the
+original or convert playback. Retry previously failed thumbnails
 on the next preview request. If no still is available, explain that the
 user can open the video to try playback. Report duration, frame rate, video
 codec, the first enabled ISO audio track's known codec,

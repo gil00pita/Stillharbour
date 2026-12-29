@@ -224,33 +224,42 @@ describe('Generated movies and tagged image', () => {
     }
     await $('button[aria-label="Close video player"]').click();
     await $('.video-preview').waitForExist({ reverse: true });
-    const portrait = tile('Portrait.MP4');
-    await $(portrait).waitForDisplayed();
-    await browser.waitUntil(
-      async () =>
-        browser.execute(
-          (selector, expectDecoder) => {
-            const tile = document.querySelector(selector);
-            const ready = Array.from(tile.querySelectorAll('img')).some(
-              (img) => img.complete && img.naturalWidth === 192 && img.naturalHeight === 256,
-            );
-            return (
-              ready ||
-              (!expectDecoder && tile.textContent.includes('Open the video to try playback.'))
-            );
-          },
-          portrait,
-          hasDecoder,
-        ),
-      {
-        timeout: 30000,
-        timeoutMsg: 'Expected a rotated HEVC poster or a playback hint without VLC',
-      },
-    );
+
+    for (const [name, width, height] of [
+      ['Portrait.MP4', 192, 256],
+      ['Sunset-PQ.mov', 128, 96],
+      ['Sunset-HLG.mov', 128, 96],
+    ]) {
+      const selector = tile(name);
+      await $(selector).waitForDisplayed();
+      await browser.waitUntil(
+        async () =>
+          browser.execute(
+            (selector, width, height, expectDecoder) => {
+              const tile = document.querySelector(selector);
+              const ready = Array.from(tile.querySelectorAll('img')).some(
+                (img) => img.complete && img.naturalWidth === width && img.naturalHeight === height,
+              );
+              return (
+                ready ||
+                (!expectDecoder && tile.textContent.includes('Open the video to try playback.'))
+              );
+            },
+            selector,
+            width,
+            height,
+            hasDecoder,
+          ),
+        {
+          timeout: 30000,
+          timeoutMsg: 'Expected a poster or a playback hint without VLC for ' + name,
+        },
+      );
+    }
     await browser.saveScreenshot('.context/screenshots/video-portrait.png');
     const result = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: true }),
     );
-    assert.equal(result.verifiedFiles, 5);
+    assert.equal(result.verifiedFiles, 7);
   });
 });

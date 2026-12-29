@@ -704,7 +704,13 @@ taskbar before and after minimizing and restoring the packaged app.
   verify in-app MPEG-4 AVI frames, pause, mute, seek, replay and cleanup.
   Check that the generated HEVC MP4 thumbnail is upright at 192 × 256
   and that only opening a video creates a player. Without a compatible
-  decoder, expect a short playback hint. Verify all five files are unchanged.
+  decoder, expect a short playback hint. With LibVLC 3, verify the PQ and
+  HLG movies each show a 128 × 96 poster. Verify all seven files are unchanged.
+  Run the [Windows worker colour check](../src-tauri/tests/hdr_posters.rs)
+  against the generated reference colours and reduced previews. Reject
+  conflicting tags, 10-bit SDR, dynamic metadata and invalid samples before
+  the HDR decoder is invoked. Verify explicit stream tags fill missing
+  container values and that matching MP4 colour tags are accepted.
   In the [poster tests](../crates/core/src/media/video.rs), check a later
   sync sample, rejected invalid offsets and external references, rotation,
   and the bounded single-frame input. Old failures should retry under the

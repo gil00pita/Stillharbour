@@ -13,6 +13,7 @@ mod avi;
 pub(crate) use avi::MotionIndex;
 #[cfg(feature = "ffmpeg-probe")]
 pub(super) mod ffmpeg;
+mod hdr;
 mod iso;
 mod sample;
 
@@ -122,7 +123,7 @@ impl<R: Read + Seek> Source<R> {
 }
 
 struct Track {
-    sample_entry: Option<Vec<u8>>,
+    sample_entry: Option<sample::Description>,
     #[cfg(feature = "ffmpeg-probe")]
     probe_track_id: Option<u32>,
     container: &'static str,
@@ -247,19 +248,30 @@ fn decode_poster(
             }
             Err(error) if error.message == CODEC => {
                 let decoder = decoder.ok_or_else(codec)?;
-                let entry = track.sample_entry.as_deref().ok_or_else(codec)?;
-                let movie = sample::movie(entry, &bytes, track.width, track.height);
+                let entry = track.sample_entry.as_ref().ok_or_else(codec)?;
+                let signal = if let Some(hdr) = &entry.hdr {
+                    hdr.check_picture(&bytes).ok_or_else(codec)?;
+                    Some(hdr.signal)
+                } else {
+                    None
+                };
+                let movie = sample::movie(&entry.bytes, &bytes, track.width, track.height);
                 let longest = track.width.max(track.height);
                 let scale = |side: u32| ((side * edge.min(longest) + longest / 2) / longest).max(1);
                 let (width, height) = (scale(track.width), scale(track.height));
-                let image = decoder(movie, width, height).ok_or_else(codec)?;
+                let image = decoder(movie, width, height, signal).ok_or_else(codec)?;
                 if image.dimensions() != (width, height) {
                     return Err(invalid());
                 }
                 let mut report = render(image.into(), edge, orientation, None)?;
                 report.source_width = track.width;
                 report.source_height = track.height;
-                report.color_policy = "System video decoder, approximate SDR poster".into();
+                report.color_policy = match signal.map(|s| s.transfer) {
+                    Some(HdrTransfer::Pq) => "10-bit BT.2020 PQ, Hable tone mapping to sRGB",
+                    Some(HdrTransfer::Hlg) => "10-bit BT.2020 HLG, Hable tone mapping to sRGB",
+                    None => "System video decoder, approximate SDR poster",
+                }
+                .into();
                 report
             }
             Err(error) => return Err(error),
@@ -386,7 +398,8 @@ mod tests {
             source,
             track,
             256,
-            Some(|movie, width, height| {
+            Some(|movie, width, height, signal| {
+                assert_eq!(signal, None);
                 let mut sample = Source::new(Cursor::new(&movie)).unwrap();
                 let track = sample.track(true).unwrap();
                 assert_eq!(track.orientation, 1);
@@ -440,7 +453,7 @@ mod tests {
                         source,
                         track,
                         256,
-                        Some(|_, _, _| panic!("unsafe fallback"))
+                        Some(|_, _, _, _| panic!("unsafe fallback"))
                     )
                     .is_err()
                 );

@@ -29,8 +29,11 @@ non-NTFS Windows media have no new support claim.
 
 The [video compatibility experiment](decisions/ADR-0103-video-compatibility.md)
 is limited to generated Windows fixtures. The ordinary viewer checks source
-availability on playback failure. FFmpeg, HDR conversion and temporary MP4
-preparation remain excluded from shipping builds.
+availability on playback failure. FFmpeg and temporary MP4 preparation
+remain excluded from shipping builds. The separate [Windows poster
+worker](decisions/ADR-0099-video-posters.md) can tone-map selected 10-bit
+HEVC PQ and HLG frames to sRGB through an installed LibVLC 3 runtime.
+HDR playback output and packaged qualification remain open.
 
 [Saved face matches](decisions/ADR-0113-people-scan-cache.md),
 [confirmed positions](decisions/ADR-0109-face-positions.md) and

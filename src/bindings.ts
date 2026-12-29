@@ -1,7 +1,7 @@
 // Generated from crates/core/src/{contract,domain,preferences,organization,library/{model,original,playback},rendition}.rs. Run npm run bindings.
 export const FOUNDATION_COMMAND = "foundation_request";
 export const LIBRARY_COMMAND = "library_request";
-export const THUMBNAIL_POLICY = "p2-v10-mp4-keyframe-preview";
+export const THUMBNAIL_POLICY = "p2-v11-hdr-poster";
 export const ORIGINAL_IMAGE_POLICY = "original-v2-static-heic-32mib-32mp";
 export const VIDEO_PLAYBACK_POLICY = "playback-v1";
 export const DEFAULT_PHOTO_EXTENSIONS: string[] = ["jpg","jpeg","jfif","heic","heif","hif","png","tif","tiff","webp","avif","gif","bmp","dng","cr3","cr2","crw","nef","nrw","arw","sr2","srf","raf","orf","rw2","raw","pef","srw","x3f","3fr","fff","iiq","rwl","mp4","mov","avi","m4v","3gp","3g2"];

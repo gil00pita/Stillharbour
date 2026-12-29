@@ -76,6 +76,14 @@ cannot decode. The app keeps working without VLC. When a poster is
 unavailable, open the item to try direct playback. See the
 [poster decision](decisions/ADR-0099-video-posters.md).
 
+For 10-bit HDR video, the Windows worker can create an sRGB thumbnail
+from an HEVC keyframe in MP4 or MOV. It requires limited-range 4:2:0,
+BT.2020 non-constant luminance, PQ or HLG, and consistent colour tags.
+The worker reads the stream and container tags before choosing a transfer
+function. Dynamic HDR such as Dolby Vision or HDR10+, full-range video,
+10-bit SDR and ambiguous tags are outside this preview path. Tone mapping
+approximates the colours for browsing. The original and playback are unchanged.
+
 The [FFmpeg evaluation](decisions/ADR-0103-video-compatibility.md) runs
 only in a separate Windows fixture build. The gallery tests include HEVC MOV
 and MP4, H.264 and HEVC in MKV, and VP8, VP9 and AV1 in WebM. The MKV and WebM
@@ -84,7 +92,7 @@ VOB, WMV, FLV, MPEG-4 Part 2 AVI and ProRes MOV. The worker converts tagged
 10-bit BT.709 SDR and tone-maps selected 10-bit BT.2020 PQ and HLG frames
 for 8-bit display. An independent test makes short in-memory MP4 copies
 from compatible SDR samples. HDR playback copies remain unavailable.
-These cases have no desktop support claim.
+This experimental decoder has no shipping support claim.
 
 The [video worker](../crates/core/src/media/video.rs) reads at most 32 MiB
 in 4,096 bounded requests, with at most 16 MiB per read. Container size
@@ -93,7 +101,7 @@ limits video worker process memory to 512 MiB. macOS samples resident memory
 against a 512 MiB threshold. Poster limits are 8,192 per side and 16,777,216
 pixels. H.264 posters use 8-bit SDR with a limited-range BT.709 HD or
 BT.601 SD approximation. Rotated track matrices are handled for quarter
-turns. Fragmented or protected movies, external tracks, HDR, complex
+turns. Fragmented or protected movies, external tracks, HDR output, complex
 edit lists and exact color reproduction are outside this scope. Metadata
 includes coded dimensions, available duration, average frame rate, codec
 and available movie creation time. A container timestamp may reflect an export.

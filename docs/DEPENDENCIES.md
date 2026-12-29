@@ -208,6 +208,12 @@ PATH or uses a file association. Stillharbour does not download, bundle
 or update VLC. The installed runtime, plugins and their licenses remain
 separate from shipping resources. Packaged qualification remains open.
 
+For HDR thumbnails the same worker requests three aligned 10-bit planes
+through LibVLC video format callbacks. The [HEVC parser](https://docs.rs/oxideav-bitstream/0.0.7/oxideav_bitstream/hevc/)
+from oxideav-bitstream 0.0.7 ([MIT](../public/licenses/oxideav-bitstream-MIT.txt))
+reads bounded sequence parameters and supplemental information. Cargo.lock
+pins the Rust package and checksum. No new native decoder is distributed.
+
 ## FFmpeg fixture SDK
 
 Only the [Windows fixture probe](DEVELOPMENT.md#ffmpeg-fixture-probe) uses

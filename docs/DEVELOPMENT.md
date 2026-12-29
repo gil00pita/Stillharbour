@@ -206,6 +206,16 @@ npm run build
 npm run release:check
 ```
 
+On Windows with 64-bit VLC 3 in Program Files, run the colour check
+against generated HEVC PQ and HLG clips. It starts the actual desktop
+worker with a read-only handle. Use an isolated target if another app
+session is open. Run this before building the instrumented desktop,
+since Cargo may rebuild the executable.
+
+```sh
+cargo test --locked -p stillharbour --test hdr_posters -- --ignored
+```
+
 ### FFmpeg fixture probe
 
 The generated `crates/core/tests/fixtures/generated-camera.mts` clip uses

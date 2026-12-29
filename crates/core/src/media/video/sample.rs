@@ -1,6 +1,13 @@
 //! Give the optional desktop decoder exactly one indexed sample. Build a
 //! self-contained input with no original paths, references, edits or audio.
 //! The movie matrix is identity because the caller applies rotation once.
+use super::hdr;
+
+pub(super) struct Description {
+    pub bytes: Vec<u8>,
+    pub hdr: Option<hdr::Config>,
+}
+
 fn next_box<'a>(bytes: &mut &'a [u8]) -> Option<(&'a [u8], &'a [u8])> {
     let len = u32::from_be_bytes(bytes.get(..4)?.try_into().ok()?) as usize;
     let tag = bytes.get(4..8)?;
@@ -19,7 +26,12 @@ fn child<'a>(mut bytes: &'a [u8], tag: &[u8; 4]) -> Option<&'a [u8]> {
     None
 }
 
-pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) -> Option<Vec<u8>> {
+pub(super) fn description(
+    mut movie: &[u8],
+    id: u32,
+    width: u32,
+    height: u32,
+) -> Option<Description> {
     let mut selected = None;
     while !movie.is_empty() {
         let (kind, track) = next_box(&mut movie)?;
@@ -60,14 +72,12 @@ pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) ->
     }
     let mut boxes = entry.get(78..)?;
     let mut configuration = None;
+    let mut colr = None;
     while !boxes.is_empty() {
         let (kind, contents) = next_box(&mut boxes)?;
-        if kind == b"sinf" || (kind == config && configuration.replace(contents).is_some()) {
-            return None;
-        }
-        if kind == b"colr"
-            && matches!(contents.get(..4), Some(b"nclx" | b"nclc"))
-            && matches!(contents.get(6..8), Some([0, 16 | 18]))
+        if matches!(kind, b"sinf" | b"dvcC" | b"dvvC" | b"dvwC")
+            || (kind == config && configuration.replace(contents).is_some())
+            || (kind == b"colr" && colr.replace(contents).is_some())
         {
             return None;
         }
@@ -76,9 +86,22 @@ pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) ->
     if data.is_empty() || data.len() > 65536 {
         return None;
     }
-    // The HEVC configuration carries the chroma and luma bit depths.
-    if config == b"hvcC"
-        && (data.first()? != &1 || data.get(17)? & 7 != 0 || data.get(18)? & 7 != 0)
+    let hdr = if config == b"hvcC" {
+        if data.first()? != &1 {
+            return None;
+        }
+        match (data.get(17)? & 7, data.get(18)? & 7) {
+            (0, 0) => None,
+            (2, 2) => Some(hdr::Config::parse(data, colr, width, height)?),
+            _ => return None,
+        }
+    } else {
+        None
+    };
+    if hdr.is_none()
+        && let Some(tag) = colr
+        && matches!(tag.get(..4), Some(b"nclx" | b"nclc"))
+        && matches!(tag.get(6..8), Some([0, 16 | 18]))
     {
         return None;
     }
@@ -89,7 +112,10 @@ pub(super) fn description(mut movie: &[u8], id: u32, width: u32, height: u32) ->
         bytes.extend(visual);
         atom(bytes, config, |bytes| bytes.extend_from_slice(data));
     });
-    Some(description)
+    Some(Description {
+        bytes: description,
+        hdr,
+    })
 }
 
 // Only fixed-size fields, a <= 64 KiB configuration and a <= 16 MiB

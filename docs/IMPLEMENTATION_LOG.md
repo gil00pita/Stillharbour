@@ -3653,3 +3653,35 @@ thumbnail sizes. A 10-bit PQ movie stayed unsupported. Core and shell Clippy,
 Rust formatting, ESLint, Prettier, Git whitespace, production frontend build
 and release preflight passed with the existing Vite chunk warning. No user
 video was read. Native macOS, full CI and packaged qualification remain open.
+
+## 2026-12-29 — 10-bit HDR video thumbnails
+
+Added Windows gallery previews for 10-bit HEVC with consistent limited-range
+BT.2020 PQ or HLG tags. The core video and sample readers check the sequence
+header, container and selected keyframe. Pinned oxideav-bitstream 0.0.7 and
+included its MIT notice. The Windows worker requests native 10-bit planes
+from the installed LibVLC 3 runtime, then tone-maps a single frame to sRGB.
+Playback and originals are unchanged. The library cache and generated bindings
+use v11 to retry failed previews and retain successful earlier thumbnails.
+Updated the media fixture, desktop and worker tests, product and format
+requirements, dependency and development notes, acceptance criteria,
+release status and ADR 0099.
+
+The first build caught an incomplete decoder signature change. Clippy
+requested fixed-size colour pairs and shorter equivalent float literals.
+The first desktop run could not attach after Cargo rebuilt the app for
+the worker test. Building the instrumented app last resolved it. The Windows gallery test then verified PQ, HLG,
+rotated HEVC, AVC and AVI behaviour and seven unchanged files. The native
+colour test matched the PQ and HLG references and checked reduced frames.
+Separate generated MP4 probes passed at all five sizes and 10-bit BT.709
+SDR stayed outside this path. The final development worker produced the
+same PNG bytes as the instrumented desktop at all five sizes for both
+generated HDR MP4s.
+
+All 14 focused core tests, 26 shell tests and three Windows library tests
+passed. Core and desktop Clippy, Rust formatting, generated bindings,
+ESLint, Prettier, Git whitespace, production frontend build and release
+preflight passed with the existing Vite chunk warning.
+
+Only generated media was used. Dynamic HDR, HDR output and macOS decoding
+are outside this change. Full CI and packaged qualification remain open.

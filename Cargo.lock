@@ -3003,6 +3003,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
+name = "oxideav-bitstream"
+version = "0.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbe5f2bc957070b221854821df1a3ba18e7c46633bdda8d5a302c490b536db43"
+
+[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4224,6 +4230,7 @@ dependencies = [
  "moxcms",
  "mp4parse",
  "notify",
+ "oxideav-bitstream",
  "quick-xml",
  "rcgen",
  "rusqlite",
