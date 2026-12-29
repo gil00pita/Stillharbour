@@ -552,8 +552,8 @@ DNS and a certificate trusted by recipients. Keep public forwarding off.
 Choose a separate **Local proxy port** (1024–65535). The default is 47831,
 including previously saved addresses. This example uses 8132. Forward GET
 requests under `/s/` and POST only to `/s/upload` unchanged to
-`http://127.0.0.1:8132` over HTTP/1.1. Use the selected port in both upstream
-rules below. Keep the path prefix. Set an 8 MiB
+`http://127.0.0.1:8132` over HTTP/1.1. Use the selected port in each upstream
+rule below. Keep the path prefix. Set an 8 MiB
 body limit and preserve Content-Length for uploads. Preserve
 Host including any nonstandard port, Origin, Authorization, X-Gallery-Id
 and X-Gallery-Code.
@@ -565,9 +565,32 @@ other sites and service workers. Do not expose the local port directly.
 In a dedicated, access-restricted HTTPS site, route gallery requests before
 any fallback to the main app. This example uses Caddy’s
 [reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
-inside the existing private site configuration.
+inside the existing private site configuration. If you want browser login,
+include the two owner rules below. The proxy must replace X-Forwarded-Proto
+with `https` for requests terminating over TLS. Preserve the original Host,
+Origin when present, Content-Length and Authorization. Allow POST only to
+the two owner session routes and the existing guest upload route. Never log
+request bodies or authorization headers. Keep the bare root and all
+`/online/*` routes isolated from other applications and service workers.
 
 ```caddyfile
+@ownerPage {
+    method GET
+    path / /online/*
+}
+@ownerLogin {
+    method POST
+    path /online/login /online/logout
+}
+handle @ownerPage {
+    reverse_proxy 127.0.0.1:8132
+}
+handle @ownerLogin {
+    request_body {
+        max_size 128
+    }
+    reverse_proxy 127.0.0.1:8132
+}
 @gallery {
     method GET
     path /s /s/*
@@ -595,29 +618,33 @@ lowercase HTTPS origin without a trailing slash. For **HTTPS (443)** use
 `https://photos.example`. Explicit `:443` also produces a portless origin.
 For **Custom port**, include the configured port, e.g. `https://photos.example:8443`.
 An HTTP address on port 80 can be saved in Settings but cannot publish
-galleries. The origin names the external site. The local port is sent to
-the native listener only on publication. Do not put it in the origin or
-use the Vite development server as the production proxy. Changing the local
-port takes effect after the last active link ends and the previous listener
-closes. If the port is busy, free it and retry the review or select a new
-port and reconfigure the proxy. Use a dedicated
-test catalog. Sharing starts only on Create link. A matching value does not
+galleries or enable browser login. The origin names the external site.
+The listener uses the local port on publication or enablement. Keep this port
+out of the external origin. Never use the Vite development server as the
+production proxy. Change ports after browser access is off, all links end
+and the previous listener closes. If the port is busy, free it and retry
+the review or select a new port and reconfigure the proxy. Use a dedicated
+test catalog. **Create link** and **Enable web server** are independent.
+To check browser login, open **Settings → Web server**, set the login
+password, turn the server on and open the copied URL in a separate browser.
+Check sign-in, viewing, expiry, password change and shutdown. A match does not
 prove proxy readiness. With an active generated link, GET `/s/ready` through
 the HTTPS origin must return 204 without a token. An HTML response means a
 frontend fallback intercepted the request. The browser entry never mounts
 the catalog for shared URLs. Keep the development server private and never
 publish it as the gallery. Verify with generated media in a separate browser.
-Revoke links and disable the proxy when finished. See
+Turn off the server, revoke links and disable the proxy when finished. See
 [trust boundaries](decisions/ADR-0110-desktop-sharing.md).
 
 Focused checks include `cargo test --locked -p stillharbour -p stillharbour-core --lib --bins sharing`,
-`node --test scripts/tests/sharing-gallery.test.mjs`,
-`npx vitest run src/components/MobileSetup src/components/App/App.test.tsx src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
+`node --test scripts/tests/sharing-gallery.test.mjs scripts/tests/online-login.test.mjs`,
+`npx vitest run src/components/WebServerSettings src/components/MobileSetup src/components/App/App.test.tsx src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
 and the isolated Albums harness above. To exercise the loopback publisher
 with generated photos, set `STILLHARBOUR_SHARING_ORIGIN` to exactly
 `https://photos.invalid:8443` only for `npm run desktop:test:albums`.
 Use an unoccupied loopback port 47831 without an attached proxy. This test
-checks the passcode challenge, manifest, JPEG and revocation locally. It also
+checks browser login, cached JPEGs and password rotation while a guest
+gallery is live. It verifies the guest passcode, manifest and revocation, then
 opens Shared, reviews an album, extends a selection, checks the same guest
 address and deletes that share while the album stays active.
 It never resolves the placeholder name. Check `sharingLoopbackChecked` in

@@ -70,8 +70,9 @@ export function DangerZone({
         </Heading>
         <Text textStyle="sm">
           Clear the local catalog, edits, albums, people, activity, saved backup profiles,
-          schedules, indexed previews and settings. Shared links will stop and unsaved guest uploads
-          will be lost. Stillharbour will quit and show setup the next time you open it.
+          schedules, indexed previews and settings. Shared links and browser sessions will end.
+          You’ll lose any unsaved guest uploads. Stillharbour will quit and show setup the next time
+          you open it.
         </Text>
         <Text textStyle="sm">
           Your photos, sidecars, backup repositories, OS credentials and retained recovery copies

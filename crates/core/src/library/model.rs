@@ -839,6 +839,27 @@ impl std::fmt::Debug for ShareAccess {
     }
 }
 
+#[derive(Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct WebLoginPassword {
+    pub password: String,
+}
+
+impl std::fmt::Debug for WebLoginPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WebLoginPassword [redacted]")
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WebServerStatus {
+    pub enabled: bool,
+    pub password_set: bool,
+    pub configured_origin: Option<String>,
+    pub local_port: Option<u16>,
+}
+
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GuestUpload {
@@ -920,6 +941,15 @@ pub enum LibraryRequest {
     SavePeopleScan {
         checkpoint: Option<Box<PeopleCheckpoint>>,
     },
+    WebServerStatus,
+    SetWebPassword {
+        login: WebLoginPassword,
+    },
+    EnableWebServer {
+        origin: String,
+        local_port: u16,
+    },
+    DisableWebServer,
     SharePrepare {
         source: ShareSource,
     },
@@ -1472,6 +1502,7 @@ pub enum LibraryResponse {
     PeopleScanSlot(Option<String>),
     PeopleScanWaiting(String),
     PeopleScan(Option<Box<PeopleCheckpoint>>),
+    WebServer(WebServerStatus),
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),
     SharedLinks(Vec<SharedLink>),

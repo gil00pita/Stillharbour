@@ -1,5 +1,5 @@
-//! Only the explicitly provisioned, same-machine HTTPS proxy should forward /s/ here.
-use super::{Endpoint, Gallery, Host, busy, uploads};
+//! The provisioned same-machine HTTPS proxy forwards guest and owner routes separately.
+use super::{Endpoint, Gallery, Host, busy, uploads, web};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http_body_util::Full;
 use http_body_util::{BodyExt, Limited};
@@ -20,7 +20,7 @@ use stillharbour_core::domain::{AppError, ErrorCode, Result};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
 
-type Reply = Response<Full<Bytes>>;
+pub(super) type Reply = Response<Full<Bytes>>;
 
 pub(super) fn start(host: Arc<Mutex<Host>>, endpoint: Endpoint) -> Result<()> {
     let port = endpoint.local_port;
@@ -46,7 +46,7 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, endpoint: Endpoint
         {
             let Ok(mut state) = host.lock() else { return };
             state.prune();
-            if state.galleries.is_empty() {
+            if state.galleries.is_empty() && !state.web.enabled() {
                 drop(listener);
                 state.listening = None;
                 return;
@@ -59,6 +59,7 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, endpoint: Endpoint
             if let Ok(mut state) = host.lock() {
                 drop(listener);
                 state.galleries.clear();
+                state.web.disable();
                 state.listening = None;
             }
             return;
@@ -74,7 +75,14 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, endpoint: Endpoint
             let service = service_fn(move |req| {
                 let (host, endpoint, uploads) = (host.clone(), endpoint.clone(), uploads.clone());
                 async move {
-                    let response = if req.method() == Method::POST {
+                    let path = req.uri().path();
+                    let response = if path == "/" || path.starts_with("/online/") {
+                        if valid_request(&req, &endpoint.origin) {
+                            web::handle(req, host, &endpoint).await
+                        } else {
+                            missing()
+                        }
+                    } else if req.method() == Method::POST {
                         receive(req, host, &endpoint, uploads).await
                     } else {
                         route(&req, &host, &endpoint).unwrap_or_else(|_| missing())
@@ -94,7 +102,7 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, endpoint: Endpoint
     }
 }
 
-fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Reply {
+pub(super) fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Reply {
     Response::builder().status(status)
         .header(header::CONTENT_TYPE, mime)
         .header(header::CACHE_CONTROL,"private, no-store")
@@ -104,7 +112,7 @@ fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Repl
         .header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         .body(Full::new(data.into())).expect("constant response headers")
 }
-fn missing() -> Reply {
+pub(super) fn missing() -> Reply {
     reply(StatusCode::NOT_FOUND, "text/plain", "Gallery unavailable")
 }
 

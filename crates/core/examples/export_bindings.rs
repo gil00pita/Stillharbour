@@ -47,6 +47,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ShareSource::decl(&config),
         ShareDraft::decl(&config),
         ShareAccess::decl(&config),
+        WebLoginPassword::decl(&config),
+        WebServerStatus::decl(&config),
         GuestUpload::decl(&config),
         SharedPhoto::decl(&config),
         SharedLink::decl(&config),

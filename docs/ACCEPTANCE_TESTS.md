@@ -305,10 +305,27 @@ taskbar before and after minimizing and restoring the packaged app.
   has no port and the target is `http://127.0.0.1:8132`. Try a custom external
   port and verify independence. Reject local ports outside 1024–65535 in both
   the UI and native command. Older settings and omitted IPC ports use 47831.
-  Check the listener starts only on publication. Use an occupied loopback
+  With browser login off, check the listener starts only on publication. Use an occupied loopback
   port to check failure and retry. With an active gallery, reject changing
   ports for a new link and keep the first gallery reachable. Reject a stale
-  connection from a different listener. Revoke the last link and check closure.
+  connection from a different listener. With browser login off, revoke the
+  last link and check closure.
+- Open Settings → Web server. Check keyboard labels, masked password fields,
+  mismatch and length errors, status retry and the disabled switch with no
+  saved hostname, unsaved port changes, HTTP, a mismatched proxy origin or
+  no password. Saving
+  credentials must not start the server. Refuse a busy port without showing
+  an active switch. Enable on the saved port, verify address locking and
+  copy the portless URL on 443. Test a nonstandard HTTPS port separately.
+- On a generated catalog, sign in at the HTTPS root. Reject a foreign Host,
+  missing or foreign POST Origin, absent or insecure forwarded protocol,
+  oversized body, guest token and repeated bad passwords. Check bounded
+  pagination, unavailable images, re-encoded JPEGs, no paths or metadata,
+  keyboard preview and sign-out. Check expiry, rotation and server shutdown
+  deny the old token, including after re-enabling. Discard stale responses.
+  Keep a guest gallery active throughout, then revoke it. Check a fresh
+  launch has no login password or active web server. Verify original bytes.
+  See the [private proxy fixture](DEVELOPMENT.md#desktop-sharing).
 - Test provider and DNS handoffs. Cancel native browser and DNS prompts before
   dispatch. Test failed, public, mixed and private answers. Verify Devices
   has no provider or desktop sharing controls. Add hostname and Edit hostname

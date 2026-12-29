@@ -3866,3 +3866,30 @@ The isolated Windows Foundation rerun passed nine cases with 16 macOS-only
 skips. ESLint, Prettier and whitespace checks passed. No production change.
 GitHub reported hosted runner capacity cancellations for macOS desktop and
 quality. Both platforms must still pass CI before merge.
+
+## 2026-12-29 — Web server switch and browser login
+
+Added Settings → Web server and Login password, typed IPC and a separate
+owner route at the configured HTTPS root. Updated MobileSetup, SettingsScreen,
+the reset warning, core bindings, native dispatch and sharing adapters.
+The desktop starts with login off. Password verification and browser grants
+stay in memory. Changing the password or disabling login revokes browser
+access independently of guest links. The browser can view re-encoded cached
+previews only. ADR 0116, the specification, acceptance tests, user guide
+and development proxy instructions record the scope and trust boundary.
+
+Windows validation passed the 82 focused frontend tests and then all 958
+Vitest tests. The 31 release and browser tests, 13 native sharing and
+admission tests, Clippy with warnings denied, bindings, project formatting,
+ESLint, git diff --check, production frontend build and release preflight
+passed. Vite still warns about chunk size.
+The isolated desktop Albums fixture exercised owner login, password rotation
+and guest coexistence with 31 generated sources verified unchanged. A separate
+temporary Windows Settings and Edge run enabled login at a custom HTTPS port
+through a loopback proxy, viewed a preview, signed out and stopped the server.
+An initial empty-catalog probe had no images. The generated catalog rerun
+passed. No real library or public endpoint was used.
+
+The proxy and trusted certificate are provisioned separately. The app must
+stay running. External network deployment, macOS and packaged validation
+remain open. Hosted checks on the earlier CI fixes do not cover this change.

@@ -1,4 +1,4 @@
-//! Session-only galleries with a separate, private inbox. The HTTP adapter never receives a Library.
+//! Guest snapshots and the password-protected browser view share one loopback listener.
 use crate::viewer_actions;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hyper::body::Bytes;
@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 mod server;
 mod uploads;
+mod web;
 use ring::{hmac, rand::SystemRandom};
 use zeroize::Zeroizing;
 
@@ -66,6 +67,7 @@ impl Endpoint {
 #[derive(Default)]
 struct Host {
     listening: Option<Endpoint>,
+    web: web::Access,
     galleries: Vec<Gallery>,
     inbox: Vec<uploads::Upload>,
 }
@@ -220,6 +222,33 @@ impl Sharing {
         Ok(())
     }
 
+    fn listen(&self, host: &mut Host, endpoint: Endpoint) -> Result<()> {
+        if let Some(active) = &host.listening {
+            if active != &endpoint {
+                return Err(AppError::new(
+                    ErrorCode::Busy,
+                    if host.web.enabled() {
+                        format!(
+                            "The web server uses local port {}. Turn it off before changing the address or port.",
+                            active.local_port
+                        )
+                    } else if host.galleries.is_empty() {
+                        "The previous sharing port is closing. Try again in a moment.".to_owned()
+                    } else {
+                        format!(
+                            "Active links use local port {}. Restore that port in Settings or revoke those links before switching ports.",
+                            active.local_port
+                        )
+                    },
+                ));
+            }
+        } else {
+            server::start(self.host.clone(), endpoint.clone())?;
+            host.listening = Some(endpoint);
+        }
+        Ok(())
+    }
+
     pub fn publish(
         &self,
         id: &str,
@@ -238,26 +267,8 @@ impl Sharing {
             })?;
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
-        if let Some(active) = &host.listening
-            && active != &endpoint
-        {
-            return Err(AppError::new(
-                ErrorCode::Busy,
-                if host.galleries.is_empty() {
-                    "The previous sharing port is closing. Try again in a moment.".to_owned()
-                } else {
-                    format!(
-                        "Active links use local port {}. Restore that port in Settings or revoke those links before switching ports.",
-                        active.local_port
-                    )
-                },
-            ));
-        }
         let gallery = host.new_gallery(draft, &endpoint.origin, title, days, protected, access)?;
-        if host.listening.is_none() {
-            server::start(self.host.clone(), endpoint.clone())?;
-            host.listening = Some(endpoint);
-        }
+        self.listen(&mut host, endpoint)?;
         let link = gallery.link.clone();
         host.galleries.push(gallery);
         *slot = None;
@@ -313,6 +324,7 @@ impl Sharing {
         let mut host = self.host.lock().unwrap_or_else(|e| e.into_inner());
         host.galleries.clear();
         host.inbox.clear();
+        host.web = web::Access::default();
     }
 }
 

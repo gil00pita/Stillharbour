@@ -480,12 +480,38 @@ Set **Local proxy port** to the port your reverse proxy forwards to on this
 computer. For example, enter `8132` to forward gallery requests under `/s/`
 to `http://127.0.0.1:8132`. Preserve the path and original Host header.
 The default local port is `47831`. Saving does not configure the proxy or
-firewall. Stillharbour starts listening when you create a link. Before
-switching ports, revoke existing links in **Shared** or let them expire.
+firewall. Stillharbour listens when you create a link or enable browser login.
+Before switching ports, turn off the web server and revoke existing links in
+**Shared** or let them expire.
 
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
 even before their time limit. Changing the saved address does not revoke a link.
+
+## Sign in from a browser on your private network
+
+**Settings → Web server** lets anyone with the login password browse cached
+previews from the whole current library, including video stills. For a
+selection of photos, use a guest link instead. Browser access is read-only.
+Photos without a cached preview show **Preview unavailable**. Open those
+photos on the desktop and revisit the page to try again.
+
+1. Save an HTTPS address in **Settings → Hostname**. Set up the
+   [private HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer
+   for `/` and `/online/*`. Launch Stillharbour with `STILLHARBOUR_SHARING_ORIGIN`
+   set to the same HTTPS origin. Saving the address does not arrange DNS,
+   a certificate or a proxy. Keep public port forwarding off.
+2. Under **Login password**, enter and confirm a unique password of at least
+   12 characters and at most 128 bytes. Choose **Set password**. Keep your DNS
+   provider password separate.
+3. Turn on **Enable web server**, then **Copy login URL**. Open the address
+   in a browser on your private network and sign in. Keep Stillharbour running.
+   A login lasts up to 30 minutes. **Sign out** ends that browser session.
+
+**Change password** and turning the server off both sign out all browsers.
+Guest links continue to work. Already viewed pixels may have been saved by
+the recipient. The password stays set while the desktop app runs, even with
+login off. Quitting or switching catalogs clears it and turns login off.
 
 ## Manage shared photos and albums
 

@@ -1,11 +1,77 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { get } from 'node:http';
+import { get, request as httpRequest } from 'node:http';
 import { browser, $, $$ } from '@wdio/globals';
 
 const testOrigin = 'https://photos.invalid:8443';
 
 // Generated media only. No DNS, TLS, public interface or external proxy.
+async function checkOwnerLogin(request) {
+  const read = (path, body, token) =>
+    new Promise((resolve, reject) => {
+      const headers = {
+        Host: 'photos.invalid:8443',
+        Origin: testOrigin,
+        'X-Forwarded-Proto': 'https',
+      };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      if (body) headers['Content-Length'] = Buffer.byteLength(body);
+      const req = httpRequest(
+        {
+          host: '127.0.0.1',
+          port: 47831,
+          path,
+          method: body ? 'POST' : 'GET',
+          headers,
+          agent: false,
+        },
+        (res) => {
+          const chunks = [];
+          res.on('data', (chunk) => chunks.push(chunk));
+          res.on('end', () =>
+            resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString() }),
+          );
+          res.on('error', reject);
+        },
+      );
+      req.setTimeout(10000, () => req.destroy(new Error('Local browser login timed out.')));
+      req.on('error', reject);
+      req.end(body);
+    });
+  assert.equal((await request({ kind: 'web_server_status' })).enabled, false);
+  assert.equal((await read('/')).status, 404);
+  const password = 'generated-photos-only';
+  const status = await request({ kind: 'set_web_password', login: { password } });
+  assert.equal(status.passwordSet, true);
+  assert.equal(status.enabled, false);
+  try {
+    const enabled = await request({
+      kind: 'enable_web_server',
+      origin: testOrigin,
+      local_port: 47831,
+    });
+    assert.equal(enabled.enabled, true);
+    assert.match((await read('/')).body, /Login password/);
+    assert.equal((await read('/online/page/0')).status, 401);
+    const login = await read('/online/login', password);
+    assert.equal(login.status, 200);
+    const page = await read('/online/page/0', undefined, login.body);
+    assert.equal(page.status, 200);
+    const data = JSON.parse(page.body);
+    assert.deepEqual(Object.keys(data).sort(), ['images', 'more', 'previous']);
+    const encoded = data.images.find(Boolean);
+    assert.ok(encoded, 'expected a generated cached preview');
+    const jpeg = Buffer.from(encoded, 'base64');
+    assert.equal(jpeg.readUInt16BE(0), 0xffd8);
+    assert.equal(jpeg.includes(Buffer.from('Exif\0\0')), false);
+    await request({ kind: 'set_web_password', login: { password: 'another-generated-password' } });
+    assert.equal((await read('/online/page/0', undefined, login.body)).status, 401);
+  } finally {
+    assert.equal((await request({ kind: 'disable_web_server' })).enabled, false);
+  }
+  assert.equal((await read('/')).status, 404);
+}
+
 async function checkSharing(invoke, album) {
   const request = async (request) => (await invoke('library_request', { request })).data;
   const [first, second] = album.covers;
@@ -52,6 +118,7 @@ async function checkSharing(invoke, album) {
       req.on('error', reject);
     });
   try {
+    await checkOwnerLogin(request);
     assert.equal((await read('/s/gallery')).status, 401);
     const manifest = await read('/s/gallery', link.passcode);
     assert.deepEqual(JSON.parse(manifest.body), {

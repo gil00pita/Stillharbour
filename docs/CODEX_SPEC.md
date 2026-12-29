@@ -724,8 +724,8 @@ Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
 a matching configured HTTPS origin and a valid draft. Treat omitted HTTPS
 ports and explicit `:443` as the same origin and omit `:443` from links.
-Require the exact port for custom HTTPS origins. On publication only, bind
-the gallery listener to IPv4 loopback on the chosen local port (1024–65535,
+Require the exact port for custom HTTPS origins. On publication or explicit web server enablement, bind
+the shared listener to IPv4 loopback on the chosen local port (1024–65535,
 default 47831). Keep that port out of the external address. Never silently
 switch or substitute ports. If binding fails, retain the review for retry.
 Preserve active links on their existing listener and reject a different port
@@ -750,6 +750,25 @@ their expiry. Deleting a share leaves the catalog and accepted uploads intact.
 Closing the app or switching catalogs ends every link.
 See [ADR 0110](decisions/ADR-0110-desktop-sharing.md) and
 [ADR 0111](decisions/ADR-0111-guest-permissions.md).
+
+## Private browser login
+
+Settings → Web server provides a separate Login password and enable switch.
+Start off. Require a matching provisioned HTTPS origin, a saved address, a
+valid local port and a password before enabling. Show the login URL and
+local port, allow copying the URL, and keep the active address fixed until
+disabled. Saving an address or a password must never enable login.
+
+Serve the login page at the origin root behind the same private HTTPS proxy.
+An authenticated browser may view paginated cached photo and video stills
+from the current library. Re-encode visible pixels, respect catalog rotation,
+and indicate unavailable previews. Exclude originals, paths, metadata, native
+identifiers, catalog commands and uploads. Keep credentials out of URLs,
+diagnostics and persistent application storage. Bound authentication attempts,
+sessions and preview work. Changing the password or turning off browser access
+revokes browser sessions independently of guest links. Quit, app reset and
+catalog replacement must clear both forms of access. See
+[ADR 0116](decisions/ADR-0116-private-browser-login.md).
 
 ## Closed execution gates
 

@@ -294,7 +294,7 @@ async fn foundation_request(
                 let message = format!(
                     "Permanently clear the local catalog for {libraries} folders and {items} items?\n\n\
                      This removes edits, tags, albums, face names, job history, backup profiles, \
-                     schedules, indexed previews and settings. Shared links will stop. Save received photos and backup recovery information first.\n\n\
+                     schedules, indexed previews and settings. Shared links and browser sessions will end. Save received photos and backup recovery information first.\n\n\
                      Photos, sidecars, backup repositories, OS credentials and retained recovery \
                      copies stay in place. Stillharbour will quit. This cannot be undone."
                 );
@@ -990,6 +990,7 @@ async fn dispatch_library(
     let activation = state.activation.clone();
     let viewer_actions = state.viewer_actions.clone();
     let sharing = state.sharing.clone();
+    let admission = state.catalog_admission.clone();
     let people_scan = state.people_scan.clone();
     let avi = state.avi.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
@@ -1046,6 +1047,15 @@ async fn dispatch_library(
                     _ => LibraryResponse::PeopleScan(scan.snapshot()),
                 }
             }
+            LibraryRequest::WebServerStatus => LibraryResponse::WebServer(sharing.web_status()?),
+            LibraryRequest::SetWebPassword { login } => {
+                LibraryResponse::WebServer(sharing.set_web_password(login)?)
+            }
+            LibraryRequest::EnableWebServer { origin, local_port } => {
+                let endpoint = sharing::Endpoint::configured(origin, Some(local_port))?;
+                LibraryResponse::WebServer(sharing.enable_web(endpoint, &library, admission)?)
+            }
+            LibraryRequest::DisableWebServer => LibraryResponse::WebServer(sharing.disable_web()?),
             LibraryRequest::SharePrepare { source } => {
                 LibraryResponse::ShareDraft(sharing.prepare(&library, source)?)
             }

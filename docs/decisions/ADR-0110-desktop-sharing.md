@@ -4,6 +4,9 @@
 [ADR 0111](ADR-0111-guest-permissions.md) extends the initial read-only
 protocol below with guest permissions, an optional password, custom expiry,
 a browser fallback and a private upload inbox.
+[ADR 0116](ADR-0116-private-browser-login.md) adds independent browser login.
+When enabled, a separate adapter can read bounded pages of cached previews.
+Guest requests cannot use this adapter.
 Sharing is independent of the test-only mobile receiver. No phone account,
 backup credential, provider account or remote catalog access is involved.
 
@@ -36,7 +39,7 @@ listener on another port. The trusted local proxy provides HTTPS on a
 dedicated origin. There
 is no app TLS key, direct LAN bind, automatic firewall change or port forwarding.
 Allow eight concurrent connections, one GET per connection, bounded request
-buffers and a 15-second connection lifetime. Stop after the last link ends.
+buffers and a 15-second connection lifetime. Stop after the last link ends and browser login is off.
 A fatal accept error drops all grants. Other local processes and the proxy
 are inside the trust boundary. Keep the proxy disabled when the endpoint
 cannot be trusted, including on shared computers where another process could

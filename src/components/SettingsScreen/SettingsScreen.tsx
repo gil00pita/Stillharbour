@@ -1,6 +1,5 @@
 import { Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { DevicePreferences } from '@/components/MobileSetup';
-import { SharedLinks } from '@/components/ShareDialog';
 import { DangerZone } from './components/DangerZone';
 import { ThemeSettings } from './components/ThemeSettings';
 import { LibraryLocations } from './components/LibraryLocations';
@@ -177,31 +176,8 @@ export function SettingsScreen({
             </Button>
           </Box>
         )}
-        {catalogId && Boolean(status?.roots.length) && (
-          <Box
-            as="section"
-            className="settings-section"
-            aria-labelledby="hostname-title"
-            py="8"
-            borderBottom="1px solid {colors.border}"
-          >
-            <Heading
-              as="h2"
-              id="hostname-title"
-              ref={hostname}
-              tabIndex={-1}
-              fontSize="md"
-              fontWeight="semibold"
-            >
-              Hostname
-            </Heading>
-            <Text color="fg.muted" fontSize="sm" mt="2">
-              Save an address for this library on this computer. Phone pairing and uploads aren’t
-              supported in this build.
-            </Text>
-            <DevicePreferences key={catalogId} catalogId={catalogId} />
-            <SharedLinks catalogId={catalogId} />
-          </Box>
+        {catalogId && (
+          <DevicePreferences key={catalogId} catalogId={catalogId} hostnameRef={hostname} />
         )}
         <PreviewCacheSettings
           onRefresh={onRefresh}

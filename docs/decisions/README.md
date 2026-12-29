@@ -22,8 +22,9 @@ ADRs 0001–0098 are preserved in the
 - [0113 — Reuse per-photo face detections](ADR-0113-people-scan-cache.md)
 - [0114 — Catalog photo corrections](ADR-0114-photo-metadata.md)
 - [0115 — Reset active app data](ADR-0115-app-data-reset.md)
+- [0116 — Private browser login](ADR-0116-private-browser-login.md)
 
-Add material new decisions here, starting with the next unused number, 0116.
+Add material new decisions here, starting with the next unused number, 0117.
 Record context, alternatives, safety/packaging effects, actual validation and
 remaining limitations. A proposed decision is not an implemented feature or
 permission to enable a closed operation gate.

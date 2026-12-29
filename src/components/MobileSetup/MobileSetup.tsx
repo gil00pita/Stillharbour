@@ -1,6 +1,8 @@
-import { Box, Field, Flex, Stack, Text } from '@chakra-ui/react';
-import { useState } from 'react';
+import { Box, Field, Flex, Heading, Stack, Text } from '@chakra-ui/react';
+import { useState, type Ref } from 'react';
+import { SharedLinks } from '@/components/ShareDialog';
 import { Button } from '@/components/Button';
+import { WebServerSettings } from '@/components/WebServerSettings';
 import { Input } from '@/components/Input';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { checkMobileHost, errorMessage, openImportLink } from '../../ipc';
@@ -187,8 +189,8 @@ export function MobileSetup({
         </Flex>
         <Field.ErrorText>Use a local port from 1024 to 65535.</Field.ErrorText>
         <Field.HelperText>
-          Forward /s/ from your HTTPS proxy to this address. Keep the path and Host header.
-          Stillharbour listens only while links are active.
+          Forward /s/ from your HTTPS proxy to this address. Keep the path and Host header. Browser
+          login also needs / and /online/* when the web server is on.
         </Field.HelperText>
       </Field.Root>
       <Flex gap="3" align="center" wrap="wrap">
@@ -219,9 +221,21 @@ export function MobileSetup({
   );
 }
 
-export function DevicePreferences({ catalogId }: { catalogId: string | null }) {
+export function DevicePreferences({
+  catalogId,
+  hostnameRef,
+}: {
+  catalogId: string;
+  hostnameRef?: Ref<HTMLHeadingElement>;
+}) {
+  const [locked, setLocked] = useState(false);
   const [stored, setStored] = useState(() => readSetup(catalogId).mobile);
   const [value, setValue] = useState(stored ?? emptyMobile);
+  const addressChanged =
+    !!stored &&
+    (stored.hostname !== value.hostname ||
+      stored.port !== value.port ||
+      (stored.localPort ?? DEFAULT_LOCAL_PORT) !== (value.localPort ?? DEFAULT_LOCAL_PORT));
   const [addressRevision, setAddressRevision] = useState(0);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -239,36 +253,72 @@ export function DevicePreferences({ catalogId }: { catalogId: string | null }) {
     }
   }
   return (
-    <Stack gap="4" mt="6">
-      <MobileSetup
-        key={addressRevision}
-        value={value}
-        onChange={(next) => {
-          setValue(next);
-          setSaved(false);
-          setError('');
-        }}
+    <>
+      <Box
+        as="section"
+        className="settings-section"
+        aria-labelledby="hostname-title"
+        py="8"
+        borderBottom="1px solid {colors.border}"
+      >
+        <Heading
+          as="h2"
+          id="hostname-title"
+          ref={hostnameRef}
+          tabIndex={-1}
+          fontSize="md"
+          fontWeight="semibold"
+        >
+          Hostname
+        </Heading>
+        <Text color="fg.muted" fontSize="sm" mt="2">
+          Save an address for this library on this computer. Phone pairing and uploads aren’t
+          supported in this build.
+        </Text>
+        <Stack gap="4" mt="6">
+          <MobileSetup
+            key={addressRevision}
+            disabled={locked}
+            value={value}
+            onChange={(next) => {
+              setValue(next);
+              setSaved(false);
+              setError('');
+            }}
+          />
+          <Flex gap="3" wrap="wrap">
+            <Button
+              className="primary"
+              type="button"
+              disabled={locked || !validAddress(value)}
+              onClick={() => persist(value)}
+            >
+              Save address
+            </Button>
+            <Button type="button" disabled={locked || !stored} onClick={() => persist(null)}>
+              Forget address
+            </Button>
+          </Flex>
+          {saved && (
+            <Text m="0" role="status">
+              {value.hostname
+                ? 'Address saved on this computer. Mobile sync is off.'
+                : 'Address removed from this computer.'}
+            </Text>
+          )}
+          {error && (
+            <Text m="0" role="alert" color="fg.error">
+              {error}
+            </Text>
+          )}
+        </Stack>
+        <SharedLinks catalogId={catalogId} />
+      </Box>
+      <WebServerSettings
+        address={stored}
+        addressChanged={addressChanged}
+        onAddressLock={setLocked}
       />
-      <Flex gap="3" wrap="wrap">
-        <Button className="primary" disabled={!validAddress(value)} onClick={() => persist(value)}>
-          Save address
-        </Button>
-        <Button disabled={!stored} onClick={() => persist(null)}>
-          Forget address
-        </Button>
-      </Flex>
-      {saved && (
-        <Text m="0" role="status">
-          {value.hostname
-            ? 'Address saved on this computer. Mobile sync is off.'
-            : 'Address removed from this computer.'}
-        </Text>
-      )}
-      {error && (
-        <Text m="0" role="alert" color="fg.error">
-          {error}
-        </Text>
-      )}
-    </Stack>
+    </>
   );
 }
