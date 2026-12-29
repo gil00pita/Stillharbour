@@ -36,7 +36,11 @@ export type WebLoginPassword = { password: string, };
 export type WebServerStatus = { enabled: boolean, passwordSet: boolean, configuredOrigin: string | null, localPort: number | null, };
 export type GuestUpload = { id: string, gallery: string, preview: string, };
 export type SharedPhoto = { name: string, preview: string, };
-export type SharedLink = { id: string, album: string | null, cover: SharedPhoto, title: string, count: number, url: string, passcode: string | null, passwordRequired: boolean, download: boolean, upload: boolean, expires: string, opens: number, lastOpened: string | null, };
+export type SharedLink = { id: string, album: string | null, cover: SharedPhoto, title: string, count: number, url: string, passcode: string | null, passwordRequired: boolean, download: boolean, upload: boolean, expires: string, opens: number, lastOpened: string | null,
+/**
+ * False for a saved record whose link has ended and cannot be used again.
+ */
+active: boolean, };
 export type RotationDirection = "left" | "right";
 export type AlbumSummary = { id: string, name: string, fromTags: boolean, version: number, photoCount: number, query: AssetQuery, covers: Array<AssetSummary>, };
 export type AlbumPage = { items: Array<AlbumSummary>, total: number, nextOffset: number | null, };

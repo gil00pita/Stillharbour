@@ -161,6 +161,7 @@ function Contents({ link }: { link: SharedLink }) {
 
 function ShareRow({ link, busy, change }: Actions) {
   const [panel, setPanel] = useState<'photos' | 'extend' | 'delete' | null>(null);
+  const [openedAt] = useState(Date.now);
   const label = link.album ?? link.cover.name;
   const count = link.count === 1 ? '1 photo' : link.count + ' photos';
   return (
@@ -195,7 +196,11 @@ function ShareRow({ link, busy, change }: Actions) {
         </Box>
         <Box fontSize="sm" w="min(100%, 18rem)" lineHeight="tall">
           <Text fontWeight="medium">
-            Expires{' '}
+            {link.active
+              ? 'Expires '
+              : Number(link.expires) <= openedAt
+                ? 'Expired '
+                : 'Link ended. It was set to expire '}
             {new Date(Number(link.expires)).toLocaleString(undefined, {
               dateStyle: 'medium',
               timeStyle: 'short',
@@ -231,7 +236,13 @@ function ShareRow({ link, busy, change }: Actions) {
         </Box>
       </Flex>
       <Box mt="3">
-        <GalleryAddress link={link} />
+        {link.active ? (
+          <GalleryAddress link={link} />
+        ) : (
+          <Text color="fg.muted">
+            This link no longer works. Share the photos again to make a new one.
+          </Text>
+        )}
       </Box>
       <Flex gap="2" mt="3" wrap="wrap">
         <Button
@@ -242,14 +253,16 @@ function ShareRow({ link, busy, change }: Actions) {
           <AppIcon icon={Images} />
           Review photos
         </Button>
-        <Button
-          disabled={busy}
-          aria-expanded={panel === 'extend'}
-          onClick={() => setPanel(panel === 'extend' ? null : 'extend')}
-        >
-          <AppIcon icon={CalendarPlus} />
-          Extend expiry
-        </Button>
+        {link.active && (
+          <Button
+            disabled={busy}
+            aria-expanded={panel === 'extend'}
+            onClick={() => setPanel(panel === 'extend' ? null : 'extend')}
+          >
+            <AppIcon icon={CalendarPlus} />
+            Extend expiry
+          </Button>
+        )}
         <Button
           disabled={busy}
           aria-expanded={panel === 'delete'}
@@ -259,7 +272,7 @@ function ShareRow({ link, busy, change }: Actions) {
           onClick={() => setPanel(panel === 'delete' ? null : 'delete')}
         >
           <AppIcon icon={Trash2} />
-          Delete share
+          {link.active ? 'Delete share' : 'Remove from list'}
         </Button>
       </Flex>
       {panel && (
@@ -269,8 +282,9 @@ function ShareRow({ link, busy, change }: Actions) {
           {panel === 'delete' && (
             <Stack gap="3">
               <Text>
-                Delete this share? The link will stop working immediately. Your photos, albums and
-                received uploads will stay intact. Guests can keep copies they already saved.
+                {link.active
+                  ? 'Delete this share? The link will stop working immediately. Your photos, albums and received uploads will stay intact. Guests can keep copies they already saved.'
+                  : 'Remove this record? Its access count will be lost. Your photos and albums will stay intact.'}
               </Text>
               <Flex justify="end" gap="2">
                 <Button disabled={busy} onClick={() => setPanel(null)}>
@@ -284,7 +298,7 @@ function ShareRow({ link, busy, change }: Actions) {
                   _hover={{ bg: 'bg.hover' }}
                   onClick={() => void change({ kind: 'share_revoke', id: link.id })}
                 >
-                  Confirm deletion
+                  Confirm {link.active ? 'deletion' : 'removal'}
                 </Button>
               </Flex>
             </Stack>
@@ -326,12 +340,14 @@ export function SharedPage() {
     };
   }, [revision]);
   useEffect(() => {
-    if (!links?.length || busy || error) return;
-    const next = Math.min(...links.map((link) => Number(link.expires)));
+    const active = links?.filter((link) => link.active) ?? [];
+    if (!active.length || busy || error) return;
+    const next = Math.min(...active.map((link) => Number(link.expires)));
     const timer = setTimeout(refresh, Math.max(100, Math.min(day, next - Date.now() + 100)));
     return () => clearTimeout(timer);
   }, [links, busy, error]);
   async function change(request: Change) {
+    const wasActive = links?.find((link) => link.id === request.id)?.active;
     setBusy(true);
     setError('');
     setNotice('');
@@ -340,7 +356,9 @@ export function SharedPage() {
       setNotice(
         request.kind === 'share_extend'
           ? 'Expiry extended. The same link still works.'
-          : 'Share deleted. The link has stopped working.',
+          : wasActive
+            ? 'Share deleted. The link has stopped working.'
+            : 'Removed from the list.',
       );
     } catch (e) {
       setError(errorMessage(e));
@@ -370,8 +388,9 @@ export function SharedPage() {
           }}
         >
           <Text color="fg.muted">
-            These links show the photos you chose when sharing. Links and their access counts end
-            when you close Stillharbour or switch catalogs. Refresh to update the counts.
+            These links show the photos you chose when sharing. Links stop working when you close
+            Stillharbour. This list is kept until you switch or reset catalogs. Refresh to update
+            the counts.
           </Text>
           {error && (
             <Text role="alert" color="fg.error">
@@ -388,7 +407,7 @@ export function SharedPage() {
             <Stack align="center" textAlign="center" py="10" gap="3">
               <AppIcon icon={Share2} size={36} />
               <Heading as="h2" fontSize="xl">
-                No active shares
+                No shares yet
               </Heading>
               <Text color="fg.muted">
                 Share a selection in Photos or choose Share album in Albums / Tags.

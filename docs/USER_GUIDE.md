@@ -497,7 +497,8 @@ the local target in Settings. A development server cannot serve the photos.
 
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
-even before their time limit. Changing the saved address does not revoke a link.
+even before their time limit, although **Shared** keeps a record of them.
+Changing the saved address does not revoke a link.
 
 ## Sign in from a browser on this computer or your private network
 
@@ -534,11 +535,11 @@ login off. Quitting or switching catalogs clears it and turns login off.
 
 ## Manage shared photos and albums
 
-Open **Shared** in the sidebar to see active links for this catalog. Each entry
-shows the album or photo name, gallery title, expiry and guest permissions.
-**Review photos** shows the exact selection at publication, even if the album
-has changed. Each entry also shows its link, and you can see a generated
-passcode here.
+Open **Shared** in the sidebar to see what you have shared from this catalog.
+Each entry shows the album or photo name, gallery title, expiry and guest
+permissions. **Review photos** shows the exact selection at publication, even if
+the album has changed. An active entry also shows its link, and you can see a
+generated passcode here.
 
 Each entry reads **Not accessed yet** or **Accessed N times** with the last
 access time. A count is one successful opening of the gallery, including a
@@ -554,9 +555,17 @@ count separate people. Choose **Refresh** to update the counts.
   that link. Your photos, albums, other links and received uploads stay intact.
   Copies already saved by guests cannot be recalled.
 
-Expired and deleted links disappear. Closing Stillharbour or switching catalogs
-also ends all links and clears their access counts. To share again, create a
-new link from the photo or album.
+The list and its access counts stay saved after you close Stillharbour. Expired
+links, and links from before the last restart, show **Link ended**. Their
+addresses no longer work and cannot be revived or extended. To share again,
+create a new link from the photo or album. Choose **Remove from list** to discard
+a record. Deleting an active share removes its record too. The list keeps at
+least every active link and up to 50 entries, dropping the oldest ended ones.
+
+Restoring a catalog backup or resetting app data clears the list. It is not
+included in catalog backups. Titles, album names, file names and small
+thumbnails are saved unencrypted in the app data folder. Link addresses,
+passcodes and passwords are not saved.
 
 ## Organize albums
 

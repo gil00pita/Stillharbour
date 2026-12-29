@@ -903,6 +903,8 @@ pub struct SharedLink {
     pub expires: String,
     pub opens: u32,
     pub last_opened: Option<String>,
+    /// False for a saved record whose link has ended and cannot be used again.
+    pub active: bool,
 }
 
 impl std::fmt::Debug for SharedLink {

@@ -26,6 +26,7 @@ const link = {
   expires: '2000000000000',
   opens: 0,
   lastOpened: null,
+  active: true,
 };
 const source = {
   kind: 'album' as const,

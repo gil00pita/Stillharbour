@@ -23,6 +23,7 @@ const album: SharedLink = {
   upload: true,
   opens: 3,
   lastOpened: String(Date.now()),
+  active: true,
 };
 const single: SharedLink = {
   ...album,
@@ -119,12 +120,25 @@ it('shows a failed load, retries, and does not claim success on a rejected chang
     .mockResolvedValueOnce([]);
   render(<SharedPage />);
   await screen.findByRole('alert');
-  expect(screen.queryByText('No active shares')).not.toBeInTheDocument();
+  expect(screen.queryByText('No shares yet')).not.toBeInTheDocument();
   fireEvent.click(screen.getByText('Refresh'));
   fireEvent.click(await screen.findByText('Delete share'));
   fireEvent.click(screen.getByText('Confirm deletion'));
   await screen.findByRole('alert');
   expect(screen.getByText('Outdoors')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Refresh'));
-  expect(await screen.findByText('No active shares')).toBeInTheDocument();
+  expect(await screen.findByText('No shares yet')).toBeInTheDocument();
+});
+
+it('keeps an ended share as a record without a usable link', async () => {
+  data.mockResolvedValueOnce([{ ...album, active: false, url: '' }]).mockResolvedValueOnce([]);
+  render(<SharedPage />);
+  const row = within(await screen.findByRole('region', { name: 'Outdoors' }));
+  expect(row.getByText(/This link no longer works/)).toBeInTheDocument();
+  expect(row.getByText('Accessed 3 times')).toBeInTheDocument();
+  expect(row.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(row.queryByText('Extend expiry')).not.toBeInTheDocument();
+  fireEvent.click(row.getByText('Remove from list'));
+  fireEvent.click(row.getByText('Confirm removal'));
+  expect(await screen.findByText('Removed from the list.')).toBeInTheDocument();
 });

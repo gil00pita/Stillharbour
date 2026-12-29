@@ -294,7 +294,7 @@ async fn foundation_request(
                 let message = format!(
                     "Permanently clear the local catalog for {libraries} folders and {items} items?\n\n\
                      This removes edits, tags, albums, face names, job history, backup profiles, \
-                     schedules, indexed previews and settings. Shared links and browser sessions will end. Save received photos and backup recovery information first.\n\n\
+                     schedules, indexed previews, the shared list and settings. Shared links and browser sessions will end. Save received photos and backup recovery information first.\n\n\
                      Photos, sidecars, backup repositories, OS credentials and retained recovery \
                      copies stay in place. Stillharbour will quit. This cannot be undone."
                 );
@@ -315,6 +315,7 @@ async fn foundation_request(
                 let result = (|| -> Result<()> {
                     let _requests = admission.close_and_drain()?;
                     sharing.stop();
+                    sharing.forget_history()?;
                     library.reset_app_data(&bootstrap, &selection, catalog_id, revision)?;
                     clear_window_settings(&window)
                 })();
@@ -773,6 +774,7 @@ async fn dispatch_library(
                 avi.stop();
                 let _work = library.quiesce_for_catalog_restore()?;
                 let prepared = library.prepare_catalog_restore(&approval_id, &appdata)?;
+                sharing.forget_history()?;
                 activation.stage_pending(&prepared)?;
                 #[cfg(feature = "desktop-test")]
                 { *fixture_receipt.lock().map_err(|_| AppError::new(ErrorCode::WorkerFailed, "Generated catalog receipt is unavailable."))? = Some(prepared.clone()); }
@@ -3403,7 +3405,10 @@ fn main() {
             library.start_monitoring()?;
             app.manage(Foundation {
                 people_scan: Arc::default(),
-                sharing: Arc::new(sharing::Sharing::default()),
+                sharing: Arc::new(sharing::Sharing::with_history(
+                    data.join("shared-history"),
+                    summary.id.clone(),
+                )),
                 avi: Arc::default(),
                 viewer_actions: Arc::new(viewer_actions::ViewerActions::new(data.clone())),
                 #[cfg(feature = "desktop-test")]

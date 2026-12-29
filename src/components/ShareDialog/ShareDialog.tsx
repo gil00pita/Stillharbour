@@ -569,6 +569,7 @@ function LinkInfo({ link }: { link: SharedLink }) {
 
 export function SharedLinks({ catalogId }: { catalogId: string | null }) {
   const [links, setLinks] = useState<SharedLink[] | null>(null);
+  const activeLinks = links?.filter((link) => link.active) ?? [];
   const [inbox, setInbox] = useState<GuestUpload[] | null>(null);
   async function received(action: 'refresh' | 'open' | 'discard', id = '') {
     setBusy(true);
@@ -689,8 +690,8 @@ export function SharedLinks({ catalogId }: { catalogId: string | null }) {
             setError('');
           }}
         >
-          {links.length === 0 && <Text>No active links on this computer.</Text>}
-          {links.map((link) => (
+          {activeLinks.length === 0 && <Text>No active links on this computer.</Text>}
+          {activeLinks.map((link) => (
             <Stack key={link.id} gap="3" pb="4" borderBottomWidth="1px">
               <LinkInfo link={link} />
               <Button type="button" disabled={busy} onClick={() => void refresh(link.id)}>

@@ -255,7 +255,7 @@ async fn network_login_requires_a_proxy_and_revokes_sessions_without_revoking_gu
         "{HEADERS}Authorization: Bearer {}\r\n",
         gallery.link.url.split_once('#').unwrap().1
     );
-    sharing.host.lock().unwrap().galleries.push(gallery);
+    sharing.host.lock().unwrap().insert(gallery).unwrap();
     assert!(
         send(port, "GET /online/page/0", &guest, "")
             .await

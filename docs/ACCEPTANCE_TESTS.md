@@ -185,6 +185,10 @@ taskbar before and after minimizing and restoring the packaged app.
   shorter, equal, stale, expired, deleted and out-of-range requests. Cancel
   deletion, then confirm it. Check new guest requests fail, other shares
   still work and originals, album membership and received photos are intact.
+- Quit and reopen. Verify **Shared** keeps each entry, thumbnails and count as
+  **Link ended** with no address or extension, and the old address fails.
+  Remove a record. Restore a catalog or reset app data and verify the list is
+  empty. Inspect the saved files for absence of link secrets and passwords.
 - Before wider exposure verify real HTTPS and browser access on a private
   network, host replacement, certificate failures, restart and revocation on
   both platforms. Use only disposable generated images.

@@ -750,17 +750,21 @@ bounded owner inbox, never into the shared set or the catalog. Show that
 received copies last only for this session. Allow opening a re-encoded copy
 for saving in a system app and discarding it.
 
-Show active links on a dedicated Shared page. Keep the reviewed album name,
+Show shares on a dedicated Shared page. Keep the reviewed album name,
 filenames and thumbnails private to the owner. Allow reviewing each snapshot,
 copying its link, confirming revocation and extending its current expiry within
 one year, by a later date or by added hours or days. Show each link's address,
 whether it has been accessed, how many times and when last. Count successful
 authorized gallery openings only, not rejected credentials, image requests or
-expiry rechecks, and never expose counts to guests. Counts share the link's
-session lifetime. Preserve the link, credentials, permissions and contents on extension.
+expiry rechecks, and never expose counts to guests. Preserve the link,
+credentials, permissions and contents on extension.
 Reject stale changes and never restore an ended link. Open galleries refresh
 their expiry. Deleting a share leaves the catalog and accepted uploads intact.
 Closing the app or switching catalogs ends every link.
+Keep a record of each share and its counts across restarts, shown as ended with
+no address and no way to extend or revive it. Never save link secrets, passcodes
+or passwords. Let the owner remove ended records. Catalog restore and app reset
+delete the records.
 See [ADR 0110](decisions/ADR-0110-desktop-sharing.md) and
 [ADR 0111](decisions/ADR-0111-guest-permissions.md).
 

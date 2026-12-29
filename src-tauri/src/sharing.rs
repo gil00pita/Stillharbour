@@ -14,6 +14,7 @@ use stillharbour_core::{
 };
 use uuid::Uuid;
 
+mod history;
 mod server;
 mod uploads;
 mod web;
@@ -69,6 +70,7 @@ struct Host {
     web: web::Access,
     galleries: Vec<Gallery>,
     inbox: Vec<uploads::Upload>,
+    history: history::History,
 }
 
 struct Gallery {
@@ -175,6 +177,20 @@ fn valid_lifetime(expires: SystemTime, now: SystemTime) -> Result<Duration> {
 }
 
 impl Sharing {
+    pub fn with_history(directory: std::path::PathBuf, catalog: String) -> Self {
+        Self {
+            draft: Mutex::default(),
+            host: Arc::new(Mutex::new(Host {
+                history: history::History::open(directory, catalog),
+                ..Host::default()
+            })),
+        }
+    }
+
+    pub fn forget_history(&self) -> Result<()> {
+        self.host.lock().map_err(busy)?.history.forget()
+    }
+
     pub fn prepare(
         &self,
         library: &Library,
@@ -284,7 +300,7 @@ impl Sharing {
         let gallery = host.new_gallery(draft, &endpoint.origin, title, days, protected, access)?;
         self.listen(&mut host, endpoint)?;
         let link = gallery.link.clone();
-        host.galleries.push(gallery);
+        host.insert(gallery)?;
         *slot = None;
         Ok(link)
     }
@@ -292,19 +308,23 @@ impl Sharing {
     pub fn links(&self, revoke: Option<&str>) -> Result<Vec<SharedLink>> {
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
-        host.galleries
-            .retain(|g| Some(g.link.id.as_str()) != revoke);
-        Ok(host.galleries.iter().map(|g| g.link.clone()).collect())
+        if let Some(id) = revoke {
+            // Access ends first, even if the saved record cannot be removed.
+            host.galleries.retain(|g| g.link.id != id);
+            host.history.remove(id)?;
+        }
+        Ok(host.listing())
     }
 
     pub fn contents(&self, id: &str) -> Result<Vec<SharedPhoto>> {
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
-        host.galleries
+        host.history
+            .records()
             .iter()
-            .find(|g| g.link.id == id)
-            .map(|g| g.photos.clone())
-            .ok_or_else(|| invalid("This share is no longer active. Refresh Shared."))
+            .find(|r| r.link.id == id)
+            .map(|r| r.photos.clone())
+            .ok_or_else(|| invalid("This share was removed. Refresh Shared."))
     }
 
     pub fn extend(&self, id: &str, expected: &str, expires: &str) -> Result<Vec<SharedLink>> {
@@ -330,7 +350,9 @@ impl Sharing {
         gallery.deadline = (gallery.deadline + extra).min(Instant::now() + lifetime);
         gallery.expires = next;
         gallery.link.expires = expires.to_owned();
-        Ok(host.galleries.iter().map(|g| g.link.clone()).collect())
+        let link = gallery.link.clone();
+        host.history.update(&link)?;
+        Ok(host.listing())
     }
 
     pub fn stop(&self) {
@@ -338,6 +360,7 @@ impl Sharing {
         let mut host = self.host.lock().unwrap_or_else(|e| e.into_inner());
         host.galleries.clear();
         host.inbox.clear();
+        host.history.unload();
         host.web = web::Access::default();
     }
 }
@@ -351,6 +374,27 @@ fn sharing_does_not_reveal_transparent_pixels() {
 }
 
 impl Host {
+    fn insert(&mut self, gallery: Gallery) -> Result<()> {
+        let active: Vec<_> = self.galleries.iter().map(|g| g.link.id.clone()).collect();
+        self.history.add(&gallery.link, &gallery.photos, &active)?;
+        self.galleries.push(gallery);
+        Ok(())
+    }
+
+    fn listing(&self) -> Vec<SharedLink> {
+        self.history
+            .records()
+            .iter()
+            .map(|record| {
+                self.galleries
+                    .iter()
+                    .find(|g| g.link.id == record.link.id)
+                    .map_or(&record.link, |g| &g.link)
+                    .clone()
+            })
+            .collect()
+    }
+
     fn prune(&mut self) {
         self.galleries
             .retain(|g| g.deadline > Instant::now() && g.expires > SystemTime::now());
@@ -450,6 +494,7 @@ impl Host {
                 .to_string(),
             opens: 0,
             last_opened: None,
+            active: true,
         };
         Ok(Gallery {
             photos: draft.photos.clone(),

@@ -4,6 +4,24 @@ Records after the current-documentation cleanup belong here. The complete earlie
 history, including failed checks and incomplete gates, is preserved in the
 [2026-11-09 archive](changelog/2026-11-09/docs/IMPLEMENTATION_LOG.md).
 
+## 2026-12-29 — Keep the Shared list across restarts
+
+**Request:** keep the shared list after the app closes; delete it when the user
+switches catalogs; old URLs stop working.
+
+Added `sharing/history.rs`, `SharedLink.active` and ended entries with **Remove
+from list** on Shared. Wired catalog restore and app reset to delete history.
+Records exclude addresses, passcodes and passwords; thumbnails and names are
+unencrypted in app data (ADR 0111). Updated the specification, acceptance checks
+and user guide. This supersedes the session-only list in the entry below.
+
+Passed: Rust `sharing` tests (13), clippy, `bindings:check`, typecheck, lint,
+SettingsScreen, SharedPage, ShareDialog and MobileSetup tests (52),
+`cargo fmt --check` and `git diff --check`. A wider frontend run had 823 passes
+and one SettingsScreen failure at about 5 s, which passed on rerun. Not run:
+full `npm run check`, build or native restart, restore and reset checks. Those
+and both-platform CI remain the next gate.
+
 ## 2026-12-29 — Share link flow, access counts and flexible expiry
 
 **Request:** fix the `original.localhost/…` address seen when sharing a photo;

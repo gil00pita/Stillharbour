@@ -51,7 +51,17 @@ publication limit. Cap the monotonic extension by both the approved increase
 and the remaining wall-clock lifetime. Do not rotate credentials or rebuild
 images. Guest pages recheck the authenticated manifest on return and at
 one-minute intervals. Failures never authorize a longer lifetime.
-Revocation removes only the chosen grant. There is no persistent history.
+Revocation removes only the chosen grant and its history record.
+
+## Share history
+
+Grants remain in memory, so closing the app still ends them. A separate record
+per share, with its cover and review thumbnails, is written atomically to
+`shared-history` in app data, outside the catalog and its backups. Records omit
+the address, passcode and password and always load as ended. They are kept up to
+50 entries without dropping active ones. Loading a different catalog ID, catalog
+restore and app reset delete them. The files are unencrypted. A failed history
+write during a guest visit does not block the gallery.
 
 Each grant keeps an in-memory open count and last-open time for the owner. An
 authorized manifest request counts unless the guest page marks it as an expiry
