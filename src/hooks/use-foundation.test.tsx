@@ -2,6 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LibraryStatus } from '../bindings';
 import { getStatus, libraryData } from '../ipc';
+import { fixturePreferences } from '../library/__tests__/fixtures';
+import { readSetup, saveSetup } from '../utils/setup-preferences';
+import { useSetupQueue } from './use-setup-queue';
 import { useFoundation } from './use-foundation';
 
 vi.mock('../ipc', async (original) => ({
@@ -59,7 +62,47 @@ beforeEach(() => {
   });
   vi.mocked(libraryData).mockReset().mockResolvedValue(current);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.removeItem('stillharbour.setup.v1.fixture');
+});
+
+it('holds both first-run scans through offline and busy states and reports rejected admission', async () => {
+  saveSetup('fixture', { ...readSetup('fixture'), pending: ['duplicates', 'faces'] });
+  const root = {
+    id: 'generated-root',
+    label: 'Generated',
+    displayPath: '/generated',
+    mode: 'referenced' as const,
+    isBase: true,
+    availability: 'online',
+    filter: fixturePreferences().scanFilter,
+    lastScan: null,
+    fileCount: 2,
+  };
+  vi.mocked(libraryData).mockResolvedValue({
+    ...finished,
+    roots: [{ ...root, availability: 'offline' }],
+  });
+  const { result } = renderHook(() => {
+    const app = useFoundation();
+    return { app, queue: useSetupQueue(app) };
+  });
+  await act(async () => {});
+  expect(result.current.queue.faceReady).toBe(false);
+  vi.mocked(libraryData).mockResolvedValue({ ...current, roots: [root] });
+  await act(() => result.current.app.refresh());
+  expect(result.current.queue.faceReady).toBe(false);
+  expect(result.current.queue.count).toBe(2);
+  expect(libraryData).toHaveBeenCalledTimes(2);
+  vi.mocked(libraryData)
+    .mockResolvedValueOnce({ ...finished, roots: [root] })
+    .mockRejectedValueOnce(new Error('Inspection unavailable'));
+  await act(() => result.current.app.refresh());
+  expect(result.current.queue.faceReady).toBe(true);
+  expect(result.current.app.error).toBe('Inspection unavailable');
+  expect(readSetup('fixture').pending).toEqual(['faces']);
+});
 
 it('does not resurrect a finished job when an older poll returns after cancellation refresh', async () => {
   const { result } = renderHook(useFoundation);

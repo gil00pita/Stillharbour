@@ -1,12 +1,13 @@
 import { folderDisplayPath } from '@/utils/folder-display-path';
 import { Field, Box, Heading, List, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
-import { Input } from '@/components/Input';
+import { MetadataEditor } from './components/MetadataEditor';
 import { NativeSelect } from '@/components/NativeSelect';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { isVideo, mediaDetails } from '../../library/media-details';
-import type { AnnotationPatch, AssetDetail, AssetSummary, LibraryRoot } from '../../bindings';
-import { errorMessage, libraryData } from '../../ipc';
+import type { AnnotationPatch, AssetSummary, LibraryRoot } from '../../bindings';
+import { errorMessage } from '../../ipc';
+import type { useViewerDetail } from '@/hooks/use-viewer-detail';
 import { displayDate, fileSize } from '../../library/model';
 import { AssetNotesPanel } from '@/components/AssetNotesPanel';
 import { FacePositions } from './components/FacePositions';
@@ -15,47 +16,36 @@ import { KeywordImport } from '@/components/KeywordImport';
 export function Inspector({
   id,
   video = false,
-  revision,
+  details,
   onClose,
+  onSaved,
+  scrollPosition,
+  onScrollPosition,
+  reviewing,
   onAnnotate,
-  onError,
 }: {
   id: string;
   video?: boolean;
-  revision: string;
+  details: ReturnType<typeof useViewerDetail>;
   onClose: () => void;
+  onSaved: () => Promise<void>;
+  reviewing: boolean;
+  scrollPosition: RefObject<number>;
+  onScrollPosition: (offset: number) => void;
   onAnnotate: (patch: AnnotationPatch, id?: string) => Promise<void>;
-  onError: (error: unknown) => void;
 }) {
-  const [detail, setDetail] = useState<AssetDetail | null>(null);
-  const [tags, setTags] = useState<string | null>(null);
+  const { detail, faces, loadError, retry } = details;
+  const panel = useRef<HTMLElement>(null);
+  const loaded = !!detail;
+  useLayoutEffect(() => {
+    if (loaded && panel.current) panel.current.scrollTop = scrollPosition.current;
+  }, [loaded, scrollPosition]);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
-  useEffect(() => {
-    let active = true;
-    libraryData({ kind: 'detail', asset_id: id }, 'detail')
-      .then((value) => {
-        if (active) {
-          setDetail(value);
-          setLoadError(null);
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setLoadError(errorMessage(error));
-          onError(error);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, revision, onError, attempt]);
   async function save(patch: AnnotationPatch) {
     setBusy(true);
     setSaveError(null);
@@ -68,10 +58,23 @@ export function Inspector({
     }
   }
   const asset = detail?.asset;
+  const editor = detail?.corrections && asset && (
+    <MetadataEditor
+      key={asset.revision}
+      asset={asset}
+      corrections={detail.corrections}
+      raw={detail.rawMetadata}
+      onSaved={onSaved}
+    />
+  );
   const title = (asset ? isVideo(asset) : video) ? 'Video details' : 'Photo details';
   return (
     <chakra.aside
       className="inspector"
+      ref={panel}
+      onScroll={(event) => {
+        if (loaded) onScrollPosition(event.currentTarget.scrollTop);
+      }}
       css={{
         borderLeft: '1px solid {colors.border}',
         padding: '0 0 20px 18px',
@@ -83,8 +86,8 @@ export function Inspector({
         '& dl': { fontSize: '13px', lineHeight: '20px', margin: '24px 0' },
         '& dt': { color: '{colors.fg.muted}', marginTop: '12px' },
         '& dd': { margin: '3px 0 0', overflowWrap: 'anywhere' },
-        '& form label': { margin: '12px 0' },
         '& details': { marginTop: '20px', fontSize: '12px' },
+        '& [data-part=helper-text]': { fontSize: 'xs', color: 'fg.muted', lineHeight: 'short' },
         '& pre': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'xs' },
         '& li': { overflowWrap: 'anywhere' },
         '@media (max-width: 760px)': { borderLeft: '0', padding: '0 0 20px', flex: '1' },
@@ -105,6 +108,17 @@ export function Inspector({
         </Heading>
         <Button onClick={onClose}>Close</Button>
       </Box>
+      {loadError && (
+        <Box>
+          <Text>
+            {title} couldn’t be {detail ? 'refreshed' : 'loaded'}.
+          </Text>
+          <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">
+            {loadError}
+          </Text>
+          <Button onClick={retry}>Retry details</Button>
+        </Box>
+      )}
       {asset && detail ? (
         <>
           <Heading as="h3" unstyled>
@@ -123,13 +137,14 @@ export function Inspector({
           >
             <bdi>{asset.relativePath}</bdi>
           </Text>
-          {detail.namedFaces?.length ? (
+          {faces?.length ? (
             <FacePositions
               key={JSON.stringify([asset.id, asset.revision, asset.rotation?.version])}
               asset={asset}
-              faces={detail.namedFaces}
+              faces={faces}
             />
           ) : null}
+          {reviewing && editor}
           <AssetFields asset={asset} root={detail.root} raw={detail.rawMetadata} />
           {(asset.metadataError || asset.previewError) && (
             <Text
@@ -145,19 +160,7 @@ export function Inspector({
             </Text>
           )}
           {saveError && <Text role="alert">{saveError}</Text>}
-          <chakra.form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save({
-                favorite: null,
-                rating: null,
-                tags: (tags ?? asset.tags.join(', '))
-                  .split(',')
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              });
-            }}
-          >
+          <Box>
             <Heading as="h3" unstyled>
               Catalog notes
             </Heading>
@@ -213,24 +216,10 @@ export function Inspector({
                 </NativeSelect>
               </label>
             </Field.Root>
-            <Field.Root asChild unstyled>
-              <label>
-                <Field.Label asChild unstyled>
-                  <span>Tags, separated by commas</span>
-                </Field.Label>
-                <Input
-                  value={tags ?? asset.tags.join(', ')}
-                  maxLength={2048}
-                  onChange={(event) => setTags(event.target.value)}
-                />
-              </label>
-            </Field.Root>
-            <Button disabled={busy} type="submit">
-              Save tags
-            </Button>
-          </chakra.form>
+          </Box>
+          {!reviewing && editor}
           <AssetNotesPanel assetId={asset.id} />
-          <KeywordImport assetId={asset.id} onImported={() => setAttempt((value) => value + 1)} />
+          <KeywordImport assetId={asset.id} onImported={retry} />
           {detail.companions.length > 0 && (
             <details>
               <summary>Possible companions ({detail.companions.length})</summary>
@@ -260,30 +249,7 @@ export function Inspector({
             <pre>{detail.rawMetadata ?? 'Metadata unavailable.'}</pre>
           </details>
         </>
-      ) : loadError ? (
-        <Box>
-          <Text>{title} couldn’t be loaded.</Text>
-          <Text
-            className="help"
-            css={{
-              fontSize: '13px',
-              color: '{colors.fg.muted}',
-              lineHeight: '20px',
-              margin: '8px 0',
-            }}
-          >
-            {loadError}
-          </Text>
-          <Button
-            onClick={() => {
-              setLoadError(null);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Retry details
-          </Button>
-        </Box>
-      ) : (
+      ) : loadError ? null : (
         <Text>Loading details…</Text>
       )}
     </chakra.aside>
@@ -310,7 +276,7 @@ function AssetFields({
       <dt>Date source</dt>
       <dd>{asset.dateSource.replaceAll('_', ' ')}</dd>
       <dt>Original date</dt>
-      <dd>{asset.rawDate ?? 'Not recorded'}</dd>
+      <dd>{asset.rawDate ?? 'Unknown'}</dd>
       <dt>Time zone</dt>
       <dd>{asset.offset ?? 'Unknown · capture time kept as recorded'}</dd>
       <dt>Dimensions</dt>
@@ -322,7 +288,7 @@ function AssetFields({
       {(!isVideo(asset) || asset.camera) && (
         <>
           <dt>Camera</dt>
-          <dd>{asset.camera ?? 'Not recorded'}</dd>
+          <dd>{asset.camera ?? 'Unknown'}</dd>
         </>
       )}
       {mediaDetails(raw).map(([label, value]) => (

@@ -9,17 +9,19 @@ import { useFaceScanActivity } from '@/components/People';
 
 export function ActivityButton({
   status,
+  setupCount = 0,
   current,
   onOpen,
   buttonRef,
 }: {
   status: LibraryStatus | null;
+  setupCount?: number;
   current: boolean;
   onOpen: () => void;
   buttonRef: Ref<HTMLButtonElement>;
 }) {
   const id = useId();
-  const count = activeJobCount(status, useFaceScanActivity());
+  const count = activeJobCount(status, useFaceScanActivity()) + setupCount;
   return (
     <>
       <Button

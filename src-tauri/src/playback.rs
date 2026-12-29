@@ -32,8 +32,8 @@ impl Player {
     }
 }
 
-// This branch is only reached from Open with > VLC. Never use PATH, a
-// filename, a file association or a renderer-selected command line.
+// Discovery and explicit Open with > VLC use the same installation.
+// Never search PATH or accept a renderer-selected executable.
 fn vlc_path() -> Option<std::path::PathBuf> {
     #[cfg(windows)]
     let path = embedded::installation()?.join("vlc.exe");
@@ -43,6 +43,33 @@ fn vlc_path() -> Option<std::path::PathBuf> {
     return path.is_file().then_some(path);
     #[cfg(not(any(windows, target_os = "macos")))]
     None
+}
+
+pub(crate) fn check_support()
+-> stillharbour_core::domain::Result<stillharbour_core::contract::VideoSupport> {
+    use stillharbour_core::contract::VideoSupport;
+    #[cfg(windows)]
+    {
+        use stillharbour_core::domain::{AppError, ErrorCode};
+        static CHECK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = CHECK.try_lock().map_err(|_| {
+            AppError::new(ErrorCode::Busy, "Video support is already being checked.")
+        })?;
+        Ok(VideoSupport::Windows {
+            vlc: vlc_path().is_some(),
+            decoder: embedded::check_decoder(),
+        })
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Ok(VideoSupport::Macos {
+            vlc: vlc_path().is_some(),
+        })
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        Ok(VideoSupport::Other)
+    }
 }
 
 pub fn play_in_vlc(file: std::fs::File, mime: &str) -> stillharbour_core::domain::Result<()> {

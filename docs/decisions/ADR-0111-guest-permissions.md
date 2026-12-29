@@ -15,7 +15,10 @@ loading the desktop. If a web host falls back to the desktop index, the
 [guest entry](../../src/guest.ts) uses the same HTML, CSS and browser script.
 It first checks the HTTPS gallery’s credential-free readiness endpoint.
 An HTML response instead of a 204 indicates broken forwarding. Never start
-desktop IPC for a gallery. DNS, certificates, the private-network boundary
+desktop IPC for a gallery. A rewritten path with a gallery fragment still
+uses that check. Ordinary browser visits to the desktop frontend receive
+[routing help](../../src/browser.ts) without requesting credentials.
+DNS, certificates, the private-network boundary
 and proxy configuration remain with the owner.
 
 ## Access and lifetime

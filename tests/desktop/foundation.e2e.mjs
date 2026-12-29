@@ -3,6 +3,7 @@ import { browser, $, $$ } from '@wdio/globals';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { EXPECTED_CATALOG_SCHEMA } from './catalog-schema.mjs';
 import { warmPhotoForScroll } from './warmPhoto.mjs';
 import {
   assertViewerCanvasFocus,
@@ -947,9 +948,7 @@ async function compareGeneratedImportScope(manifest, evidence, outputAudit) {
       `.context/screenshots/m2-import-byte-comparison-${process.platform}.png`,
     );
   } finally {
-    const removed = await browser.tauri.execute(async ({ core }) =>
-      core.invoke('test_performance', { action: 'import_comparison_finish', rows: null }),
-    );
+    const removed = await finishImportFixture('import_comparison_finish');
     assert.equal(removed.removedRoot, fixture.job.rootId);
     assert.equal(removed.sourceFilesRemoved, false);
     await writeFile(
@@ -957,6 +956,42 @@ async function compareGeneratedImportScope(manifest, evidence, outputAudit) {
       JSON.stringify(removed),
     );
   }
+}
+// An unrelated source can still be generating thumbnails when the temporary
+// comparison root is released. Native maintenance refuses removal while busy.
+async function finishImportFixture(action) {
+  let result;
+  let quietSince;
+  await browser.waitUntil(
+    async () => {
+      const { jobs } = (await native({ kind: 'status' })).data;
+      if (
+        jobs.some(
+          (job) =>
+            job.id.startsWith('thumbnail:') &&
+            ['queued', 'running', 'cancel_requested'].includes(job.state),
+        )
+      ) {
+        quietSince = undefined;
+        return false;
+      }
+      quietSince ??= Date.now();
+      if (Date.now() - quietSince < 500) return false;
+      const response = await browser.tauri.execute(async ({ core }, action) => {
+        try {
+          return { value: await core.invoke('test_performance', { action, rows: null }) };
+        } catch (error) {
+          return { error };
+        }
+      }, action);
+      if (response.error?.code === 'busy') return false;
+      result = response;
+      return true;
+    },
+    { timeout: 30000, interval: 150, timeoutMsg: 'Import fixture maintenance stayed busy' },
+  );
+  if (result.error) throw new Error(result.error.message ?? JSON.stringify(result.error));
+  return result.value;
 }
 async function verifyAllExistingImport(sourceRootId, destination, evidence, outputAudit) {
   const fixture = await browser.tauri.execute(async ({ core }) =>
@@ -1220,9 +1255,7 @@ async function verifyAllExistingImport(sourceRootId, destination, evidence, outp
       after,
     );
   } finally {
-    const finished = await browser.tauri.execute(async ({ core }) =>
-      core.invoke('test_performance', { action: 'import_skip_finish', rows: null }),
-    );
+    const finished = await finishImportFixture('import_skip_finish');
     assert.equal(finished.sourceFilesRemoved, false);
     assert.equal(finished.removedRoot, fixture.job.rootId);
     await writeFile(
@@ -2072,7 +2105,7 @@ describe('native read-only library', () => {
     const status = await browser.tauri.execute(async ({ core }) =>
       core.invoke('foundation_request', { request: { kind: 'status' } }),
     );
-    assert.equal(status.data.catalogSchema, 20);
+    assert.equal(status.data.catalogSchema, EXPECTED_CATALOG_SCHEMA);
     assert.equal(await $('.brand-version').getText(), status.data.version);
     assert.equal(await $('.sidebar-footer .brand-version').isExisting(), false);
     assert.equal(
@@ -2352,7 +2385,7 @@ describe('native read-only library', () => {
         completedAfterRelease: true,
         sourcesPreserved: true,
       });
-      assert.equal(receipt.catalogJournal.catalogSchema, 20);
+      assert.equal(receipt.catalogJournal.catalogSchema, EXPECTED_CATALOG_SCHEMA);
       assert.equal(receipt.renamePlanning.scope, 'simulated-pure-planning-only');
       assert.deepEqual(receipt.relocation, {
         scope: 'generated-relocation-infrastructure-only',
@@ -5359,18 +5392,16 @@ describeMac('macOS M1 library — generated native fixtures', () => {
       async () => (await native({ kind: 'detail', asset_id: opening.id })).data.asset.rating === 4,
     );
     await inspector
-      .$('label=Tags, separated by commas')
-      .$('input')
+      .$('form[aria-label="Edit photo metadata"] input[type="text"][name="tags"]')
       .setValue('Generated fixture, 家族');
-    await inspector.$('button=Save tags').click();
+    await browser.saveScreenshot('.context/screenshots/m1-inspector.png');
+    await inspector.$('button=Save metadata').click();
     await browser.waitUntil(async () => {
       const tags = await native({ kind: 'tags' });
       return tags.data.includes('家族');
     });
     console.info('Native viewer catalog notes saved');
-    await browser.saveScreenshot('.context/screenshots/m1-inspector.png');
-    await $('.inspector .section-heading button').click();
-    await $('.viewer-back').click();
+
     await browser.waitUntil(async () =>
       browser.execute(() => !document.querySelector('.photo-viewer[open]')),
     );

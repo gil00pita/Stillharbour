@@ -216,7 +216,7 @@ fn startup_selection_allows_retained_snapshot_during_catalog_upgrade() {
     catalog
         .call(|db| {
             db.execute_batch(
-                "DROP TABLE people_scan_cache; DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; PRAGMA user_version=18;",
+                "DROP TABLE people_scan_cache; DROP VIEW photo_locations; DROP VIEW photo_metadata_issues; DROP TABLE photo_corrections; DROP TABLE photo_correction_history; DROP TRIGGER retire_face_names; DROP TABLE photo_face_names; PRAGMA user_version=18;",
             )?;
             Ok(())
         })

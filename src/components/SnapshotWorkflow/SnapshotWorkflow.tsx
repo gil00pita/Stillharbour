@@ -79,11 +79,13 @@ function Evidence({
 
 export function SnapshotWorkflow({
   restoreOnly = false,
+  onProfileSaved,
   status,
   catalogId,
   onActivityChange,
 }: {
   restoreOnly?: boolean;
+  onProfileSaved?: () => void;
   status: LibraryStatus;
   catalogId?: string | null;
   onActivityChange: (active: boolean) => void;
@@ -422,6 +424,7 @@ export function SnapshotWorkflow({
             setShowSetup(false);
           }}
           onSaved={(value) => {
+            onProfileSaved?.();
             setProfiles((current) => [
               value,
               ...current.filter((profile) => profile.id !== value.id),

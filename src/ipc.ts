@@ -13,6 +13,7 @@ import {
   type FoundationResponse,
   type FoundationStatus,
   type FoundationRequest,
+  type VideoSupport,
 } from './bindings';
 
 async function request(request: FoundationRequest): Promise<FoundationResponse> {
@@ -35,9 +36,31 @@ async function request(request: FoundationRequest): Promise<FoundationResponse> 
   return invoke<FoundationResponse>(FOUNDATION_COMMAND, { request });
 }
 
+export async function resetAppData(
+  catalogId: string,
+  revision: string,
+  confirmation: string,
+): Promise<boolean> {
+  const response = await request({
+    kind: 'reset_app_data',
+    catalog_id: catalogId,
+    revision,
+    confirmation,
+  });
+  if (response.kind !== 'app_data_reset')
+    throw new Error('The reset could not be confirmed. Reopen Stillharbour to check the catalog.');
+  return response.data;
+}
+
 export async function getStatus(): Promise<FoundationStatus> {
   const response = await request({ kind: 'status' });
   if (response.kind !== 'status') throw new Error('Unexpected native response. Reopen the app.');
+  return response.data;
+}
+
+export async function checkVideoSupport(): Promise<VideoSupport> {
+  const response = await request({ kind: 'check_video_support' });
+  if (response.kind !== 'video_support') throw new Error('Couldn’t check video support.');
   return response.data;
 }
 
@@ -111,10 +134,11 @@ export async function library(request: LibraryRequest): Promise<LibraryResponse>
     throw new Error('Use the binary video player for AVI requests.');
   if (!isTauri())
     throw new Error('Open the Stillharbour desktop app to connect to your local catalog.');
-  if (import.meta.env.MODE === 'desktop-test')
+  const sensitive = request.kind === 'set_web_password' || request.kind === 'share_publish';
+  if (!sensitive && import.meta.env.MODE === 'desktop-test')
     window.dispatchEvent(new CustomEvent('stillharbour:test-library-request', { detail: request }));
   const started = diagnosticClock();
-  diagnosticPayload('ipc_request_bytes', request);
+  if (!sensitive) diagnosticPayload('ipc_request_bytes', request);
   let response: NativeLibraryResponse;
   try {
     response = await invoke<NativeLibraryResponse>(LIBRARY_COMMAND, { request });

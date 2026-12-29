@@ -26,6 +26,7 @@ import {
   type AssetQuery,
   type AssetSummary,
   type LibraryStatus,
+  type NamedFace,
   type PhotoWheelAction,
   type ThumbnailResult,
 } from '../../bindings';
@@ -33,6 +34,7 @@ import { errorMessage, libraryData } from '../../ipc';
 import { metadata } from '../../metadata/ipc';
 import { photoTransform } from '../../library/photoRotation';
 import { nearbyPhotos, useViewerNeighbors } from '@/hooks/use-viewer-neighbors';
+import { useViewerDetail } from '@/hooks/use-viewer-detail';
 import { Inspector } from '@/components/Inspector';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { OriginalPhoto } from '@/components/OriginalPhoto';
@@ -41,6 +43,7 @@ import { ViewerControls } from '@/components/ViewerControls';
 import { ViewerHeader } from './components/ViewerHeader';
 import { ShareDialog } from '@/components/ShareDialog';
 import { useViewerActions, useViewerFullscreen } from './use-viewer-actions';
+import { FaceNames } from './components/FaceNames';
 import { PhotoMinimap } from './components/PhotoMinimap';
 import { previewEdges, previewKey, previewUrl, usePreviews } from '../../library/previews';
 
@@ -98,7 +101,15 @@ export function PhotoViewer({
   useLayoutEffect(() => {
     currentAssetIdRef.current = asset.id;
   }, [asset.id]);
-  const [info, setInfo] = useState(false);
+  const [info, setInfo] = useState(Boolean(query.metadataIssue));
+  const [showNames, setShowNames] = useState(true);
+  const details = useViewerDetail(
+    asset,
+    status.revision,
+    info || (!video && asset.tags.length > 0),
+    onError,
+  );
+  const inspectorScroll = useRef(0);
   const [filmstrip, setFilmstrip] = useState(false);
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState<string | null>(null);
@@ -363,6 +374,11 @@ export function PhotoViewer({
           setSharing(true);
         }}
         video={video}
+        faceNames={
+          details.faces?.length
+            ? { visible: showNames, toggle: () => setShowNames((shown) => !shown) }
+            : null
+        }
         name={asset.name}
         status={actions.notice && !actions.notice.error ? actions.notice.message : rotationStatus}
         fullscreen={fullscreen}
@@ -472,6 +488,7 @@ export function PhotoViewer({
                 zoom={zoom}
                 wheelZoom={imageReady && wheelAction === 'zoom'}
                 onOriginalReady={originalReadiness}
+                faces={showNames ? details.faces : undefined}
                 results={current}
                 transportError={previews.error}
                 onRetry={previews.retry}
@@ -522,10 +539,18 @@ export function PhotoViewer({
             key={asset.id}
             id={asset.id}
             video={video}
-            revision={status.revision}
+            details={details}
             onClose={closeInfo}
+            reviewing={Boolean(query.metadataIssue)}
+            scrollPosition={inspectorScroll}
+            onScrollPosition={(offset) => {
+              inspectorScroll.current = offset;
+            }}
+            onSaved={async () => {
+              await onRotated().catch(onError);
+              if (dialog.current && currentAssetIdRef.current === asset.id) requestClose();
+            }}
             onAnnotate={onAnnotate}
-            onError={onError}
           />
         )}
         {actions.textOpen && (
@@ -611,6 +636,7 @@ function PhotoStage({
   zoom: controls,
   wheelZoom,
   onOriginalReady,
+  faces,
   onRetry,
   results,
   transportError,
@@ -627,6 +653,7 @@ function PhotoStage({
   zoom: ReturnType<typeof usePhotoZoom>;
   wheelZoom: boolean;
   onOriginalReady: (ready: boolean) => void;
+  faces: NamedFace[] | undefined;
   onRetry: () => void;
 }) {
   const canvas = useRef<HTMLDivElement>(null);
@@ -715,7 +742,9 @@ function PhotoStage({
               results={results}
               transportError={transportError}
               onRetry={onRetry}
-            />
+            >
+              {faces?.length ? <FaceNames faces={faces} /> : null}
+            </OriginalPhoto>
           </Box>
         </Box>
       </Box>

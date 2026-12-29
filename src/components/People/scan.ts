@@ -8,7 +8,7 @@ import {
 import { library, libraryData, errorMessage } from '../../ipc';
 import { facePreview } from '../../library/face-preview';
 import { defaultQuery } from '../../library/model';
-import { savedPositions, type Matches } from './face-groups';
+import { MAX_REFERENCES, savedPositions, type Matches } from './face-groups';
 
 export type Face = Pick<AssetSummary, 'id' | 'name' | 'revision' | 'rotation' | 'tags'> & {
   portrait: string;
@@ -26,6 +26,8 @@ export type Progress = {
   omitted: number;
   issue: string;
   reused?: number;
+  backend?: Matches['backend'];
+  preparing?: { current: number; total: number };
 };
 export type Results = { next: string | null; progress: Progress };
 export type PersonEdit = {
@@ -157,6 +159,7 @@ function analyze(
   png: string | null | number,
   signal: AbortSignal,
   restore?: PeopleDetection[],
+  referencesOnly = false,
 ) {
   signal.throwIfAborted();
   return new Promise<Matches | 'ready'>((resolve, reject) => {
@@ -184,7 +187,7 @@ function analyze(
       finish();
       resolve(data);
     };
-    worker.postMessage(restore ? { png, restore } : png);
+    worker.postMessage(restore ? { png, restore, ...(referencesOnly && { referencesOnly }) } : png);
   });
 }
 
@@ -218,7 +221,7 @@ function facesWithNames(asset: AssetSummary, matches: Matches, saved: NamedFace[
 export interface SavedPeople {
   checked: number;
   keys: string[];
-  anchors: Map<number, { asset: AssetSummary; face: PeopleDetection }>;
+  anchors: Map<string, { asset: AssetSummary; faces: PeopleDetection[] }>;
   groups: Group[];
   next: string | null;
 }
@@ -232,6 +235,7 @@ export async function readSavedPeople(
 ) {
   const data: SavedPeople = { checked: 0, keys: [], anchors: new Map(), groups: [], next: null };
   const index = new Map<string, number>();
+  const referenceCounts: number[] = [];
   let count = 0;
   do {
     signal.throwIfAborted();
@@ -254,16 +258,22 @@ export async function readSavedPeople(
             group = data.keys.length;
             index.set(key, group);
             data.keys.push(key);
-            data.anchors.set(group, {
-              asset,
-              face: {
+            referenceCounts.push(0);
+          }
+          // Decode a shared photo only once, even when it represents several groups.
+          if (referenceCounts[group]! < MAX_REFERENCES) {
+            const entry = data.anchors.get(asset.id) ?? { asset, faces: [] };
+            if (!entry.faces.some((face) => face.group === group)) {
+              entry.faces.push({
                 id: asset.id,
                 revision: asset.revision,
                 rotationVersion: asset.rotation?.version ?? 0,
                 group,
                 region,
-              },
-            });
+              });
+              referenceCounts[group]!++;
+              data.anchors.set(asset.id, entry);
+            }
           }
           const [left, top, width, height] = region;
           return { group, portrait: '', region: { left, top, width, height } };
@@ -309,10 +319,15 @@ export async function scanPeople(
     if ((await analyze(worker, previous ? keys.length : reserved, signal)) !== 'ready')
       throw new Error('Unexpected response from the face matcher.');
     if (previous && cache) {
-      // Only when a new photo needs matching, rebuild one reference per
-      // existing group from its saved box. No full-photo detection here.
-      for (const { asset, face } of previous.anchors.values()) {
+      // Rebuild bounded references from saved boxes only when a new photo
+      // needs matching. Skip full detection and review crops for these photos.
+      let current = 0;
+      for (const { asset, faces } of previous.anchors.values()) {
         signal.throwIfAborted();
+        update(
+          { ...progress, preparing: { current: ++current, total: previous.anchors.size } },
+          [],
+        );
         const turn = await library({ kind: 'poll_people_scan', id: cache.slot });
         if (turn.kind === 'people_scan_waiting') await pollTurn(signal, cache.slot);
         else if (turn.kind !== 'people_scan_slot' || turn.data !== cache.slot)
@@ -325,7 +340,9 @@ export async function scanPeople(
           progress.issue ||= 'Some saved matches were unavailable for comparison.';
           continue;
         }
-        await analyze(worker, preview, signal, [face]);
+        const references = await analyze(worker, preview, signal, faces, true);
+        if (references === 'ready') throw new Error('Unexpected response from the face matcher.');
+        progress.backend = references.backend;
       }
     }
     return worker;
@@ -357,6 +374,7 @@ export async function scanPeople(
     signal.throwIfAborted();
     const matches = await analyze(await matcher(), png, signal, restore);
     if (matches === 'ready') throw new Error('Unexpected response from the face matcher.');
+    progress.backend = matches.backend;
     if (!restore) progress.scanned++;
     progress.omitted += matches.omitted;
     if (!restore && asset.tags.length && matches.faces.length) {

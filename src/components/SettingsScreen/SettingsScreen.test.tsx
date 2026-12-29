@@ -33,7 +33,7 @@ function setup(
   const onRelink = vi.fn(async () => {});
   const onAddFolder = vi.fn();
   const onRescan = vi.fn(async () => {});
-  render(
+  const page = (updates: Partial<ComponentProps<typeof SettingsScreen>> = {}) => (
     <SettingsScreen
       preferences={fixturePreferences()}
       status={status}
@@ -48,9 +48,13 @@ function setup(
       locationBusy={false}
       onError={vi.fn()}
       {...overrides}
-    />,
+      {...updates}
+    />
   );
-  return { onSave, onRelink, onAddFolder, onRescan };
+  const view = render(page());
+  const rerender = (updates: Partial<ComponentProps<typeof SettingsScreen>>) =>
+    view.rerender(page(updates));
+  return { onSave, onRelink, onAddFolder, onRescan, rerender };
 }
 it('groups the formatter action with its folder structure heading and explanation', () => {
   const onStructure = vi.fn();
@@ -59,6 +63,35 @@ it('groups the formatter action with its folder structure heading and explanatio
   expect(section.getByText(/Originals stay in place/)).toBeVisible();
   fireEvent.click(section.getByRole('button', { name: 'Structure Formatter' }));
   expect(onStructure).toHaveBeenCalledOnce();
+});
+
+it('keeps one import destination and its draft through repeated catalog updates', () => {
+  const roots = [{ ...status.roots[0]!, mode: 'managed' as const, availability: 'online' }];
+  const save = vi.fn();
+  const { rerender } = setup(undefined, {
+    catalogId: 'current-catalog',
+    status: { ...status, roots },
+    onSaveImportDestination: save,
+  });
+  const destination = () => screen.getByRole('combobox', { name: 'Preferred import destination' });
+  const select = destination();
+  fireEvent.change(select, { target: { value: 'root' } });
+  for (let revision = 2; revision <= 25; revision++) {
+    rerender({ status: { ...status, roots, revision: String(revision) } });
+  }
+  expect(screen.getAllByRole('heading', { name: 'Import destination' })).toHaveLength(1);
+  expect(screen.getAllByRole('heading', { name: 'Danger zone' })).toHaveLength(1);
+  expect(destination()).toBe(select);
+  expect(select).toHaveValue('root');
+  expect(screen.getByRole('button', { name: 'Save import destination' })).toBeEnabled();
+  expect(save).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Review reset' }));
+  expect(screen.getByLabelText('Type RESET to confirm')).toBeVisible();
+  rerender({ catalogId: 'other-catalog' });
+  expect(screen.queryByLabelText('Type RESET to confirm')).not.toBeInTheDocument();
+  expect(destination()).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Save import destination' })).toBeDisabled();
 });
 
 it('blocks a pending destination if the library becomes read-only before submission', () => {
@@ -450,4 +483,44 @@ it('shows active library work alongside preview actions and opens the matching i
   expect(cache.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
   fireEvent.click(cache.getByRole('button', { name: 'View 1 thumbnail issue in Activity' }));
   expect(onShowIssues).toHaveBeenCalledWith('thumbs');
+});
+
+it('requires the exact reset phrase, scopes it to the reviewed catalog and handles native cancellation', async () => {
+  const reset = vi
+    .spyOn(ipc, 'resetAppData')
+    .mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new Error('Backup recovery required.'));
+  setup(undefined, { catalogId: 'catalog-a' });
+  const zone = within(screen.getByRole('region', { name: 'Danger zone' }));
+  const review = () => fireEvent.click(zone.getByRole('button', { name: 'Review reset' }));
+  const type = (value: string) =>
+    fireEvent.change(zone.getByLabelText('Type RESET to confirm'), { target: { value } });
+  const submit = () => zone.getByRole('button', { name: 'Clear all app data' });
+  review();
+  expect(zone.getByText(/OS credentials/)).toBeVisible();
+  expect(zone.getByText(/unsaved guest uploads/)).toBeVisible();
+  type('reset');
+  expect(submit()).toBeDisabled();
+  type('RESET');
+  fireEvent.click(zone.getByRole('button', { name: 'Cancel' }));
+  expect(reset).not.toHaveBeenCalled();
+  review();
+  expect(submit()).toBeDisabled();
+  type('RESET');
+  fireEvent.click(submit());
+  await zone.findByRole('button', { name: 'Review reset' });
+  expect(reset).toHaveBeenCalledWith('catalog-a', '1', 'RESET');
+  review();
+  type('RESET');
+  fireEvent.click(submit());
+  expect(await zone.findByRole('alert')).toHaveTextContent('Backup recovery required.');
+  expect(submit()).toBeDisabled();
+  reset.mockRestore();
+});
+
+it('keeps reset unavailable during a transfer and explains how to proceed', () => {
+  setup(undefined, { catalogId: 'catalog-a', status: { ...status, folderSyncActive: true } });
+  const zone = within(screen.getByRole('region', { name: 'Danger zone' }));
+  expect(zone.getByRole('button', { name: 'Review reset' })).toBeDisabled();
+  expect(zone.getByRole('status')).toHaveTextContent('Activity');
 });

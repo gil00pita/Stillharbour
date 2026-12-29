@@ -13,6 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 use stillharbour_core::{
+    contract::VideoDecoder,
     domain::{AppError, ErrorCode, Result},
     library::{Library, model::AviAction},
 };
@@ -31,10 +32,66 @@ pub(super) fn installation() -> Option<PathBuf> {
 }
 
 pub(crate) fn decoder() -> Option<PathBuf> {
-    let root = installation()?;
+    decoder_at(&installation()?)
+}
+
+fn decoder_at(root: &std::path::Path) -> Option<PathBuf> {
     let dll = root.join("libvlc.dll");
     (dll.is_file() && root.join("libvlccore.dll").is_file() && root.join("plugins").is_dir())
         .then_some(dll)
+}
+
+// Only the short-lived worker loads VLC or any plug-in. There are no media
+// handles, renderer arguments, or inherited plug-in search paths in this check.
+pub(super) fn check_decoder() -> VideoDecoder {
+    let Some(root) = installation() else {
+        return VideoDecoder::Unknown;
+    };
+    inspect(&root, probe)
+}
+
+fn inspect(
+    root: &std::path::Path,
+    verify: impl FnOnce(&std::path::Path) -> io::Result<VideoDecoder>,
+) -> VideoDecoder {
+    match root.try_exists() {
+        Ok(false) => return VideoDecoder::Missing,
+        Err(_) => return VideoDecoder::Unknown,
+        Ok(true) => {}
+    }
+    if decoder_at(root).is_none() {
+        return VideoDecoder::Incompatible;
+    }
+    verify(root).unwrap_or(VideoDecoder::Unknown)
+}
+
+fn probe(root: &std::path::Path) -> io::Result<VideoDecoder> {
+    let mut child = Command::new(std::env::current_exe()?)
+        .current_dir(root)
+        .arg("--check-video-decoder-v1")
+        .creation_flags(0x08000000)
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(5) {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return Ok(match status.code() {
+                    Some(0) => VideoDecoder::Ready,
+                    Some(1) => VideoDecoder::Incompatible,
+                    _ => VideoDecoder::Unknown,
+                });
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+            Err(_) => break,
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(VideoDecoder::Unknown)
 }
 
 pub(crate) fn available() -> bool {
@@ -200,6 +257,30 @@ fn read_reply(input: &mut impl Read) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn support_requires_a_working_runtime_not_just_player_files() {
+        let scratch = tempfile::tempdir().unwrap();
+        let root = scratch.path().join("VLC");
+        let never = |_: &std::path::Path| -> io::Result<VideoDecoder> {
+            panic!("cannot probe absent libraries")
+        };
+        assert_eq!(inspect(&root, never), VideoDecoder::Missing);
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("vlc.exe"), []).unwrap();
+        assert_eq!(inspect(&root, never), VideoDecoder::Incompatible);
+        for name in ["libvlc.dll", "libvlccore.dll"] {
+            std::fs::write(root.join(name), []).unwrap();
+        }
+        std::fs::create_dir(root.join("plugins")).unwrap();
+        assert_eq!(
+            inspect(&root, |_| Err(io::ErrorKind::TimedOut.into())),
+            VideoDecoder::Unknown
+        );
+        for result in [VideoDecoder::Incompatible, VideoDecoder::Ready] {
+            assert_eq!(inspect(&root, |_| Ok(result)), result);
+        }
+    }
+
     #[test]
     fn decoder_replies_are_bounded_before_allocation() {
         let packet = |w: u32, h: u32| {

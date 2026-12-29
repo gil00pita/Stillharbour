@@ -25,12 +25,18 @@ impl Library {
     /// Permanently closes ordinary library admission for this session, drains
     /// owned workers, then freezes actor writes. A failure does not reopen it.
     pub fn quiesce_for_catalog_restore(&self) -> Result<CatalogRestoreLease<'_>> {
+        self.drain_for_maintenance(true)
+    }
+
+    // An application reset touches only the held catalog and private cache.
+    // It needs no authority over an original, including disconnected roots.
+    pub(super) fn drain_for_maintenance(&self, restoring: bool) -> Result<CatalogRestoreLease<'_>> {
         if self.maintenance_pending.swap(true, Ordering::AcqRel) {
             return Err(stopped());
         }
         self.cancel_all();
         let roots = store::roots(&self.catalog)?;
-        if roots.len() > 32 {
+        if restoring && roots.len() > 32 {
             return Err(AppError::new(
                 ErrorCode::Unsupported,
                 "Catalog activation currently supports at most 32 roots; existing catalogs remain unchanged.",
@@ -87,7 +93,7 @@ impl Library {
                     DirectoryChain::open(&self.options.data_directory)?,
                     Access::Write,
                 )];
-                for root in &roots {
+                for root in roots.iter().filter(|_| restoring) {
                     let held = native::open_root(&root.path, Some(&root.identity))?;
                     if native::volume_token(&held)? != root.volume {
                         return Err(stopped());
@@ -96,7 +102,9 @@ impl Library {
                 }
                 match Registry::shared().try_acquire(scopes) {
                     Ok(scopes) => {
-                        self.catalog.freeze_writes_for_restore()?;
+                        if restoring {
+                            self.catalog.freeze_writes_for_restore()?;
+                        }
                         return Ok(CatalogRestoreLease {
                             _cache: cache,
                             _scan: scan,

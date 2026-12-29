@@ -1,5 +1,5 @@
 import { Box, Text, Button } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isVideo } from '../../library/media-details';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { ORIGINAL_IMAGE_POLICY, type AssetSummary, type ThumbnailResult } from '../../bindings';
@@ -13,6 +13,7 @@ export function OriginalPhoto({
   initialSrc,
   onRetry,
   onReady,
+  children,
 }: {
   asset: AssetSummary;
   results: (ThumbnailResult | undefined)[];
@@ -20,6 +21,7 @@ export function OriginalPhoto({
   initialSrc: string | undefined;
   onRetry: () => void;
   onReady: (ready: boolean) => void;
+  children?: ReactNode;
 }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -66,7 +68,9 @@ export function OriginalPhoto({
           transportError={transportError}
           initialSrc={initialSrc}
           onRetry={onRetry}
-        />
+        >
+          {state !== 'loaded' && children}
+        </ViewerImage>
       </Box>
       {state !== 'failed' && (
         <CachedPreviewImage
@@ -92,6 +96,7 @@ export function OriginalPhoto({
           }}
         />
       )}
+      {state === 'loaded' && children}
       {state === 'loading' && (
         <>
           <LoadingSheen />

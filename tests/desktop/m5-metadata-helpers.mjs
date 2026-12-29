@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { browser, $, $$ } from '@wdio/globals';
+import { EXPECTED_CATALOG_SCHEMA } from './catalog-schema.mjs';
 import { assertPreservedXmpExport } from './metadata-export-evidence.mjs';
 
 export async function native(request) {
@@ -426,7 +427,7 @@ export async function finishMetadataExports(directory) {
     );
     assert.equal(audit.neighborUnchanged, true);
     const catalog = audit.exports.find((file) => file.name.endsWith('.stillharbour'));
-    assert.equal(catalog.detail.schema, 20);
+    assert.equal(catalog.detail.schema, EXPECTED_CATALOG_SCHEMA);
     assert.equal(catalog.detail.nativeAuthorities, 0);
     assert.equal(catalog.detail.credentialScheduleApprovalRows, 0);
     assert.equal(catalog.detail.media, 8);

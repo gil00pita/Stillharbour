@@ -14,6 +14,17 @@ describe('Generated movies and tagged image', () => {
     }, selection);
     await $('.welcome button.primary').click();
     await $('.selected-folder').waitForDisplayed();
+    // Exercise the missing-player notice without changing the host installation.
+    await browser.execute(() => {
+      window.__wdio_mocks__.foundation_request = ({ request }) => {
+        if (request.kind !== 'check_video_support') throw new Error('Unexpected setup request');
+        delete window.__wdio_mocks__.foundation_request;
+        return {
+          kind: 'video_support',
+          data: { platform: 'windows', vlc: false, decoder: 'missing' },
+        };
+      };
+    });
     await $('.root-setup input[required]').setValue('Generated movies');
     await $('button=Save & Start scanning').click();
     const tile = (name) => `.asset-open[aria-label="Open ${name}"]`;
@@ -38,6 +49,24 @@ describe('Generated movies and tagged image', () => {
         { timeout: 45000, timeoutMsg: 'Expected a generated preview for ' + name },
       );
     }
+    const install = await $('button=Get VLC');
+    await install.waitForDisplayed();
+    await browser.saveScreenshot('.context/screenshots/video-support-missing.png');
+    const support = await browser.tauri.execute(({ core }) =>
+      core.invoke('foundation_request', { request: { kind: 'check_video_support' } }),
+    );
+    assert.equal(support.kind, 'video_support');
+    const refresh = await $('button=Check again');
+    await refresh.click();
+    if (
+      support.data.vlc &&
+      (support.data.platform !== 'windows' || support.data.decoder === 'ready')
+    ) {
+      await install.waitForExist({ reverse: true, timeout: 10000 });
+    }
+    const dismiss = await $('button[aria-label="Dismiss video notification"]');
+    await dismiss.click();
+    await dismiss.waitForExist({ reverse: true });
     await browser.saveScreenshot('.context/screenshots/video-gallery.png');
     assert.equal(await $('video').isExisting(), false);
     for (const [name, codec] of [
@@ -84,14 +113,26 @@ describe('Generated movies and tagged image', () => {
             const video = document.querySelector('video');
             video.muted = true;
             video.volume = 0.5;
+            video.playbackRate = 0.5;
           });
           await browser.waitUntil(async () =>
             browser.execute(() => document.querySelector('video')?.currentTime > 0.05),
           );
+          const picture = await $('.video-preview video');
+          await picture.click();
+          await browser.waitUntil(async () =>
+            browser.execute(() => {
+              const video = document.querySelector('video');
+              return video.paused && !video.ended;
+            }),
+          );
+          await picture.click();
+          await browser.waitUntil(async () =>
+            browser.execute(() => !document.querySelector('video').paused),
+          );
+          await picture.click();
           await browser.execute(() => {
-            const video = document.querySelector('video');
-            video.pause();
-            video.currentTime = 0.6;
+            document.querySelector('video').currentTime = 0.6;
           });
           await browser.waitUntil(async () =>
             browser.execute(() => {
@@ -185,9 +226,12 @@ describe('Generated movies and tagged image', () => {
         ),
       { timeout: 15000 },
     );
-    if (await $('.video-preview canvas').isExisting()) {
+    const hasDecoder = await $('.video-preview canvas').isExisting();
+    if (hasDecoder) {
+      assert.equal(support.data.decoder, 'ready');
       await $('button=Pause').waitForDisplayed({ timeout: 10000 });
-      await $('button=Pause').click();
+      await $('.video-preview canvas').click();
+      await $('button=Play').waitForDisplayed();
       await browser.waitUntil(async () =>
         browser.execute(() => {
           const canvas = document.querySelector('.video-preview canvas');
@@ -223,9 +267,42 @@ describe('Generated movies and tagged image', () => {
     }
     await $('button[aria-label="Close video player"]').click();
     await $('.video-preview').waitForExist({ reverse: true });
+
+    for (const [name, width, height] of [
+      ['Portrait.MP4', 192, 256],
+      ['Sunset-PQ.mov', 128, 96],
+      ['Sunset-HLG.mov', 128, 96],
+    ]) {
+      const selector = tile(name);
+      await $(selector).waitForDisplayed();
+      await browser.waitUntil(
+        async () =>
+          browser.execute(
+            (selector, width, height, expectDecoder) => {
+              const tile = document.querySelector(selector);
+              const ready = Array.from(tile.querySelectorAll('img')).some(
+                (img) => img.complete && img.naturalWidth === width && img.naturalHeight === height,
+              );
+              return (
+                ready ||
+                (!expectDecoder && tile.textContent.includes('Open the video to try playback.'))
+              );
+            },
+            selector,
+            width,
+            height,
+            hasDecoder,
+          ),
+        {
+          timeout: 30000,
+          timeoutMsg: 'Expected a poster or a playback hint without VLC for ' + name,
+        },
+      );
+    }
+    await browser.saveScreenshot('.context/screenshots/video-portrait.png');
     const result = await browser.tauri.execute(({ core }) =>
       core.invoke('test_library_fixture', { verify: true }),
     );
-    assert.equal(result.verifiedFiles, 4);
+    assert.equal(result.verifiedFiles, 7);
   });
 });

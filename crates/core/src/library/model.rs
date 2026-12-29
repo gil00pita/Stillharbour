@@ -311,6 +311,12 @@ pub struct FolderEntry {
 pub struct AssetQuery {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
+    pub metadata_issue: Option<super::catalog_metadata::model::MetadataIssue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub camera: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
     pub place_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
@@ -356,6 +362,8 @@ pub struct AssetQuery {
 impl Default for AssetQuery {
     fn default() -> Self {
         Self {
+            metadata_issue: None,
+            camera: None,
             place_id: None,
             album_id: None,
             rejected: None,
@@ -516,6 +524,9 @@ pub struct AssetSummary {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetDetail {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub corrections: Option<super::catalog_metadata::model::CorrectionDetail>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub named_faces: Option<Vec<NamedFace>>,
@@ -828,6 +839,27 @@ impl std::fmt::Debug for ShareAccess {
     }
 }
 
+#[derive(Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct WebLoginPassword {
+    pub password: String,
+}
+
+impl std::fmt::Debug for WebLoginPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WebLoginPassword [redacted]")
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WebServerStatus {
+    pub enabled: bool,
+    pub password_set: bool,
+    pub configured_origin: Option<String>,
+    pub local_port: Option<u16>,
+}
+
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GuestUpload {
@@ -909,8 +941,19 @@ pub enum LibraryRequest {
     SavePeopleScan {
         checkpoint: Option<Box<PeopleCheckpoint>>,
     },
+    WebServerStatus,
+    SetWebPassword {
+        login: WebLoginPassword,
+    },
+    EnableWebServer {
+        origin: Option<String>,
+        local_port: u16,
+    },
+    DisableWebServer,
     SharePrepare {
         source: ShareSource,
+        #[serde(default)]
+        origin: Option<String>,
     },
     ShareDiscard {
         id: String,
@@ -918,6 +961,9 @@ pub enum LibraryRequest {
     SharePublish {
         id: String,
         origin: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        local_port: Option<u16>,
         title: String,
         days: u32,
         protected: bool,
@@ -1458,6 +1504,7 @@ pub enum LibraryResponse {
     PeopleScanSlot(Option<String>),
     PeopleScanWaiting(String),
     PeopleScan(Option<Box<PeopleCheckpoint>>),
+    WebServer(WebServerStatus),
     ShareDraft(ShareDraft),
     SharedLink(SharedLink),
     SharedLinks(Vec<SharedLink>),

@@ -115,7 +115,7 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
     let data: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(data[0]["ImageWidth"], 64);
     assert_eq!(data[0]["ImageHeight"], 32);
-    assert_eq!(data[0]["StillharbourMetadataPolicy"], "windows-exif-v4");
+    assert_eq!(data[0]["StillharbourMetadataPolicy"], "windows-exif-v5");
     assert!(data[0].get("GPSLatitude").is_none());
     // Real JPEG data lets us distinguish tag failures from image failures.
     use image::ImageEncoder;
@@ -170,6 +170,7 @@ async fn stdin_metadata_worker_reads_generated_bytes_and_rejects_path_arguments(
     if !cfg!(target_os = "macos") {
         failures.extend_from_slice(&[
             (b"private-test-data", "file header"),
+            (b"II*\0\x10\0\0\0CR\x02\0", "Canon CR2"),
             (b"\x00\x00\x00\x18ftypheic", "HEIF or HEIC"),
             (b"\x00\x00\x00\x18ftypmp42", "MP4 or QuickTime"),
             (b"GIF89aprivate-test-data", "JPEG, PNG or WebP copy"),

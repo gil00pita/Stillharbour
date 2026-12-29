@@ -1,4 +1,4 @@
-//! Session-only galleries with a separate, private inbox. The HTTP adapter never receives a Library.
+//! Guest snapshots and the password-protected browser view share one loopback listener.
 use crate::viewer_actions;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use hyper::body::Bytes;
@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 mod server;
 mod uploads;
+mod web;
 use ring::{hmac, rand::SystemRandom};
 use zeroize::Zeroizing;
 
@@ -29,6 +30,7 @@ pub struct Sharing {
 }
 
 struct Draft {
+    origin: Option<String>,
     album: Option<String>,
     photos: Vec<SharedPhoto>,
     id: String,
@@ -36,9 +38,35 @@ struct Draft {
     images: Vec<Bytes>,
 }
 
+const DEFAULT_LOCAL_PORT: u16 = 47831;
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct Endpoint {
+    origin: String,
+    local_port: u16,
+}
+
+impl Endpoint {
+    pub(super) fn new(origin: String, local_port: Option<u16>) -> Result<Self> {
+        Self::web(Some(origin), local_port.unwrap_or(DEFAULT_LOCAL_PORT))
+    }
+
+    pub(super) fn web(origin: Option<String>, local_port: u16) -> Result<Self> {
+        let origin = match origin {
+            Some(value) => checked_origin(&value)?,
+            None => format!("http://127.0.0.1:{local_port}"),
+        };
+        if local_port < 1024 {
+            return Err(invalid("Choose a local proxy port from 1024 to 65535."));
+        }
+        Ok(Self { origin, local_port })
+    }
+}
+
 #[derive(Default)]
 struct Host {
-    running: bool,
+    listening: Option<Endpoint>,
+    web: web::Access,
     galleries: Vec<Gallery>,
     inbox: Vec<uploads::Upload>,
 }
@@ -60,22 +88,25 @@ fn busy<T>(_: T) -> AppError {
     AppError::new(ErrorCode::Busy, "Sharing is busy. Try again.")
 }
 
-fn configured_origin() -> Option<String> {
-    let origin = std::env::var("STILLHARBOUR_SHARING_ORIGIN").ok()?;
-    valid_origin(&origin).then_some(origin)
+fn checked_origin(origin: &str) -> Result<String> {
+    sharing_origin(origin)
+        .map(str::to_owned)
+        .ok_or_else(|| invalid("Save a valid HTTPS hostname and port in Settings before sharing."))
 }
-fn valid_origin(origin: &str) -> bool {
-    let Some((host, port)) = origin
-        .strip_prefix("https://")
-        .and_then(|s| s.rsplit_once(':'))
-    else {
-        return false;
-    };
-    valid_mobile_host(host)
-        && host == host.to_ascii_lowercase()
-        && port
-            .parse::<u16>()
-            .is_ok_and(|p| p >= 1024 && p.to_string() == port)
+
+// Match browser origin serialization without admitting credentials, paths,
+// arbitrary schemes or additional privileged ports.
+fn sharing_origin(origin: &str) -> Option<&str> {
+    let authority = origin.strip_prefix("https://")?;
+    let (host, port) = authority.rsplit_once(':').unwrap_or((authority, "443"));
+    if !valid_mobile_host(host) || host != host.to_ascii_lowercase() {
+        return None;
+    }
+    if port == "443" {
+        return Some(origin.strip_suffix(":443").unwrap_or(origin));
+    }
+    let number = port.parse::<u16>().ok()?;
+    (number >= 1024 && number.to_string() == port).then_some(origin)
 }
 
 fn visible_pixels(image: DynamicImage) -> DynamicImage {
@@ -144,7 +175,13 @@ fn valid_lifetime(expires: SystemTime, now: SystemTime) -> Result<Duration> {
 }
 
 impl Sharing {
-    pub fn prepare(&self, library: &Library, source: ShareSource) -> Result<ShareDraft> {
+    pub fn prepare(
+        &self,
+        library: &Library,
+        source: ShareSource,
+        origin: Option<String>,
+    ) -> Result<ShareDraft> {
+        let origin = origin.as_deref().map(checked_origin).transpose()?;
         let mut slot = self.draft.try_lock().map_err(busy)?;
         *slot = None;
         let (album, assets) = library.share_assets(source)?;
@@ -170,6 +207,7 @@ impl Sharing {
         }
         let id = Uuid::new_v4().to_string();
         *slot = Some(Draft {
+            origin: origin.clone(),
             album,
             photos,
             id: id.clone(),
@@ -179,7 +217,7 @@ impl Sharing {
         Ok(ShareDraft {
             id,
             previews,
-            origin: configured_origin(),
+            origin,
         })
     }
 
@@ -191,20 +229,44 @@ impl Sharing {
         Ok(())
     }
 
+    fn listen(&self, host: &mut Host, endpoint: Endpoint) -> Result<()> {
+        if let Some(active) = &host.listening {
+            if active != &endpoint {
+                return Err(AppError::new(
+                    ErrorCode::Busy,
+                    if host.web.enabled() {
+                        format!(
+                            "The web server uses local port {}. Turn it off before changing the address or port.",
+                            active.local_port
+                        )
+                    } else if host.galleries.is_empty() {
+                        "The previous sharing address is closing. Try again in a moment.".to_owned()
+                    } else if active.origin != endpoint.origin {
+                        "Active links use a different hostname. Restore the previous address or revoke those links before switching.".to_owned()
+                    } else {
+                        format!(
+                            "Active links use local port {}. Restore that port in Settings or revoke those links before switching ports.",
+                            active.local_port
+                        )
+                    },
+                ));
+            }
+        } else {
+            server::start(self.host.clone(), endpoint.clone())?;
+            host.listening = Some(endpoint);
+        }
+        Ok(())
+    }
+
     pub fn publish(
         &self,
         id: &str,
-        origin: String,
+        endpoint: Endpoint,
         title: String,
         days: u32,
         protected: bool,
         access: Option<ShareAccess>,
     ) -> Result<SharedLink> {
-        if configured_origin().as_ref() != Some(&origin) {
-            return Err(invalid(
-                "Configure a matching HTTPS sharing host before creating links.",
-            ));
-        }
         let mut slot = self.draft.try_lock().map_err(busy)?;
         let draft = slot
             .as_ref()
@@ -212,13 +274,15 @@ impl Sharing {
             .ok_or_else(|| {
                 invalid("This review expired. Reopen sharing to review the photos again.")
             })?;
+        if draft.origin.as_ref() != Some(&endpoint.origin) {
+            return Err(invalid(
+                "The sharing address changed. Reopen sharing to review it again.",
+            ));
+        }
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
-        let gallery = host.new_gallery(draft, &origin, title, days, protected, access)?;
-        if !host.running {
-            server::start(self.host.clone(), origin)?;
-            host.running = true;
-        }
+        let gallery = host.new_gallery(draft, &endpoint.origin, title, days, protected, access)?;
+        self.listen(&mut host, endpoint)?;
         let link = gallery.link.clone();
         host.galleries.push(gallery);
         *slot = None;
@@ -274,6 +338,7 @@ impl Sharing {
         let mut host = self.host.lock().unwrap_or_else(|e| e.into_inner());
         host.galleries.clear();
         host.inbox.clear();
+        host.web = web::Access::default();
     }
 }
 

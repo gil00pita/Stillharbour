@@ -13,6 +13,7 @@ use std::{
 };
 use tokio::{io::AsyncReadExt, process::Command};
 mod color;
+mod cr2;
 mod video;
 pub(crate) use video::MotionIndex;
 #[cfg(windows)]
@@ -38,10 +39,10 @@ const ICC_POLICY_UNSUPPORTED: &str = "The embedded ICC color profile is invalid,
 pub(crate) const EMPTY_FILE: &str =
     "This file is empty (0 bytes). Check that it finished copying or downloading.";
 pub(crate) const INPUT_TOO_LARGE: &str = "This file is larger than the 32 MiB limit for reading metadata or creating previews here. Try a smaller copy.";
-const UNKNOWN_FORMAT: &str = "The file header does not match JPEG, PNG or WebP. Check the file type and try opening it in another app.";
+const UNKNOWN_FORMAT: &str = "The file header does not match a supported image format. Check the file type and try opening it in another app.";
 const UNSUPPORTED_FORMAT: &str =
     "Stillharbour cannot read this image format here. Try a JPEG, PNG or WebP copy.";
-const HEIF_HEADER: &str = "The file has a HEIF or HEIC header. Stillharbour can read only JPEG, PNG and WebP images here. Try an exported JPEG copy.";
+const HEIF_HEADER: &str = "The file has a HEIF or HEIC header. This reader cannot open HEIF or HEIC. Try an exported JPEG copy.";
 const VIDEO_HEADER: &str = "The file has an MP4 or QuickTime header but no readable video track. Check that it opens in a video player.";
 // File-backed JPEG previews on macOS have a different side limit.
 #[cfg(target_os = "macos")]
@@ -194,12 +195,17 @@ fn decode_bytes(bytes: &[u8], edge: u32, hint: PreviewFormat) -> Result<MediaRep
     if matches!(hint, PreviewFormat::Video) {
         return video::poster(Cursor::new(bytes), edge);
     }
+    #[cfg(not(target_os = "macos"))]
+    if cr2::matches(bytes) {
+        let (preview, orientation) = cr2::preview(bytes)?;
+        return decode_reader(image_reader(preview)?, edge, orientation);
+    }
     let reader = image_reader(bytes)?;
     #[cfg(target_os = "macos")]
     if !baseline_format(reader.format()) {
         return crate::native_preview::decode(bytes, edge, hint);
     }
-    let result = decode_reader(reader, edge);
+    let result = decode_reader(reader, edge, None);
     // Only an explicit unsupported color policy may use the native color
     // transform. Never bypass malformed-image or allocation-limit failures.
     #[cfg(target_os = "macos")]
@@ -247,6 +253,7 @@ fn checked_decoder<'a, R: std::io::BufRead + std::io::Seek + 'a>(
 fn decode_reader<R: std::io::BufRead + std::io::Seek>(
     reader: ImageReader<R>,
     edge: u32,
+    outer_orientation: Option<image::metadata::Orientation>,
 ) -> Result<MediaReport> {
     let decode_start = crate::performance::clock();
     if !crate::rendition::supported_edge(edge) {
@@ -266,7 +273,10 @@ fn decode_reader<R: std::io::BufRead + std::io::Seek>(
     }
     #[cfg(not(target_os = "macos"))]
     let profile = color::embedded(&mut decoder)?;
-    let orientation = decoder.orientation().map_err(decode_error)?;
+    let orientation = match outer_orientation {
+        Some(value) => value,
+        None => decoder.orientation().map_err(decode_error)?,
+    };
     let image = image::DynamicImage::from_decoder(decoder).map_err(decode_error)?;
     crate::performance::since(
         crate::performance::Metric::Decode,
@@ -351,29 +361,57 @@ pub fn worker_file_arguments(edge: &std::ffi::OsStr, hint: Option<&std::ffi::OsS
             "Use the versioned rendition protocol for larger tiers.",
         ));
     }
-    let report = file_report(edge, hint);
+    let report = file_report(edge, hint, None);
     serde_json::to_writer(std::io::stdout().lock(), &report).map_err(|e| {
         AppError::new(ErrorCode::WorkerFailed, "Could not return preview data.").caused_by(e)
     })
 }
 
+/// Transfer signalled for a limited-range BT.2020 non-constant luminance poster.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HdrTransfer {
+    Pq,
+    Hlg,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChromaLocation {
+    Left,
+    TopLeft,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HdrSignal {
+    pub transfer: HdrTransfer,
+    pub chroma: ChromaLocation,
+}
+
+/// Optional isolated desktop adapter. Receives one self-contained sample
+/// and the bounded destination dimensions, never a source handle or path.
+pub type VideoPosterDecoder = fn(Vec<u8>, u32, u32, Option<HdrSignal>) -> Option<image::RgbaImage>;
+
 pub fn worker_v2_arguments(
     edge: &std::ffi::OsStr,
     hint: Option<&std::ffi::OsStr>,
     file_backed: bool,
+    video_decoder: Option<VideoPosterDecoder>,
 ) -> Result<()> {
     let (edge, hint) = worker_options(edge, hint)?;
     let report = if file_backed {
-        file_report(edge, hint)
+        file_report(edge, hint, video_decoder)
     } else {
         stdin_report(edge, hint)
     };
     crate::rendition::write_frame(std::io::stdout().lock(), report, edge)
 }
 
-fn file_report(edge: u32, hint: PreviewFormat) -> Result<MediaReport> {
+fn file_report(
+    edge: u32,
+    hint: PreviewFormat,
+    video_decoder: Option<VideoPosterDecoder>,
+) -> Result<MediaReport> {
     if matches!(hint, PreviewFormat::Video) {
-        return video::file_poster(edge);
+        return video::file_poster(edge, video_decoder);
     }
     #[cfg(target_os = "macos")]
     {
@@ -708,6 +746,7 @@ mod tests {
                     .with_guessed_format()
                     .unwrap(),
                 256,
+                None,
             )
             .unwrap();
             let native = crate::native_preview::decode(&bytes, 256, PreviewFormat::Auto).unwrap();

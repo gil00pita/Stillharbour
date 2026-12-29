@@ -14,7 +14,13 @@ import {
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { NativeSelect } from '@/components/NativeSelect';
-import { readSetup } from '@/utils/setup-preferences';
+import {
+  DEFAULT_LOCAL_PORT,
+  mobileOrigin,
+  proxyTarget,
+  readSetup,
+  type MobileAddress,
+} from '@/utils/setup-preferences';
 import type { GuestUpload, ShareDraft, SharedLink, ShareSource } from '../../bindings';
 import { errorMessage, library, libraryData } from '../../ipc';
 
@@ -160,16 +166,27 @@ function ReviewedPhotos({ draft }: { draft: ShareDraft }) {
   );
 }
 
-function HostStatus({ origin, ready }: { origin: string | null; ready: boolean }) {
+function HostStatus({ address, ready }: { address: MobileAddress | null; ready: boolean }) {
+  const origin = address ? mobileOrigin(address) : null;
   return (
     <Box bg="bg.subtle" p="3" borderRadius="md" overflowWrap="anywhere">
       {!origin
-        ? 'Save a hostname and port in Utilities → Devices to set up sharing.'
-        : ready
-          ? 'Desktop host · ' + origin
-          : 'Hosting is off. Configure the desktop HTTPS proxy and set STILLHARBOUR_SHARING_ORIGIN to ' +
-            origin +
-            ' before starting Stillharbour.'}
+        ? 'Save a hostname and port in Settings → Hostname to set up sharing.'
+        : origin.startsWith('http://')
+          ? 'Photo sharing requires HTTPS. Choose HTTPS or a secure custom port in Settings → Hostname.'
+          : ready
+            ? 'Desktop host · ' + origin
+            : 'The saved address changed. Reopen sharing to review the current address.'}
+      {address && address.port !== '80' && (
+        <>
+          <Text m="0" mt="1" fontSize="sm" color="fg.muted">
+            Local proxy target · {proxyTarget(address)}
+          </Text>
+          <Text m="0" mt="1" fontSize="sm" color="fg.muted">
+            Forward /s/* to this address over your HTTPS proxy. Keep the full path and Host header.
+          </Text>
+        </>
+      )}
     </Box>
   );
 }
@@ -221,7 +238,8 @@ export function ShareDialog({
   const publishing = useRef(false);
   const [error, setError] = useState('');
   const address = readSetup(catalogId).mobile;
-  const origin = address ? 'https://' + address.hostname.toLowerCase() + ':' + address.port : null;
+  const origin = address ? mobileOrigin(address) : null;
+  const ready = Boolean(origin?.startsWith('https://') && draft?.origin === origin);
 
   useEffect(() => {
     if (warning) return;
@@ -235,7 +253,14 @@ export function ShareDialog({
     void Promise.resolve().then(async () => {
       if (!current) return;
       try {
-        const result = await libraryData({ kind: 'share_prepare', source: scope }, 'share_draft');
+        const result = await libraryData(
+          {
+            kind: 'share_prepare',
+            source: scope,
+            origin: origin?.startsWith('https://') ? origin : null,
+          },
+          'share_draft',
+        );
         if (!current) return discard(result.id);
         id = result.id;
         setDraft(result);
@@ -247,10 +272,18 @@ export function ShareDialog({
       current = false;
       if (id) discard(id);
     };
-  }, [scope, warning]);
+  }, [scope, warning, origin]);
 
   async function publish() {
-    if (!origin || draft?.origin !== origin || publishing.current || invalidDate || invalidPassword)
+    if (
+      !ready ||
+      !address ||
+      !origin ||
+      !draft ||
+      publishing.current ||
+      invalidDate ||
+      invalidPassword
+    )
       return;
     publishing.current = true;
     setBusy(true);
@@ -262,6 +295,7 @@ export function ShareDialog({
             kind: 'share_publish',
             id: draft.id,
             origin,
+            local_port: Number(address.localPort ?? DEFAULT_LOCAL_PORT),
             title: title.trim(),
             days: days === 'date' ? 7 : Number(days),
             protected: protectedLink,
@@ -317,7 +351,6 @@ export function ShareDialog({
         </Text>
       </Panel>
     );
-  const ready = Boolean(origin && draft?.origin === origin);
   return (
     <Panel
       title={scope.kind === 'album' ? 'Share album' : 'Share photos'}
@@ -425,13 +458,13 @@ export function ShareDialog({
               />
               {upload && (
                 <Text fontSize="sm" color="fg.muted">
-                  Save uploads from Devices → Received photos before closing the app or switching
+                  Save uploads from Settings → Received photos before closing the app or switching
                   catalogs.
                 </Text>
               )}
             </Stack>
           </Grid>
-          <HostStatus origin={origin} ready={ready} />
+          <HostStatus address={address} ready={ready} />
         </>
       )}
       {error && (

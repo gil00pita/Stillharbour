@@ -1,4 +1,6 @@
 import { Box, Heading, Text, chakra } from '@chakra-ui/react';
+import { DevicePreferences } from '@/components/MobileSetup';
+import { DangerZone } from './components/DangerZone';
 import { ThemeSettings } from './components/ThemeSettings';
 import { LibraryLocations } from './components/LibraryLocations';
 import { PreviewCacheSettings } from './components/PreviewCacheSettings';
@@ -24,6 +26,7 @@ type SettingsScreenProps = {
   onImportLibrary?: () => void;
   importedId?: string | null;
   needsLibrary?: boolean;
+  focusHostname?: boolean;
   onStructure?: () => void;
   catalogId?: string | null;
   onSaveImportDestination?: (rootId: string | null) => Promise<ImportDestinationPreference>;
@@ -51,6 +54,7 @@ export function SettingsScreen({
   onImportLibrary,
   importedId,
   needsLibrary = false,
+  focusHostname = false,
   onStructure,
   catalogId = null,
   onSaveImportDestination,
@@ -79,10 +83,12 @@ export function SettingsScreen({
   const windows = /Windows NT/i.test(navigator.userAgent);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const hostname = useRef<HTMLHeadingElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!initialRootId) heading.current?.focus();
-  }, [initialRootId]);
+    if (focusHostname && hostname.current) hostname.current.focus();
+    else if (!initialRootId) heading.current?.focus();
+  }, [initialRootId, focusHostname]);
   function update(patch: Partial<AppPreferences>) {
     setDraft((value) => ({ ...value, ...patch }));
     setSaved(false);
@@ -170,6 +176,9 @@ export function SettingsScreen({
             </Button>
           </Box>
         )}
+        {catalogId && (
+          <DevicePreferences key={catalogId} catalogId={catalogId} hostnameRef={hostname} />
+        )}
         <PreviewCacheSettings
           onRefresh={onRefresh}
           onShowIssues={onShowIssues}
@@ -212,7 +221,7 @@ export function SettingsScreen({
           onError={onError}
         />
         <ImportDestinationSettings
-          key={catalogId ?? 'unavailable'}
+          key={`import-destination:${catalogId ?? 'unavailable'}`}
           catalogId={catalogId}
           preference={status?.importDestination ?? null}
           roots={status?.roots ?? []}
@@ -309,6 +318,12 @@ export function SettingsScreen({
             </Text>
           )}
         </chakra.form>
+        <DangerZone
+          key={`danger-zone:${catalogId ?? 'unavailable'}`}
+          catalogId={catalogId ?? null}
+          status={status}
+          disabled={formsBusy}
+        />
       </Box>
     </Box>
   );

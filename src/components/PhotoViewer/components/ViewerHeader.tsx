@@ -5,6 +5,7 @@ import {
   Copy,
   Ellipsis,
   Printer,
+  ScanFace,
   Trash2,
   Monitor,
   Lock,
@@ -34,8 +35,10 @@ export function ViewerHeader({
   edge,
   openWithMenu,
   optionsMenu,
+  faceNames,
 }: {
   name: string;
+  faceNames: { visible: boolean; toggle: () => void } | null;
   onShare: () => void;
   video: boolean;
   status: string | null;
@@ -172,6 +175,12 @@ export function ViewerHeader({
             <Menu.Content aria-label="More options" width="64">
               {!video && (
                 <>
+                  {faceNames && (
+                    <Menu.Item value="face-names" onClick={faceNames.toggle}>
+                      <AppIcon icon={ScanFace} />
+                      {faceNames.visible ? 'Hide face names' : 'Show face names'}
+                    </Menu.Item>
+                  )}
                   <Menu.Item
                     value="print"
                     disabled={disabled}

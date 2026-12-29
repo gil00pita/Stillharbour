@@ -4,6 +4,16 @@ Read [build capabilities](CODEX_SPEC.md), [architecture](ARCHITECTURE.md), the
 [preservation contract](PRESERVATION_CONTRACT.md) and [AGENTS.md](../AGENTS.md)
 before changing native behavior. Use disposable generated media for tests.
 
+## Project skills
+
+The 13 versioned directories under [`.agents/skills`](../.agents/skills/)
+cover Chakra UI, accessibility, responsive layout, React, TypeScript, Rust,
+SQLite migration practices, testing, debugging, code review and GitHub
+Actions. They are optional development references. The application and its
+build do not load them. Previous project skills remain in Git history.
+Personal, system and plugin skills are managed separately, so the full
+skill picker may list additional entries even in a new session.
+
 ## Setup
 
 CI uses Node.js 24 and Python 3.13. The repository requires Node.js
@@ -33,7 +43,8 @@ verify installed helpers. See [dependencies](DEPENDENCIES.md) for the pins.
 otherwise port 1420. The desktop Vite cache and lock are separate from
 `npm run dev`, so both servers can run on different ports. Vite ignores Cargo's
 `target` output. A frontend-only `npm run dev` cannot provide native catalog
-or filesystem behavior.
+or filesystem behavior. Ordinary browser visits show instructions for the
+login or gallery URL. Only Tauri starts the catalog.
 
 ### Development catalog
 
@@ -111,6 +122,11 @@ job fails. The workflow creates no GitHub Release and leaves the
 Choose checks for changed behavior and consumers, including shared dependencies.
 Run `git diff --check` for every change and Prettier on changed supported files.
 
+In generated rename coordination tests, wait for the scan and thumbnail
+workers to release their library references before reviewing undo. A
+completed scan row alone does not guarantee that Windows file handles
+have closed. Keep the fixture timeout and production lock checks in place.
+
 | Change                                                            | Local validation                                                                                        |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Documentation only                                                | Formatting, local links/anchors, paths, commands and whitespace                                         |
@@ -187,13 +203,25 @@ frontend build and run release preflight after desktop testing.
 ```sh
 cargo test --locked -p stillharbour-core --features fixture-probes --lib -- media:: playback::
 cargo test --locked -p stillharbour --bin stillharbour -- playback::
-npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoPlayer src/components/ActivityDrawer src/library/media-details.test.tsx
+npm test -- src/components/PhotoViewer src/components/OriginalPhoto src/components/VideoSupport src/components/AssetBrowser src/components/VideoPlayer src/components/ActivityDrawer src/library/media-details.test.tsx
 cargo test --locked -p stillharbour-core --features fixture-probes --test media_process --test windows_library
 cargo build --locked -p stillharbour-core --bin stillharbour-media-worker
 npm run desktop:test:build
 node node_modules/@wdio/cli/bin/wdio.js run wdio.conf.mjs --spec tests/desktop/media-previews.e2e.mjs
 npm run build
 npm run release:check
+```
+
+On Windows with 64-bit VLC 3 in Program Files, run the decoder check and
+the colour check against generated HEVC PQ and HLG clips. The first checks
+the worker without a media handle. The second passes a read-only fixture
+handle. The desktop media test simulates missing VLC once before repeating
+the check against the real installation. It also tests picture clicks.
+Use an isolated target if another app session is open. Run this before building the instrumented desktop,
+since Cargo may rebuild the executable.
+
+```sh
+cargo test --locked -p stillharbour --test hdr_posters -- --ignored
 ```
 
 ### FFmpeg fixture probe
@@ -346,6 +374,13 @@ The instrumented `desktop-test` window and webview document both use
 `[Testing] Stillharbour`. WDIO compares these titles to identify the active
 window. Normal `desktop:dev` and production builds keep `Stillharbour`.
 
+- Exercise the reset review with
+  `npm run desktop:test -- --spec tests/desktop/settings-reset.e2e.mjs`.
+  The isolated app cancels the review and rejects an incorrect phrase.
+  Run `cargo test --locked -p stillharbour-core --lib -- reset_app_data catalog_quiescence cache_cleanup`
+  for the destructive portion on generated storage. Use a disposable OS
+  profile with its own WebView data for any manual confirmation and relaunch
+  test. Never confirm a reset against a personal or shared development catalog.
 - In the gallery, **Clear selection** empties the batch but leaves thumbnails
   in selection mode. Use **Done selecting** before checking an **Open** action.
   Start timeline wheel tests with an empty search and a scrollable viewport so
@@ -355,6 +390,17 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   command to read settings.
 - Use one fixture selector per `test_library_fixture` request. The media
   preview spec sets `media: true` for the two clips and tagged JPEG.
+- Before releasing either generated import comparison root, wait for thumbnail
+  jobs to settle. Retry only a typed busy refusal within the fixture deadline.
+  A cache conflict or other maintenance failure must still fail the check.
+- For Duplicates and Integrity, wait for **Scan details** inside **Scan results**
+  before checking the report navigation. The native job can finish while the
+  utility still shows progress and the section positions are changing.
+- Run `npm run desktop:test -- --spec tests/desktop/setup-queue.e2e.mjs --spec tests/desktop/utilities-scans.e2e.mjs`
+  to check the first-run handoff and the Devices shortcut. The queue case
+  seeds only the local service requests for a generated catalog. It imports
+  generated portraits, checks both read-only scans and reloads the WebView.
+  Wizard submission and hostname validation are covered in App component tests.
 - The [People spec](../tests/desktop/people.e2e.mjs) uses `people: true`
   for a generated solo portrait, a second photo with that person and
   another face, and one AVI. Both images are drawings made with ellipses.
@@ -375,6 +421,17 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   rescan all. Clear results and scan the pair to verify reviewed names
   independently of matching and recovery. Run the per-photo cache tests with
   `cargo test --locked -p stillharbour-core --lib people_results_survive_reopen`.
+  Run `npx vitest run src/components/People`
+  for backend fallback, multi-example grouping and cache recovery. Check
+  the displayed WebGL or CPU backend on the generated portraits. To exercise
+  fallback in an isolated test worker, deny WebGL contexts at startup and,
+  separately, use `WEBGL_lose_context` between photos and during a draw. Verify
+  that the current photo completes once and subsequent photos use CPU.
+  Confirm the label in both Activity and People. A WebView can ignore a
+  browser launch flag. Keep any injected context denial in an isolated test
+  copy of the worker and restore the production build after testing.
+  Do not infer hardware availability or whole-library throughput from the
+  backend label or a synthetic inference benchmark.
 
 - For [Activity scheduling](decisions/ADR-0112-activity-queue.md), run
   `cargo test --locked -p stillharbour-core --features fixture-probes --lib -- library::activity library::service library::inspection_jobs`,
@@ -382,10 +439,19 @@ window. Normal `desktop:dev` and production builds keep `Stillharbour`.
   and `npx vitest run src/components/ActivityDrawer src/components/People src/components/App/App.test.tsx src/components/PreparationBanner src/components/InspectionScreen`.
   The desktop library-maintenance fixture checks ordering and handoff.
 
-- Exercise schema 20 with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export`.
+- Exercise schema 21 and both version 20 layouts with `cargo test --locked -p stillharbour-core --lib -- catalog:: library::catalog_metadata catalog_restore library::metadata_export both_v20_catalogs`.
   Use disposable catalogs. Migration retains an independent copy before
   changing the schema. Older builds reject the upgraded catalog.
+  Review the [desktop schema expectation](../tests/desktop/catalog-schema.mjs)
+  with each migration. The Foundation, Map and metadata export tests check
+  the fresh catalog, operation journal and exported catalog against it.
 
+- For issue filters and the compact display menu, build with
+  `npm run desktop:test:build`, then run
+  `npm run desktop:test -- --spec tests/desktop/metadata-issues.e2e.mjs --spec tests/desktop/display-menu.e2e.mjs --spec tests/desktop/utilities-scans.e2e.mjs`.
+  Use the generated fixtures only. Include the media worker, geography and
+  catalog tests above for changes to observations or corrections. Rebuild
+  production assets with `npm run build` and run `npm run release:check`.
 - The Activity spec (`jobs-page.e2e.mjs`) requests `jobIssues: true` from `test_library_fixture`.
   Its extra generated file exceeds the shared metadata input limit by one
   byte. Platform readers can accept the malformed samples in the default
@@ -487,12 +553,16 @@ checking in an entry does not start or connect a server.
 
 The normal app can review generated photos with no network configuration.
 For a private-network test, provision a dedicated HTTPS origin on a trusted
-desktop. Use a hostname and port saved in Utilities → Devices, with local
+desktop. Use a hostname and port saved in Settings → Hostname, with local
 DNS and a certificate trusted by recipients. Keep public forwarding off.
-Forward GET requests under `/s/` and POST only to `/s/upload` unchanged to
-`http://127.0.0.1:47831` over HTTP/1.1. Keep the path prefix. Set an 8 MiB
+Choose a separate **Local proxy port** (1024–65535). The default is 47831,
+including previously saved addresses. This example uses 8132. Forward GET
+requests under `/s/` and POST only to `/s/upload` unchanged to
+`http://127.0.0.1:8132` over HTTP/1.1. Use the selected port in each upstream
+rule below. Keep the path prefix. Set an 8 MiB
 body limit and preserve Content-Length for uploads. Preserve
-Host including port, Origin, Authorization, X-Gallery-Id and X-Gallery-Code.
+Host including any nonstandard port, Origin, Authorization, X-Gallery-Id
+and X-Gallery-Code.
 Keep each `/s/<gallery-id>` path intact. Disable
 caching, header logging, redirects and content rewriting. Restrict clients
 to the private network, rate-limit traffic and isolate this origin from
@@ -501,9 +571,32 @@ other sites and service workers. Do not expose the local port directly.
 In a dedicated, access-restricted HTTPS site, route gallery requests before
 any fallback to the main app. This example uses Caddy’s
 [reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
-inside the existing private site configuration.
+inside the existing private site configuration. If you want browser login,
+include the two owner rules below. The proxy must replace X-Forwarded-Proto
+with `https` for requests terminating over TLS. Preserve the original Host,
+Origin when present, Content-Length and Authorization. Allow POST only to
+the two owner session routes and the existing guest upload route. Never log
+request bodies or authorization headers. Keep the bare root and all
+`/online/*` routes isolated from other applications and service workers.
 
 ```caddyfile
+@ownerPage {
+    method GET
+    path / /online/*
+}
+@ownerLogin {
+    method POST
+    path /online/login /online/logout
+}
+handle @ownerPage {
+    reverse_proxy 127.0.0.1:8132
+}
+handle @ownerLogin {
+    request_body {
+        max_size 128
+    }
+    reverse_proxy 127.0.0.1:8132
+}
 @gallery {
     method GET
     path /s /s/*
@@ -513,39 +606,58 @@ inside the existing private site configuration.
     path /s/upload
 }
 handle @gallery {
-    reverse_proxy 127.0.0.1:47831
+    reverse_proxy 127.0.0.1:8132
 }
 handle @contribute {
     request_body {
         max_size 8388608
     }
-    reverse_proxy 127.0.0.1:47831
+    reverse_proxy 127.0.0.1:8132
 }
 handle {
     respond 404
 }
 ```
 
-Launch the desktop app with `STILLHARBOUR_SHARING_ORIGIN` set to the exact
-lowercase HTTPS origin including port, for example
-`https://photos.example:8443`, without a trailing slash. Use a dedicated
-test catalog. Sharing starts only on Create link. A matching value does not
-prove proxy readiness. With an active generated link, GET `/s/ready` through
+Save the public hostname and port in **Settings → Hostname**. The native
+adapter validates that origin during review and publication, and again
+when enabling network login. No environment variable or restart is needed.
+For **HTTPS (443)** the resulting origin is
+`https://photos.example`. Explicit `:443` also produces a portless origin.
+For **Custom port**, include the configured port, e.g. `https://photos.example:8443`.
+An HTTP address on port 80 can be saved in Settings but cannot publish
+galleries or enable network login. The origin names the external site.
+The listener uses the local port on publication or enablement. Keep this port
+out of the external origin. Never use the Vite development server as the
+production proxy. Change ports after browser access is off, all links end
+and the previous listener closes. If the port is busy, free it and retry
+the review or select a new port and reconfigure the proxy. Use a dedicated
+test catalog. **Create link** and **Enable web server** are independent.
+To check browser login, open **Settings → Web server**, set the login
+password, turn the server on, choose **Copy local URL** and open the
+address in a separate browser on this computer. A direct connection to `http://127.0.0.1:47831/`
+at the default port needs no proxy or hostname. If the connection is refused,
+check the switch and active port. Login starts off after each launch.
+For other devices, use **Copy login URL** through the private HTTPS proxy.
+Check sign-in, viewing, expiry, password change and shutdown. Saving the
+address does not prove proxy readiness. With an active generated link, GET `/s/ready` through
 the HTTPS origin must return 204 without a token. An HTML response means a
 frontend fallback intercepted the request. The browser entry never mounts
 the catalog for shared URLs. Keep the development server private and never
 publish it as the gallery. Verify with generated media in a separate browser.
-Revoke links and disable the proxy when finished. See
+Turn off the server, revoke links and disable the proxy when finished. See
 [trust boundaries](decisions/ADR-0110-desktop-sharing.md).
 
 Focused checks include `cargo test --locked -p stillharbour -p stillharbour-core --lib --bins sharing`,
-`node --test scripts/tests/sharing-gallery.test.mjs`,
-`npx vitest run src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
+`node --test scripts/tests/sharing-gallery.test.mjs scripts/tests/online-login.test.mjs`,
+`npx vitest run src/guest.test.tsx src/components/WebServerSettings src/components/MobileSetup src/components/App/App.test.tsx src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
 and the isolated Albums harness above. To exercise the loopback publisher
-with generated photos, set `STILLHARBOUR_SHARING_ORIGIN` to exactly
-`https://photos.invalid:8443` only for `npm run desktop:test:albums`.
+with generated photos, set `STILLHARBOUR_TEST_SHARING=1` only for
+`npm run desktop:test:albums`. The fixture supplies `https://photos.invalid:8443`
+as typed request data and checks both direct and proxied sign-in.
 Use an unoccupied loopback port 47831 without an attached proxy. This test
-checks the passcode challenge, manifest, JPEG and revocation locally. It also
+checks browser login, cached JPEGs and password rotation while a guest
+gallery is live. It verifies the guest passcode, manifest and revocation, then
 opens Shared, reviews an album, extends a selection, checks the same guest
 address and deletes that share while the album stays active.
 It never resolves the placeholder name. Check `sharingLoopbackChecked` in

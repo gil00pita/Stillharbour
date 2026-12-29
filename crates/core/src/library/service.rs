@@ -27,6 +27,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "app_reset.rs"]
+mod app_reset;
 #[path = "catalog_quiescence.rs"]
 mod catalog_quiescence;
 #[path = "original.rs"]
@@ -40,16 +42,19 @@ mod rendition_jobs;
 pub use catalog_quiescence::CatalogRestoreLease;
 
 #[cfg(not(feature = "ffmpeg-probe"))]
-pub const THUMBNAIL_POLICY: &str = "p2-v4-video-icc-srgb8-preview";
+pub const THUMBNAIL_POLICY: &str = "p2-v11-hdr-poster";
 #[cfg(feature = "ffmpeg-probe")]
-pub const THUMBNAIL_POLICY: &str = "p2-v7-ffmpeg-fixture-preview";
+pub const THUMBNAIL_POLICY: &str = "p2-v9-cr2-ffmpeg-fixture-preview";
 const CACHE_POLICIES: &[&str] = &[
     THUMBNAIL_POLICY,
+    "p2-v10-mp4-keyframe-preview",
+    "p2-v8-cr2-embedded-preview",
+    #[cfg(feature = "ffmpeg-probe")]
+    "p2-v7-ffmpeg-fixture-preview",
     #[cfg(feature = "ffmpeg-probe")]
     "p2-v6-ffmpeg-fixture-preview",
     #[cfg(feature = "ffmpeg-probe")]
     "p2-v5-ffmpeg-fixture-preview",
-    #[cfg(feature = "ffmpeg-probe")]
     "p2-v4-video-icc-srgb8-preview",
     "p2-v3-tall-jpeg-srgb8-preview",
     "p2-v2-bounded-pyramid-srgb8-preview",

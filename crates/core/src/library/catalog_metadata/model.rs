@@ -87,9 +87,70 @@ pub enum RotationDirection {
     Right,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum MetadataIssue {
+    Location,
+    Capture,
+    Camera,
+    Tags,
+    Creator,
+    Copyright,
+    Invalid,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PhotoCorrections {
+    pub captured_at: Option<String>,
+    pub camera: Option<String>,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub creator: Option<String>,
+    pub copyright: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoTagChange {
+    pub expected: Vec<String>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PhotoAlbumChange {
+    Create {
+        name: String,
+    },
+    Membership {
+        id: String,
+        expected_version: u32,
+        remove: bool,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CorrectionDetail {
+    pub version: u32,
+    pub values: PhotoCorrections,
+    pub issues: Vec<MetadataIssue>,
+    pub album_ids: Vec<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CatalogMetadataRequest {
+    SaveCorrections {
+        asset_id: String,
+        expected_revision: String,
+        expected_version: u32,
+        values: PhotoCorrections,
+        tags: Option<PhotoTagChange>,
+        album: Option<PhotoAlbumChange>,
+    },
     RotatePhoto {
         asset_id: String,
         expected_revision: String,
@@ -169,6 +230,7 @@ pub enum CatalogMetadataRequest {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum CatalogMetadataReply {
+    Corrections(CorrectionDetail),
     Rotation(super::super::model::PhotoRotation),
     Albums(AlbumPage),
     ExportHistory(Vec<super::super::metadata_export::model::MetadataExportRecord>),

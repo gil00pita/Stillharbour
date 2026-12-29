@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { ScanBanner } from '@/components/PreparationBanner';
 import { ScanProgressTrack } from '@/components/ScanJobProgress';
-import { Activity, useId, useEffect, useRef, useState } from 'react';
+import { Activity, useId, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { PageHeader } from '@/components/PageHeader';
 import { AppIcon } from '@/components/AppIcon';
@@ -34,7 +34,7 @@ import {
 } from './scan';
 import portraits from './components/people-art.svg';
 import { ScanScope } from './components/ScanScope';
-import { faceScanProgress, useReportFaceScan } from './face-scan-activity';
+import { faceScanProgress, scanCounts, useReportFaceScan } from './face-scan-activity';
 import { GroupPicker } from './components/Gallery';
 import type { ActivityState } from '@/bindings';
 import { Review } from './components/Review';
@@ -45,12 +45,18 @@ type GroupFilter = (typeof filters)[number];
 
 export function People({
   active = true,
+  setupScan,
   queueState,
   catalogId,
   roots,
   onRefresh,
 }: {
   active?: boolean;
+  setupScan?: {
+    ready: boolean;
+    take: () => boolean;
+    onError: (cause: unknown) => void;
+  };
   queueState?: ActivityState | undefined;
   catalogId?: string | null | undefined;
   roots: LibraryRoot[];
@@ -121,9 +127,22 @@ export function People({
     return () => window.removeEventListener('beforeunload', prevent);
   }, [protectReview]);
 
+  // Wait for recovery checks and never replace a prior scan or review.
+  const canStart =
+    setupScan?.ready && !checking && !recovery && !error && !results && !scanning && !loadingSaved;
+  const runSetupScan = useEffectEvent(() => {
+    if (!canStart || !setupScan?.take()) return;
+    void start(null, null, true, true);
+  });
+  useEffect(() => {
+    if (!canStart) return;
+    const timer = setTimeout(runSetupScan, 0);
+    return () => clearTimeout(timer);
+  }, [canStart]);
   useEffect(() => {
     if (
       !active ||
+      setupScan?.ready ||
       !persistent ||
       !catalogId ||
       checking ||
@@ -163,8 +182,11 @@ export function People({
       .finally(() => {
         if (!controller.signal.aborted) setLoadingSaved(false);
       });
-    return () => controller.abort();
-  }, [active, persistent, catalogId, checking, recovery, scanning]);
+    return () => {
+      controller.abort();
+      setLoadingSaved(false);
+    };
+  }, [active, persistent, catalogId, checking, recovery, scanning, setupScan?.ready]);
 
   async function nextSavedBatch() {
     if (!savedAfter || loadingSaved) return;
@@ -254,6 +276,7 @@ export function People({
     cursor: string | null,
     resume: PeopleCheckpoint | null = null,
     changes = resume ? !resume.rescanAll : !cursor || !rescanAll.current,
+    fromSetup = false,
   ) {
     if (scan.current || checking || loadingSaved) return;
     const controller = new AbortController();
@@ -262,9 +285,11 @@ export function People({
     setNotice('');
     // A single displayed folder is the requested scope, even if another
     // root is registered while this request waits behind a file scan.
-    const rootId = resume
-      ? resume.rootId
-      : scope || (!cursor && roots.length === 1 ? roots[0]!.id : null);
+    const rootId = fromSetup
+      ? null
+      : resume
+        ? resume.rootId
+        : scope || (!cursor && roots.length === 1 ? roots[0]!.id : null);
     const startOffset = resume?.offset ?? (cursor ? offset + (results?.progress.checked ?? 0) : 0);
     const task = {
       startedAt: new Date().toISOString(),
@@ -333,6 +358,7 @@ export function People({
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
+        if (fromSetup) setupScan?.onError(cause);
         fail(cause);
         setChecking(isTauri());
       }
@@ -771,7 +797,7 @@ function ScanSummary({ results: { progress } }: { results: Results }) {
   return (
     <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">
       {progress.reused ? `${photoCount(progress.reused)} reused · ` : ''}
-      {photoCount(progress.scanned)} scanned · {progress.skipped} skipped
+      {scanCounts(progress)}
       {progress.issue && ' · ' + progress.issue}
       {progress.omitted > 0 && ` · ${progress.omitted} faces omitted`}
     </Text>

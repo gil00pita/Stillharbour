@@ -253,7 +253,10 @@ async function backupReview() {
 }
 
 it('creates a profile from the fixed base and opaque native refs without a password field or automatic backup', async () => {
-  open();
+  const onProfileSaved = vi.fn();
+  render(
+    <SnapshotWorkflow status={status} onActivityChange={vi.fn()} onProfileSaved={onProfileSaved} />,
+  );
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'New snapshot profile' })).toBeEnabled(),
   );
@@ -275,7 +278,9 @@ it('creates a profile from the fixed base and opaque native refs without a passw
     { kind: 'backup_credential_enroll', purpose: 'repository', destination: null },
     'backup_credential_ref',
   );
+  expect(onProfileSaved).not.toHaveBeenCalled();
   fireEvent.click(within(form).getByRole('button', { name: 'Save snapshot profile' }));
+  await waitFor(() => expect(onProfileSaved).toHaveBeenCalledTimes(1));
   await waitFor(() =>
     expect(libraryData).toHaveBeenCalledWith(
       {

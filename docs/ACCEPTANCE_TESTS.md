@@ -22,8 +22,27 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
 | Recovery and experimental workflows | Generated-scope authority, durable records, byte/version/neighbor survival and separate process/transport evidence                                    | [Catalog suite](../wdio.catalog.conf.mjs), [native CI](../.github/workflows/check.yml), [transport CI](../.github/workflows/m4-transports.yml)                                                          |
 | Production exclusion                | Empty/missing inventory refusal, default feature graph, reviewed helper resources and no fixture/test server in production                            | [Release policy regressions](../scripts/tests/release-policy.test.mjs), [production preflight](../scripts/release-check.mjs)                                                                            |
 
+## Windows application icon
+
+Run the [native icon test](../src-tauri/src/taskbar_icon.rs) with
+`cargo test --locked -p stillharbour --bin stillharbour -- taskbar_icon::`.
+On a fresh Windows launch, verify that the main window supplies both small
+and large icons. Check the Stillharbour logo in the title bar and on the
+taskbar before and after minimizing and restoring the packaged app.
+
 ## People
 
+- With generated photos, check WebGL selection, disabled WebGL, initialization
+  failure, a shader error and context loss. Verify the current photo completes
+  once, later photos stay on CPU, and a failing CPU scan stops with an error.
+  Check the backend label in People and Activity. A cache-only scan starts no
+  worker and shows no backend. See the [fallback tests](../src/components/People/face-inference.test.tsx).
+- In the [grouping tests](../src/components/People/face-groups.test.tsx),
+  try a second pose followed by a weaker match. Reject chains, near-duplicate
+  evidence, ambiguous extensions and duplicate membership within one photo.
+  On a scan with new photos, restore at most three reference photos per group
+  and decode a shared reference photo once. Verify that the old single-face
+  policy produces no cache hits and that confirmed tags survive a rescan.
 - Scan generated portraits and a no-face picture. Close and reopen the catalog.
   Check that saved groups load without a matcher. **Scan changes** should
   reuse all unchanged photos, including the no-face result. Add one photo,
@@ -85,6 +104,11 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Reject invalid positions, competing names and attempts to move another
   person's label. Retire links on tag removal or source revision changes.
   Migrate exact schema 18 without inventing positions and reject altered layouts.
+- In the [photo viewer](../src/components/PhotoViewer/PhotoViewer.test.tsx),
+  verify confirmed names appear below their faces on a loaded preview and
+  original before opening Info. Check orientation, zoom, nearby faces and
+  edges. Hide and restore names without changing tags. Reject late, stale
+  or mismatched positions and leave unpositioned tags unlabelled.
 - [Photo details](../src/components/Inspector/Inspector.test.tsx) must show
   numbered saved faces on a checked preview only on request. Report preview
   failures and never show a stale image. In People, reverse detection order,
@@ -103,8 +127,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   full-photo previews load, selection toggles change the count, the
   solo portrait can be renamed, untagged and merged back, the two tag
   albums have two and one photos respectively, and sources are
-  unchanged. Open the shared photo in the viewer. Under Info, show face
-  positions and check Sam on the left and Lee on the right.
+  unchanged. Open the shared photo in the viewer. Verify Sam on the left
+  and Lee on the right before and after opening Info. Show face positions
+  and check each name sits below its numbered face, both at fit and after
+  zooming in.
   In both appearances, check the naming panel beside the grid
   at 1180×780 and above it at 660×560. Check cancelling, leaving the page,
   keyboard selection and unavailable previews manually.
@@ -174,7 +200,41 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   and macOS, the native [utility lifecycle](../tests/desktop/utilities-scans.e2e.mjs)
   saves a referenced root while retaining read-only inspections. Check the
   [Photos toolbar](../tests/desktop/photo-toolbar.mjs) after the scan for
-  Import, Display options, Filter and Select in that order.
+  Filter next to search, then Display options, Select and Import at far right.
+  Verify the compact display menu fits at both window sizes, retains keyboard
+  focus on dismissal and changes layout only on Apply.
+- In [Settings](../src/components/SettingsScreen/SettingsScreen.test.tsx),
+  choose a destination without saving and refresh catalog status 24 times.
+  Verify one Import destination form and one Danger zone remain. The same
+  control retains the choice without saving. Open the reset review and
+  switch catalogs. Verify the review closes and the new catalog shows
+  its own destination preference.
+- In the [reset review](../tests/desktop/settings-reset.e2e.mjs), verify
+  the exclusions, exact phrase, keyboard cancellation and unchanged catalog
+  after native rejection. Check busy and stale reviews. With disposable
+  [catalog fixtures](../crates/core/src/catalog_restore/activation/library_home.rs)
+  verify linked and local resets, pending operation refusal, private file
+  replacement and hard link refusal, clean reopen, retained catalog identity
+  and unchanged originals and unknown files. Verify cache cleanup failures.
+  In a disposable OS profile, also check native cancel, native confirmation,
+  cleared settings, quit and relaunch to setup on both platforms. Simulate
+  a late failure and require a partial cleanup warning.
+- Use the [generated metadata review](../tests/desktop/metadata-issues.e2e.mjs)
+  to open an issue result with Info visible. Scroll and switch photos. Save a
+  correction and tags on the second photo. Check that it leaves the list,
+  the first photo and query remain, and the fixture still verifies.
+- Exercise [catalog corrections](../crates/core/src/library/catalog_metadata/corrections.rs)
+  with missing, unreadable, incomplete and invalid observations. A fallback
+  file date must not satisfy capture time. Zero coordinates are valid. Combine
+  an issue with filename, extension, date, folder and camera. Correct and
+  clear values, check map and search, and reject mismatched versions, invalid
+  dates and unpaired coordinates. A failed album change rolls back the tags
+  too. Migrate schema 19 and both known schema 20 layouts to 21. Verify
+  the pre-migration copy, corrections, history and saved matches. Reject
+  modified schema definitions before migration.
+- For [Canon CR2](../crates/core/src/media/cr2.rs) check a bounded oriented
+  embedded JPEG, truncated strips, wrong offsets and the pinned sample digest.
+  Do not treat a valid preview as verification of the RAW payload.
 - Use generated directories to check [read-only protection](../crates/core/src/library/metadata_export/tests.rs).
   Refuse output at, below or above a protected root, including one target among
   multiple destinations. Refuse app-data ancestors on registration and relink.
@@ -206,7 +266,7 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Photos starts Managed and Settings offers no permission default. Cancel and Back must
   not submit. Confirm Photos is separate from the hidden database and reopen
   the same ID. An absent or replaced home must stop startup. Check both
-  desktop widths, focus and optional Mobile and Backup steps. Additional
+  desktop widths, focus and the Services, Hostname and Review steps. Additional
   folders must go through read-only import without another wizard.
 
 - From first run and Settings, choose **Import existing library**. Cancel
@@ -217,10 +277,68 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Embedded paths must never determine the selected location. Check the
   source database and originals are unchanged. Scan only on explicit request.
 
-- Test DuckDNS, No-IP and custom names. Reject URLs, credentials, invalid
-  ports and malformed labels. Cancel native browser and DNS prompts before
-  dispatch. Test failed, public, mixed and private answers. Check Devices
-  editing, forgetting, catalog isolation and inactive status after saving.
+- Verify four initially off Services switches. Quick creation and failed
+  creation queue nothing. Require a hostname for Mobile sync only. Check Back
+  retains choices, backup setup now or later and catalog-scoped Activity
+  reminders. Confirm no pairing, upload, backup or schedule starts. Dismiss a
+  reminder and create a backup profile to clear its setup task.
+- With [generated portraits](../tests/desktop/setup-queue.e2e.mjs), check
+  queued face and exact duplicate scans wait
+  through an empty catalog, offline roots and discovery. Cancel one before
+  import. Check each remaining scan starts once after indexing, People retains
+  review results, existing checkpoints survive and restart does not replay
+  consumed work. Count each face scan once in Activity. On reopening, check
+  that People reuses the saved results without starting a new scan. Confirm duplicate results change no files.
+- In Settings and first-run setup, switch between DuckDNS, No-IP and Custom.
+  Keep the typed hostname and port, clear old DNS results and flag a DuckDNS
+  mismatch in place. Reject URLs, credentials, invalid ports and malformed labels.
+  Verify HTTPS (443) is the default and HTTP (80) warns about missing encryption.
+  Neither shows a port suffix. Check the preview, wizard review, saved address
+  after reload and Devices. Keep `:8443` for previously configured custom HTTPS.
+  Switch away and back while editing a custom port. Accept 80, 443 and
+  1024–65535, including typing 8080 without losing focus at 80.
+  Save a hostname without an environment variable and create a guest link
+  without restarting. Reject HTTP and any origin changed since draft review.
+  Open a single-photo link in a browser. Check a rewritten path with the
+  original fragment, a missing fragment, and a proxy serving HTML at
+  `/s/ready`. Never send credentials to a fallback. Visiting the desktop
+  frontend in a browser must show routing help without loading the catalog.
+  Check default HTTPS proxy origins with and without `:443` produce links without
+  a port. Reject mismatched hosts, ports and origins, including HTTPS on 80.
+- In Settings and the wizard, select HTTPS (443), enter a local proxy port
+  of 8132, switch providers, review, save and reopen. Check the external URL
+  has no port and the target is `http://127.0.0.1:8132`. Try a custom external
+  port and verify independence. Reject local ports outside 1024–65535 in both
+  the UI and native command. Older settings and omitted IPC ports use 47831.
+  With browser login off, check the listener starts only on publication. Use an occupied loopback
+  port to check failure and retry. With an active gallery, reject changing
+  ports for a new link and keep the first gallery reachable. Reject a stale
+  connection from a different listener. With browser login off, revoke the
+  last link and check closure.
+- Open Settings → Web server. Check keyboard labels, masked password fields,
+  mismatch and length errors, status retry and the disabled switch with
+  unsaved address changes or no password. Saving credentials must not start
+  the server. With no address or a saved HTTP address, enable local access
+  only. Verify the copied local URL signs in directly on the selected port
+  (default 47831). Reject the wrong port, cross-origin POSTs and forwarded
+  local HTTP. Refuse a busy port without showing
+  an active switch. Enable on the saved port, verify address locking and
+  copy both the local URL and the portless HTTPS URL on 443. Test a
+  nonstandard HTTPS port separately.
+- On a generated catalog, sign in at the HTTPS root. Reject a foreign Host,
+  missing or foreign POST Origin, absent or insecure forwarded protocol,
+  oversized body, guest token and repeated bad passwords. Check bounded
+  pagination, unavailable images, re-encoded JPEGs, no paths or metadata,
+  keyboard preview and sign-out. Check expiry, rotation and server shutdown
+  deny the old token, including after re-enabling. Discard stale responses.
+  Keep a guest gallery active throughout, then revoke it. Check a fresh
+  launch has no login password or active web server. Verify original bytes.
+  See the [private proxy fixture](DEVELOPMENT.md#desktop-sharing).
+- Test provider and DNS handoffs. Cancel native browser and DNS prompts before
+  dispatch. Test failed, public, mixed and private answers. Verify Devices
+  has no provider or desktop sharing controls. Add hostname and Edit hostname
+  must focus Settings → Hostname. Verify sharing revocation and warning reset
+  there, catalog isolation and inactive status after saving.
   Forget a saved address after a lookup. Verify the hostname and lookup
   result clear and Forget address is disabled until another address is saved.
   Compare the expanded and collapsed sidebar during a generated comparison,
@@ -639,7 +757,10 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   generated H.264 MP4, Motion JPEG AVI and Display P3 JPEG files. Verify the
   39-extension defaults including MOV, M4V, 3GP and 3G2, mixed-case names, film markers, gallery posters,
   codec, duration, frame rate and camera settings. Open the MP4 and verify
-  automatic playback. Pause and seek across a clip with its index beyond
+  automatic playback. Click the picture to pause and resume playback in the
+  direct player, Motion JPEG fallback and embedded AVI player. Check mute,
+  seek and full screen do not accidentally toggle playback.
+  Pause and seek across a clip with its index beyond
   the first response. Enter and exit full screen from the video controls.
   Escape must restore the viewer without losing position.
   Check that the playback controls remain clear of viewer actions. Keep
@@ -652,6 +773,26 @@ record actual outcomes in [IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md).
   Reject invalid frame indices, incomplete chunks, stale revisions, images
   and MP4 files on the AVI commands. With the Windows decoder installed,
   verify in-app MPEG-4 AVI frames, pause, mute, seek, replay and cleanup.
+  Check that the generated HEVC MP4 thumbnail is upright at 192 × 256
+  and that only opening a video creates a player. Without a compatible
+  decoder, expect a short playback hint. With LibVLC 3, verify the PQ and
+  HLG movies each show a 128 × 96 poster. Verify all seven files are unchanged.
+  Run the [Windows worker colour check](../src-tauri/tests/hdr_posters.rs)
+  against the generated reference colours and reduced previews. Reject
+  conflicting tags, 10-bit SDR, dynamic metadata and invalid samples before
+  the HDR decoder is invoked. Verify explicit stream tags fill missing
+  container values and that matching MP4 colour tags are accepted.
+  In the [poster tests](../crates/core/src/media/video.rs), check a later
+  sync sample, rejected invalid offsets and external references, rotation,
+  and the bounded single-frame input. Old failures should retry under the
+  new policy while previous successful previews stay readable.
+  With an available video, verify one support check per session across
+  gallery and viewer. Simulate missing VLC, incompatible plug-ins and an
+  inconclusive probe. Distinguish them from limited WebView codec support.
+  Check the official link requires approval, recheck detects an installation
+  and dismissal persists across gallery navigation. Check no notification
+  appears for photo-only galleries, offline originals or complete support.
+  Reject extra worker arguments. The check must not open a user video.
   Without a decoder, keep retry available. Only **Open with → VLC** may
   start a separate player. Verify a read-only handle, pause on success and
   visible errors on failure. Check audible output separately.

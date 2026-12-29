@@ -1,5 +1,5 @@
 import { Box, Heading, Text, Button } from '@chakra-ui/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useDocumentHidden } from '@/hooks/use-document-hidden';
 import { VIEWER_EDGE, type AssetSummary, type ThumbnailResult } from '../../bindings';
 import { CachedPreviewImage } from '@/components/CachedPreviewImage';
@@ -11,12 +11,14 @@ export function ViewerImage({
   transportError,
   onRetry,
   initialSrc,
+  children,
 }: {
   asset: AssetSummary;
   results: (ThumbnailResult | undefined)[];
   transportError: string | null;
   onRetry: () => void;
   initialSrc?: string | undefined;
+  children?: ReactNode;
 }) {
   const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
   const [loaded, setLoaded] = useState<ReadonlySet<number>>(new Set());
@@ -158,6 +160,7 @@ export function ViewerImage({
           onError={() => fail(VIEWER_EDGE)}
         />
       )}
+      {(revealed || (small !== undefined && loaded.has(small))) && children}
       {loading ? (
         <>
           <LoadingSheen />

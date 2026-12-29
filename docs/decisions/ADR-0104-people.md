@@ -15,6 +15,9 @@ format allowlist generated from the native discovery preset, thumbnail queue
 and checked, rotation-aware 512-pixel preview action. Each request references
 catalog IDs and revisions. The renderer receives no new path authority.
 
+The original CPU and single-reference decisions below are superseded by
+the 2026-12-29 update.
+
 Run the [bundled models](../DEPENDENCIES.md#people-worker) on the CPU in a
 dedicated Web Worker. This keeps inference off the UI thread without a
 cloud service, new native runtime or broader network policy. The trade-off is
@@ -117,3 +120,31 @@ The multi-group review collects each selected face and any previous
 confirmed label. The native catalog transaction checks source identity,
 rotation, position and existing links before replacing labels. One failure
 rolls back the whole merge. Do not infer approval for new arrivals.
+
+### WebGL fallback and multiple examples (2026-12-29)
+
+Prefer the existing TensorFlow.js WebGL backend in the same dedicated worker.
+Use CPU if selection fails or the context is unavailable. Verify the context
+before and after inference. Race the inference against a context loss event
+so a pending graphics read cannot strand the photo. On failure, discard
+staged descriptors, reload bundled weights on CPU and retry the same pixels
+once. Keep CPU active
+for the worker lifetime. Decode previews, encode review crops and publish
+results outside the retry. CPU errors still fail the scan. The reported
+backend identifies the execution path, since software WebGL is possible.
+
+For each suggested group, retain the first descriptor and up to two further
+direct matches in worker memory. Require Euclidean distance below 0.5 to
+that first example to learn a pose, and at least 0.1 between examples.
+Prefer a larger minimum pairwise distance when replacing secondary examples.
+Keep direct matches eligible. When another example is closer than 0.4,
+also consider the mean squared distance to it and the first example.
+Use the lower score. A match outside the direct limit requires distance
+below 0.58 to the first, score below 0.25 and a gap of at least 0.025 to
+the next candidate. A group is still eligible only once per photo. These
+are conservative heuristics for suggestions and need accuracy evaluation
+across poses, lighting and similar-looking people before release.
+
+The [cache policy](ADR-0113-people-scan-cache.md) changes to v2. No vectors
+are stored. Rebuilding examples from available boxes can differ from an
+uninterrupted scan, especially after a source becomes unavailable.

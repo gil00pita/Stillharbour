@@ -126,8 +126,8 @@ impl ScanContext {
                 continue;
             }
             let current = store::asset(&self.catalog, id.clone())?;
-            let legacy_metadata = cfg!(windows)
-                && store::legacy_windows_metadata(&self.catalog, id.clone(), revision.clone())?;
+            let legacy_metadata = current.metadata_state == "ready"
+                && store::legacy_metadata(&self.catalog, id.clone(), revision.clone())?;
             if current.metadata_state == "ready" && !legacy_metadata {
                 let cached_id = id.clone();
                 self.catalog.call(move |db| {

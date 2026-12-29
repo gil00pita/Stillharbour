@@ -1,3 +1,5 @@
+import { isVideo } from '../../library/media-details';
+import { VideoSupportNotice } from '@/components/VideoSupport';
 import { Box, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import {
@@ -321,6 +323,15 @@ export function AssetBrowser({
       css={{ display: 'flex', flexDirection: 'column', minWidth: '0', minHeight: '0', flex: '1' }}
       style={listStyle}
     >
+      <VideoSupportNotice
+        active={
+          !previewPaused &&
+          assets.some(
+            (asset) =>
+              asset.presence === 'present' && !unavailableRoots.has(asset.rootId) && isVideo(asset),
+          )
+        }
+      />
       {previews.error && (
         <Box className="preview-error" css={{ fontSize: '12px', padding: '8px 0' }} role="status">
           Previews couldn’t be loaded.{' '}

@@ -1,5 +1,4 @@
-import { DevicePreferences } from '@/components/MobileSetup';
-import { SharedLinks } from '@/components/ShareDialog';
+import { mobileOrigin, readSetup } from '@/utils/setup-preferences';
 import { Box, Flex, Heading, Stack, Tabs, Text } from '@chakra-ui/react';
 import { ChevronRight, Folder, HardDriveDownload, History, Smartphone } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -30,12 +29,16 @@ const tabs = ['Overview', ...actions.map((action) => action.label)];
 
 export function BackupScreen({
   startBackups = false,
+  onHostname,
+  onProfileSaved = ignoreActivity,
   page = 'Backup',
   status,
   catalogId = null,
   jobsControl,
 }: {
   startBackups?: boolean;
+  onHostname?: () => void;
+  onProfileSaved?: () => void;
   page?: 'Backup' | 'Folder Sync' | 'Devices';
   status: LibraryStatus;
   catalogId?: string | null;
@@ -44,6 +47,7 @@ export function BackupScreen({
   const stopped = useCatalogSwitchState();
   const [tab, setTab] = useState(startBackups ? 'Backups' : 'Overview');
   const triggers = useRef(new Map<string, HTMLButtonElement>());
+  const address = page === 'Devices' ? readSetup(catalogId).mobile : null;
   if (stopped) return <CatalogSwitchStopped state={stopped} />;
   return (
     <Flex className="backup-page" direction="column" minH="0" h="full">
@@ -64,14 +68,20 @@ export function BackupScreen({
             <AppIcon icon={Smartphone} size={24} />
             <Box maxW="65ch" minW="0" flex="1">
               <Heading as="h2" fontSize="lg" mb="1">
-                Mobile backup is unavailable
+                {address ? 'Mobile backup' : 'Add a hostname for mobile backup'}
               </Heading>
-              <Text color="fg.muted">
-                This build can’t pair with a phone or receive photos. You can save an address for
-                desktop sharing.
+              <Text color="fg.muted" overflowWrap="anywhere">
+                {address
+                  ? `Saved address: ${mobileOrigin(address)}`
+                  : 'Your phone needs a hostname to find this computer. Add one in Settings before setting up mobile backup.'}
               </Text>
-              <DevicePreferences catalogId={catalogId} />
-              <SharedLinks catalogId={catalogId} />
+              <Text color="fg.muted" my="3">
+                {address?.port === '80' && 'Mobile backup requires HTTPS. '}
+                Phone pairing and uploads aren’t supported in this build.
+              </Text>
+              <Button className="primary" disabled={!onHostname} onClick={onHostname}>
+                {address ? 'Edit hostname' : 'Add hostname'}
+              </Button>
             </Box>
           </Flex>
         </Box>
@@ -205,6 +215,7 @@ export function BackupScreen({
               {tab === label && (
                 <SnapshotWorkflow
                   restoreOnly={label === 'Restore'}
+                  onProfileSaved={onProfileSaved}
                   catalogId={catalogId}
                   status={status}
                   onActivityChange={ignoreActivity}

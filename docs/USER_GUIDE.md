@@ -52,14 +52,19 @@ folders intact and import them after creating the library.
 
 1. **Library** — review scan settings for the new managed Photos folder. Select Year, Year → Month or Year → Month → Day. Choose **Next**
    for optional setup or **Create library** to skip the remaining steps.
-2. **Mobile** — choose **Not now** or **Set up** to save an address for
-   later. Choose DuckDNS, No-IP or Custom. Use **Open DuckDNS** or
-   **Open No-IP** to manage your hostname in the browser. Keep update keys
-   and passwords with the provider. Enter the hostname alone, for example
-   `family.duckdns.org`, and an HTTPS port such as `8443`.
-3. **Backup** — choose **Set up** to review encrypted snapshot profiles
-   when you reopen the app. **Back** keeps your draft. Select **Create library**
-   and confirm the destination. No backup or schedule starts.
+2. **Services** — turn on any of the four switches. All start off. **Face
+   recognition** groups similar faces on this computer for review in People.
+   **Duplicates** checks indexed media and companions for exact matches.
+   Neither scan changes originals. **Backup** and **Mobile sync** add setup
+   reminders to Activity.
+3. **Hostname** — for mobile sync, choose DuckDNS, No-IP or Custom and enter
+   a hostname such as `family.duckdns.org`. Leave **HTTPS (443)** selected
+   for an address like `https://family.duckdns.org`. Without mobile sync,
+   you can leave the hostname blank. **Open DuckDNS** and **Open
+   No-IP** take you to the provider. Keep passwords and update keys there.
+4. **Review** — check the details and, if you chose Backup, decide whether
+   to open Backups on restart or later from Activity. Choose **Create library**
+   and confirm the destination. **Back** keeps your draft.
 
 Close and reopen Stillharbour. The chosen folder contains **Photos** and a
 hidden `.stillharbour` directory with the database and application data.
@@ -67,10 +72,25 @@ Keep them together at the original location. Reconnect the disk before
 opening the app. Existing libraries stay in place. If creation fails after
 writing starts, retain the partial folder and choose a separate empty one.
 
+Open **Activity → Library setup** to cancel a queued scan or dismiss a
+reminder. The scans wait for indexed media, online folders and file discovery
+to finish. Each runs once across the library. Once a scan starts, its progress
+and controls move to the regular Activity queue. Review matches in **People**
+and **Duplicates**. Continue face scanning in batches if offered. In **Backups**,
+choose a repository and save a snapshot profile. This clears the backup
+reminder. No backup, schedule, pairing or upload starts from setup.
+
 The layout and optional address stay on this computer for the current catalog.
-Under **Utilities → Devices**, choose **Forget address** to clear the saved
-address and the last DNS result. A public
-dynamic DNS record alone does not connect a phone. On your home network,
+Choose **Add hostname** or **Edit hostname** in **Utilities → Devices** to go
+directly to **Settings → Hostname**. Changing provider keeps your entries.
+DuckDNS needs a name ending in `.duckdns.org`. Choose **Custom port** for an
+HTTPS service such as `https://photos.example.org:8443`. Existing custom
+ports stay as saved. **HTTP (80)** displays `http://photos.example.org`.
+HTTP is unencrypted and cannot be used for photo sharing or mobile sync.
+Choose **Save address** to keep your changes or **Forget address** to clear
+the saved address and last DNS result.
+
+A public dynamic DNS record alone does not connect a phone. On your home network,
 configure local DNS to resolve the name to the desktop’s private IPv4 address.
 Keep router port forwarding off. **Check DNS** asks before sending the name
 to the system resolver. It does not check a certificate or contact a phone.
@@ -157,6 +177,11 @@ unavailable. For photos, **Info** includes the camera, lens, focal length,
 aperture, exposure, ISO and color profile when recorded. Compatible profiles
 are converted to sRGB for previews. The embedded profile stays in the original.
 
+On Windows, compatible Canon **.CR2** files up to 32 MiB can display their
+embedded JPEG preview and available EXIF details. If a preview is missing
+or unsupported, the original stays in the library. This does not develop
+the RAW image. Rescan the folder to refresh older metadata.
+
 ## Remove a library or clear previews
 
 In **Settings**, select **Remove library** beside the folder. Opening the
@@ -175,10 +200,35 @@ This clears indexed previews across all libraries. Previews regenerate when
 you view accessible photos. If cleanup fails, read the message in the dialog,
 resolve the problem and select **Review again**.
 
+## Reset Stillharbour
+
+To start again, open **Settings → Danger zone → Review reset**.
+Save any guest uploads in **Settings → Desktop sharing → Received photos**.
+Shared links end and the temporary inbox is cleared when Stillharbour quits.
+Save the recovery information for any backups and export the edits you want
+to keep first. This removes the active catalog’s folder list, albums, edits,
+people, tags, activity, saved backup profiles and schedules. It also clears
+indexed previews and app settings. You cannot undo a reset in the app.
+
+Finish or cancel scans and transfers in **Activity** and resolve any
+outstanding recovery work. Type `RESET`, select **Clear all app data**,
+then check the folder and item counts in the system prompt. You can still
+choose **Cancel**. After confirmation, Stillharbour quits. Open it again
+to set up a library. If cleanup was interrupted, read the error and check
+what remains before trying again.
+
+Photos, sidecars, exports, backup repositories, OS credentials and retained
+recovery copies stay in place. The empty catalog and hidden library folder
+can remain on disk. This reset does not securely erase a drive. To use your
+existing photos again, create a library in an empty folder and import your
+existing **Photos** folder.
+
 ## Browse and select photos
 
 Use **Photos** for the chronological canvas and **Folders** for indexed immediate
-children. **Display options** contains Timeline, Uniform grid, Text list,
+children. **Filter** sits beside the search box and **Import** is at the far
+right. The sliders button opens a compact **Display options** menu with
+Timeline, Uniform grid, Text list,
 thumbnail size and grid fit. **Apply display** commits a draft; Cancel, Close and
 Escape discard it. Text list mounts no photo previews.
 
@@ -205,6 +255,37 @@ Active filters appear beside **Reset filters** at the bottom of the panel.
 Choose the X on a chip to remove that filter. **Reset filters** clears
 the search and filters and restores the default sort order. For library
 availability and folder locations, open **Settings → Library locations**.
+
+### Review one photo’s metadata
+
+In **Filter**, choose **Metadata issue**. Combine it with folder, dates,
+camera make or model, extension or search. Missing location, capture date,
+camera, creator and copyright refer to fields the scanner checked. **Missing
+keywords or tags** means the photo has no catalog tags. Dates used to sort
+files can come from the filesystem even when the capture date is missing.
+
+**Invalid date or coordinates** flags a recorded date the scanner could not
+interpret or unusable coordinates. **Unknown or incomplete metadata** includes
+failed or partial reads and older scans that did not check attribution.
+Rescan an available folder to refresh older observations. Stillharbour
+doesn't try to decide which of two different dates is correct.
+
+Open a result to see **Info**. When browsing other photos, select **Info**
+to open the same editor. The panel keeps its scroll position between photos.
+Compare the recorded values with the editable catalog corrections. Only enter
+values you know. Enter local capture time without a time zone and specify
+both latitude and longitude in decimal degrees. **Add a person** adds a name
+to the photo’s tags. Use **People** to identify a face. **Edit albums** lets
+you create an album or add or remove this photo from an existing album.
+
+Choose **Save metadata** before switching photos. You return to your results
+with the same filters. A photo drops out when it stops matching. To reverse
+a correction, clear that field or choose **Restore recorded values**, then
+save. Edit tags and album membership separately to reverse those changes.
+Original files and sidecars stay unchanged, including for RAW files.
+Other apps won't see your catalog edits.
+
+### File size and dates
 
 On the **File size** slider, drag the left handle
 for the minimum and the right handle for the maximum. Move either handle to
@@ -362,7 +443,7 @@ The first warning explains that anyone with the link and required passcode
 can view and forward it. Recipients can save copies or take screenshots.
 Select **Don’t show again** and **Continue** to skip this warning for this
 library on this computer. Cancel leaves it enabled. Restore it with
-**Utilities → Devices → Show sharing warning again**.
+**Settings → Desktop sharing → Show sharing warning again**.
 
 Review up to 100 available photos, give the gallery a title and choose a
 time limit. Album sharing includes the whole album even when filters hide
@@ -385,18 +466,63 @@ computer. They can send JPEG or PNG files up to 8 MiB and 20 megapixels.
 The desktop keeps only JPEG copies up to 4096 pixels on the long edge
 and drops embedded metadata. Other guests never see the uploads.
 
-Open **Utilities → Devices → Received photos** and choose **Refresh uploads**.
+Open **Settings → Desktop sharing → Received photos** and choose **Refresh uploads**.
 Use **Open copy**, then **Save As** in your photo app to keep a photo.
 Save before quitting or switching catalogs. This temporary inbox holds
 up to 24 photos and 48 MiB across all galleries. Revoking or expiring a link
 doesn't remove received photos. **Discard upload** removes a received copy.
 The inbox never adds files to the photo library automatically.
 
-**Create link** requires a saved address in **Utilities → Devices** and a
+**Create link** requires a saved address in **Settings → Hostname** and a
 [configured HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer.
+For a link such as `https://photos.example.org/s/…`, choose **HTTPS (443)**.
+Set **Local proxy port** to the port your reverse proxy forwards to on this
+computer. For example, enter `8132` to forward gallery requests under `/s/`
+to `http://127.0.0.1:8132`. Preserve the path and original Host header.
+The default local port is `47831`. Saving does not configure the proxy or
+firewall. Stillharbour listens when you create a link or enable browser login.
+Before switching ports, turn off the web server and revoke existing links in
+**Shared** or let them expire.
+
+Use **Copy link** to send the entire gallery address, including the part after
+`#`. A gallery link works independently of the Web server switch. If it opens
+the desktop interface, check that the proxy forwards the full `/s/` path to
+the local target in Settings. A development server cannot serve the photos.
+
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
 even before their time limit. Changing the saved address does not revoke a link.
+
+## Sign in from a browser on this computer or your private network
+
+**Settings → Web server** lets anyone with the login password browse cached
+previews from the whole current library, including video stills. For a
+selection of photos, use a guest link instead. Browser access is read-only.
+Photos without a cached preview show **Preview unavailable**. Open those
+photos on the desktop and revisit the page to try again.
+
+1. On this computer, go straight to **Settings → Web server**. For access
+   from other devices, first save an HTTPS address in **Settings → Hostname**
+   and set up the [private HTTPS proxy](DEVELOPMENT.md#desktop-sharing)
+   for `/` and `/online/*`. Saving the address does not arrange DNS, a
+   certificate or a proxy. Keep public port forwarding off.
+2. Under **Login password**, enter and confirm a unique password of at least
+   12 characters and at most 128 bytes. Choose **Set password**. Keep your DNS
+   provider password separate.
+3. Turn on **Enable web server** and choose **Copy local URL** on this
+   computer or **Copy login URL** for your private network. Open the copied
+   address in a browser and sign in. Keep Stillharbour running. A login lasts
+   up to 30 minutes. **Sign out** ends that browser session.
+
+If `http://127.0.0.1:47831/` refuses the connection, check the switch and
+copy the current local URL. It uses the local port you selected and works
+only on the computer running Stillharbour. Saving a password alone leaves
+the server off.
+
+**Change password** and turning the server off both sign out all browsers.
+Guest links continue to work. Already viewed pixels may have been saved by
+the recipient. The password stays set while the desktop app runs, even with
+login off. Quitting or switching catalogs clears it and turns login off.
 
 ## Manage shared photos and albums
 
@@ -509,10 +635,15 @@ If the library order has changed, discard the interrupted scan and start again.
    leave **Add a name** selected and enter the same name, then confirm.
 
 For example, confirm Alex on the left face and Sam on the right. The photo
-appears under both names in **Albums / Tags** and in tag searches. Open
-the photo and select **Info → Show face positions** to see a numbered outline for each
-name without running a scan. Rotating the photo in Stillharbour moves the
-outlines with it. Use distinct labels for people who share a name.
+appears under both names in **Albums / Tags** and in tag searches. When
+you open the photo, each confirmed name appears below its face, or above
+it if space is tight. A tag without a saved face position has no label.
+
+Choose **More options → Hide face names** for a clear view. Select
+**Show face names** to bring them back. Names are visible again the next
+time you open the viewer. **Info → Show face positions** shows numbered outlines
+and the full names. Both views follow photo rotation without running a scan.
+Use distinct labels for people who share a name.
 
 Use **People** to correct a name and keep its position. Removing or renaming
 the tag elsewhere clears its link. Adding the tag back won’t recreate the
@@ -521,7 +652,7 @@ Originals and sidecars stay unchanged. Full catalog copies include saved
 positions. Metadata exports can include names as tags.
 
 When you open an older catalog, Stillharbour keeps a pre-migration copy
-before upgrading it to schema 20. Older builds cannot open the upgraded
+before upgrading it to schema 21. Older builds cannot open the upgraded
 catalog. The copy only contains changes made before the upgrade.
 
 Small or obscured faces can be missed and similar people can be grouped
@@ -804,7 +935,8 @@ For selected media, choose **Add to album** in the batch actions to open
 Catalog, then **Export**. Opening the export section starts no file operation.
 
 Portable catalog export creates a consistent SQLite copy in a separately chosen
-folder. It contains catalog organization, not original media, credentials,
+folder. It includes corrections and their history, which can contain private
+locations, names and attribution. It excludes original media, credentials,
 schedules or live root permissions. Keep the writable catalog local; placing it
 on network/cloud-sync storage is unsupported. General import/open of arbitrary
 portable catalogs is not an enabled workflow.

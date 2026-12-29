@@ -40,7 +40,7 @@ fn stored_blockers(db: &mut Connection) -> Result<Vec<Blocker>> {
     Ok(blockers)
 }
 
-fn unfinished_jobs(db: &Connection, snapshot: bool) -> Result<bool> {
+pub(super) fn unfinished_jobs(db: &Connection, snapshot: bool) -> Result<bool> {
     // Query all retained history, not the latest UI page. Bound decoded state
     // sizes and distinct values; unfamiliar/corrupt history fails closed.
     let sql = if snapshot {

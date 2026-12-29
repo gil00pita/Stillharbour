@@ -14,6 +14,8 @@ source roots. No account, telemetry or cloud library integration is enabled.
 Navigation, standard controls and Storage file categories use bundled Lucide
 icons. Interactive controls retain accessible names in both themes. The
 Stillharbour logo and product illustrations keep their original artwork.
+On Windows, the main window uses the bundled Stillharbour icon for both the
+title bar and the taskbar.
 The displayed version comes from the Tauri package. [Tagged test builds](DEVELOPMENT.md#tagged-test-installers)
 use the tag without the leading `v` for both the app and installer.
 
@@ -39,8 +41,19 @@ hidden `.stillharbour` catalog directory. The native backend always creates
 Photos as Managed. Import always adds a referenced folder. Omit the new-folder
 permission default and the creation permission switch. Existing permissions
 and their safety checks remain in force. Reopen to activate the new catalog.
-Retain existing catalogs in place. Mobile and Backup remain optional, with
-no automatic schedules. See [ADR 0108](decisions/ADR-0108-library-home.md).
+Retain existing catalogs in place. First run offers four initially off switches.
+Save requests only for the newly created catalog on this computer. Quick creation
+skips services. Show queued tasks and setup reminders in Activity with cancellation
+or dismissal. Once media is indexed, folders are online and discovery is idle,
+hand off one local face scan to People and one exact-content inspection of indexed
+media and companions to Duplicates, only as selected. Preserve scan admission,
+review, checkpoint and batch limits. Hand off to the catalog Activity queue
+without duplicate cards or counts. Reuse saved face results on reopen.
+Never replay consumed requests on restart.
+Mobile sync requires a valid address in the next step. Hostname is optional
+otherwise. Backup offers profile setup on reopen or from Activity. Clear the
+backup reminder on profile creation. Neither choice authorizes schedules,
+transfers or phone pairing. See [ADR 0108](decisions/ADR-0108-library-home.md).
 
 **Import existing library** is available on first run and in Settings.
 After native review, append only the selected Stillharbour library's
@@ -203,6 +216,13 @@ one copy in memory per library, scoped to asset, revision and policy.
 Revalidate the original on every range read. Expose progress, cancellation
 and errors in Activity. No transcoder or copy action ships in the default app.
 
+Check local video support once per app session when the gallery includes
+an available video. Check the external VLC player separately from Windows
+decoder readiness and the WebView’s advertised H.264, AAC, HEVC and 10-bit
+HEVC playback support. Offer a dismissible notification, manual recheck and
+a reviewed link to VideoLAN where appropriate. Never auto-install anything.
+Keep missing or changed originals distinct from unsupported playback.
+
 When direct AVI playback fails but the original is available, use a bounded
 Motion JPEG frame index for play, pause and seek. Label video-only playback
 when audio is present and no compatible audio decoder is available. On Windows
@@ -214,13 +234,23 @@ media paths or launch arguments from the renderer.
 
 For these six containers, read video track metadata through a supervised
 seekable file worker. Show a film marker and a still frame in the gallery for
-compatible H.264 and Motion JPEG tracks. Report duration, frame rate, video
+compatible H.264 and Motion JPEG tracks. Use the first indexed sync sample
+even when it follows other pictures. On Windows with LibVLC 3 installed,
+try a silent poster from one local sample for compatible MPEG-4 Part 2,
+8-bit HEVC or unsupported H.264 frames. For limited-range HEVC Main 10
+4:2:0 with consistent BT.2020 PQ or HLG tags, tone-map that still to sRGB.
+Do not infer HDR from bit depth, guess conflicting colours, change the
+original or convert playback. Retry previously failed thumbnails
+on the next preview request. If no still is available, explain that the
+user can open the video to try playback. Report duration, frame rate, video
 codec, the first enabled ISO audio track's known codec,
 dimensions and available creation time in Info. A frame is a derived preview
 and never establishes whole-video integrity.
 
-Start playback when the user opens a video. Keep gallery posters silent and
-static. Offer a full screen button on every video player and restore the viewer
+Start playback when the user opens a video. Clicking the picture pauses
+or resumes playback in the direct player and both AVI fallbacks. Preserve
+the dedicated playback controls. Keep gallery posters silent and static.
+Offer a full screen button on every video player and restore the viewer
 on Escape. Support play, pause, seeking and volume where the decoder permits. Keep the player mounted when opening Info or the filmstrip. Stop
 playback on navigation or close. If playback fails, retain the available
 poster and metadata, explain the failure and offer retry. Serve bounded,
@@ -248,6 +278,22 @@ Reviewing removal stops the selected library's work. Require a fresh native
 plan after a failed confirmation. Removal forgets the selected catalog
 records and their indexed previews. Cache-only cleanup spans all libraries
 and retains their catalog records. Neither action changes originals or sidecars.
+
+Settings shows one **Import destination** form. Catalog status updates
+preserve the current selection without saving it. Switching catalogs
+discards the unsaved choice and closes any pending reset review.
+
+At the bottom of Settings, **Danger zone** offers a separate
+[app reset](decisions/ADR-0115-app-data-reset.md). Show the affected data
+and exclusions. Require an exact `RESET` and a native confirmation for the
+current catalog ID and revision. Refuse active scans, transfers and
+unresolved operation recovery. Warn that links and unsaved guest uploads
+expire on quit. Recheck native identity, stop sharing and
+drain work before clearing indexed previews, active catalog contents,
+preferences, the local library link and WebView settings. Preserve the OS
+binding and empty catalog shell, originals, sidecars, unrelated files,
+backup repositories, recovery copies and OS credentials. Quit after cleanup
+and report incomplete cleanup explicitly. Reopening starts library setup.
 
 On Windows, validate the app-owned local NTFS cache and exact indexed PNG
 names. Check file identity, type, size, signature and single-link ownership.
@@ -295,7 +341,9 @@ cached tiers when available and keep offline and failure states explicit.
 Backup, Folder Sync and Devices open separately from Utilities. Backup
 opens on Overview with catalog locations and availability. Use the same
 Windows display paths as Settings and keep the original native identities.
-Devices explains why mobile backup is unavailable and edits the saved address. Neither view opens a
+Devices explains the hostname prerequisite and links directly to Settings →
+Hostname for setup or editing. Show the saved address when present and
+disclose the pairing and upload limits. Neither view opens a
 profile, starts a comparison or listens for connections. Only Folder Sync
 loads comparisons and their usual read-only refresh. The Backups tab opens
 snapshot setup and history. Keep the Structure Formatter layout menu
@@ -307,7 +355,16 @@ checks, approvals and catalog-switch stop. No phone receiver ships.
 The [mobile target](decisions/ADR-0107-immich-server.md) is Stillharbour as
 the server for existing Immich and Pixels clients. The seven HTTP routes
 are isolated Rust tests. The opt-in HTTPS probe is absent from normal builds.
-Allow a proposed DuckDNS, No-IP or custom hostname and port 1024–65535.
+Keep the entered hostname and port when switching DuckDNS, No-IP or Custom
+in Settings and first-run setup. Revalidate the name for the chosen provider
+and clear stale DNS feedback. Default new addresses to HTTPS (443). Offer
+HTTP (80) for saving an unencrypted address and Custom port for HTTPS on
+1024–65535. Retain existing custom ports. Show the scheme and omit default
+ports in the preview, wizard review and Devices. Saving an HTTP address
+grants no sharing or transfer authority. Offer a separate Local proxy port in
+the wizard and Settings. Retain it per catalog and computer through hostname,
+provider and external port changes. Show the local target separately in
+setup review and sharing. Forget address resets both ports.
 Enable Forget address only for a stored address. Forgetting clears the
 form and any DNS feedback, including a lookup that finishes later.
 Require native confirmation for a provider handoff or DNS lookup. A private
@@ -397,7 +454,12 @@ Windows shows application defaults as read-only. Settings warns before a
 removal review stops jobs and explains when jobs block preview cleanup.
 Maintenance confirmation requires a valid review for the requested target.
 
-The Photos toolbar uses a funnel icon for Filter. Show the formatted total
+Place the Filter funnel immediately beside search, then the compact Display
+options menu with a sliders icon. Keep Import last on the right. Anchor the
+display draft to its button, size it to its contents and keep Apply, cancel,
+Escape, outside dismissal and focus return independent of live filters.
+
+The Photos toolbar shows the formatted total
 of photos and videos matching the applied query beside the Photos title.
 Include zero when known. Omit the count while unavailable and from Filters.
 Update the gallery, thumbnails and count as valid filters change, keeping
@@ -406,6 +468,23 @@ the panel open. Coalesce rapid typing and slider movements. The X labelled
 value. Keep the previous valid dates during incomplete or reversed edits.
 Keep library availability controls in Settings and selection on the toolbar.
 Storage Explorer retains its own draft and Apply action.
+
+Combine a metadata issue and camera text with the normal query across counts,
+paging, albums, saved searches, navigation, dates and maps. Review missing
+capture time, GPS, camera, catalog tags, creator or copyright separately.
+A filesystem date is not a recorded capture date. Reserve invalid for
+observations that fail the supported checks. Keep incomplete reads and
+unverified attribution separately discoverable. Do not infer conflicts
+from differing creation and capture times.
+
+Open issue results with Info visible and retain its scroll offset between
+photos. Save a single photo’s local time, paired coordinates, camera, creator,
+copyright, tags including user-entered names, and optional album change in
+one version-checked catalog transaction. Refresh the original result set,
+retaining its filters and position where possible. Keep scanned evidence
+and correction history. Clearing an override restores the recorded value.
+Never write the file, sidecar or a guessed face association. See
+[ADR 0114](decisions/ADR-0114-photo-metadata.md).
 In photo filters, show Library and Sort as separate vertical lists
 of radio cards. Keep All libraries, individual library file counts and all
 five sort orders. Changing libraries clears the folder.
@@ -535,6 +614,21 @@ total is known. Show groups as faces arrive. Keep review, merge and editing
 available during scanning. Arrivals during review start unselected. Cancelling
 stops discovery and keeps partial groups and committed tags.
 
+Prefer local WebGL acceleration for detection, landmarks and recognition.
+If unavailable, use CPU. On a WebGL error or detected context loss, reload
+the bundled models on CPU, retry the affected photo once and keep that
+worker on CPU. Publish each photo once and surface CPU failures. Show the
+active backend in People and Activity once a result returns. Report saved
+reference preparation separately from library items scanned. WebGL may be
+software-rendered. An entirely reused scan has no active backend.
+
+Compare a face with up to three distinct examples per suggested group.
+Keep the first as a fixed reference. Require close independent support for
+a weaker match and keep ambiguous extensions separate for review. Never
+learn additional examples from weak matches or assign names automatically.
+A policy change invalidates previous suggestions for the next requested
+scan. Preserve confirmed tags and reviewed positions.
+
 Queue one requested face scan per open catalog. Reserve a single ticket
 while waiting and support cancellation before matcher startup. Start
 automatically when eligible. Apply the same rule to resume and subsequent
@@ -598,9 +692,15 @@ any selected photo has lost that tag.
 
 Save the reviewed rectangle with each confirmed name in the same catalog
 transaction. Validate the source revision, current rotation version, unique
-photo selection and position. Protect other faces in a shared photo. Show
-the saved names and numbered positions on request in Photo details without
-running recognition. Catalog rotations move the outlines with the image.
+photo selection and position. Protect other faces in a shared photo.
+
+When a photo opens, show each confirmed name below its saved face in the
+viewer. Place the name above when space is tight. Use only positions for
+the displayed photo, source revision and rotation. Keep names upright and
+aligned through zoom, pan and resize. Keep the photo interactive. Offer
+**Hide face names** and **Show face names** in More options for the current
+viewer session. Keep the numbered outlines in Photo details available on
+request. Neither view starts recognition or modifies the image.
 Retire positions on source revision change or removal of the corresponding
 tag. Keep existing tags without positions until explicitly confirmed.
 A fresh scan can reuse a name only at its unambiguous saved position on
@@ -613,16 +713,30 @@ positions and group IDs as described in [ADR 0113](decisions/ADR-0113-people-sca
 ## Desktop sharing
 
 Offer Share link in the photo viewer and selection toolbar, Share album for
-custom and tag albums, and Shared links in Utilities → Devices. Preserve
+custom and tag albums, and link management on Shared. Preserve
 the separate **Share image file** action. Give each publication its own
 `/s/<gallery-id>#<secret>` address. Copy or share the whole URL and keep the
 secret out of request paths. Before review explain forwarding, saved
 copies and desktop availability. Remember Don’t show again only on Continue
-for this catalog and computer. Allow re-enabling the warning in Devices.
+for this catalog and computer. Allow re-enabling the warning in Settings.
 
 Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
-a matching configured HTTPS origin and a valid draft. Default to seven days
+a valid draft and the same HTTPS origin reviewed from Settings → Hostname.
+Use that saved hostname and public port without environment configuration.
+Treat omitted HTTPS
+ports and explicit `:443` as the same origin and omit `:443` from links.
+Require the exact port for custom HTTPS origins. On publication or explicit web server enablement, bind
+the shared listener to IPv4 loopback on the chosen local port (1024–65535,
+default 47831). Keep that port out of the external address. Never silently
+switch or substitute ports. If binding fails, retain the review for retry.
+Preserve active links on their existing listener and reject a different port
+until that listener stops. Browser visits to the desktop frontend must never
+start catalog IPC. Open share links in the guest client after a credential-free
+readiness check. If the proxy serves the frontend in place of the gallery,
+explain how to correct the route without requesting credentials.
+
+Default to seven days
 with one and thirty days available, or a custom end date within one year.
 Allow an optional generated passcode or sender-chosen password. The guest
 route must open independently of desktop IPC and show remaining time and the
@@ -641,6 +755,27 @@ their expiry. Deleting a share leaves the catalog and accepted uploads intact.
 Closing the app or switching catalogs ends every link.
 See [ADR 0110](decisions/ADR-0110-desktop-sharing.md) and
 [ADR 0111](decisions/ADR-0111-guest-permissions.md).
+
+## Private browser login
+
+Settings → Web server provides a separate Login password and enable switch.
+Start off. Require a valid local port and a password before enabling.
+Show a copyable HTTP login URL for this computer at the bound IPv4 loopback
+port. Without a saved HTTPS hostname, allow only direct local login.
+With a saved HTTPS hostname, also show its copyable login URL and accept
+that exact origin through the private HTTPS proxy. Keep the address fixed
+while enabled. Saving an address or a password must never enable login.
+
+Serve the login page at the root. Require matching origins for all POSTs.
+An authenticated browser may view paginated cached photo and video stills
+from the current library. Re-encode visible pixels, respect catalog rotation,
+and indicate unavailable previews. Exclude originals, paths, metadata, native
+identifiers, catalog commands and uploads. Keep credentials out of URLs,
+diagnostics and persistent application storage. Bound authentication attempts,
+sessions and preview work. Changing the password or turning off browser access
+revokes browser sessions independently of guest links. Quit, app reset and
+catalog replacement must clear both forms of access. See
+[ADR 0116](decisions/ADR-0116-private-browser-login.md).
 
 ## Closed execution gates
 

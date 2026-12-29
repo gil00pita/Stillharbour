@@ -30,9 +30,9 @@ pub(super) fn compare(
         {
             let mut find = tx.prepare_cached(&format!(
                 "SELECT id, presence, is_media, metadata_state, date,
-                   CASE WHEN ?4 THEN {} ELSE 0 END
+                   {}
                  FROM assets WHERE root_id=?1 AND relative_native=?2 AND revision=?5",
-                store::LEGACY_WINDOWS_METADATA
+                store::LEGACY_METADATA
             ))?;
             let mut seen = tx.prepare_cached("UPDATE assets SET seen_scan=? WHERE id=?")?;
             for stamp in batch {
@@ -42,7 +42,7 @@ pub(super) fn compare(
                             root_id,
                             native::encode_path(&stamp.path),
                             cfg!(feature = "ffmpeg-probe"),
-                            cfg!(windows),
+                            cfg!(target_os = "macos"),
                             stamp.revision
                         ],
                         |r| {

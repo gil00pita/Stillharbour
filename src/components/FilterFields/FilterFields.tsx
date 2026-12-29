@@ -1,4 +1,6 @@
 import { folderDisplayPath } from '@/utils/folder-display-path';
+import { metadataIssues } from '@/library/metadata-issues';
+import { NativeSelect } from '@/components/NativeSelect';
 import { X } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { mapFilterLabel } from '@/utils/map-filter-label';
@@ -6,7 +8,7 @@ import { Field, Box, Heading, Text, chakra } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import type { AssetQuery, FolderEntry, LibraryStatus } from '../../bindings';
+import type { AssetQuery, MetadataIssue, FolderEntry, LibraryStatus } from '../../bindings';
 import type { Section } from '../../library/model';
 import { LIBRARY_SORTS } from '@/components/SortControl';
 import { FilterCardList } from './components/FilterCardList';
@@ -53,6 +55,38 @@ export function QueryFields({
                 onChange={(event) => filter({ extension: event.target.value })}
               />
             </label>
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>Camera</Field.Label>
+            <Input
+              disabled={disabled}
+              value={query.camera ?? ''}
+              maxLength={128}
+              placeholder="Make or model"
+              onChange={(event) => filter({ camera: event.target.value || null })}
+            />
+          </Field.Root>
+          <Field.Root>
+            <Field.Label>Metadata issue</Field.Label>
+            <NativeSelect
+              name="metadataIssue"
+              disabled={disabled}
+              value={query.metadataIssue ?? ''}
+              onChange={(event) =>
+                filter({ metadataIssue: (event.target.value || null) as MetadataIssue | null })
+              }
+            >
+              <option value="">All photos</option>
+              {Object.entries(metadataIssues).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
+            <Field.HelperText>
+              Missing means a checked field is empty. Unknown includes unreadable or partially
+              scanned metadata. Tags refer to the catalog.
+            </Field.HelperText>
           </Field.Root>
           <FilterTag
             value={query.tag}
@@ -320,6 +354,24 @@ export function ActiveFilters({
             <AppIcon icon={X} size={14} />
           </Button>
         ))}
+      {query.metadataIssue && (
+        <Button
+          type="button"
+          aria-label="Remove metadata issue filter"
+          onClick={() => filter({ metadataIssue: null })}
+        >
+          {metadataIssues[query.metadataIssue]} <AppIcon icon={X} size={14} />
+        </Button>
+      )}
+      {query.camera && (
+        <Button
+          type="button"
+          aria-label="Remove camera filter"
+          onClick={() => filter({ camera: null })}
+        >
+          Camera <bdi>{query.camera}</bdi> <AppIcon icon={X} size={14} />
+        </Button>
+      )}
       {mapScope && (
         <Button
           type="button"

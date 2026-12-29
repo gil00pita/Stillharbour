@@ -1,6 +1,6 @@
-import { Funnel, LayoutGrid, SquareCheck } from 'lucide-react';
+import { Funnel, SlidersHorizontal, SquareCheck } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
-import { Box, Heading, IconButton, chakra } from '@chakra-ui/react';
+import { Box, Heading, HStack, IconButton, chakra } from '@chakra-ui/react';
 import { FilterButton } from '@/components/FilterButton';
 import { PageHeader } from '@/components/PageHeader';
 import { PhotoImport } from '@/components/PhotoImport';
@@ -107,19 +107,26 @@ export function LibraryHeader({
             </>
           )}
         </Heading>
-        <PlaceSearch
-          inputRef={searchRef}
-          value={value}
-          onSearch={onSearch}
-          selectedId={placeId}
-          onChange={onPlace}
-          disabled={busy}
-          filterScope={mapScope}
-        />
+        <HStack gap="2" flex="1" minWidth="0">
+          <PlaceSearch
+            inputRef={searchRef}
+            value={value}
+            onSearch={onSearch}
+            selectedId={placeId}
+            onChange={onPlace}
+            disabled={busy}
+            filterScope={mapScope}
+          />
+          <FilterButton
+            icon={Funnel}
+            panelId="library-filter-panel"
+            disabled={busy}
+            open={filterOpen}
+            onClick={onFilter}
+            activeCount={activeCount}
+          />
+        </HStack>
         <Box className="header-actions" css={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {section === 'Photos' && onImport && (
-            <PhotoImport disabled={busy || selecting} onSelected={onImport} />
-          )}
           {onDisplay && (
             <IconButton
               aria-label="Display options"
@@ -132,17 +139,9 @@ export function LibraryHeader({
               width="control"
               height="control"
             >
-              <AppIcon icon={LayoutGrid} />
+              <AppIcon icon={SlidersHorizontal} />
             </IconButton>
           )}
-          <FilterButton
-            icon={section === 'Photos' ? Funnel : undefined}
-            panelId="library-filter-panel"
-            disabled={busy}
-            open={filterOpen}
-            onClick={onFilter}
-            activeCount={activeCount}
-          />
           {jobsControl}
           {onSelect && (
             <IconButton
@@ -157,6 +156,9 @@ export function LibraryHeader({
             >
               <AppIcon icon={SquareCheck} />
             </IconButton>
+          )}
+          {section === 'Photos' && onImport && (
+            <PhotoImport disabled={busy || selecting} onSelected={onImport} />
           )}
         </Box>
       </chakra.header>

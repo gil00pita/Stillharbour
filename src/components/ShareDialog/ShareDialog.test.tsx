@@ -74,7 +74,7 @@ it('requires Continue before remembering the warning, scoped to this catalog and
   expect(screen.getByRole('dialog')).toBe(warningDialog);
   expect(screen.getByRole('dialog')).toHaveAccessibleName('Share album');
   expect(libraryData).toHaveBeenCalledExactlyOnceWith(
-    { kind: 'share_prepare', source },
+    { kind: 'share_prepare', source, origin },
     'share_draft',
   );
   second.unmount();
@@ -131,6 +131,7 @@ it('keeps warning by default and publishes only the reviewed draft on explicit a
       title: 'Shared photos',
       days: 7,
       origin,
+      local_port: 47831,
       protected: true,
       access: { password: null, expires: null, download: false, upload: false },
     },
@@ -139,6 +140,42 @@ it('keeps warning by default and publishes only the reviewed draft on explicit a
   first.unmount();
   open();
   expect(screen.getByText('Before you share')).toBeVisible();
+});
+
+it('publishes a matching default HTTPS address without a port', async () => {
+  const clean = 'https://photos.example';
+  saveSetup('one', {
+    ...readSetup('one'),
+    mobile: { provider: 'custom', hostname: 'photos.example', port: '443', localPort: '8132' },
+  });
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: clean });
+  open();
+  click('Continue');
+  expect(await screen.findByText('Desktop host · https://photos.example')).toBeVisible();
+  expect(screen.getByText('Local proxy target · http://127.0.0.1:8132')).toBeVisible();
+  click('Create link');
+  await waitFor(() =>
+    expect(libraryData).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'share_publish', origin: clean, local_port: 8132 }),
+      'shared_link',
+    ),
+  );
+});
+
+it('never submits a plain HTTP origin for gallery publication', async () => {
+  saveSetup('one', {
+    ...readSetup('one'),
+    mobile: { provider: 'custom', hostname: 'photos.example', port: '80' },
+  });
+  vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: 'http://photos.example' });
+  open();
+  click('Continue');
+  expect(await screen.findByText(/Photo sharing requires HTTPS/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
+  expect(libraryData).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'share_prepare', source, origin: null },
+    'share_draft',
+  );
 });
 
 it('blocks publication for missing or different host settings', async () => {
@@ -150,7 +187,7 @@ it('blocks publication for missing or different host settings', async () => {
   vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: 'https://other.example:8443' });
   open();
   click('Continue');
-  expect(await screen.findByText(/Hosting is off/)).toBeVisible();
+  expect(await screen.findByText(/The saved address changed/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
 });
 

@@ -1,5 +1,6 @@
 //! Catalog-only organization. Nothing here opens media, sidecars or helpers.
 mod albums;
+pub(super) mod corrections;
 pub mod model;
 mod rotations;
 mod tags;
@@ -98,6 +99,8 @@ fn bump(db: &Connection) -> Result<()> {
 pub fn request(catalog: &Catalog, request: CatalogMetadataRequest) -> Result<CatalogMetadataReply> {
     use CatalogMetadataRequest::*;
     catalog.call(move |db| match request {
+        SaveCorrections { asset_id, expected_revision, expected_version, values, tags, album } =>
+            Ok(CatalogMetadataReply::Corrections(corrections::save(db, &asset_id, &expected_revision, expected_version, values, tags, album)?)),
         RotatePhoto { asset_id, expected_revision, expected_version, direction } =>
             Ok(CatalogMetadataReply::Rotation(rotations::save(db, &asset_id, &expected_revision, expected_version, direction)?)),
         Albums { search, offset } => Ok(CatalogMetadataReply::Albums(albums::list(db, search, offset)?)),
@@ -439,13 +442,26 @@ fn members(
     selection: AssetSelection,
     remove: bool,
 ) -> Result<CollectionMembership> {
+    let tx = db.transaction()?;
+    let result = members_in(&tx, id, expected, expected_count, selection, remove)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+fn members_in(
+    tx: &Connection,
+    id: &str,
+    expected: u32,
+    expected_count: u32,
+    selection: AssetSelection,
+    remove: bool,
+) -> Result<CollectionMembership> {
     if expected_count == 0 || expected_count > 50000 {
         return Err(invalid(
             "Select between one and 50,000 catalog media items.",
         ));
     }
-    let tx = db.transaction()?;
-    let current = collection(&tx, id)?;
+    let current = collection(tx, id)?;
     if current.version != expected {
         return Err(conflict());
     }
@@ -474,7 +490,7 @@ fn members(
             None
         }
     };
-    let (scope, values) = store::selection_scope(&tx, selection)?;
+    let (scope, values) = store::selection_scope(tx, selection)?;
     let count: i64 = tx.query_row(
         &format!("SELECT count(*) FROM assets WHERE is_media=1 AND {scope}"),
         params_from_iter(values.clone()),
@@ -506,14 +522,13 @@ fn members(
             "UPDATE catalog_collections SET version=? WHERE id=?",
             params![next(expected)?, id],
         )?;
-        bump(&tx)?;
+        bump(tx)?;
     }
     let result = CollectionMembership {
-        collection: collection(&tx, id)?,
+        collection: collection(tx, id)?,
         changed: u32::try_from(changed)
             .map_err(|_| invalid("Membership count exceeds its limit."))?,
     };
-    tx.commit()?;
     Ok(result)
 }
 
@@ -616,6 +631,7 @@ pub(super) fn query_filter(
     sql: &mut String,
     values: &mut Vec<Value>,
 ) -> Result<()> {
+    corrections::filter(query, sql, values)?;
     if let Some(id) = &query.album_id {
         identity(id)?;
         sql.push_str(" AND id IN(SELECT m.asset_id FROM catalog_collection_members m JOIN catalog_collections c ON c.id=m.collection_id WHERE c.id=? AND c.kind='album' AND c.archived=0)");

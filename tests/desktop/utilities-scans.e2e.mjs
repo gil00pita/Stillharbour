@@ -137,7 +137,12 @@ describe('Utility scan lifecycle', () => {
       );
       assert(['completed', 'partial'].includes(first.state), first.message);
       assert(await native({ kind: 'inspection_report', job_id: first.id }));
-      if (section !== 'Storage') await checkReportNavigation('Scan settings', 'Scan results');
+      if (section !== 'Storage') {
+        // Native completion can precede the utility's next poll. Wait for the
+        // report to replace progress before measuring focus and scroll offsets.
+        await $('section[aria-label="Scan results"]').$('summary=Scan details').waitForDisplayed();
+        await checkReportNavigation('Scan settings', 'Scan results');
+      }
       await $('button[aria-label="Photos"]').click();
       await $(`button[aria-label="${section}"]`).click();
       await browser.waitUntil(
@@ -225,7 +230,11 @@ describe('Utility scan lifecycle', () => {
     await $('h2=Library locations').waitForDisplayed();
     assert.equal(await $('.backup-workspace').isExisting(), false);
     await $('button[aria-label="Devices"]').click();
-    await $('h2=Mobile backup is unavailable').waitForDisplayed();
+    await $('h2=Add a hostname for mobile backup').waitForDisplayed();
+    assert.equal(await $('button=Shared links').isExisting(), false);
+    await $('button=Add hostname').click();
+    await $('h2=Hostname').waitForDisplayed();
+    assert.equal(await $('button=Shared links').isExisting(), true);
     await $('button[aria-label="Backup"]').click();
     await $('button=Restore').click();
     await $('[aria-label="Latest retained catalog"]').waitForDisplayed();

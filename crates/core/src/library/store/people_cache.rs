@@ -2,7 +2,7 @@
 use super::*;
 
 // Bump when the preview geometry, detector or grouping policy changes.
-const POLICY: &str = "tiny416-055-recognition-v1";
+const POLICY: &str = "tiny416-055-recognition-v2";
 const VALID: &str = "c.policy=?1 AND c.revision=a.revision AND a.is_media=1
  AND a.presence='present' AND c.rotation_version=coalesce((SELECT version FROM photo_rotations
  WHERE asset_id=a.id ORDER BY version DESC LIMIT 1),0)";

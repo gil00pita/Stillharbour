@@ -10,6 +10,9 @@ import { isTauri } from '@tauri-apps/api/core';
 import { fixtureAsset, fixturePreferences } from '../../library/__tests__/fixtures';
 import { People } from '@/components/People';
 import { FaceGroups, faceRegion, savedPositions } from './face-groups';
+import { readSavedPeople } from './scan';
+import { faceScanProgress } from './face-scan-activity';
+import type { CachedPersonPhoto } from '../../bindings';
 
 vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
@@ -121,6 +124,30 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const enterName = (value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Person’s name' }), { target: { value } });
 
+it('starts the first-run scan in the background once eligible and retains results', async () => {
+  const setupScan = { ready: false, take: vi.fn(() => true), onError: vi.fn() };
+  const view = render(
+    <People roots={[]} active={false} setupScan={setupScan} onRefresh={refresh} />,
+  );
+  expect(library).not.toHaveBeenCalled();
+  view.rerender(
+    <People
+      roots={[]}
+      active={false}
+      setupScan={{ ...setupScan, ready: true }}
+      onRefresh={refresh}
+    />,
+  );
+  await waitFor(() =>
+    expect(library).toHaveBeenCalledWith(expect.objectContaining({ kind: 'end_people_scan' })),
+  );
+  expect(setupScan.take).toHaveBeenCalledTimes(1);
+  expect(setupScan.onError).not.toHaveBeenCalled();
+  expect(library).toHaveBeenCalledWith({ kind: 'begin_people_scan' });
+  view.rerender(<People roots={[]} setupScan={setupScan} onRefresh={refresh} />);
+  expect(screen.getByRole('button', { name: 'Clear results' })).toBeVisible();
+});
+
 it('queues a single face scan behind discovery and starts it even after navigation', async () => {
   vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: null });
   const worker = vi.spyOn(WorkerFixture.prototype, 'postMessage');
@@ -153,9 +180,11 @@ it('cancels a queued resume without dropping the checkpoint or starting a worker
     detections: [],
   });
   vi.mocked(library).mockResolvedValueOnce({ kind: 'people_scan_slot', data: null });
-  render(<People roots={[]} onRefresh={refresh} />);
+  const setupScan = { ready: true, take: vi.fn(() => true), onError: vi.fn() };
+  render(<People roots={[]} onRefresh={refresh} setupScan={setupScan} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Resume scan' }));
   await screen.findByText('Face scan queued');
+  expect(setupScan.take).not.toHaveBeenCalled();
   click('Cancel scan');
   expect(await screen.findByRole('button', { name: 'Resume scan' })).toBeEnabled();
   expect(library).toHaveBeenCalledTimes(1);
@@ -904,6 +933,37 @@ it('holds at a completed photo until the same paused face scan gets its next tur
   ).toHaveLength(1);
 });
 
+it('reports saved reference preparation and the selected backend separately from scanned photos', () => {
+  const progress = { checked: 1, total: 5, scanned: 0, skipped: 0, omitted: 0, issue: '' };
+  expect(
+    faceScanProgress({ ...progress, preparing: { current: 2, total: 3 }, backend: 'webgl' }, 0),
+  ).toEqual({
+    value: undefined,
+    description: 'Preparing saved faces · Photo 2 of 3 · WebGL',
+  });
+  expect(faceScanProgress({ ...progress, backend: 'cpu' }, 0).description).toContain(' · CPU');
+  expect(faceScanProgress(progress, 0).description).not.toMatch(/CPU|WebGL/);
+});
+
+it('bounds references per group and combines shared reference photos without opening a worker', async () => {
+  const posts = vi.spyOn(WorkerFixture.prototype, 'postMessage');
+  const photos: CachedPersonPhoto[] = ['a', 'b', 'c', 'd'].map((id) => ({
+    asset: fixtureAsset(id),
+    namedFaces: [],
+    faces: [
+      { key: 'first', region: [0.1, 0.1, 0.3, 0.4] },
+      { key: 'second', region: [0.6, 0.1, 0.3, 0.4] },
+    ],
+  }));
+  vi.mocked(libraryData).mockResolvedValueOnce({ checked: 4, next: null, photos });
+  const saved = await readSavedPeople(null, new AbortController().signal);
+  expect([...saved.anchors.keys()]).toEqual(['a', 'b', 'c']);
+  for (const entry of saved.anchors.values())
+    expect(entry.faces.map((face) => face.group)).toEqual([0, 1]);
+  expect(saved.groups.map((group) => group.faces.length)).toEqual([4, 4]);
+  expect(posts).not.toHaveBeenCalled();
+});
+
 it('opens saved People without a worker, skips unchanged photos and supports full rescans', async () => {
   vi.mocked(isTauri).mockReturnValue(true);
   const requestData = vi.mocked(libraryData).getMockImplementation()!;
@@ -957,6 +1017,13 @@ it('opens saved People without a worker, skips unchanged photos and supports ful
   newPhoto = true;
   click('Scan changes');
   expect(await screen.findByRole('button', { name: 'Person 1 2 photos' })).toBeVisible();
+  expect(posts).toHaveBeenCalledWith(
+    expect.objectContaining({
+      png: 'a',
+      referencesOnly: true,
+      restore: [expect.objectContaining({ group: 0 })],
+    }),
+  );
   expect(posts.mock.calls.flatMap(([value]) => (typeof value === 'string' ? [value] : []))).toEqual(
     ['b'],
   );

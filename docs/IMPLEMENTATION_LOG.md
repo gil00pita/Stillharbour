@@ -3481,3 +3481,466 @@ GitHub reported no available hosted macOS arm64 workspace runner on
 both attempts for the previous head. Require passing Windows and macOS
 CI on the updated PR before merge. No real library, installed package or
 signed release was tested. Older builds cannot open the upgraded catalog.
+
+## 2026-12-28 — First-run services and hostname settings
+
+Moved hostname preferences and desktop link management from Devices to
+Settings. Devices now opens the hostname section directly. Updated App,
+SettingsScreen, BackupScreen, ShareDialog, RootSetup and FirstRunWizard,
+plus the guide, spec, acceptance, development, release and ADR 0110 text.
+
+Added four opt-in switches and a catalog-local queue in setup preferences,
+useFoundation, useSetupQueue and Activity. People and Duplicates use the
+existing read-only scanners after indexing. Shared the exact-match defaults
+with InspectionScreen. Backup and mobile sync queue setup reminders only.
+SnapshotWorkflow clears the backup reminder after profile creation. No new
+transfer authority, listener, schedule or original-file operation.
+
+All 194 focused frontend tests passed after correcting an empty-preference
+assertion. TypeScript, ESLint, Prettier and git diff --check passed.
+React Doctor flagged one lookup in the fixed four-switch list. Kept the
+bounded array. Prepared the pinned helpers and built the Windows test app.
+The first queue smoke timed out on Photos. After waiting for the generated
+gallery and isolating the driver port, setup-queue and utilities-scans both
+passed. The native queue test seeds the saved requests, checks both scans
+and reload, and verifies three generated originals. Component tests cover
+the wizard itself. Production build and release preflight passed with the
+existing Vite chunk warning. Both-platform CI and release gates remain open.
+
+## 2026-12-28 — Photo metadata, toolbar and Canon CR2
+
+Added a metadata issue and camera filter to the ordinary photo query,
+saved searches and chips. Schema 20 stores reversible corrections and
+history by photo revision. Updated catalog migration, metadata, indexing,
+places, portable validation, IPC, the viewer and Inspector. Save checks
+versions, updates tags and album assignment atomically, then returns to the
+filtered list. Blank or partial reads stay distinct from confirmed missing
+fields. Person names use photo tags. Face assignment stays in People.
+See ADR 0114, the guide, specification and acceptance criteria.
+
+Reviewed Dropbox and Wix layouts in Mobbin. Moved Filter beside search
+and Import to the far right. Condensed DisplayPanel, ThumbnailScale and
+LibraryHeader into an anchored layout with a sliders button. Added
+bounded Windows CR2 embedded JPEG previews and EXIF extraction to the media
+workers and documented the limit in FORMAT_SUPPORT.md. The pinned Canon
+EOS 5D Mark III sample returned a 256 × 171 PNG and camera details. Its
+digest was unchanged. No full RAW development or packaged qualification.
+
+Earlier in this work the full frontend suite passed 895 tests. After UI
+refinements 120 affected tests passed. Core catalog, migration, metadata,
+location, worker, media and backup checks passed 149 tests with two ignored.
+Media process and Windows library checks passed 14 with two ignored.
+A follow-up core run passed 65 tests. The Windows desktop metadata-issues,
+display-menu, utilities-scans and media-previews specs passed. The metadata
+spec checked the same inspector scroll offset, one corrected result leaving
+the list and unchanged generated sources. Both-platform CI remains required.
+
+## 2026-12-28 — Project skills
+
+Reviewed 285 repository skill folders against the desktop stack. Removed
+272 under `.agents/skills` and retained 13 for UI, accessibility, Rust,
+database work, testing, review, debugging and CI. Updated DEVELOPMENT.md.
+Verified the tracked deletion set against Git and checked retained local
+skill references. No application code depends on the removed files.
+Personal and plugin installations were outside scope. No cost estimate
+was measured. Normal CI remains the merge gate.
+
+## 2026-12-28 — Settings reset
+
+Added DangerZone, the typed foundation request and bindings, native
+confirmation, application reset adapter, maintenance barrier and private
+file validation. Documented the scope and recovery exclusions in ADR 0115,
+the guide, specification, acceptance, development and release pages.
+A reviewed reset clears the active catalog through SQLite, removes indexed
+previews, clears settings and detaches a linked library. It retains the
+catalog binding, recovery copies, OS credentials, backup repositories and
+originals. Late failures warn that some cleanup may already have happened.
+
+On Windows, 75 focused frontend tests, 30 core tests and eight shell tests
+passed. Generated fixtures covered both catalog locations, refusal during
+an unfinished file operation, stale selection, changed or linked settings,
+preserved neighboring files and reopening the cleared catalog. The desktop
+test exercises review, cancellation and a rejected phrase. No reset was
+performed on a real library. Full native confirmation, failure injection
+after catalog cleanup and packaged relaunch remain to be checked in
+disposable Windows and macOS profiles before release.
+
+Final Windows checks passed for the desktop test build and the reset,
+metadata review and display menu specs. The reset review now scrolls the
+confirmation controls into view and supports Escape. Rust formatting,
+core and shell Clippy, binding drift, changed-file ESLint and Prettier,
+local documentation links and Git whitespace checks passed. The production
+frontend built with the existing large chunk warning. Release preflight
+passed. Full GitHub CI on both platforms remains the merge gate.
+
+## 2026-12-28 — Merge AVI playback and People updates
+
+Merged `avi-playback-and-people-ui` at `bd8e87e` after checkpointing local
+changes at `9182897`. The two histories share an identical tree at `3288b18`
+and `1f15ed4`. Used that common content to distinguish squashed work from
+new edits. The merge commit was created while resolution was in progress.
+The follow-up resolves the remaining documentation and integration changes.
+
+Combined the People cache and photo corrections in catalog schema 21.
+Updated catalog startup, migrations, activation and regression fixtures,
+incremental metadata refresh and generated bindings. Both version 20
+layouts require a full schema match and an independent pre-upgrade copy.
+Kept first-run opt-ins in App and People. A running scan uses the ordinary
+Activity entry once. Kept sharing and received uploads in Settings, link
+management on Shared and a reset warning about temporary uploads. Preserved
+the 13 project skills, reconciled SKILLS.md and assigned the local metadata
+and reset decisions numbers 0114 and 0115 to avoid duplicate IDs.
+
+TypeScript, affected ESLint and Prettier, Rust formatting and core Clippy
+passed. The affected frontend run passed 256 tests and a subsequent focused
+run passed 111. The Windows Rust run passed 165 tests with two ignored.
+Generated catalogs retained history, corrections and saved matches across
+both version 20 upgrades. Tampered layouts were rejected. No real library
+was opened. Full Windows and macOS CI and packaged acceptance remain open.
+
+The final Windows run passed all six desktop specs for setup, metadata,
+reset cancellation, People, media previews and utilities. All 17 shell
+tests, six guest gallery tests and 15 integration tests passed, with two
+additional integration probes ignored. The bindings check, production
+build and release preflight passed with the existing bundle size warning.
+Checked local documentation links and the skill inventory. Trimmed a
+trailing blank line from the retained database migration skill so that
+Git whitespace checks pass against both branches. A fresh fetch confirmed
+the source tip was still `bd8e87e`.
+
+## 2026-12-28 — Restore the Windows taskbar icon
+
+The main window supplied a small title-bar icon but returned no large
+icon to Windows. Setting the large icon after showing the window still
+left a generic taskbar button in development. Updated `src-tauri/src/main.rs`
+and added `src-tauri/src/taskbar_icon.rs` to attach the executable's
+existing icon before the window first appears. Windows manages the shared
+icon. A missing resource does not prevent launch. Added a hidden-window
+regression test and updated `CODEX_SPEC.md` and `ACCEPTANCE_TESTS.md`.
+
+Verified the actual Windows taskbar button before and after the startup
+change. The development app now shows the Stillharbour logo.
+An isolated Windows desktop-test launch also showed the logo after
+minimize and restore. The native WebDriver probe confirmed both icon
+sizes in all three states. All 24 shell tests, shell Clippy, Rust formatting,
+documentation formatting and Git whitespace checks passed. Restored the
+production frontend and passed release preflight with the existing Vite
+chunk size warning. Packaged installer verification and full CI remain open.
+
+## 2026-12-29 — Recover missing MP4 gallery thumbnails
+
+Reproduced the reported preview error with a generated HEVC MP4. The
+screenshot did not identify the original codec. Updated the core video
+reader to locate the first indexed sync sample even after a leading delta
+frame. The Windows desktop worker can pass one self-contained sample to
+the installed LibVLC 3 decoder when the built-in path cannot decode it.
+Two timestamps reference the same bytes to make LibVLC display HEVC.
+The original stays read-only. Unavailable posters now suggest opening
+the video to try playback. Updated the cache policy and generated bindings
+so old failures retry and successful previews remain available.
+
+Changed the core media worker, ISO sample reader, library cache and media
+fixture, the Windows worker and startup dispatch, and the desktop media
+test. Updated build capabilities, format limits, acceptance and ADR 0099.
+The first compile needed an explicit scale parameter type. Regenerated
+bindings after the initial check reported stale output. Both rechecks passed.
+
+All 11 focused core tests, 24 desktop shell tests and three Windows library
+tests passed. A fresh Windows desktop test verified the rotated HEVC poster,
+H.264 playback and seeking, AVI playback and five unchanged fixture files.
+Separate generated MPEG-4 Part 2 and HEVC MP4 probes passed all five
+thumbnail sizes. A 10-bit PQ movie stayed unsupported. Core and shell Clippy,
+Rust formatting, ESLint, Prettier, Git whitespace, production frontend build
+and release preflight passed with the existing Vite chunk warning. No user
+video was read. Native macOS, full CI and packaged qualification remain open.
+
+## 2026-12-29 — 10-bit HDR video thumbnails
+
+Added Windows gallery previews for 10-bit HEVC with consistent limited-range
+BT.2020 PQ or HLG tags. The core video and sample readers check the sequence
+header, container and selected keyframe. Pinned oxideav-bitstream 0.0.7 and
+included its MIT notice. The Windows worker requests native 10-bit planes
+from the installed LibVLC 3 runtime, then tone-maps a single frame to sRGB.
+Playback and originals are unchanged. The library cache and generated bindings
+use v11 to retry failed previews and retain successful earlier thumbnails.
+Updated the media fixture, desktop and worker tests, product and format
+requirements, dependency and development notes, acceptance criteria,
+release status and ADR 0099.
+
+The first build caught an incomplete decoder signature change. Clippy
+requested fixed-size colour pairs and shorter equivalent float literals.
+The first desktop run could not attach after Cargo rebuilt the app for
+the worker test. Building the instrumented app last resolved it. The Windows gallery test then verified PQ, HLG,
+rotated HEVC, AVC and AVI behaviour and seven unchanged files. The native
+colour test matched the PQ and HLG references and checked reduced frames.
+Separate generated MP4 probes passed at all five sizes and 10-bit BT.709
+SDR stayed outside this path. The final development worker produced the
+same PNG bytes as the instrumented desktop at all five sizes for both
+generated HDR MP4s.
+
+All 14 focused core tests, 26 shell tests and three Windows library tests
+passed. Core and desktop Clippy, Rust formatting, generated bindings,
+ESLint, Prettier, Git whitespace, production frontend build and release
+preflight passed with the existing Vite chunk warning.
+
+Only generated media was used. Dynamic HDR, HDR output and macOS decoding
+are outside this change. Full CI and packaged qualification remain open.
+
+## 2026-12-29 — Video support check and notification
+
+Added a typed foundation check in the core contract, generated bindings and
+desktop dispatch. The Windows playback adapter runs a five-second, single
+worker check of the installed LibVLC 3 ABI and required plug-ins without
+media input. The external player check uses the existing standard paths.
+App, AssetBrowser, VideoSupport, IPC and the video viewer share one result
+per session and query the WebView for direct MP4 codec capabilities.
+A dismissible notice offers recheck and a confirmed VideoLAN link.
+It distinguishes an unavailable decoder from a missing player and gives
+no installation diagnosis on timeout. Earlier failed previews can be
+regenerated from Settings. Updated the spec, acceptance, format, dependency
+and development notes and ADR 0100.
+
+The real Windows decoder check and HDR worker tests passed, along with
+eight focused shell tests and 109 frontend tests. The instrumented Windows
+media test simulated missing VLC, checked again against the real host and
+verified dismissal and playback. No software was installed and no external
+site was opened by the app. Desktop Clippy, Rust formatting, bindings, ESLint,
+production frontend build and release preflight passed. Native macOS, CI
+and packaged checks remain open. Player capability reports are advisory.
+
+## 2026-12-29 — Pause video by clicking the picture
+
+Updated VideoPlayer and its AVI components to toggle pause and resume from
+the picture, keeping separate play, seek, audio and full screen controls.
+The AVI picture target uses the same action as its transport button.
+Updated component and desktop tests, product and format documentation,
+acceptance criteria and ADR 0100.
+
+All 147 focused frontend tests passed. The Windows media test exercised
+MP4 picture clicks, seek and full screen, embedded AVI picture pause and
+seven unchanged generated files. A separate headless Edge check on the
+generated MP4 verified that pointer clicks at the centre and edge toggled
+once and the native play control did not also trigger the picture handler.
+ESLint, production frontend build and release preflight passed with the
+existing Vite chunk warning. macOS, full CI and packaged checks remain open.
+
+## 2026-12-29 — Accelerate People and group different poses
+
+Updated the People worker, inference and grouping modules, scan recovery,
+People and Activity summaries, the Rust detection cache policy and their
+tests. Prefer local WebGL and reload weights on CPU for the rest of the
+worker after a graphics failure. Retry the same pixels before publishing
+any results. Compare up to three distinct examples with a fixed first face.
+Rebuild references by photo, without storing descriptors. A requested scan
+replaces older suggestions under policy v2. Reviewed names, positions,
+originals and sidecars are unchanged. Updated the spec, acceptance,
+dependency and development notes and ADRs 0104 and 0113.
+
+All 143 focused Vitest checks passed, including both new suites after matching
+the repository's `.test.tsx` discovery pattern. The core cache regression,
+Clippy for the core library, Rust formatting, focused ESLint, TypeScript,
+production frontend build and release preflight passed. Vite retained its
+existing chunk warning. The normal Windows desktop People test passed with
+WebGL. A browser flag left WebGL available, so a separate test build denied
+WebGL in its worker and verified CPU in Activity and People. Both runs used
+generated portraits and tested grouping, interruption, resume and tagging.
+An Edge probe initially timed out on context loss during drawing. After
+adding a context-loss listener, loss between photos and mid-draw both
+recovered on CPU. A synthetic warm worker benchmark covered detection and
+one saved box only. Real-library throughput, recognition accuracy, macOS,
+full CI and packaged verification remain open.
+
+## 2026-12-29 — Keep hostnames and simplify standard web addresses
+
+Updated MobileSetup, setup preferences, first-run review, Devices and
+ShareDialog. Switching providers keeps the hostname and port and clears
+stale DNS feedback. New addresses default to HTTPS on 443. HTTP on 80
+can be saved with an encryption warning. Custom HTTPS ports remain intact.
+The native sharing adapter and request checks accept the default HTTPS
+origin with or without an explicit 443 and produce portless links. HTTP
+cannot publish a gallery. The proxy, loopback listener and separate
+test-only mobile receiver remain independently configured. Updated the
+spec, acceptance, development and user guides and ADR 0110.
+
+All 119 focused frontend tests, six guest gallery tests, eight Rust sharing
+tests and two native contract tests passed. A generated Edge form check
+verified pointer selection, reload, port display and layout at 360, 580 and
+940 pixels. Fixed the custom field alignment and repeated the check.
+TypeScript, focused ESLint, desktop Clippy, Rust formatting, production
+frontend build and release preflight passed with the existing Vite chunk
+warning. No DNS provider, live proxy, real library or phone was contacted.
+Native end-to-end, macOS, full CI and packaged checks remain open.
+
+## 2026-12-29 — Separate the local sharing port from the HTTPS address
+
+Added Local proxy port to MobileSetup, first-run review, catalog-scoped
+preferences and ShareDialog. The generated share publication request and
+native dispatch carry a validated port independently of the external
+origin. The sharing server still binds IPv4 loopback only on publication.
+Earlier settings and requests default to 47831. A bind failure retains
+the draft. Active links keep their listener and block conflicting ports.
+Updated ADR 0110, the spec, acceptance checks, user and development guides.
+
+All 120 focused Vitest, six guest gallery and ten Rust sharing tests passed.
+The isolated Edge form used xyz.com with HTTPS on 443 and a local port of 8132. It verified provider changes, reload and narrow layouts without
+contacting the example host. A Rust test on a temporary loopback port
+verified occupied-port retry, serving an approved fixture, endpoint isolation
+and listener shutdown. Binding generation and verification, TypeScript,
+ESLint, Rust formatting, desktop Clippy, production build and release
+preflight passed with the existing Vite chunk warning. Live proxy and
+certificate verification, native end-to-end, macOS and full CI remain open.
+
+## 2026-12-29 — Stop repeated Import destination sections in Settings
+
+Import destination and Danger zone shared a React key. Gave each section
+a distinct key scoped to the catalog in SettingsScreen.tsx. The regression
+in SettingsScreen.test.tsx reproduced 25 headings after 24 updates before
+the fix. Updated the specification and acceptance checks.
+
+All 83 focused frontend tests passed. An isolated Edge check with generated
+data confirmed one form after 24 updates, no implicit save and a fresh
+selection on catalog change. Focused ESLint, the production frontend build
+and release preflight passed with the existing Vite chunk warning. No
+library data changed. Native desktop, macOS and full CI checks remain open.
+
+## 2026-12-29 — Show confirmed face names when opening photos
+
+PhotoViewer now places compact name labels below saved faces on loaded
+previews and originals. FaceNames and its layout helper account for the
+centred preview square, zoom, rotation, nearby labels and frame edges.
+ViewerHeader can hide names for this session. OriginalPhoto and ViewerImage
+render the overlay only over loaded pixels. Inspector and the viewer share
+one detail read through useViewerDetail. A failed refresh removes the
+labels and retains the open editor for retry. No new recognition, database
+changes or file writes. Updated the spec, guide and acceptance checks.
+
+All 141 focused Vitest cases and focused ESLint passed. An isolated Windows
+desktop build passed the People test with generated portraits. Checked
+both names before and after opening Info and measured their positions
+against the numbered outlines before and after zooming. Reviewed the
+screenshot, adjusted the radius and text size and repeated the native test.
+The fixture verified all three source files. The production frontend build
+and release preflight passed with the existing Vite chunk warning. macOS,
+packaged verification and full CI remain open.
+
+## 2026-12-29 — Resolve PR #54 conflicts after the PR #53 squash
+
+Git reported 42 conflicting paths against main. Verified that the tree of
+main's squash `b06c930` matches `bd8e87e`, already integrated by `e9c0154`.
+Merge `4b685a0` records main as a parent and has the exact tree of the
+previous branch head `d2bf5b4`. A second merge simulation was clean and
+the branch whitespace check passed.
+
+Only this log changed after the merge. No application or test inputs
+changed, so local runtime tests were not repeated. Full Windows and macOS
+CI remain required before PR #54 can merge.
+
+## 2026-12-29 — Repair the desktop checks for PR #54
+
+Four Windows failures in run `52516092651` compared schema 21 with 20.
+Foundation and the M5 metadata helpers now share an independent schema 21
+expectation for startup, journal and export checks. A generated utility
+run also confirmed that native completion can precede the rendered report.
+The utility test waits for Scan details before checking focus and scroll
+position. Updated the development notes. No application code, migration,
+timeout or CI gate changed.
+
+An isolated Windows build passed all 12 applicable cases across Foundation,
+Map, metadata export and utility scans. The 16 macOS-only cases were skipped
+on Windows. Utility scans passed a second run. All 79 focused Vitest cases,
+ESLint, formatting, whitespace, the restored production frontend build and
+release preflight passed with the existing Vite chunk warning. GitHub reported
+hosted runner capacity cancellations for the earlier macOS jobs. Fresh CI on
+both platforms remains required.
+
+## 2026-12-29 — Let generated import previews settle before cleanup
+
+Run 52523010743 passed the earlier Windows failures and exposed an active
+thumbnail job during Foundation fixture cleanup. The first retry-only local
+run also caught a cache conflict. Both import cases in foundation.e2e.mjs
+now wait for thumbnail work to settle before requesting native maintenance.
+Only a typed busy response can retry. The original conflict, identity and
+preservation assertions still apply. Updated DEVELOPMENT.md.
+
+The isolated Windows Foundation rerun passed nine cases with 16 macOS-only
+skips. ESLint, Prettier and whitespace checks passed. No production change.
+GitHub reported hosted runner capacity cancellations for macOS desktop and
+quality. Both platforms must still pass CI before merge.
+
+## 2026-12-29 — Web server switch and browser login
+
+Added Settings → Web server and Login password, typed IPC and a separate
+owner route at the configured HTTPS root. Updated MobileSetup, SettingsScreen,
+the reset warning, core bindings, native dispatch and sharing adapters.
+The desktop starts with login off. Password verification and browser grants
+stay in memory. Changing the password or disabling login revokes browser
+access independently of guest links. The browser can view re-encoded cached
+previews only. ADR 0116, the specification, acceptance tests, user guide
+and development proxy instructions record the scope and trust boundary.
+
+Windows validation passed the 82 focused frontend tests and then all 958
+Vitest tests. The 31 release and browser tests, 13 native sharing and
+admission tests, Clippy with warnings denied, bindings, project formatting,
+ESLint, git diff --check, production frontend build and release preflight
+passed. Vite still warns about chunk size.
+The isolated desktop Albums fixture exercised owner login, password rotation
+and guest coexistence with 31 generated sources verified unchanged. A separate
+temporary Windows Settings and Edge run enabled login at a custom HTTPS port
+through a loopback proxy, viewed a preview, signed out and stopped the server.
+An initial empty-catalog probe had no images. The generated catalog rerun
+passed. No real library or public endpoint was used.
+
+The proxy and trusted certificate are provisioned separately. The app must
+stay running. External network deployment, macOS and packaged validation
+remain open. Hosted checks on the earlier CI fixes do not cover this change.
+
+## 2026-12-29 — Address the Windows workspace failure on PR 54
+
+Foundation run 52531628384 hit a Windows sharing violation during the
+generated rename coordination test. A completed scan row can appear while
+a thumbnail worker still holds a file. The rename coordination fixture now
+waits for its workers to release their library references within the existing
+deadline before undo review. Updated Development testing guidance. Production
+locking, assertions and original operations are unchanged.
+
+The exact test passed on three consecutive local Windows runs with the CI
+feature set. On the earlier revision, both desktop jobs passed. GitHub
+reported hosted runner capacity problems for the cancelled macOS workspace
+job. Both target platforms still require fresh CI on these changes.
+
+## 2026-12-29 — Use Settings for sharing, local login and browser routing
+
+Replaced the sharing environment setting with the saved HTTPS address from
+Settings → Hostname. Updated the core request model and generated bindings,
+Tauri dispatch and sharing adapter, ShareDialog, MobileSetup, WebServerSettings,
+the browser clients, Vite and their tests. Native review binds the approved
+origin to the draft. Changing the hostname or port never moves an active
+gallery. The forwarding rules, specification, acceptance criteria, guide,
+decision index and ADRs 0110 and 0116 now describe the same setup.
+
+The reported default port refused connections with no listener running.
+The owner can now enable password-protected direct loopback login even
+without a hostname. Network access still requires the saved HTTPS address
+and a trusted proxy. The switch starts off. Settings separates the two URLs.
+The browser bootstrap now recognises a guest fragment after a path rewrite
+and keeps ordinary browsers out of the desktop catalog. A wrong frontend
+target gives routing help. The gallery probes readiness without credentials.
+
+Windows checks passed 12 native sharing tests, 32 release and browser tests,
+bindings drift, Rust formatting and Clippy, TypeScript, ESLint, Prettier,
+the production build and release preflight. Vite retains its chunk warning.
+An initial assertion ran before the failed bind released the settings lock.
+The test now waits for the effect. Two UI tests timed out during parallel
+native builds and passed in a fresh 139-test consumer run. All 967 Vitest
+tests then passed together. Changed documentation links and git diff --check
+also passed.
+
+The isolated desktop Albums fixture checked login, guest access and
+revocation with 31 generated sources unchanged. A temporary Edge test
+used the built frontend, a disposable local TLS proxy and generated media.
+It opened a single shared image and its detail, verified a misrouted page,
+denied an HTML readiness response, then loaded the image through a rewritten
+path after correcting the route. Direct and proxied owner login, preview,
+sign-out and server shutdown passed. No real library or deployed proxy was
+tested. External DNS, TLS, installed builds and both-platform CI remain
+separate gates.

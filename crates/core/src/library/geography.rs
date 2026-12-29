@@ -142,19 +142,19 @@ pub(super) fn query_filter(
             return Err(invalid("Invalid geographic cluster."));
         }
         let cells = 1_u32 << cell.zoom;
-        sql.push_str(&format!(" AND EXISTS(SELECT 1 FROM asset_locations p WHERE p.sequence=assets.sequence AND min({cells}-1,CAST((p.longitude+180)/360*{cells} AS INTEGER))=? AND min({cells}-1,CAST((p.latitude+90)/180*{cells} AS INTEGER))=?)"));
+        sql.push_str(&format!(" AND EXISTS(SELECT 1 FROM photo_locations p WHERE p.sequence=assets.sequence AND min({cells}-1,CAST((p.longitude+180)/360*{cells} AS INTEGER))=? AND min({cells}-1,CAST((p.latitude+90)/180*{cells} AS INTEGER))=?)"));
         values.extend([Value::Integer(cell.x.into()), Value::Integer(cell.y.into())]);
     }
     if let Some(location) = query.location {
         sql.push_str(if location == LocationFilter::Known {
-            " AND EXISTS(SELECT 1 FROM asset_locations p WHERE p.sequence=assets.sequence)"
+            " AND EXISTS(SELECT 1 FROM photo_locations p WHERE p.sequence=assets.sequence)"
         } else {
-            " AND NOT EXISTS(SELECT 1 FROM asset_locations p WHERE p.sequence=assets.sequence)"
+            " AND NOT EXISTS(SELECT 1 FROM photo_locations p WHERE p.sequence=assets.sequence)"
         });
     }
     if let Some(bounds) = query.map_bounds {
         bounds.validate()?;
-        sql.push_str(" AND assets.sequence IN (SELECT p.sequence FROM asset_locations p JOIN asset_spatial s ON s.sequence=p.sequence WHERE s.min_lat<=? AND s.max_lat>=? AND p.latitude>=? AND p.latitude<=?");
+        sql.push_str(" AND assets.sequence IN (SELECT p.sequence FROM photo_locations p WHERE p.min_lat<=? AND p.max_lat>=? AND p.latitude>=? AND p.latitude<=?");
         values.extend([bounds.north, bounds.south, bounds.south, bounds.north].map(Value::Real));
         if bounds.east - bounds.west < 360.0 {
             let west = if bounds.west == 180.0 {
@@ -169,11 +169,11 @@ pub(super) fn query_filter(
             };
             if west > east {
                 sql.push_str(
-                    " AND ((s.max_lon>=? AND p.longitude>=?) OR (s.min_lon<=? AND p.longitude<=?))",
+                    " AND ((p.max_lon>=? AND p.longitude>=?) OR (p.min_lon<=? AND p.longitude<=?))",
                 );
             } else {
                 sql.push_str(
-                    " AND s.max_lon>=? AND p.longitude>=? AND s.min_lon<=? AND p.longitude<=?",
+                    " AND p.max_lon>=? AND p.longitude>=? AND p.min_lon<=? AND p.longitude<=?",
                 );
             }
             values.extend([west, west, east, east].map(Value::Real));
@@ -212,7 +212,7 @@ fn query_connection(
     mut zoom: u8,
 ) -> Result<MapView> {
     let (total, located): (u32, u32) = db.query_row(
-        &format!("SELECT count(*),coalesce(sum(EXISTS(SELECT 1 FROM asset_locations p WHERE p.sequence=assets.sequence)),0) FROM assets WHERE {all_where}"),
+        &format!("SELECT count(*),coalesce(sum(EXISTS(SELECT 1 FROM photo_locations p WHERE p.sequence=assets.sequence)),0) FROM assets WHERE {all_where}"),
         params_from_iter(all_values), |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     let in_view = db.query_row(
@@ -227,7 +227,7 @@ fn query_connection(
         // Prefer the first indexed match. New scan rows append to the catalog,
         // but their random IDs can sort ahead of an existing marker's photo.
         let sql = format!(
-            "SELECT min({cells}-1,CAST((p.longitude+180)/360*{cells} AS INTEGER)) AS x,min({cells}-1,CAST((p.latitude+90)/180*{cells} AS INTEGER)) AS y,count(*),min(assets.sequence) FROM assets JOIN asset_locations p ON p.sequence=assets.sequence WHERE {where_sql} GROUP BY x,y ORDER BY x,y LIMIT {}",
+            "SELECT min({cells}-1,CAST((p.longitude+180)/360*{cells} AS INTEGER)) AS x,min({cells}-1,CAST((p.latitude+90)/180*{cells} AS INTEGER)) AS y,count(*),min(assets.sequence) FROM assets JOIN photo_locations p ON p.sequence=assets.sequence WHERE {where_sql} GROUP BY x,y ORDER BY x,y LIMIT {}",
             MAX_CLUSTERS + 1
         );
         let groups = db
@@ -252,7 +252,7 @@ fn query_connection(
         store::ASSET_COLUMNS
     ))?;
     let mut point_statement =
-        db.prepare("SELECT latitude,longitude FROM asset_locations WHERE sequence=?")?;
+        db.prepare("SELECT latitude,longitude FROM photo_locations WHERE sequence=?")?;
     for (x, y, count, sequence) in groups {
         let representative = asset_statement.query_row([sequence], store::asset_row)?;
         let (latitude, longitude) =

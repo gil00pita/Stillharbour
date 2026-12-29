@@ -1,5 +1,5 @@
-//! Only the explicitly provisioned, same-machine HTTPS proxy should forward /s/ here.
-use super::{Gallery, Host, busy, uploads};
+//! Guest links require the HTTPS proxy. The owner can also sign in on IPv4 loopback.
+use super::{Endpoint, Gallery, Host, busy, uploads, web};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http_body_util::Full;
 use http_body_util::{BodyExt, Limited};
@@ -20,11 +20,11 @@ use stillharbour_core::domain::{AppError, ErrorCode, Result};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::Semaphore, time::timeout};
 
-type Reply = Response<Full<Bytes>>;
-const PORT: u16 = 47831;
+pub(super) type Reply = Response<Full<Bytes>>;
 
-pub(super) fn start(host: Arc<Mutex<Host>>, origin: String) -> Result<()> {
-    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, PORT))
+pub(super) fn start(host: Arc<Mutex<Host>>, endpoint: Endpoint) -> Result<()> {
+    let port = endpoint.local_port;
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
         .and_then(|socket| {
             socket.set_nonblocking(true)?;
             TcpListener::from_std(socket)
@@ -32,23 +32,23 @@ pub(super) fn start(host: Arc<Mutex<Host>>, origin: String) -> Result<()> {
         .map_err(|_| {
             AppError::new(
                 ErrorCode::Io,
-                "Could not start desktop sharing. Check local port 47831.",
+                format!("Could not listen on 127.0.0.1:{port}. Check whether the port is in use or change the local proxy port in Settings."),
             )
         })?;
-    tauri::async_runtime::spawn(serve(listener, host, origin));
+    tauri::async_runtime::spawn(serve(listener, host, endpoint));
     Ok(())
 }
 
-async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, origin: String) {
+async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, endpoint: Endpoint) {
     let slots = Arc::new(Semaphore::new(8));
     let uploads = Arc::new(Semaphore::new(1));
     loop {
         {
             let Ok(mut state) = host.lock() else { return };
             state.prune();
-            if state.galleries.is_empty() {
+            if state.galleries.is_empty() && !state.web.enabled() {
                 drop(listener);
-                state.running = false;
+                state.listening = None;
                 return;
             }
         }
@@ -59,7 +59,8 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, origin: String) {
             if let Ok(mut state) = host.lock() {
                 drop(listener);
                 state.galleries.clear();
-                state.running = false;
+                state.web.disable();
+                state.listening = None;
             }
             return;
         };
@@ -68,16 +69,23 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, origin: String) {
         };
         let uploads = uploads.clone();
         let host = host.clone();
-        let origin = origin.clone();
+        let endpoint = endpoint.clone();
         tokio::spawn(async move {
             let _slot = slot;
             let service = service_fn(move |req| {
-                let (host, origin, uploads) = (host.clone(), origin.clone(), uploads.clone());
+                let (host, endpoint, uploads) = (host.clone(), endpoint.clone(), uploads.clone());
                 async move {
-                    let response = if req.method() == Method::POST {
-                        receive(req, host, &origin, uploads).await
+                    let path = req.uri().path();
+                    let response = if path == "/" || path.starts_with("/online/") {
+                        if valid_web_request(&req, &endpoint) {
+                            web::handle(req, host, &endpoint).await
+                        } else {
+                            missing()
+                        }
+                    } else if req.method() == Method::POST {
+                        receive(req, host, &endpoint, uploads).await
                     } else {
-                        route(&req, &host, &origin).unwrap_or_else(|_| missing())
+                        route(&req, &host, &endpoint).unwrap_or_else(|_| missing())
                     };
                     Ok::<_, Infallible>(response)
                 }
@@ -94,7 +102,7 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, origin: String) {
     }
 }
 
-fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Reply {
+pub(super) fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Reply {
     Response::builder().status(status)
         .header(header::CONTENT_TYPE, mime)
         .header(header::CACHE_CONTROL,"private, no-store")
@@ -104,16 +112,52 @@ fn reply(status: StatusCode, mime: &'static str, data: impl Into<Bytes>) -> Repl
         .header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         .body(Full::new(data.into())).expect("constant response headers")
 }
-fn missing() -> Reply {
+pub(super) fn missing() -> Reply {
     reply(StatusCode::NOT_FOUND, "text/plain", "Gallery unavailable")
 }
 
+fn valid_web_request<B>(req: &Request<B>, endpoint: &Endpoint) -> bool {
+    let headers = req.headers();
+    if headers.contains_key("x-forwarded-proto") {
+        // The proxy must replace this header with the actual client scheme.
+        return headers.get_all("x-forwarded-proto").iter().count() == 1
+            && headers["x-forwarded-proto"] == "https"
+            && valid_request(req, &endpoint.origin);
+    }
+    // Only a direct connection to the local listener can use plain HTTP.
+    if [
+        "forwarded",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-real-ip",
+        "via",
+    ]
+    .iter()
+    .any(|name| headers.contains_key(*name))
+    {
+        return false;
+    }
+    ["127.0.0.1", "localhost"].iter().any(|host| {
+        let authority = format!("{host}:{}", endpoint.local_port);
+        valid_headers(req, &format!("http://{authority}"), &authority)
+    })
+}
+
 fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
+    origin
+        .strip_prefix("https://")
+        .is_some_and(|authority| valid_headers(req, origin, authority))
+}
+
+fn valid_headers<B>(req: &Request<B>, origin: &str, authority: &str) -> bool {
     let headers = req.headers();
     req.uri().authority().is_none()
         && req.uri().query().is_none()
         && headers.get_all(header::HOST).iter().count() == 1
-        && headers[header::HOST] == origin["https://".len()..]
+        && headers[header::HOST].to_str().is_ok_and(|host| {
+            host == authority
+                || (!authority.contains(':') && host.strip_suffix(":443") == Some(authority))
+        })
         && headers.get_all(header::ORIGIN).iter().all(|v| v == origin)
         && !headers.contains_key(header::TRANSFER_ENCODING)
         && headers.get_all(header::CONTENT_LENGTH).iter().count() <= 1
@@ -125,7 +169,16 @@ fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
 fn authorize<'a>(
     headers: &hyper::HeaderMap,
     state: &'a mut Host,
+    endpoint: &Endpoint,
 ) -> std::result::Result<&'a Gallery, StatusCode> {
+    // A connection accepted just before shutdown may outlive its listener.
+    if state
+        .listening
+        .as_ref()
+        .is_some_and(|active| active != endpoint)
+    {
+        return Err(StatusCode::NOT_FOUND);
+    }
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -193,10 +246,10 @@ fn denied(status: StatusCode) -> Reply {
     reply(status, "text/plain", "Gallery unavailable")
 }
 
-fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Reply> {
+fn route<B>(request: &Request<B>, host: &Mutex<Host>, endpoint: &Endpoint) -> Result<Reply> {
     let headers = request.headers();
     if request.method() != Method::GET
-        || !valid_request(request, origin)
+        || !valid_request(request, &endpoint.origin)
         || headers
             .get(header::CONTENT_LENGTH)
             .is_some_and(|v| v != "0")
@@ -230,7 +283,7 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Re
         _ => {}
     }
     let mut state = host.lock().map_err(busy)?;
-    let gallery = match authorize(headers, &mut state) {
+    let gallery = match authorize(headers, &mut state, endpoint) {
         Ok(g) => g,
         Err(status) => return Ok(denied(status)),
     };
@@ -272,11 +325,11 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, origin: &str) -> Result<Re
 async fn receive(
     req: Request<Incoming>,
     host: Arc<Mutex<Host>>,
-    origin: &str,
+    endpoint: &Endpoint,
     slots: Arc<Semaphore>,
 ) -> Reply {
     let headers = req.headers();
-    if !valid_request(&req, origin)
+    if !valid_request(&req, &endpoint.origin)
         || req.uri().path() != "/s/upload"
         || headers.get_all(header::ORIGIN).iter().count() != 1
         || headers.contains_key(header::CONTENT_ENCODING)
@@ -287,7 +340,7 @@ async fn receive(
         let Ok(mut state) = host.lock() else {
             return missing();
         };
-        match authorize(headers, &mut state) {
+        match authorize(headers, &mut state, endpoint) {
             Ok(g) if g.link.upload => g.link.id.clone(),
             Ok(_) => return denied(StatusCode::FORBIDDEN),
             Err(status) => return denied(status),
@@ -337,13 +390,18 @@ async fn receive(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sharing::{Draft, Sharing, valid_origin};
+    use crate::sharing::{Draft, Sharing, sharing_origin};
     use std::time::Instant;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     const ORIGIN: &str = "https://photos.example:8443";
+    fn endpoint() -> Endpoint {
+        Endpoint::new(ORIGIN.into(), None).unwrap()
+    }
+
     fn draft() -> Draft {
         Draft {
+            origin: Some("https://photos.example".into()),
             album: Some("Private album".into()),
             photos: vec![super::super::SharedPhoto {
                 name: "Private photo.jpg".into(),
@@ -356,16 +414,55 @@ mod tests {
     }
 
     #[test]
-    fn sharing_checks_scope_code_expiry_and_revocation_for_every_request() {
-        assert!(valid_origin(ORIGIN));
+    fn sharing_normalizes_default_https_and_keeps_the_proxy_scoped_to_that_origin() {
+        const CLEAN: &str = "https://photos.example";
+        assert_eq!(sharing_origin(CLEAN), Some(CLEAN));
+        assert_eq!(sharing_origin("https://photos.example:443"), Some(CLEAN));
+        assert_eq!(sharing_origin(ORIGIN), Some(ORIGIN));
         for invalid in [
+            "http://photos.example",
+            "http://photos.example:80",
             "http://photos.example:8443",
+            "https://photos.example:80",
+            "https://photos.example:0443",
+            "https://photos.example:443:443",
+            "https://photos.example:65536",
+            "https://photos.example:",
             "https://photos.example:8443/path",
-            "https://photos.example:443",
+            "https://photos.example?private",
             "https://a@photos.example:8443",
+            "https://photos.example#secret",
         ] {
-            assert!(!valid_origin(invalid));
+            assert!(sharing_origin(invalid).is_none());
+            assert!(Endpoint::new(invalid.into(), None).is_err());
         }
+
+        let request = |host: &str, origin: &str| {
+            Request::get("/s/ready")
+                .header("Host", host)
+                .header("Origin", origin)
+                .body(())
+                .unwrap()
+        };
+        for host in ["photos.example", "photos.example:443"] {
+            assert!(valid_request(&request(host, CLEAN), CLEAN));
+            assert!(!valid_request(&request(host, ORIGIN), CLEAN));
+            assert!(!valid_request(&request(host, ORIGIN), ORIGIN));
+        }
+        for host in ["other.example", "photos.example:80", "photos.example:8443"] {
+            assert!(!valid_request(&request(host, CLEAN), CLEAN));
+        }
+        let gallery = Sharing::default()
+            .host
+            .lock()
+            .unwrap()
+            .new_gallery(&draft(), CLEAN, "Reviewed".into(), 7, true, None)
+            .unwrap();
+        assert!(gallery.link.url.starts_with("https://photos.example/s/"));
+    }
+
+    #[test]
+    fn sharing_checks_scope_code_expiry_and_revocation_for_every_request() {
         let sharing = Sharing::default();
         let host = &sharing.host;
         let make = |days| {
@@ -386,7 +483,7 @@ mod tests {
                 .body(())
                 .unwrap()
         };
-        let check = |req| route(&req, host, ORIGIN).unwrap().status();
+        let check = |req| route(&req, host, &endpoint()).unwrap().status();
         let sibling = make(7).unwrap();
         let path = format!("/s/{}", link.id);
         assert!(link.url.starts_with(&format!("{ORIGIN}{path}#")));
@@ -474,7 +571,7 @@ mod tests {
             .header("X-Gallery-Code", link.passcode.as_deref().unwrap())
             .body(())
             .unwrap();
-        let body = route(&request, &sharing.host, ORIGIN)
+        let body = route(&request, &sharing.host, &endpoint())
             .unwrap()
             .into_body()
             .collect()
@@ -546,7 +643,7 @@ mod tests {
                     )
                     .body(())
                     .unwrap();
-                route(&req, &host, ORIGIN).unwrap()
+                route(&req, &host, &endpoint()).unwrap()
             };
             for path in ["/s/gallery", "/s/photo/0", "/s/download/0"] {
                 assert_eq!(get(path, "wrong").status(), 401);
@@ -584,7 +681,7 @@ mod tests {
         let link = yes.link.clone();
         let denied = no.link.clone();
         sharing.host.lock().unwrap().galleries.extend([yes, no]);
-        let task = tokio::spawn(serve(socket, sharing.host.clone(), ORIGIN.into()));
+        let task = tokio::spawn(serve(socket, sharing.host.clone(), endpoint()));
         let image = super::super::jpeg(&DynamicImage::ImageRgb8(RgbImage::new(24, 24))).unwrap();
         let post = |url: String, origin: &'static str, code: &'static str, body: Bytes| async move {
             let token = url.split_once('#').unwrap().1;
@@ -665,6 +762,75 @@ mod tests {
         task.await.unwrap();
     }
 
+    #[test]
+    fn sharing_local_ports_are_independent_of_the_public_origin() {
+        assert_eq!(endpoint().local_port, 47831);
+        for port in [0, 80, 443, 1023] {
+            assert!(Endpoint::new(ORIGIN.into(), Some(port)).is_err());
+        }
+        for port in [1024, 8132, 65535] {
+            let address = Endpoint::new(ORIGIN.into(), Some(port)).unwrap();
+            assert_eq!(address.local_port, port);
+            assert_eq!(address.origin, ORIGIN);
+        }
+    }
+
+    #[tokio::test]
+    async fn sharing_custom_loopback_port_keeps_the_https_url_and_protects_active_links() {
+        let occupied = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = occupied.local_addr().unwrap();
+        let sharing = Sharing::default();
+        *sharing.draft.lock().unwrap() = Some(draft());
+        let publish = |port| {
+            let target = Endpoint::new("https://photos.example".into(), Some(port)).unwrap();
+            sharing.publish("review", target, "Pictures".into(), 1, false, None)
+        };
+        let other_origin =
+            Endpoint::new("https://other.example".into(), Some(addr.port())).unwrap();
+        let error = sharing
+            .publish("review", other_origin, "Pictures".into(), 1, false, None)
+            .unwrap_err();
+        assert!(error.message.contains("address changed"));
+        let error = publish(addr.port()).unwrap_err();
+        assert!(error.message.contains(&addr.to_string()));
+        assert!(sharing.links(None).unwrap().is_empty());
+        drop(occupied);
+
+        let link = publish(addr.port()).unwrap();
+        assert!(link.url.starts_with("https://photos.example/s/"));
+        let token = link.url.split_once('#').unwrap().1;
+        *sharing.draft.lock().unwrap() = Some(draft());
+        let other = if addr.port() == 8132 { 8133 } else { 8132 };
+        let error = publish(other).unwrap_err();
+        assert!(error.message.contains("Active links"));
+        assert_eq!(sharing.links(None).unwrap().len(), 1);
+
+        let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
+        client.write_all(format!("GET /s/photo/0 HTTP/1.1\r\nHost: photos.example\r\nAuthorization: Bearer {token}\r\n\r\n").as_bytes()).await.unwrap();
+        let mut response = String::new();
+        client.read_to_string(&mut response).await.unwrap();
+        assert!(response.ends_with("approved pixels"));
+        let wrong_port = Endpoint::new("https://photos.example".into(), Some(other)).unwrap();
+        let stale = Request::get("/s/photo/0")
+            .header("Host", "photos.example")
+            .header("Authorization", format!("Bearer {token}"))
+            .body(())
+            .unwrap();
+        assert_eq!(
+            route(&stale, &sharing.host, &wrong_port).unwrap().status(),
+            StatusCode::NOT_FOUND
+        );
+        sharing.links(Some(&link.id)).unwrap();
+        timeout(Duration::from_secs(4), async {
+            while sharing.host.lock().unwrap().listening.is_some() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(tokio::net::TcpStream::connect(addr).await.is_err());
+    }
+
     #[tokio::test]
     async fn sharing_loopback_serves_only_the_frozen_preview_and_stops() {
         let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -676,7 +842,7 @@ mod tests {
         let link = gallery.link.clone();
         let token = link.url.split_once('#').unwrap().1;
         sharing.host.lock().unwrap().galleries.push(gallery);
-        let task = tokio::spawn(serve(socket, sharing.host.clone(), ORIGIN.into()));
+        let task = tokio::spawn(serve(socket, sharing.host.clone(), endpoint()));
         let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
         client.write_all(format!("GET /s/photo/0 HTTP/1.1\r\nHost: photos.example:8443\r\nAuthorization: Bearer {token}\r\n\r\n").as_bytes()).await.unwrap();
         let mut data = String::new();

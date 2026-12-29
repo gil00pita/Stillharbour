@@ -193,6 +193,18 @@ fn migrate_to(db: &mut Connection, target: u32, _test_boundaries: bool) -> Resul
         people_cache::migrate(&tx)?;
         tx.pragma_update(None, "user_version", 20)?;
     }
+    if current < 21 && target >= 21 {
+        // Startup has already verified the complete v20 layout. One branch shipped
+        // the corrections tables first, the other the derived People cache.
+        if current == 20 && tx.table_exists(None, "photo_corrections")? {
+            people_cache::migrate(&tx)?;
+            tx.execute_batch("DROP VIEW photo_metadata_issues;")?;
+            super::catalog_metadata::corrections::create_issue_view(&tx)?;
+        } else {
+            super::catalog_metadata::corrections::migrate(&tx)?;
+        }
+        tx.pragma_update(None, "user_version", 21)?;
+    }
     #[cfg(test)]
     if _test_boundaries {
         crate::catalog::migration_test_exit("before_commit");
@@ -680,12 +692,14 @@ pub struct Metadata {
     pub raw: String,
     pub digest: Option<String>,
 }
-pub(super) const LEGACY_WINDOWS_METADATA: &str = "coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
+pub(super) const LEGACY_METADATA: &str = "coalesce(CASE WHEN length(CAST(raw_metadata AS BLOB))<=1048576 THEN
                CASE WHEN json_valid(raw_metadata) THEN
-                 CASE json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy')
+                 CASE coalesce(json_extract(raw_metadata,'$[0].StillharbourMetadataPolicy'),'legacy-helper')
+                   WHEN 'legacy-helper' THEN ?4
                    WHEN 'windows-basic-v1' THEN 1
                    WHEN 'windows-exif-v2' THEN 1
                    WHEN 'windows-exif-v3' THEN 1
+                   WHEN 'windows-exif-v4' THEN 1
                    WHEN 'video-v1' THEN 1
                    WHEN 'video-v2' THEN ?3 AND json_extract(raw_metadata,'$[0].VideoCodec')='Unknown'
                      AND json_extract(raw_metadata,'$[0].FileType') IN ('MP4','MOV')
@@ -695,11 +709,16 @@ pub(super) const LEGACY_WINDOWS_METADATA: &str = "coalesce(CASE WHEN length(CAST
                  END
                END
              END,0)";
-pub fn legacy_windows_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
+pub fn legacy_metadata(catalog: &Catalog, id: String, revision: String) -> Result<bool> {
     catalog.call(move |db| {
         Ok(db.query_row(
-            &format!("SELECT {LEGACY_WINDOWS_METADATA} FROM assets WHERE id=?1 AND revision=?2"),
-            params![id, revision, cfg!(feature = "ffmpeg-probe")],
+            &format!("SELECT {LEGACY_METADATA} FROM assets WHERE id=?1 AND revision=?2"),
+            params![
+                id,
+                revision,
+                cfg!(feature = "ffmpeg-probe"),
+                cfg!(target_os = "macos")
+            ],
             |r| r.get(0),
         )?)
     })
@@ -715,7 +734,9 @@ pub fn metadata(
     catalog.call(move|db|{
     let tx=db.transaction()?;
     if let Some(m)=value {
+        super::catalog_metadata::corrections::restore(&tx,&id,&revision)?;
         tx.execute("UPDATE assets SET date=coalesce(?1,date),date_source=CASE WHEN ?1 IS NULL THEN date_source ELSE ?2 END,raw_date=?3,offset=?4,width=?5,height=?6,camera=?7,detected_format=coalesce(?8,detected_format),raw_metadata=?9,metadata_state='ready',metadata_error=?10,presence=CASE WHEN ?11 THEN 'excluded' ELSE presence END,content_digest=?14 WHERE id=?12 AND revision=?13",params![m.date,m.source,m.raw_date,m.offset,m.width,m.height,m.camera,m.format,m.raw,error,excluded,id,revision,m.digest])?;
+        super::catalog_metadata::corrections::reapply(&tx,&id,&revision)?;
     } else {tx.execute("UPDATE assets SET metadata_state='unavailable',metadata_error=?,presence=CASE WHEN ? THEN 'excluded' ELSE presence END WHERE id=? AND revision=?",params![error,excluded,id,revision])?;}
     if tx.prepare("SELECT 1 FROM assets WHERE id=? AND revision=? AND metadata_state='ready'")?.exists(params![id,revision])? { super::catalog_metadata::import_scanned_keywords(&tx, &id)?; }
     bump(&tx)?;
@@ -859,7 +880,8 @@ pub fn detail(catalog: &Catalog, id: String) -> Result<AssetDetail> {
         let (raw,stem,folder):(Option<String>,String,Vec<u8>)=db.query_row("SELECT raw_metadata,stem,folder_native FROM assets WHERE id=?",[&id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
         let companions=db.prepare("SELECT name FROM assets WHERE root_id=? AND folder_native=? AND stem=? AND id<>? AND presence='present' ORDER BY name LIMIT 100")?.query_map(params![item.root_id,folder,stem,id],|r|r.get(0))?.collect::<rusqlite::Result<_>>()?;
         let faces = people::named_faces(db, &item)?;
-        Ok(AssetDetail{asset:item,root,raw_metadata:raw,companions,named_faces:(!faces.is_empty()).then_some(faces)})
+        let corrections=Some(super::catalog_metadata::corrections::detail(db,&id,&item.revision)?);
+        Ok(AssetDetail{corrections,asset:item,root,raw_metadata:raw,companions,named_faces:(!faces.is_empty()).then_some(faces)})
     })
 }
 
@@ -1080,7 +1102,9 @@ fn query_hash(query: &AssetQuery) -> Result<String> {
 }
 
 fn inventory_query(query: &AssetQuery) -> bool {
-    query.place_id.is_none()
+    query.metadata_issue.is_none()
+        && query.camera.as_deref().is_none_or(str::is_empty)
+        && query.place_id.is_none()
         && query.album_id.is_none()
         && query.rejected.is_none()
         && query.min_rating.is_none()
@@ -1601,6 +1625,20 @@ pub(super) fn add_tags(
     })
 }
 
+pub(super) fn encode_tags(tags: Vec<String>) -> Result<String> {
+    if tags.len() > 64
+        || tags
+            .iter()
+            .any(|t| t.trim().is_empty() || t.len() > 128 || t.chars().any(char::is_control))
+    {
+        return Err(invalid("Use at most 64 nonempty tags of 128 bytes each."));
+    }
+    let mut tags: Vec<_> = tags.into_iter().map(|t| t.trim().to_owned()).collect();
+    tags.sort();
+    tags.dedup();
+    serde_json::to_string(&tags).map_err(|e| invalid("Invalid tags.").caused_by(e))
+}
+
 pub fn annotate(
     catalog: &Catalog,
     selection: AssetSelection,
@@ -1609,22 +1647,7 @@ pub fn annotate(
     if patch.rating.is_some_and(|r| r > 5) {
         return Err(invalid("Ratings range from zero to five."));
     }
-    let tags = patch
-        .tags
-        .map(|tags| -> Result<String> {
-            if tags.len() > 64
-                || tags.iter().any(|t| {
-                    t.trim().is_empty() || t.len() > 128 || t.chars().any(char::is_control)
-                })
-            {
-                return Err(invalid("Use at most 64 nonempty tags of 128 bytes each."));
-            }
-            let mut tags: Vec<_> = tags.into_iter().map(|t| t.trim().to_owned()).collect();
-            tags.sort();
-            tags.dedup();
-            serde_json::to_string(&tags).map_err(|e| invalid("Invalid tags.").caused_by(e))
-        })
-        .transpose()?;
+    let tags = patch.tags.map(encode_tags).transpose()?;
     catalog.call(move|db|{
         let tx=db.transaction()?;
         let (scope, values) = selection_scope(&tx, selection)?;
@@ -2049,11 +2072,15 @@ mod preview_policy_tests {
         photo.rotation_version = 0;
         catalog
             .call(|db| {
-                db.execute("UPDATE people_scan_cache SET policy='old'", [])?;
+                db.execute(
+                    "UPDATE people_scan_cache SET policy='tiny416-055-recognition-v1'",
+                    [],
+                )?;
                 Ok(())
             })
             .unwrap();
         assert!(cache_hits(&catalog, ids()).unwrap().is_empty());
+        assert_eq!(cache_page(&catalog, None, None).unwrap().checked, 0);
         cache_photo(&catalog, photo.clone()).unwrap();
         catalog
             .call(|db| {
@@ -2081,6 +2108,91 @@ mod preview_policy_tests {
             Ok(())
         }).unwrap();
         catalog
+    }
+
+    #[test]
+    fn both_v20_catalogs_retain_photo_data_and_refuse_modified_layouts() {
+        for (people, old_view, tampered) in [
+            (true, false, false),
+            (false, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            let owned = tempfile::tempdir().unwrap();
+            let catalog = fixture_catalog(&owned);
+            let path = catalog.native_path().to_owned();
+            let id = catalog.summary().unwrap().id;
+            catalog.call(move |db| {
+                if people {
+                    db.execute_batch("DROP VIEW photo_locations; DROP VIEW photo_metadata_issues;
+                        DROP TABLE photo_corrections; DROP TABLE photo_correction_history;
+                        INSERT INTO people_scan_cache VALUES('fixture','revision',0,'saved-policy','[]');")?;
+                } else {
+                    db.execute_batch(r#"DROP TABLE people_scan_cache;
+                        INSERT INTO photo_corrections VALUES('fixture','revision',1,'{"creator":"Retained"}','','unavailable',NULL,NULL);
+                        INSERT INTO photo_correction_history VALUES('fixture','revision',1,'{"creator":"Retained"}','now');"#)?;
+                    if old_view || tampered {
+                        db.execute_batch("DROP VIEW photo_metadata_issues;")?;
+                        if tampered {
+                            db.execute_batch("CREATE VIEW photo_metadata_issues AS SELECT 1;")?;
+                        } else {
+                            db.execute_batch(&include_str!("../catalog_v20_metadata_view.sql").replace("\r\n","\n"))?;
+                        }
+                    }
+                }
+                db.pragma_update(None, "user_version", 20)?;
+                Ok(())
+            }).unwrap();
+            drop(catalog);
+            let file = crate::filesystem::open_readonly(&path).unwrap();
+            let identity = crate::filesystem::identity(&file).unwrap();
+            let volume = native::volume_token(&file).unwrap();
+            drop(file);
+            let result = Catalog::open_bound_existing(path.clone(), identity, volume);
+            let saved = std::fs::read_dir(owned.path())
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .find(|p| {
+                    p.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with("pre-migration-v20-")
+                });
+            if tampered {
+                assert!(matches!(result, Err(e) if e.code == ErrorCode::InvalidInput));
+                assert!(saved.is_none());
+                continue;
+            }
+            let catalog = result.unwrap();
+            assert_eq!(catalog.summary().unwrap().id, id);
+            assert_eq!(
+                catalog.schema_fingerprint().unwrap(),
+                crate::catalog::current_schema_fingerprint().unwrap()
+            );
+            let check = move |db: &Connection| -> Result<()> {
+                if people {
+                    let policy: String = db.query_row(
+                        "SELECT policy FROM people_scan_cache WHERE asset_id='fixture'",
+                        [],
+                        |r| r.get(0),
+                    )?;
+                    assert_eq!(policy, "saved-policy");
+                } else {
+                    for table in ["photo_corrections", "photo_correction_history"] {
+                        let creator: String = db.query_row(&format!("SELECT json_extract(edits,'$.creator') FROM {table} WHERE asset_id='fixture'"),[],|r|r.get(0))?;
+                        assert_eq!(creator, "Retained");
+                    }
+                }
+                Ok(())
+            };
+            let before = Connection::open_with_flags(
+                saved.unwrap(),
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )
+            .unwrap();
+            check(&before).unwrap();
+            catalog.call(move |db| check(db)).unwrap();
+        }
     }
 
     #[test]
@@ -2178,6 +2290,10 @@ mod preview_policy_tests {
             ),
             (
                 r#"[{"StillharbourMetadataPolicy":"windows-exif-v4"}]"#,
+                true,
+            ),
+            (
+                r#"[{"StillharbourMetadataPolicy":"windows-exif-v5"}]"#,
                 false,
             ),
             (
@@ -2218,10 +2334,10 @@ mod preview_policy_tests {
                 })
                 .unwrap();
             assert_eq!(
-                legacy_windows_metadata(&catalog, "fixture".into(), "revision".into()).unwrap(),
+                legacy_metadata(&catalog, "fixture".into(), "revision".into()).unwrap(),
                 legacy
             );
-            assert!(legacy_windows_metadata(&catalog, "fixture".into(), "stale".into()).is_err());
+            assert!(legacy_metadata(&catalog, "fixture".into(), "stale".into()).is_err());
             let retained = catalog
                 .call(|db| {
                     Ok(db.query_row(
@@ -2342,7 +2458,12 @@ mod preview_policy_tests {
             current_preview_state("unavailable".into(), encoded),
             ("unavailable".into(), message)
         );
-        for policy in ["old-policy", "p2-v2-bounded-pyramid-srgb8-preview"] {
+        for policy in [
+            "old-policy",
+            "p2-v2-bounded-pyramid-srgb8-preview",
+            "p2-v8-cr2-embedded-preview",
+            "p2-v10-mp4-keyframe-preview",
+        ] {
             let other = serde_json::to_string(&PreviewFailure {
                 edges: Default::default(),
                 policy: policy.into(),

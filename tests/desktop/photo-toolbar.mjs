@@ -9,5 +9,5 @@ export async function assertPhotoToolbarActions() {
         : (button.getAttribute('aria-label') ?? button.textContent.trim()),
     ),
   );
-  assert.deepEqual(actions, ['Import', 'Display options', 'Filter', 'Select']);
+  assert.deepEqual(actions, ['Filter', 'Display options', 'Select', 'Import']);
 }

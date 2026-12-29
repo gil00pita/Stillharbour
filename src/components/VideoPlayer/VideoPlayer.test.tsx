@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { act, fireEvent, render, screen, waitFor } from '../../test/render';
-import { aviControl, library, libraryData } from '../../ipc';
+import { VideoSupportProvider } from '@/components/VideoSupport';
+import { aviControl, library, libraryData, checkVideoSupport } from '../../ipc';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
 import { VIDEO_PLAYBACK_POLICY, type PlaybackStatus } from '../../bindings';
 import { VideoPlayer } from '@/components/VideoPlayer';
 
 vi.mock('../../ipc', () => ({
+  checkVideoSupport: vi.fn(),
   libraryData: vi.fn(),
   aviControl: vi.fn(),
   library: vi.fn(),
@@ -73,6 +75,10 @@ it('automatically plays indexed Motion JPEG frames and seeks without a decoder',
   expect(screen.getByRole('img')).toHaveAttribute('src', 'data:image/jpeg;base64,a');
   expect(screen.getByText('Video only')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
+  fireEvent.click(screen.getByRole('img'));
+  expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
+  fireEvent.click(screen.getByRole('img'));
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible();
   fireEvent.change(seek, { target: { value: '2' } });
   await waitFor(() =>
     expect(screen.getByRole('img')).toHaveAttribute('src', 'data:image/jpeg;base64,c'),
@@ -129,6 +135,10 @@ it('autoplays decoded frames, handles playback controls and stops on navigation'
   });
   expect(paint).toHaveBeenCalled();
   expect(screen.queryByText(/Play in VLC|another decoder/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Pause video' }));
+  await waitFor(() => expect(control).toHaveBeenCalledWith(session, { kind: 'pause' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play video' }));
+  await waitFor(() => expect(control).toHaveBeenCalledWith(session, { kind: 'resume' }));
   fireEvent.click(pause);
   fireEvent.change(screen.getByRole('slider', { name: 'Seek video' }), { target: { value: 805 } });
   fireEvent.click(screen.getByText('Mute'));
@@ -229,4 +239,52 @@ it('drops a late response after navigation', async () => {
   });
   expect(command).toHaveBeenCalledOnce();
   expect(screen.queryByLabelText(asset.name)).toBeNull();
+});
+
+it('only suggests VLC after an accessible original fails to decode', async () => {
+  vi.mocked(checkVideoSupport).mockResolvedValue({
+    platform: 'windows',
+    vlc: true,
+    decoder: 'ready',
+  });
+  command
+    .mockResolvedValueOnce({ ...base, state: 'unavailable', message: 'Reconnect the drive.' })
+    .mockResolvedValueOnce({ ...base, state: 'unsupported', message: 'Player unsupported.' });
+  render(
+    <VideoSupportProvider>
+      <VideoPlayer asset={asset} poster={undefined} onRetry={vi.fn()} />
+    </VideoSupportProvider>,
+  );
+  fireEvent.error(screen.getByLabelText(asset.name));
+  expect(await screen.findByText('Reconnect the drive.')).toBeVisible();
+  expect(checkVideoSupport).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry playback' }));
+  fireEvent.error(screen.getByLabelText(asset.name));
+  expect(await screen.findByText('Try Open with → VLC.')).toBeVisible();
+  expect(checkVideoSupport).toHaveBeenCalledOnce();
+});
+
+it('toggles the native video on picture clicks without changing the position or affecting full screen', async () => {
+  const toggle = vi.fn().mockResolvedValue(undefined);
+  render(
+    <VideoPlayer
+      asset={asset}
+      poster={undefined}
+      onRetry={vi.fn()}
+      fullscreen={{ active: false, pending: false, toggle }}
+    />,
+  );
+  const video = screen.getByLabelText(asset.name) as HTMLVideoElement;
+  const paused = vi.spyOn(video, 'paused', 'get').mockReturnValue(false);
+  const play = vi.spyOn(video, 'play').mockResolvedValue();
+  video.currentTime = 0.4;
+  fireEvent.click(video, { clientX: 40, clientY: 20 });
+  expect(video.pause).toHaveBeenCalledOnce();
+  paused.mockReturnValue(true);
+  fireEvent.click(video, { clientX: 550, clientY: 260 });
+  expect(play).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  expect(toggle).toHaveBeenCalledOnce();
+  expect(play).toHaveBeenCalledOnce();
+  expect(video.currentTime).toBe(0.4);
 });

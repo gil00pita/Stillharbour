@@ -72,3 +72,22 @@ demuxer. Disable network metadata lookup, subtitle discovery and instance
 reuse. Pause inline playback after launch. The external window then has
 its own lifetime. No executable is bundled or downloaded.
 The FFmpeg experiment and packaged qualification gates remain separate.
+
+## Video support notification and picture controls, 2026-12-29
+
+A typed foundation request checks the standard external player location.
+On Windows a separate worker checks the installed 64-bit VLC 3 runtime,
+callback symbols and fixed decoder, demuxer, scaling and output plug-ins.
+It accepts no path or media input. Allow one check at a time, use the same
+restricted DLL search as playback and stop after five seconds. Treat probe
+errors and timeouts as unknown. Never load VLC in the catalog process.
+
+The gallery and viewer share one result for the session. A recheck replaces
+it. The WebView reports its own MP4 playback capabilities independently.
+These signals provide guidance. They never override a playback attempt or a
+source availability error. Only a deliberate action and native confirmation
+can open the VideoLAN website. Stillharbour installs no codecs.
+
+The native video element handles picture clicks while retaining its own
+controls. The AVI picture buttons reuse the existing pause, resume and replay
+actions. Keep the transport controls outside the picture target.

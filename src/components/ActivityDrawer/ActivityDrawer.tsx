@@ -58,11 +58,13 @@ function activityDay(date: Date, today: Date) {
 export function ActivityDrawer({
   onClose,
   initialIssueJobId = null,
+  setupTasks,
   status,
   onRefresh,
 }: {
   onClose: () => void;
   initialIssueJobId?: string | null;
+  setupTasks?: ReactNode;
   status: LibraryStatus | null;
   onRefresh: () => Promise<void>;
 }) {
@@ -401,7 +403,8 @@ export function ActivityDrawer({
                     : 'Retry accepted.'}
                 </Text>
               )}
-              {!timeline.length && (
+              {setupTasks}
+              {!setupTasks && !timeline.length && (
                 <Text color="fg.muted" my="4">
                   No recent activity.
                 </Text>

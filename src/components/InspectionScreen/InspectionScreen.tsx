@@ -1,3 +1,4 @@
+import { exactDuplicateOptions } from '@/inspection/duplicate-defaults';
 import { UtilityNavigation } from '@/components/UtilityNavigation';
 import { focusUtilitySection } from '@/utils/focus-utility-section';
 import {
@@ -29,8 +30,8 @@ import type {
   FindingPage,
   InspectionJob,
   InspectionReport,
-  LibraryStatus,
   PropertyRules,
+  LibraryStatus,
 } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
 import { StorageExplorer } from '@/components/StorageExplorer';
@@ -62,18 +63,6 @@ const integrityChecks = [
   { value: 'deep', label: 'Decode supported still images', icon: ImageIcon },
 ] as const;
 
-const initialRules: PropertyRules = {
-  logic: 'all',
-  filename: true,
-  extension: false,
-  size: false,
-  modified: false,
-  created: false,
-  readonly: false,
-  content: false,
-  toleranceMillis: 0,
-  name: { lowercase: false, ignoreWhitespace: false, ignoredCharacters: '', unicodeNfc: false },
-};
 function active(job: InspectionJob | null) {
   return job !== null && ['queued', 'running', 'cancel_requested'].includes(job.state);
 }
@@ -99,12 +88,7 @@ export function InspectionScreen({
   const [scope, setScope] = useState<'indexed_media_companions' | 'all_eligible_files'>(
     section === 'Storage' ? 'all_eligible_files' : 'indexed_media_companions',
   );
-  const [options, setOptions] = useState<DuplicateOptions>({
-    mode: 'exact_content',
-    algorithm: 'blake3',
-    rules: initialRules,
-    excludeHardlinkedObjects: false,
-  });
+  const [options, setOptions] = useState<DuplicateOptions>(exactDuplicateOptions);
   const [healthMode, setHealthMode] = useState<HealthMode>('compare_baseline');
   const [baselineAcknowledged, setBaselineAcknowledged] = useState(false);
   const [job, setJob] = useState<InspectionJob | null>(null);

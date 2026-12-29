@@ -127,6 +127,7 @@ describe('Separate display and filter panels — generated native fixture', () =
             metrics.panel.right <= metrics.width &&
             metrics.panel.bottom <= metrics.height,
         );
+        assert(metrics.panel.height < metrics.height * 0.8);
         assert(metrics.scale.width > 100);
         assert.equal(metrics.controlsFit, true);
         assert.equal(metrics.size, 'large');

@@ -26,3 +26,24 @@ it.each<[Partial<AssetQuery>, string]>([
   expect(filter.mock.calls[0]?.[0]).not.toHaveProperty('name');
   expect(filter.mock.calls[0]?.[0]).not.toHaveProperty('placeId');
 });
+
+it('can clear an issue or camera independently of folder, file type and date', () => {
+  const filter = vi.fn();
+  render(
+    <ActiveFilters
+      query={{
+        ...defaultQuery,
+        metadataIssue: 'capture',
+        camera: 'Canon',
+        folder: 'Summer',
+        extension: 'cr2',
+        fromDate: '2020-02-01',
+      }}
+      filter={filter}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Remove metadata issue filter' }));
+  expect(filter).toHaveBeenLastCalledWith({ metadataIssue: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Remove camera filter' }));
+  expect(filter).toHaveBeenLastCalledWith({ camera: null });
+});

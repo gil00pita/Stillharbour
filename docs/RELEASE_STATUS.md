@@ -10,14 +10,18 @@ Queued tasks support priority changes and pause. Queue order is session-only.
 
 Utilities lists Backup (including Restore), Folder Sync and Devices separately. The [mobile receipt
 and Immich HTTPS experiments](MOBILE_BACKUP_PLAN.md) run only in Rust tests.
-The first-run wizard saves a layout and optional address. Devices offers a
+First run saves a layout, an optional address and opt-in tasks for Activity.
+Only the read-only People and duplicate scans can start automatically.
+Backup and mobile sync entries are setup reminders. Settings offers a
 confirmed browser handoff and DNS check. The desktop build has no phone
 pairing, network receiver, DNS updater or background upload.
 
 [Desktop sharing](decisions/ADR-0110-desktop-sharing.md) can serve reviewed previews and receive optional
 private photo contributions through a separately configured HTTPS proxy on
-this computer. Received JPEG copies are temporary. No listener
-starts by default. External access, public internet hosting and packaged
+this computer. Received JPEG copies are temporary.
+[Browser login](decisions/ADR-0116-private-browser-login.md) supports
+direct sign-in on this computer or a private HTTPS proxy using the saved
+hostname. Both services start off and listen on IPv4 loopback only. External access, public internet hosting and packaged
 operation remain unqualified.
 
 [Photos import](IMPORT_SOURCES.md) indexes a reviewed folder in place. The
@@ -27,14 +31,28 @@ non-NTFS Windows media have no new support claim.
 
 The [video compatibility experiment](decisions/ADR-0103-video-compatibility.md)
 is limited to generated Windows fixtures. The ordinary viewer checks source
-availability on playback failure. FFmpeg, HDR conversion and temporary MP4
-preparation remain excluded from shipping builds.
+availability on playback failure. FFmpeg and temporary MP4 preparation
+remain excluded from shipping builds. The separate [Windows poster
+worker](decisions/ADR-0099-video-posters.md) can tone-map selected 10-bit
+HEVC PQ and HLG frames to sRGB through an installed LibVLC 3 runtime.
+HDR playback output and packaged qualification remain open.
 
-[Saved face matches](decisions/ADR-0113-people-scan-cache.md) and
-[confirmed positions](decisions/ADR-0109-face-positions.md) use catalog
-schema 20. Opening a supported older catalog retains a pre-migration copy.
+[Saved face matches](decisions/ADR-0113-people-scan-cache.md),
+[confirmed positions](decisions/ADR-0109-face-positions.md) and
+[photo corrections](decisions/ADR-0114-photo-metadata.md) use catalog
+schema 21. Opening a supported older catalog retains a pre-migration copy.
 Older builds cannot open the upgraded catalog. The separate restore validator
 requires the current schema. No original metadata writes are enabled.
+
+Windows CR2 compatibility is limited to [bounded embedded previews](FORMAT_SUPPORT.md)
+and supported metadata. Packaged RAW support and full sensor decoding remain
+outside this evidence.
+
+[App reset](decisions/ADR-0115-app-data-reset.md) is a logical reset of
+the active catalog and settings. It retains recovery copies, OS credentials
+and backup repositories. Generated Windows catalog tests and a WebView
+cancellation check cover separate parts of the workflow. Packaged
+confirmation, privacy cleanup and relaunch still need both native gates.
 
 ## Product boundaries
 

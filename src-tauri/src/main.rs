@@ -17,6 +17,8 @@ mod open_folder;
 mod people_scan;
 mod playback;
 mod sharing;
+#[cfg(windows)]
+mod taskbar_icon;
 mod viewer_actions;
 
 use std::{
@@ -67,6 +69,7 @@ struct Foundation {
     activation: Arc<stillharbour_core::catalog_restore::activation::ActivationStore>,
     _catalog_selection: Arc<stillharbour_core::catalog_restore::activation::StartupSelection>,
     appdata: PathBuf,
+    bootstrap: PathBuf,
     #[cfg(feature = "desktop-test")]
     backup_application_fixture: Mutex<Option<backup_fixture::ApplicationFixture>>,
     #[cfg(feature = "desktop-test")]
@@ -110,6 +113,31 @@ struct Foundation {
     shutdown: Arc<AtomicU8>,
     #[cfg(feature = "desktop-test")]
     _test_data: catalog_test_session::NativeTestData,
+}
+
+// WebView profile cleanup can return before storage is cleared. Confirm the
+// app origin's own settings synchronously before requesting shutdown. Only
+// fixed code is evaluated and the worker waits for a bounded time.
+fn clear_window_settings(window: &tauri::WebviewWindow) -> Result<()> {
+    let failed = || {
+        AppError::new(
+            ErrorCode::Io,
+            "The catalog was cleared, but the window could not confirm clearing local settings.",
+        )
+    };
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    window.eval_with_callback(
+        "(() => { localStorage.clear(); sessionStorage.clear(); return localStorage.length === 0 && sessionStorage.length === 0; })()",
+        move |result| { let _ = send.try_send(result); },
+    ).map_err(|_| failed())?;
+    if receive
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .as_deref()
+        != Ok("true")
+    {
+        return Err(failed());
+    }
+    window.clear_all_browsing_data().map_err(|_| failed())
 }
 
 fn request_shutdown(app: &tauri::AppHandle, code: i32) {
@@ -231,6 +259,80 @@ async fn foundation_request(
         ));
     }
     match request {
+        FoundationRequest::CheckVideoSupport {} => {
+            tauri::async_runtime::spawn_blocking(playback::check_support)
+                .await
+                .map_err(|_| {
+                    AppError::new(ErrorCode::WorkerFailed, "Video support check stopped.")
+                })?
+                .map(FoundationResponse::VideoSupport)
+        }
+        FoundationRequest::ResetAppData {
+            catalog_id,
+            revision,
+            confirmation,
+        } => {
+            if catalog_id != state.status.catalog_id || confirmation != "RESET" {
+                return Err(AppError::new(
+                    ErrorCode::InvalidInput,
+                    "Review this library and type RESET to clear app data.",
+                ));
+            }
+            let picker = state.picker.clone();
+            let cancel = state.credential_cancel.clone();
+            let library = state.library.clone();
+            let admission = state.catalog_admission.clone();
+            let selection = state._catalog_selection.clone();
+            let bootstrap = state.bootstrap.clone();
+            let sharing = state.sharing.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let picker_guard = picker.try_lock().map_err(|_| {
+                    AppError::new(ErrorCode::Busy, "Close other native dialogs first.")
+                })?;
+                let (libraries, items) = library.review_app_reset(catalog_id.clone(), revision.clone())?;
+                selection.revalidate()?;
+                let message = format!(
+                    "Permanently clear the local catalog for {libraries} folders and {items} items?\n\n\
+                     This removes edits, tags, albums, face names, job history, backup profiles, \
+                     schedules, indexed previews and settings. Shared links and browser sessions will end. Save received photos and backup recovery information first.\n\n\
+                     Photos, sidecars, backup repositories, OS credentials and retained recovery \
+                     copies stay in place. Stillharbour will quit. This cannot be undone."
+                );
+                if cancel.load(Ordering::Acquire)
+                    || !app.dialog().message(message)
+                        .title("Stillharbour — clear all app data")
+                        .parent(&window)
+                        .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom(
+                            "Clear app data".into(), "Cancel".into(),
+                        ))
+                        .blocking_show()
+                    || cancel.load(Ordering::Acquire)
+                {
+                    return Ok(FoundationResponse::AppDataReset(false));
+                }
+                library.review_app_reset(catalog_id.clone(), revision.clone())?;
+                drop(catalog_admission);
+                let result = (|| -> Result<()> {
+                    let _requests = admission.close_and_drain()?;
+                    sharing.stop();
+                    library.reset_app_data(&bootstrap, &selection, catalog_id, revision)?;
+                    clear_window_settings(&window)
+                })();
+                drop(picker_guard);
+                if let Err(error) = result {
+                    app.dialog().message(format!(
+                        "Reset could not finish. Some local data may already be cleared. \
+                         Reopen Stillharbour to check before trying again.\n\n{}", error.message
+                    )).title("Stillharbour — reset incomplete").parent(&window).blocking_show();
+                    request_shutdown(&app, 0);
+                    return Err(error);
+                }
+                request_shutdown(&app, 0);
+                Ok(FoundationResponse::AppDataReset(true))
+            }).await.map_err(|_| AppError::new(
+                ErrorCode::WorkerFailed, "Reset stopped. Reopen Stillharbour to check the catalog.",
+            ))?
+        }
         FoundationRequest::CheckMobileHost { hostname } => {
             let picker = state.picker.clone();
             let cancel = state.credential_cancel.clone();
@@ -257,9 +359,10 @@ async fn foundation_request(
                 }
                 let opened = import_link::open(&url, |target| {
                     let provider = matches!(target,"https://www.duckdns.org/" | "https://www.noip.com/");
-                    let message=if provider {format!("Open the DNS provider in your browser? Manage your hostname there. Stillharbour will not receive your password.\n\n{target}")}else{format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}")};
+                    let vlc = target == "https://www.videolan.org/vlc/";
+                    let message=if vlc {format!("Open the official VLC download page in your browser? Stillharbour won’t install anything.\n\n{target}")} else if provider {format!("Open the DNS provider in your browser? Manage your hostname there. Stillharbour will not receive your password.\n\n{target}")}else{format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}")};
                     app.dialog().message(message)
-                        .title(if provider {"Stillharbour — DNS provider"}else{"Stillharbour — review import link"})
+                        .title(if vlc {"Stillharbour — Get VLC"} else if provider {"Stillharbour — DNS provider"}else{"Stillharbour — review import link"})
                         .parent(&window)
                         .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Open browser".into(), "Cancel".into()))
                         .blocking_show() && !cancel.load(Ordering::Acquire)
@@ -887,6 +990,7 @@ async fn dispatch_library(
     let activation = state.activation.clone();
     let viewer_actions = state.viewer_actions.clone();
     let sharing = state.sharing.clone();
+    let admission = state.catalog_admission.clone();
     let people_scan = state.people_scan.clone();
     let avi = state.avi.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<LibraryResponse> {
@@ -943,8 +1047,17 @@ async fn dispatch_library(
                     _ => LibraryResponse::PeopleScan(scan.snapshot()),
                 }
             }
-            LibraryRequest::SharePrepare { source } => {
-                LibraryResponse::ShareDraft(sharing.prepare(&library, source)?)
+            LibraryRequest::WebServerStatus => LibraryResponse::WebServer(sharing.web_status()?),
+            LibraryRequest::SetWebPassword { login } => {
+                LibraryResponse::WebServer(sharing.set_web_password(login)?)
+            }
+            LibraryRequest::EnableWebServer { origin, local_port } => {
+                let endpoint = sharing::Endpoint::web(origin, local_port)?;
+                LibraryResponse::WebServer(sharing.enable_web(endpoint, &library, admission)?)
+            }
+            LibraryRequest::DisableWebServer => LibraryResponse::WebServer(sharing.disable_web()?),
+            LibraryRequest::SharePrepare { source, origin } => {
+                LibraryResponse::ShareDraft(sharing.prepare(&library, source, origin)?)
             }
             LibraryRequest::ShareDiscard { id } => {
                 sharing.discard(&id)?;
@@ -953,13 +1066,19 @@ async fn dispatch_library(
             LibraryRequest::SharePublish {
                 id,
                 origin,
+                local_port,
                 title,
                 days,
                 protected,
                 access,
-            } => LibraryResponse::SharedLink(
-                sharing.publish(&id, origin, title, days, protected, access)?,
-            ),
+            } => LibraryResponse::SharedLink(sharing.publish(
+                &id,
+                sharing::Endpoint::new(origin, local_port)?,
+                title,
+                days,
+                protected,
+                access,
+            )?),
             LibraryRequest::ShareInbox => LibraryResponse::ShareInbox(sharing.inbox(None)?),
             LibraryRequest::ShareDiscardUpload { id } => {
                 let inbox = sharing.inbox(Some(&id))?;
@@ -2915,6 +3034,13 @@ async fn test_performance(
 
 fn main() {
     #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new("--check-video-decoder-v1"))
+    {
+        let ok = std::env::args_os().len() == 2 && avi_worker::check_decoder().is_ok();
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+    #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--avi-viewer-v1")) {
         let ok = std::env::args_os().len() == 2 && avi_worker::run().is_ok();
         std::process::exit(if ok { 0 } else { 1 });
@@ -2962,6 +3088,10 @@ fn main() {
                 &args[2],
                 args.get(3).map(|s| s.as_os_str()),
                 args[1] == "--media-worker-file-v2",
+                #[cfg(windows)]
+                Some(avi_worker::poster),
+                #[cfg(not(windows))]
+                None,
             )
         } else {
             Err(stillharbour_core::domain::AppError::new(
@@ -3192,6 +3322,7 @@ fn main() {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&data, std::fs::Permissions::from_mode(0o700))?;
             }
+            let bootstrap = data.clone();
             let (data, initial_layout) = match library_home::resolve(&data) {
                 Ok(Some((home, layout))) => (home, Some(layout)),
                 Ok(None) => (data, None),
@@ -3283,6 +3414,7 @@ fn main() {
                 activation,
                 _catalog_selection: catalog_selection,
                 appdata: data.clone(),
+                bootstrap,
                 #[cfg(feature = "desktop-test")]
                 backup_application_fixture: Mutex::new(None),
                 #[cfg(feature = "desktop-test")]
@@ -3339,7 +3471,10 @@ fn main() {
             let main_window = tauri::WebviewWindowBuilder::from_config(app, config)?;
             #[cfg(feature = "desktop-test")]
             let main_window = main_window.title(format!("[Testing] {}", config.title));
-            main_window
+            // Let Explorer see the large icon when it creates the taskbar button.
+            #[cfg(windows)]
+            let main_window = main_window.visible(false);
+            let _window = main_window
                 .on_page_load(|window, payload| {
                     if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
                         && let Ok(mut scan) = window.state::<Foundation>().people_scan.lock()
@@ -3359,6 +3494,15 @@ fn main() {
                             }))
                 })
                 .build()?;
+            #[cfg(windows)]
+            {
+                if let Err(error) = taskbar_icon::install(&_window) {
+                    eprintln!("Stillharbour could not set its taskbar icon: {error}");
+                }
+                if config.visible {
+                    _window.show()?;
+                }
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

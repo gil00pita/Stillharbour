@@ -30,7 +30,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.mocha, ...globals.browser } },
   },
   {
-    files: ['src-tauri/src/sharing/gallery.js'],
+    files: ['src-tauri/src/sharing/gallery.js', 'src-tauri/src/sharing/online.js'],
     languageOptions: { globals: globals.browser },
   },
   {
