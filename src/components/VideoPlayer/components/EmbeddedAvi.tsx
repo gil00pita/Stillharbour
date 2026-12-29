@@ -7,6 +7,7 @@ import { CachedPreviewImage } from '@/components/CachedPreviewImage';
 import type { AviAction } from '../../../bindings';
 import { aviControl, errorMessage } from '../../../ipc';
 
+import { PlaybackSurface } from './PlaybackSurface';
 import { clock } from './clock';
 
 function draw(reply: ArrayBuffer, canvas: HTMLCanvasElement) {
@@ -154,15 +155,22 @@ export function EmbeddedAvi({ id, revision, name, poster, retry, fullscreen, pau
   return (
     <>
       <Flex flex="1" minH="0" align="center" justify="center" bg="black" position="relative">
-        <canvas
-          ref={screen}
-          aria-label={name}
-          hidden={!visible}
-          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-        />
-        {!visible && poster && (
-          <CachedPreviewImage src={poster} alt={name} w="full" h="full" objectFit="contain" />
-        )}
+        <PlaybackSurface
+          playing={playing}
+          ended={!running && visible}
+          disabled={!visible || !!error}
+          onToggle={play}
+        >
+          <canvas
+            ref={screen}
+            aria-label={name}
+            hidden={!visible}
+            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+          />
+          {!visible && poster && (
+            <CachedPreviewImage src={poster} alt={name} w="full" h="full" objectFit="contain" />
+          )}
+        </PlaybackSurface>
         {!running && !error && !visible && (
           <Box position="absolute">
             <Button type="button" className="primary" onClick={play}>

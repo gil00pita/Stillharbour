@@ -9,6 +9,7 @@ import type { AssetSummary, AviFrames } from '../../../bindings';
 import { errorMessage, libraryData } from '../../../ipc';
 
 import { clock } from './clock';
+import { PlaybackSurface } from './PlaybackSurface';
 import { EmbeddedAvi } from './EmbeddedAvi';
 
 // Embedded Motion JPEG images can play without converting the original. Keep
@@ -94,6 +95,12 @@ export function AviPlayer({
     return () => cancelAnimationFrame(tick);
   }, [playing, batch, needFrames, embedded]);
 
+  const ended = !!batch && !playing && frame === batch.count - 1;
+  function togglePlayback() {
+    if (ended) seek(0);
+    setPlaying(!playing);
+  }
+
   const useDecoder = embedded && (batch?.hasAudio || !!problem);
   useImperativeHandle(useDecoder ? null : pauseRef, () => () => setPlaying(false), []);
   if (useDecoder) {
@@ -114,17 +121,19 @@ export function AviPlayer({
     <>
       <Flex flex="1" minH="0" align="center" justify="center" bg="black">
         {batch && !problem ? (
-          <Image
-            alt={name}
-            src={'data:image/jpeg;base64,' + (image ?? batch.images.at(-1))}
-            w="full"
-            h="full"
-            objectFit="contain"
-            onError={() => {
-              setPlaying(false);
-              setProblem('This AVI contains an unreadable frame.');
-            }}
-          />
+          <PlaybackSurface playing={playing} ended={ended} onToggle={togglePlayback}>
+            <Image
+              alt={name}
+              src={'data:image/jpeg;base64,' + (image ?? batch.images.at(-1))}
+              w="full"
+              h="full"
+              objectFit="contain"
+              onError={() => {
+                setPlaying(false);
+                setProblem('This AVI contains an unreadable frame.');
+              }}
+            />
+          </PlaybackSurface>
         ) : (
           poster && (
             <CachedPreviewImage src={poster} alt={name} w="full" h="full" objectFit="contain" />
@@ -134,13 +143,7 @@ export function AviPlayer({
       <Flex align="center" justify="center" gap="3" wrap="wrap" px="4" py="2" fontSize="sm">
         {batch && !problem ? (
           <>
-            <Button
-              type="button"
-              onClick={() => {
-                if (!playing && frame === batch.count - 1) seek(0);
-                setPlaying(!playing);
-              }}
-            >
+            <Button type="button" onClick={togglePlayback}>
               <AppIcon icon={playing ? Pause : Play} size={16} />
               {playing ? 'Pause' : 'Play'}
             </Button>

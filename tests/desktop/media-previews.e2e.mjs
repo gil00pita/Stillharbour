@@ -113,14 +113,26 @@ describe('Generated movies and tagged image', () => {
             const video = document.querySelector('video');
             video.muted = true;
             video.volume = 0.5;
+            video.playbackRate = 0.5;
           });
           await browser.waitUntil(async () =>
             browser.execute(() => document.querySelector('video')?.currentTime > 0.05),
           );
+          const picture = await $('.video-preview video');
+          await picture.click();
+          await browser.waitUntil(async () =>
+            browser.execute(() => {
+              const video = document.querySelector('video');
+              return video.paused && !video.ended;
+            }),
+          );
+          await picture.click();
+          await browser.waitUntil(async () =>
+            browser.execute(() => !document.querySelector('video').paused),
+          );
+          await picture.click();
           await browser.execute(() => {
-            const video = document.querySelector('video');
-            video.pause();
-            video.currentTime = 0.6;
+            document.querySelector('video').currentTime = 0.6;
           });
           await browser.waitUntil(async () =>
             browser.execute(() => {
@@ -218,7 +230,8 @@ describe('Generated movies and tagged image', () => {
     if (hasDecoder) {
       assert.equal(support.data.decoder, 'ready');
       await $('button=Pause').waitForDisplayed({ timeout: 10000 });
-      await $('button=Pause').click();
+      await $('.video-preview canvas').click();
+      await $('button=Play').waitForDisplayed();
       await browser.waitUntil(async () =>
         browser.execute(() => {
           const canvas = document.querySelector('.video-preview canvas');

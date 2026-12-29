@@ -195,6 +195,20 @@ export function VideoPlayer({
           preload="metadata"
           aria-label={asset.name}
           poster={poster}
+          cursor="pointer"
+          onClick={(event) => {
+            const video = event.currentTarget;
+            if (event.defaultPrevented || event.button !== 0 || video.error) return;
+            // The WebView handles clicks on its own controls. Consume the
+            // picture click so the browser cannot toggle a second time.
+            event.preventDefault();
+            if (!video.paused) video.pause();
+            else
+              void video.play().catch(() => {
+                // Navigation and a second click can interrupt play(). Actual
+                // decode errors use the existing media error handler.
+              });
+          }}
           onError={() => setMode(mode === 'copy' ? 'copy-failed' : 'check')}
           w="full"
           h="full"
