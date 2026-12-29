@@ -268,6 +268,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         GridFit::decl(&config),
         SortOrder::decl(&config),
         PhotoWheelAction::decl(&config),
+        VideoDecoder::decl(&config),
+        VideoSupport::decl(&config),
         FoundationRequest::decl(&config),
         FoundationStatus::decl(&config),
         DirectorySelection::decl(&config),

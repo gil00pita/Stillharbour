@@ -13,6 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 use stillharbour_core::{
+    contract::VideoDecoder,
     domain::{AppError, ErrorCode, Result},
     library::{Library, model::AviAction},
 };
@@ -35,6 +36,52 @@ pub(crate) fn decoder() -> Option<PathBuf> {
     let dll = root.join("libvlc.dll");
     (dll.is_file() && root.join("libvlccore.dll").is_file() && root.join("plugins").is_dir())
         .then_some(dll)
+}
+
+// Only the short-lived worker loads VLC or any plug-in. There are no media
+// handles, renderer arguments, or inherited plug-in search paths in this check.
+pub(super) fn check_decoder() -> VideoDecoder {
+    let Some(root) = installation() else {
+        return VideoDecoder::Unknown;
+    };
+    match root.try_exists() {
+        Ok(false) => return VideoDecoder::Missing,
+        Err(_) => return VideoDecoder::Unknown,
+        Ok(true) => {}
+    }
+    if decoder().is_none() {
+        return VideoDecoder::Incompatible;
+    }
+    probe(&root).unwrap_or(VideoDecoder::Unknown)
+}
+
+fn probe(root: &std::path::Path) -> io::Result<VideoDecoder> {
+    let mut child = Command::new(std::env::current_exe()?)
+        .current_dir(root)
+        .arg("--check-video-decoder-v1")
+        .creation_flags(0x08000000)
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(5) {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                return Ok(match status.code() {
+                    Some(0) => VideoDecoder::Ready,
+                    Some(1) => VideoDecoder::Incompatible,
+                    _ => VideoDecoder::Unknown,
+                });
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+            Err(_) => break,
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(VideoDecoder::Unknown)
 }
 
 pub(crate) fn available() -> bool {

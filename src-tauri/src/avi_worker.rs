@@ -210,8 +210,15 @@ pub(crate) fn run() -> Result<(), ()> {
     decode(Layout::fit(width, height).ok_or(())?, None)
 }
 
-fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
-    let layout = Box::leak(Box::new(layout));
+macro_rules! symbol {
+    ($module:expr,$name:literal,$ty:ty) => {{
+        // SAFETY: these signatures match the checked LibVLC 3 C ABI.
+        // The library stays loaded for the lifetime of this process.
+        let ptr = unsafe { GetProcAddress($module, concat!($name, "\0").as_ptr()) }.ok_or(())?;
+        unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(ptr) }
+    }};
+}
+fn runtime(poster: bool) -> Result<(windows_sys::Win32::Foundation::HMODULE, Ptr), ()> {
     let path = crate::playback::decoder().ok_or(())?;
     let wide = |p: &std::path::Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
     let dir = wide(path.parent().ok_or(())?);
@@ -234,15 +241,11 @@ fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
     if module.is_null() {
         return Err(());
     }
-    macro_rules! symbol {
-        ($name:literal,$ty:ty) => {{
-            // SAFETY: these signatures match the checked LibVLC 3 C ABI.
-            // The library stays loaded for the lifetime of this process.
-            let ptr = unsafe { GetProcAddress(module, concat!($name, "\0").as_ptr()) }.ok_or(())?;
-            unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(ptr) }
-        }};
-    }
-    let version = symbol!("libvlc_get_version", extern "C" fn() -> *const c_char)();
+    let version = symbol!(
+        module,
+        "libvlc_get_version",
+        extern "C" fn() -> *const c_char
+    )();
     // SAFETY: the version is a static NUL-terminated library string.
     if version.is_null()
         || !unsafe { CStr::from_ptr(version) }
@@ -252,32 +255,10 @@ fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
         return Err(());
     }
     let new = symbol!(
+        module,
         "libvlc_new",
         extern "C" fn(i32, *const *const c_char) -> Ptr
     );
-    let media_new = symbol!(
-        "libvlc_media_new_location",
-        extern "C" fn(Ptr, *const c_char) -> Ptr
-    );
-    let player_new = symbol!(
-        "libvlc_media_player_new_from_media",
-        extern "C" fn(Ptr) -> Ptr
-    );
-    let callbacks = symbol!(
-        "libvlc_video_set_callbacks",
-        extern "C" fn(Ptr, Lock, Unlock, Option<Display>, Ptr)
-    );
-    let format = symbol!(
-        "libvlc_video_set_format",
-        extern "C" fn(Ptr, *const c_char, u32, u32, u32)
-    );
-    let play = symbol!("libvlc_media_player_play", extern "C" fn(Ptr) -> i32);
-    let state = symbol!("libvlc_media_player_get_state", extern "C" fn(Ptr) -> u32);
-    let time = symbol!("libvlc_media_player_get_time", extern "C" fn(Ptr) -> i64);
-    let duration = symbol!("libvlc_media_player_get_length", extern "C" fn(Ptr) -> i64);
-    let pause = symbol!("libvlc_media_player_set_pause", extern "C" fn(Ptr, i32));
-    let seek = symbol!("libvlc_media_player_set_time", extern "C" fn(Ptr, i64));
-    let mute = symbol!("libvlc_audio_set_mute", extern "C" fn(Ptr, i32));
     let mut options = [
         c"--ignore-config",
         c"--no-media-library",
@@ -291,7 +272,6 @@ fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
     ]
     .map(|s| s.as_ptr())
     .to_vec();
-    let poster = movie.is_some();
     if poster {
         options.extend([
             c"--no-audio".as_ptr(),
@@ -303,8 +283,112 @@ fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
     if instance.is_null() {
         return Err(());
     }
+    Ok((module, instance))
+}
+
+// No media or player is created. Verify the same ABI, plug-ins and loader
+// restrictions as the worker uses, including the 10-bit output callbacks.
+pub(crate) fn check_decoder() -> Result<(), ()> {
+    let (module, _) = runtime(true)?;
+    for name in [
+        c"libvlc_media_new_callbacks",
+        c"libvlc_video_set_format_callbacks",
+        c"libvlc_video_set_callbacks",
+    ] {
+        // SAFETY: The module is loaded until process exit. We never call these addresses.
+        unsafe { GetProcAddress(module, name.as_ptr().cast()) }.ok_or(())?;
+    }
+    let dll = crate::playback::decoder().ok_or(())?;
+    let plugins = dll.parent().ok_or(())?.join("plugins");
+    for name in [
+        r"codec\libavcodec_plugin.dll",
+        r"demux\libmp4_plugin.dll",
+        r"demux\libavi_plugin.dll",
+        r"video_chroma\libswscale_plugin.dll",
+        r"video_output\libvmem_plugin.dll",
+    ] {
+        let path: Vec<_> = plugins
+            .join(name)
+            .as_os_str()
+            .encode_wide()
+            .chain([0])
+            .collect();
+        // SAFETY: Fixed plug-in names under the system installation. Keep
+        // each module loaded until this one-shot check process exits.
+        let plugin = unsafe {
+            LoadLibraryExW(
+                path.as_ptr(),
+                std::ptr::null_mut(),
+                LOAD_LIBRARY_SEARCH_SYSTEM32
+                    | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
+                    | LOAD_LIBRARY_SEARCH_USER_DIRS,
+            )
+        };
+        if plugin.is_null() {
+            return Err(());
+        }
+    }
+    Ok(())
+}
+
+fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
+    let layout = Box::leak(Box::new(layout));
+    let poster = movie.is_some();
+    let (module, instance) = runtime(poster)?;
+    let media_new = symbol!(
+        module,
+        "libvlc_media_new_location",
+        extern "C" fn(Ptr, *const c_char) -> Ptr
+    );
+    let player_new = symbol!(
+        module,
+        "libvlc_media_player_new_from_media",
+        extern "C" fn(Ptr) -> Ptr
+    );
+    let callbacks = symbol!(
+        module,
+        "libvlc_video_set_callbacks",
+        extern "C" fn(Ptr, Lock, Unlock, Option<Display>, Ptr)
+    );
+    let format = symbol!(
+        module,
+        "libvlc_video_set_format",
+        extern "C" fn(Ptr, *const c_char, u32, u32, u32)
+    );
+    let play = symbol!(
+        module,
+        "libvlc_media_player_play",
+        extern "C" fn(Ptr) -> i32
+    );
+    let state = symbol!(
+        module,
+        "libvlc_media_player_get_state",
+        extern "C" fn(Ptr) -> u32
+    );
+    let time = symbol!(
+        module,
+        "libvlc_media_player_get_time",
+        extern "C" fn(Ptr) -> i64
+    );
+    let duration = symbol!(
+        module,
+        "libvlc_media_player_get_length",
+        extern "C" fn(Ptr) -> i64
+    );
+    let pause = symbol!(
+        module,
+        "libvlc_media_player_set_pause",
+        extern "C" fn(Ptr, i32)
+    );
+    let seek = symbol!(
+        module,
+        "libvlc_media_player_set_time",
+        extern "C" fn(Ptr, i64)
+    );
+    let mute = symbol!(module, "libvlc_audio_set_mute", extern "C" fn(Ptr, i32));
     let media = if let Some(bytes) = movie {
         let from_callbacks = symbol!(
+            module,
             "libvlc_media_new_callbacks",
             extern "C" fn(Ptr, Open, ReadMedia, SeekMedia, Option<Close>, Ptr) -> Ptr
         );
@@ -331,6 +415,7 @@ fn decode(layout: Layout, movie: Option<Vec<u8>>) -> Result<(), ()> {
     }
     if layout.planar {
         let set_format = symbol!(
+            module,
             "libvlc_video_set_format_callbacks",
             extern "C" fn(Ptr, hdr::Setup, Option<Close>)
         );

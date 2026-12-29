@@ -259,6 +259,14 @@ async fn foundation_request(
         ));
     }
     match request {
+        FoundationRequest::CheckVideoSupport {} => {
+            tauri::async_runtime::spawn_blocking(playback::check_support)
+                .await
+                .map_err(|_| {
+                    AppError::new(ErrorCode::WorkerFailed, "Video support check stopped.")
+                })?
+                .map(FoundationResponse::VideoSupport)
+        }
         FoundationRequest::ResetAppData {
             catalog_id,
             revision,
@@ -351,9 +359,10 @@ async fn foundation_request(
                 }
                 let opened = import_link::open(&url, |target| {
                     let provider = matches!(target,"https://www.duckdns.org/" | "https://www.noip.com/");
-                    let message=if provider {format!("Open the DNS provider in your browser? Manage your hostname there. Stillharbour will not receive your password.\n\n{target}")}else{format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}")};
+                    let vlc = target == "https://www.videolan.org/vlc/";
+                    let message=if vlc {format!("Open the official VLC download page in your browser? Stillharbour won’t install anything.\n\n{target}")} else if provider {format!("Open the DNS provider in your browser? Manage your hostname there. Stillharbour will not receive your password.\n\n{target}")}else{format!("Open this HTTPS link in your browser? The site will receive your request. Save the photos in a separate folder, then choose that folder in Stillharbour.\n\n{target}")};
                     app.dialog().message(message)
-                        .title(if provider {"Stillharbour — DNS provider"}else{"Stillharbour — review import link"})
+                        .title(if vlc {"Stillharbour — Get VLC"} else if provider {"Stillharbour — DNS provider"}else{"Stillharbour — review import link"})
                         .parent(&window)
                         .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancelCustom("Open browser".into(), "Cancel".into()))
                         .blocking_show() && !cancel.load(Ordering::Acquire)
@@ -3008,6 +3017,13 @@ async fn test_performance(
 }
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new("--check-video-decoder-v1"))
+    {
+        let ok = std::env::args_os().len() == 2 && avi_worker::check_decoder().is_ok();
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--avi-viewer-v1")) {
         let ok = std::env::args_os().len() == 2 && avi_worker::run().is_ok();

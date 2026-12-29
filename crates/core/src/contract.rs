@@ -6,6 +6,7 @@ use ts_rs::TS;
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FoundationRequest {
     Status {},
+    CheckVideoSupport {},
     PickDirectory {},
     PickLibrary {},
     ImportLibrary {},
@@ -30,6 +31,23 @@ pub enum FoundationRequest {
     SavePreferences {
         preferences: Box<crate::preferences::AppPreferences>,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum VideoDecoder {
+    Ready,
+    Missing,
+    Incompatible,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(tag = "platform", rename_all = "snake_case")]
+pub enum VideoSupport {
+    Windows { vlc: bool, decoder: VideoDecoder },
+    Macos { vlc: bool },
+    Other,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
@@ -63,6 +81,7 @@ pub struct DirectorySelection {
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum FoundationResponse {
     Status(FoundationStatus),
+    VideoSupport(VideoSupport),
     Directory(Option<DirectorySelection>),
     LibraryCreated(String),
     LibraryImported(Option<String>),
