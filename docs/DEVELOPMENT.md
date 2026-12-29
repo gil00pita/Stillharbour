@@ -121,6 +121,11 @@ job fails. The workflow creates no GitHub Release and leaves the
 Choose checks for changed behavior and consumers, including shared dependencies.
 Run `git diff --check` for every change and Prettier on changed supported files.
 
+In generated rename coordination tests, wait for the scan and thumbnail
+workers to release their library references before reviewing undo. A
+completed scan row alone does not guarantee that Windows file handles
+have closed. Keep the fixture timeout and production lock checks in place.
+
 | Change                                                            | Local validation                                                                                        |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Documentation only                                                | Formatting, local links/anchors, paths, commands and whitespace                                         |

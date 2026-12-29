@@ -25,6 +25,19 @@ fn queued(session: &mut GeneratedRenameSession) -> String {
 fn reader(path: &std::path::Path) -> Result<crate::jobs::operation_locks::Lease> {
     Registry::shared().try_acquire(vec![Scope::new(root(path)?, Access::Read)])
 }
+// Only this fixture and its active workers own strong Library references.
+// A terminal inventory row precedes the scan-to-thumbnail handoff, so wait
+// for both owners to release their native file handles before undo review.
+fn wait_for_workers(library: &std::sync::Arc<Library>, deadline: std::time::Instant) {
+    while std::sync::Arc::strong_count(library) != 1 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "Generated monitor, scan or thumbnail worker still owns the library"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 fn scan_and_check(
     library: &std::sync::Arc<Library>,
     root_id: &str,
@@ -52,6 +65,7 @@ fn scan_and_check(
         );
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    wait_for_workers(library, deadline);
     // These are deliberately non-media text payloads. This tests discovery and
     // identity reconciliation, not decoder/format support or thumbnail success.
     let rows = library
@@ -204,13 +218,7 @@ fn generated_original_coordination_retains_lease_through_commit_and_defers_stopp
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     library.cancel_all();
-    while std::sync::Arc::strong_count(&library) != 1 {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "Owned monitor/scan must release its library before continuation"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+    wait_for_workers(&library, deadline);
     scan_and_check(&library, &other_id, &pending);
     let job = queued(&mut session);
     original_jobs::transition(

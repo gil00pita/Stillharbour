@@ -3893,3 +3893,17 @@ passed. No real library or public endpoint was used.
 The proxy and trusted certificate are provisioned separately. The app must
 stay running. External network deployment, macOS and packaged validation
 remain open. Hosted checks on the earlier CI fixes do not cover this change.
+
+## 2026-12-29 — Address the Windows workspace failure on PR 54
+
+Foundation run 52531628384 hit a Windows sharing violation during the
+generated rename coordination test. A completed scan row can appear while
+a thumbnail worker still holds a file. The rename coordination fixture now
+waits for its workers to release their library references within the existing
+deadline before undo review. Updated Development testing guidance. Production
+locking, assertions and original operations are unchanged.
+
+The exact test passed on three consecutive local Windows runs with the CI
+feature set. On the earlier revision, both desktop jobs passed. GitHub
+reported hosted runner capacity problems for the cancelled macOS workspace
+job. Both target platforms still require fresh CI on these changes.
