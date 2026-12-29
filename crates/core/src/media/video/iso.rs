@@ -31,33 +31,53 @@ fn creation_time(moov: &[u8]) -> Option<String> {
     None
 }
 
+// stss entries are one-based sample numbers, not chunk numbers. Resolve
+// just the first sync sample without expanding a potentially huge index.
 fn first_sample(track: &mp4parse::Track, media: &[Range<u64>]) -> Option<Range<u64>> {
-    // A poster is only admitted from the first, independently decodable sample.
-    if track
-        .stss
-        .as_ref()
-        .is_some_and(|s| s.samples.first() != Some(&1))
-    {
-        return None;
-    }
-    let chunk = track.stsc.as_ref()?.samples.first()?;
-    if chunk.first_chunk != 1 || chunk.sample_description_index != 1 || chunk.samples_per_chunk == 0
-    {
-        return None;
-    }
-    let start = *track.stco.as_ref()?.offsets.first()?;
-    let sizes = track.stsz.as_ref()?;
-    let len = if sizes.sample_size > 0 {
-        sizes.sample_size
-    } else {
-        *sizes.sample_sizes.first()?
+    let index = match &track.stss {
+        Some(sync) => sync.samples.first()?.checked_sub(1)?,
+        None => 0,
     };
-    let end = start.checked_add(u64::from(len))?;
-    (len > 0
-        && media
-            .iter()
-            .any(|data| start >= data.start && end <= data.end))
-    .then_some(start..end)
+    let chunks = &track.stco.as_ref()?.offsets;
+    let runs = &track.stsc.as_ref()?.samples;
+    let sizes = track.stsz.as_ref()?;
+    if runs.first()?.first_chunk != 1 {
+        return None;
+    }
+    let mut remaining = u64::from(index);
+    for (i, run) in runs.iter().enumerate() {
+        let per_chunk = u64::from(run.samples_per_chunk);
+        let first = run.first_chunk.checked_sub(1)? as usize;
+        let end = match runs.get(i + 1) {
+            Some(next) => next.first_chunk.checked_sub(1)? as usize,
+            None => chunks.len(),
+        };
+        if first >= end || end > chunks.len() || per_chunk == 0 {
+            return None;
+        }
+        let count = (end - first) as u64 * per_chunk;
+        if remaining >= count {
+            remaining -= count;
+            continue;
+        }
+        if run.sample_description_index != 1 {
+            return None;
+        }
+        let chunk = *chunks.get(first + (remaining / per_chunk) as usize)?;
+        let preceding = remaining % per_chunk;
+        let (skip, len) = if sizes.sample_size != 0 {
+            (preceding * u64::from(sizes.sample_size), sizes.sample_size)
+        } else {
+            let n = index as usize;
+            let previous = sizes.sample_sizes.get(n.checked_sub(preceding as usize)?..n)?;
+            (previous.iter().map(|&size| u64::from(size)).sum(), *sizes.sample_sizes.get(n)?)
+        };
+        let start = chunk.checked_add(skip)?;
+        let end = start.checked_add(u64::from(len))?;
+        return (len > 0 && media.iter().any(|data| chunk >= data.start && end <= data.end))
+            .then_some(start..end);
+    }
+    None
 }
 
 pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Result<Track> {
@@ -172,7 +192,11 @@ pub(super) fn track<R: Read + Seek>(source: &mut Source<R>, head: &[u8]) -> Resu
                 _ => None,
             }
         });
+    let sample_entry = track.track_id.and_then(|id| {
+        super::sample::description(&moov[offset..], id, width, height)
+    });
     Ok(Track {
+        sample_entry,
         #[cfg(feature = "ffmpeg-probe")]
         probe_track_id: track
             .track_id

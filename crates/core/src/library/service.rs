@@ -42,11 +42,12 @@ mod rendition_jobs;
 pub use catalog_quiescence::CatalogRestoreLease;
 
 #[cfg(not(feature = "ffmpeg-probe"))]
-pub const THUMBNAIL_POLICY: &str = "p2-v8-cr2-embedded-preview";
+pub const THUMBNAIL_POLICY: &str = "p2-v10-mp4-keyframe-preview";
 #[cfg(feature = "ffmpeg-probe")]
 pub const THUMBNAIL_POLICY: &str = "p2-v9-cr2-ffmpeg-fixture-preview";
 const CACHE_POLICIES: &[&str] = &[
     THUMBNAIL_POLICY,
+    "p2-v8-cr2-embedded-preview",
     #[cfg(feature = "ffmpeg-probe")]
     "p2-v7-ffmpeg-fixture-preview",
     #[cfg(feature = "ffmpeg-probe")]

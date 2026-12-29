@@ -361,29 +361,34 @@ pub fn worker_file_arguments(edge: &std::ffi::OsStr, hint: Option<&std::ffi::OsS
             "Use the versioned rendition protocol for larger tiers.",
         ));
     }
-    let report = file_report(edge, hint);
+    let report = file_report(edge, hint, None);
     serde_json::to_writer(std::io::stdout().lock(), &report).map_err(|e| {
         AppError::new(ErrorCode::WorkerFailed, "Could not return preview data.").caused_by(e)
     })
 }
 
+/// Optional isolated desktop adapter. Receives one self-contained sample
+/// and the bounded destination dimensions, never a source handle or path.
+pub type VideoPosterDecoder = fn(Vec<u8>, u32, u32) -> Option<image::RgbaImage>;
+
 pub fn worker_v2_arguments(
     edge: &std::ffi::OsStr,
     hint: Option<&std::ffi::OsStr>,
     file_backed: bool,
+    video_decoder: Option<VideoPosterDecoder>,
 ) -> Result<()> {
     let (edge, hint) = worker_options(edge, hint)?;
     let report = if file_backed {
-        file_report(edge, hint)
+        file_report(edge, hint, video_decoder)
     } else {
         stdin_report(edge, hint)
     };
     crate::rendition::write_frame(std::io::stdout().lock(), report, edge)
 }
 
-fn file_report(edge: u32, hint: PreviewFormat) -> Result<MediaReport> {
+fn file_report(edge: u32, hint: PreviewFormat, video_decoder: Option<VideoPosterDecoder>) -> Result<MediaReport> {
     if matches!(hint, PreviewFormat::Video) {
-        return video::file_poster(edge);
+        return video::file_poster(edge, video_decoder);
     }
     #[cfg(target_os = "macos")]
     {

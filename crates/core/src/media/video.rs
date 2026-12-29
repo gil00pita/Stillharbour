@@ -14,12 +14,13 @@ pub(crate) use avi::MotionIndex;
 #[cfg(feature = "ffmpeg-probe")]
 pub(super) mod ffmpeg;
 mod iso;
+mod sample;
 
 pub(super) const INVALID: &str = "No readable video track was found. The video may be incomplete or use an unsupported container.";
 pub(super) const LIMIT: &str =
     "This video exceeds the header, frame or resolution limit for previews.";
 #[cfg(not(feature = "ffmpeg-probe"))]
-pub(super) const CODEC: &str = "No compatible video frame was found. Previews require H.264 in MP4, MOV, M4V, 3GP or 3G2, or Motion JPEG in AVI.";
+pub(super) const CODEC: &str = "No still frame available. Open the video to try playback.";
 #[cfg(feature = "ffmpeg-probe")]
 pub(super) const CODEC: &str = "No compatible independent video frame was found for this preview.";
 fn invalid() -> AppError {
@@ -121,6 +122,7 @@ impl<R: Read + Seek> Source<R> {
 }
 
 struct Track {
+    sample_entry: Option<Vec<u8>>,
     #[cfg(feature = "ffmpeg-probe")]
     probe_track_id: Option<u32>,
     container: &'static str,
@@ -187,7 +189,7 @@ pub(super) fn metadata() -> Result<Value> {
     Ok(json!([raw]))
 }
 
-pub(super) fn file_poster(edge: u32) -> Result<MediaReport> {
+pub(super) fn file_poster(edge: u32, decoder: Option<VideoPosterDecoder>) -> Result<MediaReport> {
     #[cfg(windows)]
     let _budget = memory_budget()?;
     let mut source = poster_source(inherited()?, edge)?;
@@ -201,12 +203,12 @@ pub(super) fn file_poster(edge: u32) -> Result<MediaReport> {
     if track.probe_track_id.is_some() {
         return ffmpeg::poster(source, edge, ffmpeg::Target::Selected(&track));
     }
-    builtin_poster(source, track, edge)
+    decode_poster(source, track, edge, decoder)
 }
 pub(super) fn poster(input: impl Read + Seek, edge: u32) -> Result<MediaReport> {
     let mut source = poster_source(input, edge)?;
     let track = source.track(true)?;
-    builtin_poster(source, track, edge)
+    decode_poster(source, track, edge, None)
 }
 
 fn poster_source<R: Read + Seek>(input: R, edge: u32) -> Result<Source<R>> {
@@ -216,12 +218,13 @@ fn poster_source<R: Read + Seek>(input: R, edge: u32) -> Result<Source<R>> {
     Source::new(input)
 }
 
-fn builtin_poster(
+fn decode_poster(
     mut source: Source<impl Read + Seek>,
     track: Track,
     edge: u32,
+    decoder: Option<VideoPosterDecoder>,
 ) -> Result<MediaReport> {
-    let range = track.frame.ok_or_else(codec)?;
+    let range = track.frame.as_ref().ok_or_else(codec)?;
     if track.width > 8192
         || track.height > 8192
         || u64::from(track.width) * u64::from(track.height) > 16_777_216
@@ -229,16 +232,35 @@ fn builtin_poster(
         return Err(limit());
     }
     let bytes = source.bytes(range.start, range.end - range.start)?;
-    let mut report = if let Some(config) = track.config {
-        let frame = avc::decode(&config, &bytes, (track.width, track.height))?;
-        let mut report = render(
-            frame,
-            edge,
-            Orientation::from_exif(track.orientation).ok_or_else(invalid)?,
-            None,
-        )?;
-        report.color_policy = "H.264 poster, limited range SDR, BT.709 HD or BT.601 SD".into();
-        report
+    let mut report = if track.container != "AVI" {
+        let frame = track.config.as_deref()
+            .map_or_else(|| Err(codec()), |config| avc::decode(config, &bytes, (track.width, track.height)));
+        let orientation = Orientation::from_exif(track.orientation).ok_or_else(invalid)?;
+        match frame {
+            Ok(image) => {
+                let mut report = render(image, edge, orientation, None)?;
+                report.color_policy = "H.264 poster, limited range SDR, BT.709 HD or BT.601 SD".into();
+                report
+            }
+            Err(error) if error.message == CODEC => {
+                let decoder = decoder.ok_or_else(codec)?;
+                let entry = track.sample_entry.as_deref().ok_or_else(codec)?;
+                let movie = sample::movie(entry, &bytes, track.width, track.height);
+                let longest = track.width.max(track.height);
+                let scale = |side| ((side * edge.min(longest) + longest / 2) / longest).max(1);
+                let (width, height) = (scale(track.width), scale(track.height));
+                let image = decoder(movie, width, height).ok_or_else(codec)?;
+                if image.dimensions() != (width, height) {
+                    return Err(invalid());
+                }
+                let mut report = render(image.into(), edge, orientation, None)?;
+                report.source_width = track.width;
+                report.source_height = track.height;
+                report.color_policy = "System video decoder, approximate SDR poster".into();
+                report
+            }
+            Err(error) => return Err(error),
+        }
     } else if track.codec == "Motion JPEG" && bytes.starts_with(&[0xff, 0xd8]) {
         let reader = image_reader(&bytes)?;
         let dimensions = checked_decoder(reader)?.dimensions();

@@ -60,6 +60,7 @@ fn main() {
                 &args[2],
                 args.get(3).map(|s| s.as_os_str()),
                 args[1] == "--media-worker-file-v2",
+                None,
             )
         } else {
             Err(stillharbour_core::domain::AppError::new(
