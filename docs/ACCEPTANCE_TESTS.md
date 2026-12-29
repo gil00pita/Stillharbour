@@ -297,8 +297,13 @@ taskbar before and after minimizing and restoring the packaged app.
   after reload and Devices. Keep `:8443` for previously configured custom HTTPS.
   Switch away and back while editing a custom port. Accept 80, 443 and
   1024–65535, including typing 8080 without losing focus at 80.
-  Verify sharing requires HTTPS even when an HTTP draft matches. Check
-  default HTTPS proxy origins with and without `:443` produce links without
+  Save a hostname without an environment variable and create a guest link
+  without restarting. Reject HTTP and any origin changed since draft review.
+  Open a single-photo link in a browser. Check a rewritten path with the
+  original fragment, a missing fragment, and a proxy serving HTML at
+  `/s/ready`. Never send credentials to a fallback. Visiting the desktop
+  frontend in a browser must show routing help without loading the catalog.
+  Check default HTTPS proxy origins with and without `:443` produce links without
   a port. Reject mismatched hosts, ports and origins, including HTTPS on 80.
 - In Settings and the wizard, select HTTPS (443), enter a local proxy port
   of 8132, switch providers, review, save and reopen. Check the external URL
@@ -311,12 +316,15 @@ taskbar before and after minimizing and restoring the packaged app.
   connection from a different listener. With browser login off, revoke the
   last link and check closure.
 - Open Settings → Web server. Check keyboard labels, masked password fields,
-  mismatch and length errors, status retry and the disabled switch with no
-  saved hostname, unsaved port changes, HTTP, a mismatched proxy origin or
-  no password. Saving
-  credentials must not start the server. Refuse a busy port without showing
+  mismatch and length errors, status retry and the disabled switch with
+  unsaved address changes or no password. Saving credentials must not start
+  the server. With no address or a saved HTTP address, enable local access
+  only. Verify the copied local URL signs in directly on the selected port
+  (default 47831). Reject the wrong port, cross-origin POSTs and forwarded
+  local HTTP. Refuse a busy port without showing
   an active switch. Enable on the saved port, verify address locking and
-  copy the portless URL on 443. Test a nonstandard HTTPS port separately.
+  copy both the local URL and the portless HTTPS URL on 443. Test a
+  nonstandard HTTPS port separately.
 - On a generated catalog, sign in at the HTTPS root. Reject a foreign Host,
   missing or foreign POST Origin, absent or insecure forwarded protocol,
   oversized body, guest token and repeated bad passwords. Check bounded

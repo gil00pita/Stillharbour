@@ -12,9 +12,11 @@ backup credential, provider account or remote catalog access is involved.
 
 ## Decision
 
-Use the address saved in Settings → Hostname for link construction only when it matches a
-separately provisioned HTTPS origin. As of 2026-12-29, the desktop adapter
-normalizes an explicit HTTPS port 443 to the same origin as an omitted port.
+Use the address saved in Settings → Hostname as the sole source of the
+public origin. The native adapter validates the HTTPS origin from the main
+window, binds it to the reviewed draft and rejects a change on publication.
+This removes a second process-level setting. It does not verify DNS or TLS.
+The desktop adapter normalizes an explicit HTTPS port 443 to the same origin as an omitted port.
 For that origin the proxy may preserve a Host header with or without `:443`.
 Custom HTTPS ports 1024–65535 must match exactly. The hostname form also
 accepts HTTP on port 80 as a saved preference. Gallery passwords, bearer
@@ -60,7 +62,7 @@ Cloud publishing would transfer copies elsewhere. Direct HTTPS would require
 certificate and key lifecycle management in the desktop app. A persistent
 SQLite grant store would require secret custody, restart and restore decisions.
 Use process memory so quitting or preparing catalog activation clears access.
-The nonsecret warning preference alone persists per catalog on this machine.
+The nonsecret address and warning preference persist per catalog on this machine.
 Revoke blocks future requests. Bytes already authorized may finish transferring.
 
 This is a private-network development feature. Verify the TLS proxy, origin

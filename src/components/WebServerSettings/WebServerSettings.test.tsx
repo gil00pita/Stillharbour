@@ -18,9 +18,9 @@ const address: MobileAddress = {
   localPort: '8132',
 };
 const origin = 'https://photos.example';
-const off = { configuredOrigin: origin, enabled: false, passwordSet: false, localPort: null };
+const off = { configuredOrigin: null, enabled: false, passwordSet: false, localPort: null };
 const ready = { ...off, passwordSet: true };
-const on = { ...ready, enabled: true, localPort: 8132 };
+const on = { ...ready, configuredOrigin: origin, enabled: true, localPort: 8132 };
 const toggle = () => screen.getByRole('switch', { name: 'Enable web server' });
 const enter = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -80,6 +80,8 @@ it('uses only a saved HTTPS address, requires a confirmed password and signs out
     expect(screen.getByRole('button', { name: 'Forget address' })).toBeDisabled(),
   );
   expect(screen.getByRole('textbox', { name: 'Local proxy port' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy local URL' }));
+  await waitFor(() => expect(clipboard.writeText).toHaveBeenCalledWith('http://127.0.0.1:8132/'));
   fireEvent.click(screen.getByRole('button', { name: 'Copy login URL' }));
   await screen.findByText('Login URL copied.');
   expect(clipboard.writeText).toHaveBeenCalledWith(origin + '/');
@@ -95,30 +97,43 @@ it('uses only a saved HTTPS address, requires a confirmed password and signs out
   await waitFor(() => expect(screen.getByRole('button', { name: 'Forget address' })).toBeEnabled());
 });
 
-it('explains missing, insecure or unapproved addresses and never enables on a bind error', async () => {
+it.each([null, { ...address, port: '80' }])(
+  'enables only loopback login without a saved HTTPS address (%j)',
+  async (value) => {
+    const port = value ? 8132 : 47831;
+    const url = 'http://127.0.0.1:' + port;
+    request
+      .mockResolvedValueOnce(ready)
+      .mockResolvedValueOnce({ ...on, configuredOrigin: url, localPort: port });
+    render(<WebServerSettings address={value} onAddressLock={vi.fn()} />);
+    await screen.findByText('Change password');
+    expect(screen.getByText(/Local access only/)).toBeVisible();
+    fireEvent.click(toggle());
+    await screen.findByText(url + '/');
+    expect(request).toHaveBeenLastCalledWith(
+      { kind: 'enable_web_server', origin: null, local_port: port },
+      'web_server',
+    );
+    expect(screen.queryByRole('button', { name: 'Copy login URL' })).toBeNull();
+  },
+);
+
+it('uses a custom HTTPS hostname without restarting and reports a bind error', async () => {
   request.mockResolvedValueOnce(ready).mockRejectedValueOnce(new Error('Port already in use.'));
   const onAddressLock = vi.fn();
   const view = render(<WebServerSettings address={null} onAddressLock={onAddressLock} />);
   await screen.findByText('Change password');
-  expect(screen.getByText(/Save a hostname/)).toBeVisible();
-  expect(toggle()).toBeDisabled();
-  view.rerender(
-    <WebServerSettings address={{ ...address, port: '80' }} onAddressLock={onAddressLock} />,
-  );
-  expect(screen.getByText(/encrypted connection/)).toBeVisible();
-  expect(toggle()).toBeDisabled();
   view.rerender(
     <WebServerSettings address={{ ...address, port: '8443' }} onAddressLock={onAddressLock} />,
   );
-  expect(
-    screen.getByText(/STILLHARBOUR_SHARING_ORIGIN=https:\/\/photos.example:8443/),
-  ).toBeVisible();
-  expect(toggle()).toBeDisabled();
-  view.rerender(<WebServerSettings address={address} onAddressLock={onAddressLock} />);
   fireEvent.click(toggle());
   expect(await screen.findByRole('alert')).toHaveTextContent('Port already in use.');
-  await waitFor(() => expect(toggle()).not.toBeChecked());
-  expect(onAddressLock).toHaveBeenLastCalledWith(false);
+  expect(request).toHaveBeenLastCalledWith(
+    { kind: 'enable_web_server', origin: origin + ':8443', local_port: 8132 },
+    'web_server',
+  );
+  expect(toggle()).not.toBeChecked();
+  await waitFor(() => expect(onAddressLock).toHaveBeenLastCalledWith(false));
 });
 
 it('allows recovery from a status error and stopping even when the saved address is gone', async () => {
@@ -131,5 +146,5 @@ it('allows recovery from a status error and stopping even when the saved address
   await waitFor(() => expect(toggle()).toBeChecked());
   fireEvent.click(toggle());
   await waitFor(() => expect(toggle()).not.toBeChecked());
-  expect(toggle()).toBeDisabled();
+  expect(toggle()).toBeEnabled();
 });

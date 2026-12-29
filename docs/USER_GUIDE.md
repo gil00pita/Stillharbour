@@ -484,11 +484,16 @@ firewall. Stillharbour listens when you create a link or enable browser login.
 Before switching ports, turn off the web server and revoke existing links in
 **Shared** or let them expire.
 
+Use **Copy link** to send the entire gallery address, including the part after
+`#`. A gallery link works independently of the Web server switch. If it opens
+the desktop interface, check that the proxy forwards the full `/s/` path to
+the local target in Settings. A development server cannot serve the photos.
+
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
 even before their time limit. Changing the saved address does not revoke a link.
 
-## Sign in from a browser on your private network
+## Sign in from a browser on this computer or your private network
 
 **Settings → Web server** lets anyone with the login password browse cached
 previews from the whole current library, including video stills. For a
@@ -496,17 +501,23 @@ selection of photos, use a guest link instead. Browser access is read-only.
 Photos without a cached preview show **Preview unavailable**. Open those
 photos on the desktop and revisit the page to try again.
 
-1. Save an HTTPS address in **Settings → Hostname**. Set up the
-   [private HTTPS proxy](DEVELOPMENT.md#desktop-sharing) on this computer
-   for `/` and `/online/*`. Launch Stillharbour with `STILLHARBOUR_SHARING_ORIGIN`
-   set to the same HTTPS origin. Saving the address does not arrange DNS,
-   a certificate or a proxy. Keep public port forwarding off.
+1. On this computer, go straight to **Settings → Web server**. For access
+   from other devices, first save an HTTPS address in **Settings → Hostname**
+   and set up the [private HTTPS proxy](DEVELOPMENT.md#desktop-sharing)
+   for `/` and `/online/*`. Saving the address does not arrange DNS, a
+   certificate or a proxy. Keep public port forwarding off.
 2. Under **Login password**, enter and confirm a unique password of at least
    12 characters and at most 128 bytes. Choose **Set password**. Keep your DNS
    provider password separate.
-3. Turn on **Enable web server**, then **Copy login URL**. Open the address
-   in a browser on your private network and sign in. Keep Stillharbour running.
-   A login lasts up to 30 minutes. **Sign out** ends that browser session.
+3. Turn on **Enable web server** and choose **Copy local URL** on this
+   computer or **Copy login URL** for your private network. Open the copied
+   address in a browser and sign in. Keep Stillharbour running. A login lasts
+   up to 30 minutes. **Sign out** ends that browser session.
+
+If `http://127.0.0.1:47831/` refuses the connection, check the switch and
+copy the current local URL. It uses the local port you selected and works
+only on the computer running Stillharbour. Saving a password alone leaves
+the server off.
 
 **Change password** and turning the server off both sign out all browsers.
 Guest links continue to work. Already viewed pixels may have been saved by

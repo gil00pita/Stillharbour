@@ -7,13 +7,15 @@ const testOrigin = 'https://photos.invalid:8443';
 
 // Generated media only. No DNS, TLS, public interface or external proxy.
 async function checkOwnerLogin(request) {
-  const read = (path, body, token) =>
+  const read = (path, body, token, local = false) =>
     new Promise((resolve, reject) => {
-      const headers = {
-        Host: 'photos.invalid:8443',
-        Origin: testOrigin,
-        'X-Forwarded-Proto': 'https',
-      };
+      const headers = local
+        ? { Origin: 'http://127.0.0.1:47831' }
+        : {
+            Host: 'photos.invalid:8443',
+            Origin: testOrigin,
+            'X-Forwarded-Proto': 'https',
+          };
       if (token) headers.Authorization = 'Bearer ' + token;
       if (body) headers['Content-Length'] = Buffer.byteLength(body);
       const req = httpRequest(
@@ -51,6 +53,11 @@ async function checkOwnerLogin(request) {
       local_port: 47831,
     });
     assert.equal(enabled.enabled, true);
+    assert.equal(enabled.configuredOrigin, testOrigin);
+    assert.match((await read('/', undefined, undefined, true)).body, /Login password/);
+    const localLogin = await read('/online/login', password, undefined, true);
+    assert.equal(localLogin.status, 200);
+    assert.equal((await read('/online/session', undefined, localLogin.body, true)).status, 204);
     assert.match((await read('/')).body, /Login password/);
     assert.equal((await read('/online/page/0')).status, 401);
     const login = await read('/online/login', password);
@@ -77,6 +84,7 @@ async function checkSharing(invoke, album) {
   const [first, second] = album.covers;
   const single = await request({
     kind: 'share_prepare',
+    origin: testOrigin,
     source: {
       kind: 'photo',
       id: first.id,
@@ -88,6 +96,7 @@ async function checkSharing(invoke, album) {
   await request({ kind: 'share_discard', id: single.id });
   const draft = await request({
     kind: 'share_prepare',
+    origin: testOrigin,
     source: { kind: 'selection', selection: { kind: 'ids', ids: [first.id, second.id] }, count: 2 },
   });
   assert.equal(draft.origin, testOrigin);
@@ -130,6 +139,7 @@ async function checkSharing(invoke, album) {
     });
     const path = new URL(link.url).pathname;
     assert.equal(path, '/s/' + link.id);
+    assert.equal((await read('/s/ready')).status, 204);
     const guest = await read(path);
     assert.match(guest.body.toString(), /Shared photos/);
     assert.doesNotMatch(guest.body.toString(), /src\/main|library_request/);
@@ -141,6 +151,7 @@ async function checkSharing(invoke, album) {
     assert.equal(image.body.includes(Buffer.from('Exif\0\0')), false);
     const reviewed = await request({
       kind: 'share_prepare',
+      origin: testOrigin,
       source: { kind: 'album', query: album.query, count: album.photoCount },
     });
     albumLink = await request({
@@ -288,7 +299,7 @@ describe('Albums and photo menus · generated library only', () => {
     await browser.saveScreenshot('.context/screenshots/share-permissions.png');
     await $('[role="dialog"]').$('button=Cancel').click();
     await $('[role="dialog"]').waitForExist({ reverse: true });
-    if (process.env.STILLHARBOUR_SHARING_ORIGIN === testOrigin) {
+    if (process.env.STILLHARBOUR_TEST_SHARING === '1') {
       await checkSharing(
         invoke,
         sourceAlbums.items.find((a) => a.name === 'Outdoors'),
@@ -440,7 +451,7 @@ describe('Albums and photo menus · generated library only', () => {
       JSON.stringify(
         {
           platform: process.platform,
-          sharingLoopbackChecked: process.env.STILLHARBOUR_SHARING_ORIGIN === testOrigin,
+          sharingLoopbackChecked: process.env.STILLHARBOUR_TEST_SHARING === '1',
           generatedSourcesVerifiedUnchanged: originals.verifiedFiles,
           originalMutationsEnabled: foundation.data.originalMutationsEnabled,
           customAlbums: (await metadata({ kind: 'collections' }))

@@ -95,7 +95,58 @@ fn password_is_redacted_and_failed_logins_are_bounded() {
 }
 
 #[tokio::test]
-async fn owner_login_requires_a_proxy_and_revokes_sessions_without_revoking_guests() {
+async fn local_login_checks_the_bound_port_and_rejects_forwarded_or_cross_origin_requests() {
+    let socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = socket.local_addr().unwrap().port();
+    let endpoint = Endpoint::web(None, port).unwrap();
+    let sharing = Sharing::default();
+    sharing.set_web_password(login(PASSWORD)).unwrap();
+    drop(socket);
+    let status = sharing.start_web(endpoint, reader()).unwrap();
+    let authority = format!("127.0.0.1:{port}");
+    let origin = format!("http://{authority}");
+    assert_eq!(status.configured_origin.as_deref(), Some(origin.as_str()));
+    let direct = format!("Host: {authority}\r\n");
+    let headers = format!("{direct}Origin: {origin}\r\n");
+    let html = send(port, "GET /", &direct, "").await;
+    assert!(html.starts_with("HTTP/1.1 200") && html.contains("Login password"));
+    assert!(
+        send(port, "GET /s/ready", &direct, "")
+            .await
+            .starts_with("HTTP/1.1 404")
+    );
+    for invalid in [
+        HEADERS.to_owned(),
+        direct,
+        headers.replace(&authority, "127.0.0.1:80"),
+        headers.replace(&origin, "https://other.example"),
+        format!("{headers}Origin: {origin}\r\n"),
+        format!("{headers}X-Forwarded-Proto: https\r\n"),
+        format!("{headers}Forwarded: proto=http\r\n"),
+        format!("{headers}X-Forwarded-For: 192.0.2.1\r\n"),
+    ] {
+        assert!(
+            send(port, "POST /online/login", &invalid, PASSWORD)
+                .await
+                .starts_with("HTTP/1.1 404")
+        );
+    }
+    for valid in [headers.clone(), headers.replace("127.0.0.1", "localhost")] {
+        let response = send(port, "POST /online/login", &valid, PASSWORD).await;
+        assert!(response.starts_with("HTTP/1.1 200"));
+        let (_, token) = response.split_once("\r\n\r\n").unwrap();
+        let auth = format!("{valid}Authorization: Bearer {token}\r\n");
+        assert!(
+            send(port, "GET /online/session", &auth, "")
+                .await
+                .starts_with("HTTP/1.1 204")
+        );
+    }
+    sharing.stop();
+}
+
+#[tokio::test]
+async fn network_login_requires_a_proxy_and_revokes_sessions_without_revoking_guests() {
     let socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = socket.local_addr().unwrap().port();
     let endpoint = Endpoint::new(ORIGIN.into(), Some(port)).unwrap();
@@ -109,6 +160,13 @@ async fn owner_login_requires_a_proxy_and_revokes_sessions_without_revoking_gues
     let status = sharing.start_web(endpoint.clone(), reader()).unwrap();
     assert!(status.enabled);
     assert_eq!(status.local_port, Some(port));
+    assert_eq!(status.configured_origin.as_deref(), Some(ORIGIN));
+    let direct = format!("Host: 127.0.0.1:{port}\r\n");
+    assert!(
+        send(port, "GET /", &direct, "")
+            .await
+            .contains("Login password")
+    );
     let html = send(port, "GET /", HEADERS, "").await;
     assert!(html.starts_with("HTTP/1.1 200") && html.contains("Login password"));
     assert!(!html.contains(PASSWORD));
@@ -180,6 +238,7 @@ async fn owner_login_requires_a_proxy_and_revokes_sessions_without_revoking_gues
     );
     let auth = sign_in(port, new_password).await;
     let draft = Draft {
+        origin: Some(ORIGIN.into()),
         album: None,
         photos: vec![SharedPhoto {
             name: "private".into(),

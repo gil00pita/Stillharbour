@@ -7,15 +7,18 @@ the owner never included in the link.
 
 ## Decision
 
-Use an independent, off-by-default owner service behind the existing
-dedicated HTTPS proxy. Only the main desktop window can set the password
-and enable access. Match the saved external address to the provisioned
-HTTPS origin. Bind only the selected IPv4 loopback port. An existing guest
+Use an independent, off-by-default owner service. Only the main desktop
+window can set the password and enable access. Bind only the selected IPv4
+loopback port. Use the saved HTTPS hostname as the optional external
+origin, validated in the same adapter as guest links. An existing guest
 listener can be shared at the same endpoint. Either service can stop
 independently. With neither active, the listener closes.
 
-Require the exact Host, HTTPS forwarded protocol and same-origin POSTs.
-Reject query strings. Serve local HTML, CSS, JavaScript and the owner logo.
+Require the exact Host and same-origin POSTs. Allow direct HTTP login on
+`127.0.0.1` or `localhost` at the bound port only, rejecting proxy headers.
+This works without external configuration. For network login require a
+saved HTTPS origin and a single HTTPS forwarded protocol from the trusted
+proxy. Guest sharing still requires HTTPS. Reject query strings. Serve local HTML, CSS, JavaScript and the owner logo.
 Use a restrictive content security policy and no-store responses. The proxy
 terminates TLS and must be trusted, as must local processes. Direct public
 hosting and desktop certificate management remain outside this decision.

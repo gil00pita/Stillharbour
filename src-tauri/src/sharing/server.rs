@@ -1,4 +1,4 @@
-//! The provisioned same-machine HTTPS proxy forwards guest and owner routes separately.
+//! Guest links require the HTTPS proxy. The owner can also sign in on IPv4 loopback.
 use super::{Endpoint, Gallery, Host, busy, uploads, web};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http_body_util::Full;
@@ -77,7 +77,7 @@ async fn serve(listener: TcpListener, host: Arc<Mutex<Host>>, endpoint: Endpoint
                 async move {
                     let path = req.uri().path();
                     let response = if path == "/" || path.starts_with("/online/") {
-                        if valid_request(&req, &endpoint.origin) {
+                        if valid_web_request(&req, &endpoint) {
                             web::handle(req, host, &endpoint).await
                         } else {
                             missing()
@@ -116,11 +116,41 @@ pub(super) fn missing() -> Reply {
     reply(StatusCode::NOT_FOUND, "text/plain", "Gallery unavailable")
 }
 
-fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
+fn valid_web_request<B>(req: &Request<B>, endpoint: &Endpoint) -> bool {
     let headers = req.headers();
-    let Some(authority) = origin.strip_prefix("https://") else {
+    if headers.contains_key("x-forwarded-proto") {
+        // The proxy must replace this header with the actual client scheme.
+        return headers.get_all("x-forwarded-proto").iter().count() == 1
+            && headers["x-forwarded-proto"] == "https"
+            && valid_request(req, &endpoint.origin);
+    }
+    // Only a direct connection to the local listener can use plain HTTP.
+    if [
+        "forwarded",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-real-ip",
+        "via",
+    ]
+    .iter()
+    .any(|name| headers.contains_key(*name))
+    {
         return false;
-    };
+    }
+    ["127.0.0.1", "localhost"].iter().any(|host| {
+        let authority = format!("{host}:{}", endpoint.local_port);
+        valid_headers(req, &format!("http://{authority}"), &authority)
+    })
+}
+
+fn valid_request<B>(req: &Request<B>, origin: &str) -> bool {
+    origin
+        .strip_prefix("https://")
+        .is_some_and(|authority| valid_headers(req, origin, authority))
+}
+
+fn valid_headers<B>(req: &Request<B>, origin: &str, authority: &str) -> bool {
+    let headers = req.headers();
     req.uri().authority().is_none()
         && req.uri().query().is_none()
         && headers.get_all(header::HOST).iter().count() == 1
@@ -371,6 +401,7 @@ mod tests {
 
     fn draft() -> Draft {
         Draft {
+            origin: Some("https://photos.example".into()),
             album: Some("Private album".into()),
             photos: vec![super::super::SharedPhoto {
                 name: "Private photo.jpg".into(),
@@ -403,6 +434,7 @@ mod tests {
             "https://photos.example#secret",
         ] {
             assert!(sharing_origin(invalid).is_none());
+            assert!(Endpoint::new(invalid.into(), None).is_err());
         }
 
         let request = |host: &str, origin: &str| {
@@ -753,6 +785,12 @@ mod tests {
             let target = Endpoint::new("https://photos.example".into(), Some(port)).unwrap();
             sharing.publish("review", target, "Pictures".into(), 1, false, None)
         };
+        let other_origin =
+            Endpoint::new("https://other.example".into(), Some(addr.port())).unwrap();
+        let error = sharing
+            .publish("review", other_origin, "Pictures".into(), 1, false, None)
+            .unwrap_err();
+        assert!(error.message.contains("address changed"));
         let error = publish(addr.port()).unwrap_err();
         assert!(error.message.contains(&addr.to_string()));
         assert!(sharing.links(None).unwrap().is_empty());

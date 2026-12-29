@@ -35,8 +35,11 @@ export function WebServerSettings({ address, addressChanged = false, onAddressLo
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const enabled = status?.enabled ?? false;
-  const origin = address && mobileOrigin(address);
+  const origin = address && address.port !== '80' ? mobileOrigin(address) : null;
+  const activeOrigin =
+    enabled && status?.configuredOrigin?.startsWith('https://') ? status.configuredOrigin : null;
   const localPort = Number(address?.localPort ?? DEFAULT_LOCAL_PORT);
+  const localUrl = 'http://127.0.0.1:' + (status?.localPort ?? localPort) + '/';
   const passwordIssue = passwordError(password);
   const mismatch = password !== confirmation;
 
@@ -94,29 +97,24 @@ export function WebServerSettings({ address, addressChanged = false, onAddressLo
         { kind: 'disable_web_server' },
         'Web server off. All browsers have been signed out.',
       );
-    else if (origin)
+    else if (ready)
       void change(
         { kind: 'enable_web_server', origin, local_port: localPort },
-        'Web server on. Check the HTTPS proxy before signing in.',
+        'Web server on. You can sign in on this computer now.',
       );
   }
-  async function copyAddress() {
-    if (!status?.configuredOrigin) return;
+  async function copyAddress(url: string) {
     setNotice('');
     setError('');
     try {
-      await navigator.clipboard.writeText(status.configuredOrigin + '/');
+      await navigator.clipboard.writeText(url);
       setNotice('Login URL copied.');
     } catch {
       setError('Could not copy the URL. Select the address and copy it manually.');
     }
   }
 
-  const ready =
-    !addressChanged &&
-    status?.passwordSet &&
-    origin?.startsWith('https://') &&
-    status.configuredOrigin === origin;
+  const ready = !addressChanged && status?.passwordSet;
   return (
     <Stack
       as="section"
@@ -145,44 +143,49 @@ export function WebServerSettings({ address, addressChanged = false, onAddressLo
         <>
           <Flex align="center" gap="3" wrap="wrap">
             <Text m="0" overflowWrap="anywhere" fontWeight="medium">
-              {status?.configuredOrigin}/
+              {localUrl}
             </Text>
-            <Button type="button" onClick={() => void copyAddress()}>
-              Copy login URL
+            <Button type="button" onClick={() => void copyAddress(localUrl)}>
+              Copy local URL
             </Button>
           </Flex>
+          {activeOrigin && (
+            <Flex align="center" gap="3" wrap="wrap">
+              <Text m="0" overflowWrap="anywhere" fontWeight="medium">
+                {activeOrigin}/
+              </Text>
+              <Button type="button" onClick={() => void copyAddress(activeOrigin + '/')}>
+                Copy login URL
+              </Button>
+            </Flex>
+          )}
           <Text m="0" color="fg.muted" fontSize="sm">
-            Listening on 127.0.0.1:{status?.localPort}. Turn off the server to change the address or
+            The local URL works on this computer only. Turn off the server to change the address or
             sign out all browsers.
           </Text>
         </>
-      ) : !address ? (
-        <Text m="0">Save a hostname above to use browser login.</Text>
       ) : addressChanged ? (
         <Text m="0">Save your address changes above before enabling the web server.</Text>
-      ) : address.port === '80' ? (
-        <Text m="0">
-          Choose HTTPS or a custom HTTPS port and save the address. Login requires an encrypted
-          connection.
-        </Text>
       ) : (
         status && (
           <Text m="0" overflowWrap="anywhere">
-            {status.configuredOrigin !== origin
-              ? 'Start Stillharbour with STILLHARBOUR_SHARING_ORIGIN=' +
-                origin +
-                ' to allow this address.'
-              : !status.passwordSet
-                ? 'Set a login password below to enable the server.'
-                : 'Turn on the server to sign in at ' + origin + '/'}
+            {status.passwordSet
+              ? 'Turn on the server to sign in at ' + localUrl
+              : 'Set a login password below to enable the server.'}
           </Text>
         )
       )}
-      {address && !addressChanged && address.port !== '80' && (
+      {!addressChanged && (enabled ? !activeOrigin : !origin) && (
+        <Text m="0" color="fg.muted" fontSize="sm">
+          Local access only. Save an HTTPS hostname above to sign in from other devices.
+        </Text>
+      )}
+      {address && !addressChanged && (enabled ? activeOrigin : origin) && (
         <Text m="0" color="fg.muted" fontSize="sm" overflowWrap="anywhere">
-          Use a dedicated, trusted HTTPS proxy on this computer. Forward / and /online/* to{' '}
-          {proxyTarget(address)} with the original Host, Origin and Authorization headers. Set
-          X-Forwarded-Proto to https. Disable caching and keep access on your private network.
+          For other devices, forward / and /online/* from {activeOrigin ?? origin} to{' '}
+          {proxyTarget(address)} through a trusted HTTPS proxy on this computer. Preserve Host,
+          Origin and Authorization, set X-Forwarded-Proto to https and disable caching. Keep access
+          on your private network.
         </Text>
       )}
       <Heading as="h3" fontSize="sm" mt="2">

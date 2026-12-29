@@ -1052,12 +1052,12 @@ async fn dispatch_library(
                 LibraryResponse::WebServer(sharing.set_web_password(login)?)
             }
             LibraryRequest::EnableWebServer { origin, local_port } => {
-                let endpoint = sharing::Endpoint::configured(origin, Some(local_port))?;
+                let endpoint = sharing::Endpoint::web(origin, local_port)?;
                 LibraryResponse::WebServer(sharing.enable_web(endpoint, &library, admission)?)
             }
             LibraryRequest::DisableWebServer => LibraryResponse::WebServer(sharing.disable_web()?),
-            LibraryRequest::SharePrepare { source } => {
-                LibraryResponse::ShareDraft(sharing.prepare(&library, source)?)
+            LibraryRequest::SharePrepare { source, origin } => {
+                LibraryResponse::ShareDraft(sharing.prepare(&library, source, origin)?)
             }
             LibraryRequest::ShareDiscard { id } => {
                 sharing.discard(&id)?;
@@ -1073,7 +1073,7 @@ async fn dispatch_library(
                 access,
             } => LibraryResponse::SharedLink(sharing.publish(
                 &id,
-                sharing::Endpoint::configured(origin, local_port)?,
+                sharing::Endpoint::new(origin, local_port)?,
                 title,
                 days,
                 protected,

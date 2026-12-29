@@ -189,8 +189,8 @@ export function MobileSetup({
         </Flex>
         <Field.ErrorText>Use a local port from 1024 to 65535.</Field.ErrorText>
         <Field.HelperText>
-          Forward /s/ from your HTTPS proxy to this address. Keep the path and Host header. Browser
-          login also needs / and /online/* when the web server is on.
+          Forward /s/* from your HTTPS proxy to this address. Keep the full path and Host header.
+          For local login, set a password and enable the server in Settings → Web server.
         </Field.HelperText>
       </Field.Root>
       <Flex gap="3" align="center" wrap="wrap">
@@ -231,11 +231,11 @@ export function DevicePreferences({
   const [locked, setLocked] = useState(false);
   const [stored, setStored] = useState(() => readSetup(catalogId).mobile);
   const [value, setValue] = useState(stored ?? emptyMobile);
+  const savedAddress = stored ?? emptyMobile;
   const addressChanged =
-    !!stored &&
-    (stored.hostname !== value.hostname ||
-      stored.port !== value.port ||
-      (stored.localPort ?? DEFAULT_LOCAL_PORT) !== (value.localPort ?? DEFAULT_LOCAL_PORT));
+    savedAddress.hostname !== value.hostname ||
+    savedAddress.port !== value.port ||
+    (savedAddress.localPort ?? DEFAULT_LOCAL_PORT) !== (value.localPort ?? DEFAULT_LOCAL_PORT);
   const [addressRevision, setAddressRevision] = useState(0);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');

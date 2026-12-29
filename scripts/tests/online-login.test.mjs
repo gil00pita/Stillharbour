@@ -31,7 +31,7 @@ function page(t, fetch, url = 'https://photos.example/') {
   return { window, get, submit, revoked };
 }
 
-test('login refuses HTTP and reports authentication errors without exposing the password', async (t) => {
+test('login refuses network HTTP and reports authentication errors without exposing the password', async (t) => {
   const insecure = page(t, () => assert.fail('no HTTP requests'), 'http://photos.example/');
   assert.equal(insecure.get('submit').disabled, true);
   assert.equal(insecure.get('password').disabled, true);
@@ -45,6 +45,23 @@ test('login refuses HTTP and reports authentication errors without exposing the 
     assert.equal(get('password').value, '');
     assert.equal(get('library').hidden, true);
     assert.equal(get('submit').disabled, false);
+  }
+});
+
+test('the local listener accepts browser sign-in only at explicit loopback hosts and ports', async (t) => {
+  for (const url of ['http://127.0.0.1:47831/', 'http://localhost:8132/']) {
+    const { get, submit } = page(t, async () => new Response('', { status: 401 }), url);
+    assert.equal(get('submit').disabled, false);
+    await submit();
+    assert.match(get('message').textContent, /Check your login password/);
+  }
+  for (const url of [
+    'http://127.0.0.1/',
+    'http://127.0.0.1.example:47831/',
+    'http://192.168.1.10:47831/',
+  ]) {
+    const { get } = page(t, () => assert.fail('insecure login'), url);
+    assert.equal(get('submit').disabled, true);
   }
 });
 

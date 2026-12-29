@@ -3907,3 +3907,40 @@ The exact test passed on three consecutive local Windows runs with the CI
 feature set. On the earlier revision, both desktop jobs passed. GitHub
 reported hosted runner capacity problems for the cancelled macOS workspace
 job. Both target platforms still require fresh CI on these changes.
+
+## 2026-12-29 — Use Settings for sharing, local login and browser routing
+
+Replaced the sharing environment setting with the saved HTTPS address from
+Settings → Hostname. Updated the core request model and generated bindings,
+Tauri dispatch and sharing adapter, ShareDialog, MobileSetup, WebServerSettings,
+the browser clients, Vite and their tests. Native review binds the approved
+origin to the draft. Changing the hostname or port never moves an active
+gallery. The forwarding rules, specification, acceptance criteria, guide,
+decision index and ADRs 0110 and 0116 now describe the same setup.
+
+The reported default port refused connections with no listener running.
+The owner can now enable password-protected direct loopback login even
+without a hostname. Network access still requires the saved HTTPS address
+and a trusted proxy. The switch starts off. Settings separates the two URLs.
+The browser bootstrap now recognises a guest fragment after a path rewrite
+and keeps ordinary browsers out of the desktop catalog. A wrong frontend
+target gives routing help. The gallery probes readiness without credentials.
+
+Windows checks passed 12 native sharing tests, 32 release and browser tests,
+bindings drift, Rust formatting and Clippy, TypeScript, ESLint, Prettier,
+the production build and release preflight. Vite retains its chunk warning.
+An initial assertion ran before the failed bind released the settings lock.
+The test now waits for the effect. Two UI tests timed out during parallel
+native builds and passed in a fresh 139-test consumer run. All 967 Vitest
+tests then passed together. Changed documentation links and git diff --check
+also passed.
+
+The isolated desktop Albums fixture checked login, guest access and
+revocation with 31 generated sources unchanged. A temporary Edge test
+used the built frontend, a disposable local TLS proxy and generated media.
+It opened a single shared image and its detail, verified a misrouted page,
+denied an HTML readiness response, then loaded the image through a rewritten
+path after correcting the route. Direct and proxied owner login, preview,
+sign-out and server shutdown passed. No real library or deployed proxy was
+tested. External DNS, TLS, installed builds and both-platform CI remain
+separate gates.

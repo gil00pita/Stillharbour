@@ -33,7 +33,8 @@ and incoming photos from catalog access and published previews.
 alongside the People cache in schema 21. [ADR 0115](decisions/ADR-0115-app-data-reset.md)
 covers the confirmed reset of the active catalog and settings.
 [ADR 0116](decisions/ADR-0116-private-browser-login.md) adds a separate
-password-protected browser view of cached library previews on the same proxy.
+password-protected browser view of cached library previews on loopback and,
+when configured, through the HTTPS proxy at the saved hostname.
 
 | Decision                        | Implementation                                                                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

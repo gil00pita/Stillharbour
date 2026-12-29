@@ -1,6 +1,6 @@
 //! Password-protected, read-only owner access. Guest links never grant this authority.
 use super::{
-    Endpoint, Host, Sharing, busy, configured_origin, invalid, jpeg,
+    Endpoint, Host, Sharing, busy, invalid, jpeg,
     server::{Reply, missing, reply},
     visible_pixels,
 };
@@ -68,7 +68,9 @@ impl Access {
         WebServerStatus {
             enabled: self.enabled(),
             password_set: self.verifier.is_some(),
-            configured_origin: configured_origin(),
+            configured_origin: endpoint
+                .filter(|_| self.enabled())
+                .map(|e| e.origin.clone()),
             local_port: endpoint.filter(|_| self.enabled()).map(|e| e.local_port),
         }
     }
@@ -228,12 +230,6 @@ pub(super) async fn handle(
         return missing();
     }
     let headers = req.headers();
-    // The trusted reverse proxy must replace, not append, this header.
-    if headers.get_all("x-forwarded-proto").iter().count() != 1
-        || headers["x-forwarded-proto"] != "https"
-    {
-        return missing();
-    }
     let path = req.uri().path();
     if req.method() == Method::POST {
         if headers.get_all(header::ORIGIN).iter().count() != 1 {

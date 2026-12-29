@@ -18,8 +18,10 @@ pairing, network receiver, DNS updater or background upload.
 
 [Desktop sharing](decisions/ADR-0110-desktop-sharing.md) can serve reviewed previews and receive optional
 private photo contributions through a separately configured HTTPS proxy on
-this computer. Received JPEG copies are temporary. No listener
-starts by default. External access, public internet hosting and packaged
+this computer. Received JPEG copies are temporary.
+[Browser login](decisions/ADR-0116-private-browser-login.md) supports
+direct sign-in on this computer or a private HTTPS proxy using the saved
+hostname. Both services start off and listen on IPv4 loopback only. External access, public internet hosting and packaged
 operation remain unqualified.
 
 [Photos import](IMPORT_SOURCES.md) indexes a reviewed folder in place. The

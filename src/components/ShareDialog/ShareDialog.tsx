@@ -176,13 +176,16 @@ function HostStatus({ address, ready }: { address: MobileAddress | null; ready: 
           ? 'Photo sharing requires HTTPS. Choose HTTPS or a secure custom port in Settings → Hostname.'
           : ready
             ? 'Desktop host · ' + origin
-            : 'Hosting is off. Configure the desktop HTTPS proxy and set STILLHARBOUR_SHARING_ORIGIN to ' +
-              origin +
-              ' before starting Stillharbour.'}
+            : 'The saved address changed. Reopen sharing to review the current address.'}
       {address && address.port !== '80' && (
-        <Text m="0" mt="1" fontSize="sm" color="fg.muted">
-          Local proxy target · {proxyTarget(address)}
-        </Text>
+        <>
+          <Text m="0" mt="1" fontSize="sm" color="fg.muted">
+            Local proxy target · {proxyTarget(address)}
+          </Text>
+          <Text m="0" mt="1" fontSize="sm" color="fg.muted">
+            Forward /s/* to this address over your HTTPS proxy. Keep the full path and Host header.
+          </Text>
+        </>
       )}
     </Box>
   );
@@ -250,7 +253,14 @@ export function ShareDialog({
     void Promise.resolve().then(async () => {
       if (!current) return;
       try {
-        const result = await libraryData({ kind: 'share_prepare', source: scope }, 'share_draft');
+        const result = await libraryData(
+          {
+            kind: 'share_prepare',
+            source: scope,
+            origin: origin?.startsWith('https://') ? origin : null,
+          },
+          'share_draft',
+        );
         if (!current) return discard(result.id);
         id = result.id;
         setDraft(result);
@@ -262,7 +272,7 @@ export function ShareDialog({
       current = false;
       if (id) discard(id);
     };
-  }, [scope, warning]);
+  }, [scope, warning, origin]);
 
   async function publish() {
     if (

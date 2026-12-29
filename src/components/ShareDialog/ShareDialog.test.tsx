@@ -74,7 +74,7 @@ it('requires Continue before remembering the warning, scoped to this catalog and
   expect(screen.getByRole('dialog')).toBe(warningDialog);
   expect(screen.getByRole('dialog')).toHaveAccessibleName('Share album');
   expect(libraryData).toHaveBeenCalledExactlyOnceWith(
-    { kind: 'share_prepare', source },
+    { kind: 'share_prepare', source, origin },
     'share_draft',
   );
   second.unmount();
@@ -162,7 +162,7 @@ it('publishes a matching default HTTPS address without a port', async () => {
   );
 });
 
-it('does not publish a private gallery over HTTP even if a draft echoes the saved address', async () => {
+it('never submits a plain HTTP origin for gallery publication', async () => {
   saveSetup('one', {
     ...readSetup('one'),
     mobile: { provider: 'custom', hostname: 'photos.example', port: '80' },
@@ -172,7 +172,10 @@ it('does not publish a private gallery over HTTP even if a draft echoes the save
   click('Continue');
   expect(await screen.findByText(/Photo sharing requires HTTPS/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
-  expect(libraryData).toHaveBeenCalledTimes(1);
+  expect(libraryData).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'share_prepare', source, origin: null },
+    'share_draft',
+  );
 });
 
 it('blocks publication for missing or different host settings', async () => {
@@ -184,7 +187,7 @@ it('blocks publication for missing or different host settings', async () => {
   vi.mocked(libraryData).mockResolvedValueOnce({ ...draft, origin: 'https://other.example:8443' });
   open();
   click('Continue');
-  expect(await screen.findByText(/Hosting is off/)).toBeVisible();
+  expect(await screen.findByText(/The saved address changed/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Create link' })).toBeDisabled();
 });
 

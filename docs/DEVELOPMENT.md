@@ -43,7 +43,8 @@ verify installed helpers. See [dependencies](DEPENDENCIES.md) for the pins.
 otherwise port 1420. The desktop Vite cache and lock are separate from
 `npm run dev`, so both servers can run on different ports. Vite ignores Cargo's
 `target` output. A frontend-only `npm run dev` cannot provide native catalog
-or filesystem behavior.
+or filesystem behavior. Ordinary browser visits show instructions for the
+login or gallery URL. Only Tauri starts the catalog.
 
 ### Development catalog
 
@@ -618,12 +619,14 @@ handle {
 }
 ```
 
-Launch the desktop app with `STILLHARBOUR_SHARING_ORIGIN` set to the matching
-lowercase HTTPS origin without a trailing slash. For **HTTPS (443)** use
+Save the public hostname and port in **Settings → Hostname**. The native
+adapter validates that origin during review and publication, and again
+when enabling network login. No environment variable or restart is needed.
+For **HTTPS (443)** the resulting origin is
 `https://photos.example`. Explicit `:443` also produces a portless origin.
 For **Custom port**, include the configured port, e.g. `https://photos.example:8443`.
 An HTTP address on port 80 can be saved in Settings but cannot publish
-galleries or enable browser login. The origin names the external site.
+galleries or enable network login. The origin names the external site.
 The listener uses the local port on publication or enablement. Keep this port
 out of the external origin. Never use the Vite development server as the
 production proxy. Change ports after browser access is off, all links end
@@ -631,9 +634,13 @@ and the previous listener closes. If the port is busy, free it and retry
 the review or select a new port and reconfigure the proxy. Use a dedicated
 test catalog. **Create link** and **Enable web server** are independent.
 To check browser login, open **Settings → Web server**, set the login
-password, turn the server on and open the copied URL in a separate browser.
-Check sign-in, viewing, expiry, password change and shutdown. A match does not
-prove proxy readiness. With an active generated link, GET `/s/ready` through
+password, turn the server on, choose **Copy local URL** and open the
+address in a separate browser on this computer. A direct connection to `http://127.0.0.1:47831/`
+at the default port needs no proxy or hostname. If the connection is refused,
+check the switch and active port. Login starts off after each launch.
+For other devices, use **Copy login URL** through the private HTTPS proxy.
+Check sign-in, viewing, expiry, password change and shutdown. Saving the
+address does not prove proxy readiness. With an active generated link, GET `/s/ready` through
 the HTTPS origin must return 204 without a token. An HTML response means a
 frontend fallback intercepted the request. The browser entry never mounts
 the catalog for shared URLs. Keep the development server private and never
@@ -643,10 +650,11 @@ Turn off the server, revoke links and disable the proxy when finished. See
 
 Focused checks include `cargo test --locked -p stillharbour -p stillharbour-core --lib --bins sharing`,
 `node --test scripts/tests/sharing-gallery.test.mjs scripts/tests/online-login.test.mjs`,
-`npx vitest run src/components/WebServerSettings src/components/MobileSetup src/components/App/App.test.tsx src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
+`npx vitest run src/guest.test.tsx src/components/WebServerSettings src/components/MobileSetup src/components/App/App.test.tsx src/components/ShareDialog src/components/SharedPage src/components/PhotoViewer`
 and the isolated Albums harness above. To exercise the loopback publisher
-with generated photos, set `STILLHARBOUR_SHARING_ORIGIN` to exactly
-`https://photos.invalid:8443` only for `npm run desktop:test:albums`.
+with generated photos, set `STILLHARBOUR_TEST_SHARING=1` only for
+`npm run desktop:test:albums`. The fixture supplies `https://photos.invalid:8443`
+as typed request data and checks both direct and proxied sign-in.
 Use an unoccupied loopback port 47831 without an attached proxy. This test
 checks browser login, cached JPEGs and password rotation while a guest
 gallery is live. It verifies the guest passcode, manifest and revocation, then

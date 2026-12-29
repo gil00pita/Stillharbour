@@ -946,12 +946,14 @@ pub enum LibraryRequest {
         login: WebLoginPassword,
     },
     EnableWebServer {
-        origin: String,
+        origin: Option<String>,
         local_port: u16,
     },
     DisableWebServer,
     SharePrepare {
         source: ShareSource,
+        #[serde(default)]
+        origin: Option<String>,
     },
     ShareDiscard {
         id: String,

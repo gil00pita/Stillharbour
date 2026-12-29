@@ -30,6 +30,7 @@ pub struct Sharing {
 }
 
 struct Draft {
+    origin: Option<String>,
     album: Option<String>,
     photos: Vec<SharedPhoto>,
     id: String,
@@ -46,17 +47,15 @@ pub(super) struct Endpoint {
 }
 
 impl Endpoint {
-    pub(super) fn configured(origin: String, local_port: Option<u16>) -> Result<Self> {
-        if configured_origin().as_ref() != Some(&origin) {
-            return Err(invalid(
-                "Configure a matching HTTPS sharing host before creating links.",
-            ));
-        }
-        Self::new(origin, local_port)
+    pub(super) fn new(origin: String, local_port: Option<u16>) -> Result<Self> {
+        Self::web(Some(origin), local_port.unwrap_or(DEFAULT_LOCAL_PORT))
     }
 
-    fn new(origin: String, local_port: Option<u16>) -> Result<Self> {
-        let local_port = local_port.unwrap_or(DEFAULT_LOCAL_PORT);
+    pub(super) fn web(origin: Option<String>, local_port: u16) -> Result<Self> {
+        let origin = match origin {
+            Some(value) => checked_origin(&value)?,
+            None => format!("http://127.0.0.1:{local_port}"),
+        };
         if local_port < 1024 {
             return Err(invalid("Choose a local proxy port from 1024 to 65535."));
         }
@@ -89,9 +88,10 @@ fn busy<T>(_: T) -> AppError {
     AppError::new(ErrorCode::Busy, "Sharing is busy. Try again.")
 }
 
-fn configured_origin() -> Option<String> {
-    let origin = std::env::var("STILLHARBOUR_SHARING_ORIGIN").ok()?;
-    sharing_origin(&origin).map(str::to_owned)
+fn checked_origin(origin: &str) -> Result<String> {
+    sharing_origin(origin)
+        .map(str::to_owned)
+        .ok_or_else(|| invalid("Save a valid HTTPS hostname and port in Settings before sharing."))
 }
 
 // Match browser origin serialization without admitting credentials, paths,
@@ -175,7 +175,13 @@ fn valid_lifetime(expires: SystemTime, now: SystemTime) -> Result<Duration> {
 }
 
 impl Sharing {
-    pub fn prepare(&self, library: &Library, source: ShareSource) -> Result<ShareDraft> {
+    pub fn prepare(
+        &self,
+        library: &Library,
+        source: ShareSource,
+        origin: Option<String>,
+    ) -> Result<ShareDraft> {
+        let origin = origin.as_deref().map(checked_origin).transpose()?;
         let mut slot = self.draft.try_lock().map_err(busy)?;
         *slot = None;
         let (album, assets) = library.share_assets(source)?;
@@ -201,6 +207,7 @@ impl Sharing {
         }
         let id = Uuid::new_v4().to_string();
         *slot = Some(Draft {
+            origin: origin.clone(),
             album,
             photos,
             id: id.clone(),
@@ -210,7 +217,7 @@ impl Sharing {
         Ok(ShareDraft {
             id,
             previews,
-            origin: configured_origin(),
+            origin,
         })
     }
 
@@ -233,7 +240,9 @@ impl Sharing {
                             active.local_port
                         )
                     } else if host.galleries.is_empty() {
-                        "The previous sharing port is closing. Try again in a moment.".to_owned()
+                        "The previous sharing address is closing. Try again in a moment.".to_owned()
+                    } else if active.origin != endpoint.origin {
+                        "Active links use a different hostname. Restore the previous address or revoke those links before switching.".to_owned()
                     } else {
                         format!(
                             "Active links use local port {}. Restore that port in Settings or revoke those links before switching ports.",
@@ -265,6 +274,11 @@ impl Sharing {
             .ok_or_else(|| {
                 invalid("This review expired. Reopen sharing to review the photos again.")
             })?;
+        if draft.origin.as_ref() != Some(&endpoint.origin) {
+            return Err(invalid(
+                "The sharing address changed. Reopen sharing to review it again.",
+            ));
+        }
         let mut host = self.host.lock().map_err(busy)?;
         host.prune();
         let gallery = host.new_gallery(draft, &endpoint.origin, title, days, protected, access)?;

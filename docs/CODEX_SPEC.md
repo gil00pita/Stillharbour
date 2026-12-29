@@ -722,14 +722,19 @@ for this catalog and computer. Allow re-enabling the warning in Settings.
 
 Review all 1–100 available still previews or reject the entire request.
 Freeze re-encoded pixels with catalog rotation. Require explicit publication,
-a matching configured HTTPS origin and a valid draft. Treat omitted HTTPS
+a valid draft and the same HTTPS origin reviewed from Settings → Hostname.
+Use that saved hostname and public port without environment configuration.
+Treat omitted HTTPS
 ports and explicit `:443` as the same origin and omit `:443` from links.
 Require the exact port for custom HTTPS origins. On publication or explicit web server enablement, bind
 the shared listener to IPv4 loopback on the chosen local port (1024–65535,
 default 47831). Keep that port out of the external address. Never silently
 switch or substitute ports. If binding fails, retain the review for retry.
 Preserve active links on their existing listener and reject a different port
-until that listener stops.
+until that listener stops. Browser visits to the desktop frontend must never
+start catalog IPC. Open share links in the guest client after a credential-free
+readiness check. If the proxy serves the frontend in place of the gallery,
+explain how to correct the route without requesting credentials.
 
 Default to seven days
 with one and thirty days available, or a custom end date within one year.
@@ -754,12 +759,14 @@ See [ADR 0110](decisions/ADR-0110-desktop-sharing.md) and
 ## Private browser login
 
 Settings → Web server provides a separate Login password and enable switch.
-Start off. Require a matching provisioned HTTPS origin, a saved address, a
-valid local port and a password before enabling. Show the login URL and
-local port, allow copying the URL, and keep the active address fixed until
-disabled. Saving an address or a password must never enable login.
+Start off. Require a valid local port and a password before enabling.
+Show a copyable HTTP login URL for this computer at the bound IPv4 loopback
+port. Without a saved HTTPS hostname, allow only direct local login.
+With a saved HTTPS hostname, also show its copyable login URL and accept
+that exact origin through the private HTTPS proxy. Keep the address fixed
+while enabled. Saving an address or a password must never enable login.
 
-Serve the login page at the origin root behind the same private HTTPS proxy.
+Serve the login page at the root. Require matching origins for all POSTs.
 An authenticated browser may view paginated cached photo and video stills
 from the current library. Re-encode visible pixels, respect catalog rotation,
 and indicate unavailable previews. Exclude originals, paths, metadata, native

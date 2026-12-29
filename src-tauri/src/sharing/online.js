@@ -113,9 +113,13 @@
         lock('Could not load previews. Check the desktop connection and sign in again.');
     }
   }
-  if (location.protocol !== 'https:') {
+  const local =
+    location.protocol === 'http:' &&
+    ['127.0.0.1', 'localhost'].includes(location.hostname) &&
+    Number(location.port) >= 1024;
+  if (!local && location.protocol !== 'https:') {
     input.disabled = true;
-    message.textContent = 'Open the HTTPS address from Stillharbour Settings to sign in.';
+    message.textContent = 'Use the HTTPS or local login address shown in Stillharbour Settings.';
     return;
   }
   submit.disabled = false;
