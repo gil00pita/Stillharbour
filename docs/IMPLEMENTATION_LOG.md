@@ -3789,3 +3789,36 @@ and listener shutdown. Binding generation and verification, TypeScript,
 ESLint, Rust formatting, desktop Clippy, production build and release
 preflight passed with the existing Vite chunk warning. Live proxy and
 certificate verification, native end-to-end, macOS and full CI remain open.
+
+## 2026-12-29 — Stop repeated Import destination sections in Settings
+
+Import destination and Danger zone shared a React key. Gave each section
+a distinct key scoped to the catalog in SettingsScreen.tsx. The regression
+in SettingsScreen.test.tsx reproduced 25 headings after 24 updates before
+the fix. Updated the specification and acceptance checks.
+
+All 83 focused frontend tests passed. An isolated Edge check with generated
+data confirmed one form after 24 updates, no implicit save and a fresh
+selection on catalog change. Focused ESLint, the production frontend build
+and release preflight passed with the existing Vite chunk warning. No
+library data changed. Native desktop, macOS and full CI checks remain open.
+
+## 2026-12-29 — Show confirmed face names when opening photos
+
+PhotoViewer now places compact name labels below saved faces on loaded
+previews and originals. FaceNames and its layout helper account for the
+centred preview square, zoom, rotation, nearby labels and frame edges.
+ViewerHeader can hide names for this session. OriginalPhoto and ViewerImage
+render the overlay only over loaded pixels. Inspector and the viewer share
+one detail read through useViewerDetail. A failed refresh removes the
+labels and retains the open editor for retry. No new recognition, database
+changes or file writes. Updated the spec, guide and acceptance checks.
+
+All 141 focused Vitest cases and focused ESLint passed. An isolated Windows
+desktop build passed the People test with generated portraits. Checked
+both names before and after opening Info and measured their positions
+against the numbered outlines before and after zooming. Reviewed the
+screenshot, adjusted the radius and text size and repeated the native test.
+The fixture verified all three source files. The production frontend build
+and release preflight passed with the existing Vite chunk warning. macOS,
+packaged verification and full CI remain open.

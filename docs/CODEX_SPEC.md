@@ -279,6 +279,10 @@ plan after a failed confirmation. Removal forgets the selected catalog
 records and their indexed previews. Cache-only cleanup spans all libraries
 and retains their catalog records. Neither action changes originals or sidecars.
 
+Settings shows one **Import destination** form. Catalog status updates
+preserve the current selection without saving it. Switching catalogs
+discards the unsaved choice and closes any pending reset review.
+
 At the bottom of Settings, **Danger zone** offers a separate
 [app reset](decisions/ADR-0115-app-data-reset.md). Show the affected data
 and exclusions. Require an exact `RESET` and a native confirmation for the
@@ -688,9 +692,15 @@ any selected photo has lost that tag.
 
 Save the reviewed rectangle with each confirmed name in the same catalog
 transaction. Validate the source revision, current rotation version, unique
-photo selection and position. Protect other faces in a shared photo. Show
-the saved names and numbered positions on request in Photo details without
-running recognition. Catalog rotations move the outlines with the image.
+photo selection and position. Protect other faces in a shared photo.
+
+When a photo opens, show each confirmed name below its saved face in the
+viewer. Place the name above when space is tight. Use only positions for
+the displayed photo, source revision and rotation. Keep names upright and
+aligned through zoom, pan and resize. Keep the photo interactive. Offer
+**Hide face names** and **Show face names** in More options for the current
+viewer session. Keep the numbered outlines in Photo details available on
+request. Neither view starts recognition or modifies the image.
 Retire positions on source revision change or removal of the corresponding
 tag. Keep existing tags without positions until explicitly confirmed.
 A fresh scan can reuse a name only at its unambiguous saved position on

@@ -5,8 +5,9 @@ import { MetadataEditor } from './components/MetadataEditor';
 import { NativeSelect } from '@/components/NativeSelect';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { isVideo, mediaDetails } from '../../library/media-details';
-import type { AnnotationPatch, AssetDetail, AssetSummary, LibraryRoot } from '../../bindings';
-import { errorMessage, libraryData } from '../../ipc';
+import type { AnnotationPatch, AssetSummary, LibraryRoot } from '../../bindings';
+import { errorMessage } from '../../ipc';
+import type { useViewerDetail } from '@/hooks/use-viewer-detail';
 import { displayDate, fileSize } from '../../library/model';
 import { AssetNotesPanel } from '@/components/AssetNotesPanel';
 import { FacePositions } from './components/FacePositions';
@@ -15,27 +16,25 @@ import { KeywordImport } from '@/components/KeywordImport';
 export function Inspector({
   id,
   video = false,
-  revision,
+  details,
   onClose,
   onSaved,
   scrollPosition,
   onScrollPosition,
   reviewing,
   onAnnotate,
-  onError,
 }: {
   id: string;
   video?: boolean;
-  revision: string;
+  details: ReturnType<typeof useViewerDetail>;
   onClose: () => void;
   onSaved: () => Promise<void>;
   reviewing: boolean;
   scrollPosition: RefObject<number>;
   onScrollPosition: (offset: number) => void;
   onAnnotate: (patch: AnnotationPatch, id?: string) => Promise<void>;
-  onError: (error: unknown) => void;
 }) {
-  const [detail, setDetail] = useState<AssetDetail | null>(null);
+  const { detail, faces, loadError, retry } = details;
   const panel = useRef<HTMLElement>(null);
   const loaded = !!detail;
   useLayoutEffect(() => {
@@ -43,31 +42,10 @@ export function Inspector({
   }, [loaded, scrollPosition]);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
-  useEffect(() => {
-    let active = true;
-    libraryData({ kind: 'detail', asset_id: id }, 'detail')
-      .then((value) => {
-        if (active) {
-          setDetail(value);
-          setLoadError(null);
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setLoadError(errorMessage(error));
-          onError(error);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, revision, onError, attempt]);
   async function save(patch: AnnotationPatch) {
     setBusy(true);
     setSaveError(null);
@@ -130,6 +108,17 @@ export function Inspector({
         </Heading>
         <Button onClick={onClose}>Close</Button>
       </Box>
+      {loadError && (
+        <Box>
+          <Text>
+            {title} couldn’t be {detail ? 'refreshed' : 'loaded'}.
+          </Text>
+          <Text fontSize="sm" color="fg.muted" overflowWrap="anywhere">
+            {loadError}
+          </Text>
+          <Button onClick={retry}>Retry details</Button>
+        </Box>
+      )}
       {asset && detail ? (
         <>
           <Heading as="h3" unstyled>
@@ -148,11 +137,11 @@ export function Inspector({
           >
             <bdi>{asset.relativePath}</bdi>
           </Text>
-          {detail.namedFaces?.length ? (
+          {faces?.length ? (
             <FacePositions
               key={JSON.stringify([asset.id, asset.revision, asset.rotation?.version])}
               asset={asset}
-              faces={detail.namedFaces}
+              faces={faces}
             />
           ) : null}
           {reviewing && editor}
@@ -230,7 +219,7 @@ export function Inspector({
           </Box>
           {!reviewing && editor}
           <AssetNotesPanel assetId={asset.id} />
-          <KeywordImport assetId={asset.id} onImported={() => setAttempt((value) => value + 1)} />
+          <KeywordImport assetId={asset.id} onImported={retry} />
           {detail.companions.length > 0 && (
             <details>
               <summary>Possible companions ({detail.companions.length})</summary>
@@ -260,30 +249,7 @@ export function Inspector({
             <pre>{detail.rawMetadata ?? 'Metadata unavailable.'}</pre>
           </details>
         </>
-      ) : loadError ? (
-        <Box>
-          <Text>{title} couldn’t be loaded.</Text>
-          <Text
-            className="help"
-            css={{
-              fontSize: '13px',
-              color: '{colors.fg.muted}',
-              lineHeight: '20px',
-              margin: '8px 0',
-            }}
-          >
-            {loadError}
-          </Text>
-          <Button
-            onClick={() => {
-              setLoadError(null);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Retry details
-          </Button>
-        </Box>
-      ) : (
+      ) : loadError ? null : (
         <Text>Loading details…</Text>
       )}
     </chakra.aside>

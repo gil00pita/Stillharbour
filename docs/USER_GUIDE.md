@@ -598,10 +598,15 @@ If the library order has changed, discard the interrupted scan and start again.
    leave **Add a name** selected and enter the same name, then confirm.
 
 For example, confirm Alex on the left face and Sam on the right. The photo
-appears under both names in **Albums / Tags** and in tag searches. Open
-the photo and select **Info → Show face positions** to see a numbered outline for each
-name without running a scan. Rotating the photo in Stillharbour moves the
-outlines with it. Use distinct labels for people who share a name.
+appears under both names in **Albums / Tags** and in tag searches. When
+you open the photo, each confirmed name appears below its face, or above
+it if space is tight. A tag without a saved face position has no label.
+
+Choose **More options → Hide face names** for a clear view. Select
+**Show face names** to bring them back. Names are visible again the next
+time you open the viewer. **Info → Show face positions** shows numbered outlines
+and the full names. Both views follow photo rotation without running a scan.
+Use distinct labels for people who share a name.
 
 Use **People** to correct a name and keep its position. Removing or renaming
 the tag elsewhere clears its link. Adding the tag back won’t recreate the

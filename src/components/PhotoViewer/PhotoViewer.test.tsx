@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '../../test/render';
+import { act, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { LibraryRoot, LibraryStatus } from '../../bindings';
+import type { AssetDetail, LibraryRoot, LibraryStatus, NamedFace } from '../../bindings';
 import { library, libraryData } from '../../ipc';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { defaultFilter, defaultQuery } from '../../library/model';
 import { fixtureAsset } from '../../library/__tests__/fixtures';
+import { placeFaceNames } from './face-name-layout';
 vi.mock('../../ipc', async (original) => ({
   ...(await original<typeof import('../../ipc')>()),
   libraryData: vi.fn(),
@@ -99,6 +100,171 @@ function props() {
     onError: vi.fn(),
   };
 }
+
+const tagged = { ...a, tags: ['Sam', '李', 'Holiday'] };
+const namedFaces: NamedFace[] = [
+  { name: 'Sam', region: [0.125, 0.25, 0.25, 0.25] },
+  { name: '李', region: [0.625, 0.25, 0.25, 0.25] },
+];
+const taggedDetail: AssetDetail = {
+  asset: tagged,
+  namedFaces,
+  root,
+  companions: [],
+  rawMetadata: null,
+};
+
+function mockDetail(read: () => Promise<AssetDetail>) {
+  const original = vi.mocked(libraryData).getMockImplementation()!;
+  vi.mocked(libraryData).mockImplementation(async (request, kind) =>
+    request.kind === 'detail' ? read() : original(request, kind),
+  );
+}
+
+it('shows confirmed names on a loaded preview and original, and shares the read with Info', async () => {
+  const read = vi.fn(async () => taggedDetail);
+  mockDetail(read);
+  const { container } = render(<PhotoViewer {...props()} initial={tagged} />);
+  const labels = () => screen.queryByRole('list', { name: 'Recognized faces' });
+  await waitFor(() => expect(container.querySelector('.viewer-rendition-high')).toBeTruthy());
+  expect(labels()).toBeNull();
+  fireEvent.load(container.querySelector('.viewer-rendition-high')!);
+  const list = await screen.findByRole('list', { name: 'Recognized faces' });
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Sam', '李']);
+  expect(list).toHaveStyle({ pointerEvents: 'none' });
+  fireEvent.load(container.querySelector('.original-image')!);
+  expect(labels()).toHaveTextContent('Sam');
+  expect(labels()?.closest('.original-fallback')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Info' }));
+  expect(await screen.findByRole('button', { name: 'Show face positions' })).toBeVisible();
+  expect(read).toHaveBeenCalledOnce();
+  expect(libraryData).not.toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'viewer_action' }),
+    expect.anything(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Next photo' }));
+  expect(labels()).toBeNull();
+});
+
+it('toggles labels for this viewing session from More options without changing the tags', async () => {
+  const read = vi.fn(async () => taggedDetail);
+  mockDetail(read);
+  const callbacks = props();
+  const { container } = render(<PhotoViewer {...callbacks} initial={tagged} />);
+  fireEvent.load(container.querySelector('.original-image')!);
+  await screen.findByText('Sam');
+  async function toggle(name: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+    const item = await screen.findByRole('menuitem', { name });
+    fireEvent.click(item);
+    await waitFor(() => expect(item).not.toBeInTheDocument());
+  }
+  await toggle('Hide face names');
+  expect(screen.queryByText('Sam')).toBeNull();
+  await toggle('Show face names');
+  expect(screen.getByText('Sam')).toBeVisible();
+  expect(read).toHaveBeenCalledOnce();
+  expect(callbacks.onAnnotate).not.toHaveBeenCalled();
+});
+
+it('rejects a late face response after navigating to an untagged photo', async () => {
+  let resolve!: (detail: AssetDetail) => void;
+  const read = vi.fn(
+    () =>
+      new Promise<AssetDetail>((done) => {
+        resolve = done;
+      }),
+  );
+  mockDetail(read);
+  const { container } = render(<PhotoViewer {...props()} initial={tagged} />);
+  const next = screen.getByRole('button', { name: 'Next photo' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.click(next);
+  fireEvent.load(container.querySelector('.original-image')!);
+  await act(async () => resolve(taggedDetail));
+  expect(read).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('list', { name: 'Recognized faces' })).toBeNull();
+});
+
+it('hides outdated positions on refresh and never infers faces from ordinary tags', async () => {
+  const read = vi
+    .fn<() => Promise<AssetDetail>>()
+    .mockResolvedValueOnce(taggedDetail)
+    .mockResolvedValueOnce({ ...taggedDetail, asset: { ...tagged, revision: 'another-source' } })
+    .mockResolvedValueOnce({
+      ...taggedDetail,
+      asset: { ...tagged, rotation: { turns: 1, version: 1, sourceChanged: false } },
+    })
+    .mockResolvedValueOnce({ ...taggedDetail, namedFaces: [] });
+  mockDetail(read);
+  const callbacks = props();
+  const page = (revision: string) => (
+    <PhotoViewer {...callbacks} initial={tagged} status={{ ...status, revision }} />
+  );
+  const { container, rerender } = render(page('1'));
+  fireEvent.load(container.querySelector('.original-image')!);
+  await screen.findByText('Sam');
+  for (const revision of ['2', '3', '4']) {
+    await act(async () => rerender(page(revision)));
+    expect(screen.queryByRole('list', { name: 'Recognized faces' })).toBeNull();
+  }
+  expect(read).toHaveBeenCalledTimes(4);
+});
+
+it('drops face labels on a failed refresh, keeps Info mounted and lets the user retry', async () => {
+  const read = vi
+    .fn<() => Promise<AssetDetail>>()
+    .mockResolvedValueOnce(taggedDetail)
+    .mockRejectedValueOnce(new Error('Catalog busy'))
+    .mockResolvedValueOnce(taggedDetail);
+  mockDetail(read);
+  const callbacks = props();
+  const page = (revision: string) => (
+    <PhotoViewer {...callbacks} initial={tagged} status={{ ...status, revision }} />
+  );
+  const { container, rerender } = render(page('1'));
+  fireEvent.load(container.querySelector('.original-image')!);
+  await screen.findByRole('list', { name: 'Recognized faces' });
+  fireEvent.click(screen.getByRole('button', { name: 'Info' }));
+  const rating = screen.getByRole('combobox', { name: 'Rating' });
+  rerender(page('2'));
+  expect(await screen.findByText('Photo details couldn’t be refreshed.')).toBeVisible();
+  expect(screen.queryByText('Sam')).toBeNull();
+  expect(screen.getByRole('combobox', { name: 'Rating' })).toBe(rating);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry details' }));
+  expect(await screen.findByRole('list', { name: 'Recognized faces' })).toHaveTextContent('Sam');
+  expect(screen.queryByText('Catalog busy')).toBeNull();
+});
+
+it('projects centred square positions onto wide, zoomed and rotated photo frames', () => {
+  const label = { region: namedFaces[0]!.region, width: 60, height: 24 };
+  expect(placeFaceNames(800, 400, [label])[0]).toMatchObject({ left: 170, top: 208, above: false });
+  expect(placeFaceNames(1600, 800, [label])[0]).toMatchObject({
+    left: 370,
+    top: 408,
+    above: false,
+  });
+  expect(
+    placeFaceNames(400, 800, [{ ...label, region: [0.5, 0.125, 0.25, 0.25] }])[0],
+  ).toMatchObject({ left: 270, top: 308, above: false });
+});
+
+it('keeps names inside the frame and separates adjacent faces', () => {
+  const size = { width: 90, height: 24 };
+  const [left, right, bottom] = placeFaceNames(300, 300, [
+    { ...size, region: [0, 0.3, 0.1, 0.2] },
+    { ...size, region: [0.15, 0.3, 0.1, 0.2] },
+    { ...size, region: [0.9, 0.8, 0.1, 0.2] },
+  ]);
+  expect(left).toMatchObject({ left: 0, top: 158, pointer: 15 });
+  expect(right!.top + size.height).toBeLessThan(left!.top);
+  expect(bottom).toMatchObject({ left: 210, top: 208, above: true });
+});
+
 it('opens the sharing warning from the viewer without invoking the system share sheet', async () => {
   const callbacks = props();
   render(<PhotoViewer {...callbacks} catalogId="viewer-test" />);

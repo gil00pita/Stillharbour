@@ -104,6 +104,11 @@ taskbar before and after minimizing and restoring the packaged app.
   Reject invalid positions, competing names and attempts to move another
   person's label. Retire links on tag removal or source revision changes.
   Migrate exact schema 18 without inventing positions and reject altered layouts.
+- In the [photo viewer](../src/components/PhotoViewer/PhotoViewer.test.tsx),
+  verify confirmed names appear below their faces on a loaded preview and
+  original before opening Info. Check orientation, zoom, nearby faces and
+  edges. Hide and restore names without changing tags. Reject late, stale
+  or mismatched positions and leave unpositioned tags unlabelled.
 - [Photo details](../src/components/Inspector/Inspector.test.tsx) must show
   numbered saved faces on a checked preview only on request. Report preview
   failures and never show a stale image. In People, reverse detection order,
@@ -122,8 +127,10 @@ taskbar before and after minimizing and restoring the packaged app.
   full-photo previews load, selection toggles change the count, the
   solo portrait can be renamed, untagged and merged back, the two tag
   albums have two and one photos respectively, and sources are
-  unchanged. Open the shared photo in the viewer. Under Info, show face
-  positions and check Sam on the left and Lee on the right.
+  unchanged. Open the shared photo in the viewer. Verify Sam on the left
+  and Lee on the right before and after opening Info. Show face positions
+  and check each name sits below its numbered face, both at fit and after
+  zooming in.
   In both appearances, check the naming panel beside the grid
   at 1180×780 and above it at 660×560. Check cancelling, leaving the page,
   keyboard selection and unavailable previews manually.
@@ -196,6 +203,12 @@ taskbar before and after minimizing and restoring the packaged app.
   Filter next to search, then Display options, Select and Import at far right.
   Verify the compact display menu fits at both window sizes, retains keyboard
   focus on dismissal and changes layout only on Apply.
+- In [Settings](../src/components/SettingsScreen/SettingsScreen.test.tsx),
+  choose a destination without saving and refresh catalog status 24 times.
+  Verify one Import destination form and one Danger zone remain. The same
+  control retains the choice without saving. Open the reset review and
+  switch catalogs. Verify the review closes and the new catalog shows
+  its own destination preference.
 - In the [reset review](../tests/desktop/settings-reset.e2e.mjs), verify
   the exclusions, exact phrase, keyboard cancellation and unchanged catalog
   after native rejection. Check busy and stale reviews. With disposable

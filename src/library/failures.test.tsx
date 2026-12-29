@@ -1,7 +1,8 @@
-import { fixturePreferences } from './__tests__/fixtures';
+import { fixtureAsset, fixturePreferences } from './__tests__/fixtures';
 import { fireEvent, render, screen, waitFor } from '../test/render';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { libraryData } from '../ipc';
+import { useViewerDetail } from '@/hooks/use-viewer-detail';
 import { Inspector } from '@/components/Inspector';
 import { LibraryScreen } from '@/components/LibraryScreen';
 vi.mock('../ipc', async (original) => ({
@@ -54,19 +55,22 @@ describe('native read failure states', () => {
   });
   it('gives Inspector a failed state, retry and initial keyboard focus', async () => {
     vi.mocked(libraryData).mockRejectedValue(new Error('Photo is unavailable.'));
-    render(
-      <Inspector
-        reviewing={false}
-        onScrollPosition={vi.fn()}
-        scrollPosition={{ current: 0 }}
-        onSaved={vi.fn()}
-        id="generated"
-        revision="1"
-        onError={vi.fn()}
-        onClose={vi.fn()}
-        onAnnotate={vi.fn()}
-      />,
-    );
+    function Review() {
+      const details = useViewerDetail(fixtureAsset('generated'), '1', true, vi.fn());
+      return (
+        <Inspector
+          reviewing={false}
+          onScrollPosition={vi.fn()}
+          scrollPosition={{ current: 0 }}
+          onSaved={vi.fn()}
+          id="generated"
+          details={details}
+          onClose={vi.fn()}
+          onAnnotate={vi.fn()}
+        />
+      );
+    }
+    render(<Review />);
     expect(await screen.findByText('Photo details couldn’t be loaded.')).toBeVisible();
     expect(screen.queryByText('Loading details…')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Photo details' })).toHaveFocus();

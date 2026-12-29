@@ -232,8 +232,33 @@ describe('People · generated portraits only', () => {
     await $('button[aria-label="Open Together.jpg"]').waitForDisplayed();
     await $('button[aria-label="Open Together.jpg"]').click();
     await $('button[aria-label="Info"]').waitForDisplayed();
+    const names =
+      '.photo-viewer[data-motion="open"] .viewer-image-frame [aria-label="Recognized faces"]';
+    await $(names).waitForDisplayed();
+    const checkNames = async () => {
+      const labels = await browser.execute((selector) => {
+        const layer = document.querySelector(selector);
+        const frame = layer.getBoundingClientRect();
+        return Array.from(layer.querySelectorAll('li'), (label) => {
+          const box = label.getBoundingClientRect();
+          return {
+            name: label.textContent,
+            x: (box.left + box.width / 2 - frame.left) / frame.width,
+            inside: box.top >= frame.top && box.bottom <= frame.bottom,
+          };
+        }).sort((a, b) => a.x - b.x);
+      }, names);
+      assert.deepEqual(
+        labels.map(({ name }) => name),
+        ['Sam', 'Lee'],
+      );
+      assert.ok(labels[0].x < 0.5 && labels[1].x > 0.5 && labels.every((label) => label.inside));
+    };
+    await checkNames();
+    await browser.saveScreenshot('.context/screenshots/people-viewer-names.png');
     await $('button[aria-label="Info"]').click();
     await $('button=Show face positions').waitForDisplayed();
+    await checkNames();
     await $('button=Show face positions').click();
     await browser.waitUntil(async () =>
       browser.execute(() => document.querySelector('.inspector img')?.naturalWidth === 512),
@@ -251,6 +276,32 @@ describe('People · generated portraits only', () => {
       );
     });
     assert.ok(positions[0] < 0 && positions[1] > 0, 'Sam stays on the left and Lee on the right');
+    const aligned = () =>
+      browser.execute((selector) => {
+        const layer = document.querySelector(selector);
+        const frame = layer.getBoundingClientRect();
+        const square = document.querySelector('.inspector img').getBoundingClientRect();
+        const scale = Math.max(frame.width, frame.height) / square.width;
+        const labels = Array.from(layer.querySelectorAll('li'));
+        return (
+          labels.length === 2 &&
+          labels.every((label) => {
+            const face = document
+              .querySelector('.inspector [role="img"][aria-label^="' + label.textContent + ' at "]')
+              .getBoundingClientRect();
+            const box = label.getBoundingClientRect();
+            const x = (face.left + face.width / 2 - square.left - square.width / 2) * scale;
+            const y = (face.bottom - square.top - square.height / 2) * scale;
+            const dx = box.left + box.width / 2 - frame.left - frame.width / 2 - x;
+            const dy = box.top - frame.top - frame.height / 2 - y;
+            return Math.abs(dx) < 3 && dy > 0 && dy < 16;
+          })
+        );
+      }, names);
+    await browser.waitUntil(aligned);
+    await $('button[aria-label="Zoom in"]').click();
+    await $('button[aria-label="Photo minimap"]').waitForDisplayed();
+    await browser.waitUntil(aligned);
     const originals = await invoke('test_library_fixture', { verify: true });
     assert.equal(originals.verifiedFiles, 3);
   });
