@@ -3822,3 +3822,15 @@ screenshot, adjusted the radius and text size and repeated the native test.
 The fixture verified all three source files. The production frontend build
 and release preflight passed with the existing Vite chunk warning. macOS,
 packaged verification and full CI remain open.
+
+## 2026-12-29 — Resolve PR #54 conflicts after the PR #53 squash
+
+Git reported 42 conflicting paths against main. Verified that the tree of
+main's squash `b06c930` matches `bd8e87e`, already integrated by `e9c0154`.
+Merge `4b685a0` records main as a parent and has the exact tree of the
+previous branch head `d2bf5b4`. A second merge simulation was clean and
+the branch whitespace check passed.
+
+Only this log changed after the merge. No application or test inputs
+changed, so local runtime tests were not repeated. Full Windows and macOS
+CI remain required before PR #54 can merge.
