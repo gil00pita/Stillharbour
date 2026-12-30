@@ -430,12 +430,16 @@ An edit made against an older catalog version needs a fresh review.
 
 ## Share photos from this computer
 
-Use **More options → Share link** in the viewer, **Share link** on a
-selection, or **Share album** in an open album. **Share image file** sends
-a single preview to the system share sheet.
+Use **Share photo** at the top of the viewer (also under **More options →
+Share link**), **Share link** on a selection, or **Share album** in an open
+album. **Share image file** sends a single preview to the system share sheet.
+The viewer turns off the right-click menu, whose image address (such as
+`original.localhost/…`) only works inside the app and cannot be shared.
 
 Choose **Create link**, then **Copy link** or **Share gallery link** where
-available. Each published photo, selection or album gets a separate address.
+available. The result shows only the link to send, plus the passcode if you
+asked for a generated one. Each published photo, selection or album gets a
+separate address.
 Send the entire address, including the part after `#`. The desktop app address
 (`http://127.0.0.1:1420/` during development) cannot open a guest gallery.
 
@@ -452,16 +456,18 @@ photos separately to exclude videos or unavailable items. Only the reviewed
 previews are included. They may be smaller than the originals. Later additions
 and changes stay private.
 
-Choose 24 hours, seven days, thirty days or **Choose a date**. A chosen date
-ends at 11:59 pm in your time zone. Guests see the time remaining and their
+Choose 24 hours, seven days, thirty days, **Number of hours or days…** or
+**Choose a date**. A number of hours or days counts from when you create the
+link, up to one year. A chosen date ends at 11:59 pm in your time zone.
+Guests see the time remaining and their
 local expiry time. Use **Set a password** to choose your own, or require a
 generated passcode. Send the secret separately. Stillharbour cannot show a
 custom password again.
 
 Guests can view the reviewed photos in a browser without installing the app.
-**Allow downloads** adds **Download photo** to the full photo viewer.
-Turning it off cannot prevent screenshots or saving displayed pixels.
-**Allow photo uploads** lets guests choose **Add photos** on a phone or
+**Downloader: allow downloads** adds **Download photo** to the full photo
+viewer. Turning it off cannot prevent screenshots or saving displayed pixels.
+**Provider: allow photo uploads** lets guests choose **Add photos** on a phone or
 computer. They can send JPEG or PNG files up to 8 MiB and 20 megapixels.
 The desktop keeps only JPEG copies up to 4096 pixels on the long edge
 and drops embedded metadata. Other guests never see the uploads.
@@ -491,13 +497,16 @@ the local target in Settings. A development server cannot serve the photos.
 
 Check the link on the intended network before sending it. Leave Stillharbour
 running and the computer awake and online. Closing the app ends all links
-even before their time limit. Changing the saved address does not revoke a link.
+even before their time limit, although **Shared** keeps a record of them.
+Changing the saved address does not revoke a link.
 
 ## Sign in from a browser on this computer or your private network
 
 **Settings → Web server** lets anyone with the login password browse cached
 previews from the whole current library, including video stills. For a
 selection of photos, use a guest link instead. Browser access is read-only.
+The standalone browser page follows the Photos page's header, grid and color
+style, while adapting to the browser's light or dark appearance.
 Photos without a cached preview show **Preview unavailable**. Open those
 photos on the desktop and revisit the page to try again.
 
@@ -526,20 +535,37 @@ login off. Quitting or switching catalogs clears it and turns login off.
 
 ## Manage shared photos and albums
 
-Open **Shared** in the sidebar to see active links for this catalog. Each entry
-shows the album or photo name, gallery title, expiry and guest permissions.
-**Review photos** shows the exact selection at publication, even if the album
-has changed. You can also copy the link and see a generated passcode here.
+Open **Shared** in the sidebar to see what you have shared from this catalog.
+Each entry shows the album or photo name, gallery title, expiry and guest
+permissions. **Review photos** shows the exact selection at publication, even if
+the album has changed. An active entry also shows its link, and you can see a
+generated passcode here.
 
-- Choose **Extend expiry**, select a later date within one year and choose
+Each entry reads **Not accessed yet** or **Accessed N times** with the last
+access time. A count is one successful opening of the gallery, including a
+page reload. Wrong passwords, single photo requests and the open page's own
+periodic checks are not counted. It does not identify who opened the link or
+count separate people. Choose **Refresh** to update the counts.
+
+- Choose **Extend expiry**, then **Choosing a date** or **Adding hours or
+  days** (added to the current expiry), within one year, and choose
   **Save new date**. Recipients keep the same address, password and permissions.
   Open galleries check for updates every minute and when they return to view.
 - Choose **Delete share** and **Confirm deletion** to stop new requests for
   that link. Your photos, albums, other links and received uploads stay intact.
   Copies already saved by guests cannot be recalled.
 
-Expired and deleted links disappear. Closing Stillharbour or switching catalogs
-also ends all links. To share again, create a new link from the photo or album.
+The list and its access counts stay saved after you close Stillharbour. Expired
+links, and links from before the last restart, show **Link ended**. Their
+addresses no longer work and cannot be revived or extended. To share again,
+create a new link from the photo or album. Choose **Remove from list** to discard
+a record. Deleting an active share removes its record too. The list keeps at
+least every active link and up to 50 entries, dropping the oldest ended ones.
+
+Restoring a catalog backup or resetting app data clears the list. It is not
+included in catalog backups. Titles, album names, file names and small
+thumbnails are saved unencrypted in the app data folder. Link addresses,
+passcodes and passwords are not saved.
 
 ## Organize albums
 

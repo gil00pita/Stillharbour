@@ -3,23 +3,27 @@
 }
 :root {
   color-scheme: light dark;
-  --bg: #f3f6fa;
-  --surface: white;
-  --fg: #172a44;
-  --muted: #455e79;
-  --border: #bbcadd;
-  --accent: #245baa;
-  --on-accent: white;
+  --bg: #ffffff;
+  --surface: #f3f6fc;
+  --fg: #1c2331;
+  --muted: #52627b;
+  --border: #e0e6f0;
+  --control-border: #78879f;
+  --accent: #195ed9;
+  --accent-hover: #144db6;
+  --on-accent: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e192b;
-    --surface: #172a44;
-    --fg: #f1f6ff;
-    --muted: #b5c8df;
-    --border: #597291;
-    --accent: #a8ceff;
-    --on-accent: #10203a;
+    --bg: #141923;
+    --surface: #1c2330;
+    --fg: #f1f5ff;
+    --muted: #b4c2d9;
+    --border: #313d50;
+    --control-border: #7184a3;
+    --accent: #94baff;
+    --accent-hover: #bad2ff;
+    --on-accent: #101d37;
   }
 }
 [hidden] {
@@ -30,57 +34,104 @@ body {
   background: var(--bg);
   color: var(--fg);
   font:
-    1rem/1.5 system-ui,
+    14px/1.5 'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
     sans-serif;
 }
 main {
-  width: min(74rem, 92%);
-  margin: auto;
-  padding: 2rem 0;
+  width: 100%;
+  max-width: 1800px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 24px 24px 0;
+}
+.app-header {
+  min-height: 64px;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.brand img {
+  display: block;
+}
+.app-header h1 {
+  border-left: 1px solid var(--border);
+  padding-left: 18px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.app-header button {
+  margin-left: auto;
 }
 form {
-  margin: max(1rem, 10vh) auto 0;
-  padding: clamp(1.4rem, 5vw, 2.5rem);
-  max-width: 25rem;
+  margin: clamp(2rem, 10vh, 5rem) auto;
+  padding: 24px;
+  max-width: 26rem;
   background: var(--surface);
-  border-radius: 1.25rem;
-  box-shadow: 0 1rem 4rem #091a3312;
+  border: 1px solid var(--border);
+  border-radius: 1.2rem;
 }
-h1 {
+h1,
+h2 {
   margin: 0;
-  font-size: clamp(1.3rem, 5vw, 1.65rem);
-  letter-spacing: -0.035em;
+}
+form h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 p {
   color: var(--muted);
-  margin: 0.5rem 0 1.5rem;
+  margin: 6px 0 20px;
 }
 label,
 button {
-  font-weight: 600;
+  font-weight: 500;
 }
 input,
 button {
-  border-radius: 0.65rem;
-  padding: 0.7rem 1rem;
+  border-radius: 0.8rem;
+  padding: 7px 12px;
   background: var(--surface);
   color: var(--fg);
   font: inherit;
-  border: 1px solid var(--border);
-  min-height: 2.8rem;
+  font-size: 13px;
+  line-height: 20px;
+  border: 1px solid transparent;
+  min-height: 36px;
+}
+input {
+  border-color: var(--control-border);
 }
 input,
 form button {
   display: block;
   width: 100%;
-  margin: 0.5rem 0 1.2rem;
+  margin: 8px 0 20px;
 }
 button {
   cursor: pointer;
-  font-weight: 600;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 button:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--bg);
 }
 button:disabled {
   cursor: default;
@@ -91,26 +142,31 @@ form button {
   background: var(--accent);
   color: var(--on-accent);
   border-color: transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+}
+form button:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
 }
 #message {
   text-align: center;
-  margin: 1rem auto;
+  margin: 16px auto;
   max-width: 28rem;
 }
 #photos {
   display: grid;
-  gap: 0.6rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 46%), 1fr));
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
 }
 #photos > * {
   padding: 0;
   border: 0;
   aspect-ratio: 1;
-  border-radius: 0.65rem;
+  border-radius: 4px;
   overflow: hidden;
   background: var(--surface);
   display: grid;
@@ -123,24 +179,20 @@ form button {
   height: 100%;
   object-fit: cover;
 }
-header,
 nav {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 12px;
   flex-wrap: wrap;
-}
-header button {
-  margin-left: auto;
 }
 nav {
   justify-content: center;
-  margin-top: 1.5rem;
+  margin-top: 24px;
 }
 dialog {
-  padding: 1rem;
+  padding: 16px;
   border: 0;
-  border-radius: 1rem;
+  border-radius: 1.2rem;
   background: var(--surface);
   text-align: center;
 }
@@ -151,5 +203,35 @@ dialog img {
   display: block;
   max-width: 80vw;
   max-height: 70vh;
-  margin-bottom: 1rem;
+  margin-bottom: 16px;
+}
+@media (max-width: 580px) {
+  main {
+    padding: 16px 16px 0;
+  }
+  .app-header {
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  .app-header h1 {
+    padding-left: 12px;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  #photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  button {
+    font-size: 14px;
+  }
+  form {
+    padding: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }

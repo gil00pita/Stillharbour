@@ -355,6 +355,11 @@ export function PhotoViewer({
       ref={dialog}
       aria-label={video ? 'Video player' : 'Photo viewer'}
       onKeyDown={keyDown}
+      // The WebView menu would offer to share or copy private media addresses
+      // (original.localhost). Text fields keep it for copy and paste.
+      onContextMenu={(event) => {
+        if (!(event.target as Element).closest('input, textarea')) event.preventDefault();
+      }}
     >
       {sharing && (
         <ShareDialog

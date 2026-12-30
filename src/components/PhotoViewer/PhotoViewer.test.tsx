@@ -265,6 +265,13 @@ it('keeps names inside the frame and separates adjacent faces', () => {
   expect(bottom).toMatchObject({ left: 210, top: 208, above: true });
 });
 
+it('offers the share modal and blocks the WebView menu that exposes media addresses', () => {
+  render(<PhotoViewer {...props()} catalogId="viewer-share" />);
+  expect(fireEvent.contextMenu(screen.getByRole('dialog', { name: 'Photo viewer' }))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Share photo' }));
+  expect(screen.getByRole('dialog', { name: 'Before you share' })).toBeVisible();
+});
+
 it('opens the sharing warning from the viewer without invoking the system share sheet', async () => {
   const callbacks = props();
   render(<PhotoViewer {...callbacks} catalogId="viewer-test" />);

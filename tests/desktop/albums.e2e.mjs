@@ -294,8 +294,8 @@ describe('Albums and photo menus · generated library only', () => {
     await $('[role="dialog"] img[alt="Photo 2"]').waitForDisplayed();
     await $('label=Set a password').click();
     await $('[role="dialog"] input[type="password"]').waitForDisplayed();
-    await $('label=Allow downloads').click();
-    await $('label=Allow photo uploads').click();
+    await $('label=Downloader: allow downloads').click();
+    await $('label=Provider: allow photo uploads').click();
     await browser.saveScreenshot('.context/screenshots/share-permissions.png');
     await $('[role="dialog"]').$('button=Cancel').click();
     await $('[role="dialog"]').waitForExist({ reverse: true });

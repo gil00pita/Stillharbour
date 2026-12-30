@@ -170,7 +170,7 @@ fn authorize<'a>(
     headers: &hyper::HeaderMap,
     state: &'a mut Host,
     endpoint: &Endpoint,
-) -> std::result::Result<&'a Gallery, StatusCode> {
+) -> std::result::Result<&'a mut Gallery, StatusCode> {
     // A connection accepted just before shutdown may outlive its listener.
     if state
         .listening
@@ -283,10 +283,26 @@ fn route<B>(request: &Request<B>, host: &Mutex<Host>, endpoint: &Endpoint) -> Re
         _ => {}
     }
     let mut state = host.lock().map_err(busy)?;
-    let gallery = match authorize(headers, &mut state, endpoint) {
-        Ok(g) => g,
+    let id = match authorize(headers, &mut state, endpoint) {
+        Ok(g) => g.link.id.clone(),
         Err(status) => return Ok(denied(status)),
     };
+    let Host {
+        galleries, history, ..
+    } = &mut *state;
+    let Some(gallery) = galleries.iter_mut().find(|g| g.link.id == id) else {
+        return Ok(missing());
+    };
+    // The guest page marks its periodic expiry checks so they don't count as visits.
+    if path == "/s/gallery" && !headers.contains_key("x-gallery-recheck") {
+        gallery.link.opens = gallery.link.opens.saturating_add(1);
+        gallery.link.last_opened = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|time| time.as_millis().to_string());
+        // A failed save must not block an authorized guest.
+        let _ = history.update(&gallery.link);
+    }
     let link = &gallery.link;
     if path == "/s/gallery" {
         let data = serde_json::json!({"title":link.title,"count":gallery.images.len(),
@@ -495,7 +511,7 @@ mod tests {
         wrong_gallery
             .headers_mut()
             .insert("x-gallery-id", sibling.link.id.parse().unwrap());
-        host.lock().unwrap().galleries.push(gallery);
+        host.lock().unwrap().insert(gallery).unwrap();
         assert_eq!(check(request(&path, "", "")), 200);
         assert_eq!(check(request("/s/gallery", "", "")), 404);
         assert_eq!(check(wrong_gallery), 404);
@@ -509,6 +525,16 @@ mod tests {
                 .insert("Host", "other.example".parse().unwrap());
             assert_eq!(check(wrong), 404);
         }
+        // Only the one successful manifest visit above counts: not rejected
+        // credentials, photo requests or the guest page's expiry rechecks.
+        let mut recheck = request("/s/gallery", token, code);
+        recheck
+            .headers_mut()
+            .insert("x-gallery-recheck", "1".parse().unwrap());
+        assert_eq!(check(recheck), 200);
+        let seen = sharing.links(None).unwrap().remove(0);
+        assert_eq!(seen.opens, 1);
+        assert!(seen.last_opened.is_some());
         for path in [
             "/s/photo/1",
             "/s/photo/0?q=1",
@@ -521,8 +547,10 @@ mod tests {
         assert_eq!(check(request("/s/photo/0", token, code)), 404);
         let mut expired = make(1).unwrap();
         expired.deadline = Instant::now();
-        host.lock().unwrap().galleries.push(expired);
-        assert!(sharing.links(None).unwrap().is_empty());
+        host.lock().unwrap().insert(expired).unwrap();
+        // An ended link stays on the owner's list as an unusable record.
+        let ended = sharing.links(None).unwrap().remove(0);
+        assert!(!ended.active && ended.url.is_empty() && ended.passcode.is_none());
     }
 
     #[tokio::test]
@@ -539,7 +567,7 @@ mod tests {
         let id = &link.id;
         let old = link.expires.parse::<u64>().unwrap();
         let later = (old + 86400000).to_string();
-        sharing.host.lock().unwrap().galleries.push(gallery);
+        sharing.host.lock().unwrap().insert(gallery).unwrap();
         assert_eq!(link.album.as_deref(), Some("Private album"));
         assert_eq!(sharing.contents(id).unwrap()[0].name, "Private photo.jpg");
         for bad in [
@@ -592,9 +620,9 @@ mod tests {
         let mut expired = make();
         let prior = expired.link.clone();
         expired.deadline = Instant::now();
-        sharing.host.lock().unwrap().galleries.push(expired);
+        sharing.host.lock().unwrap().insert(expired).unwrap();
         assert!(sharing.extend(&prior.id, &prior.expires, &later).is_err());
-        assert!(sharing.contents(&prior.id).is_err());
+        assert!(!sharing.links(None).unwrap()[0].active);
     }
 
     fn options(download: bool, upload: bool) -> super::super::ShareAccess {

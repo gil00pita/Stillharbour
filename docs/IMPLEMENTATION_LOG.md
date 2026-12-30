@@ -4,6 +4,71 @@ Records after the current-documentation cleanup belong here. The complete earlie
 history, including failed checks and incomplete gates, is preserved in the
 [2026-11-09 archive](changelog/2026-11-09/docs/IMPLEMENTATION_LOG.md).
 
+## 2026-12-29 — Fix failing checks on PR 55
+
+**Request:** fix GitHub issues. No issues were open; PR 55 had failing checks.
+
+The native albums test now uses the Downloader and Provider checkbox labels. The
+fingerprint change-detection test waits before its same-size edit so the coarse
+Windows change time can advance; production code is unchanged. The macOS jobs
+were cancelled because no hosted runner was acquired, so they have no results.
+
+Passed: the fingerprint tests locally and `git diff --check`. The native albums
+spec was not run locally. Full CI on both platforms remains the next gate.
+
+## 2026-12-29 — Keep the Shared list across restarts
+
+**Request:** keep the shared list after the app closes; delete it when the user
+switches catalogs; old URLs stop working.
+
+Added `sharing/history.rs`, `SharedLink.active` and ended entries with **Remove
+from list** on Shared. Wired catalog restore and app reset to delete history.
+Records exclude addresses, passcodes and passwords; thumbnails and names are
+unencrypted in app data (ADR 0111). Updated the specification, acceptance checks
+and user guide. This supersedes the session-only list in the entry below.
+
+Passed: Rust `sharing` tests (13), clippy, `bindings:check`, typecheck, lint,
+SettingsScreen, SharedPage, ShareDialog and MobileSetup tests (52),
+`cargo fmt --check` and `git diff --check`. A wider frontend run had 823 passes
+and one SettingsScreen failure at about 5 s, which passed on rerun. Not run:
+full `npm run check`, build or native restart, restore and reset checks. Those
+and both-platform CI remain the next gate.
+
+## 2026-12-29 — Share link flow, access counts and flexible expiry
+
+**Request:** fix the `original.localhost/…` address seen when sharing a photo;
+share through a modal with downloader/provider permissions, expiry, password
+and an easy link; show access counts on Shared; allow a date or a number of
+hours/days, and expiry extension.
+
+Added **Share photo** to the viewer header and blocked the viewer context menu.
+`original.localhost` is the in-app image source, not a generated share link; the
+WebView menu as its origin is inferred and not reproduced natively. The result
+view now shows only the link and any generated passcode. Added Downloader and
+Provider labels, hours/days expiry and extension, and per-link open count and
+last-open time (`model.rs`, `sharing.rs`, `server.rs`, `gallery.js`, bindings,
+ShareDialog, SharedPage, PhotoViewer, `DurationInput`, `duration-ms.ts`). Links
+and counts stay session-only per ADR 0110/0111; persistence was not added.
+
+Passed: `npm test -- src/components src/App` (823 tests), Rust `sharing` tests
+(13), gallery and login script tests (11), lint, typecheck, `bindings:check`,
+`cargo fmt`, Prettier on changed files and `git diff --check`. Not run: full
+`npm run check`, build, native desktop or real HTTPS guest checks. Both-platform
+CI and the sharing network checks remain the next gate.
+
+## 2026-12-29 — Align private browser Photos page
+
+**Request:** make the web server page match the desktop Photos page.
+
+Aligned the standalone browser header, Photos title, typography, spacing, light/dark
+palette and responsive photo grid. The web page remains independent of the desktop
+catalog UI and only shows the existing cached previews. Updated the browser login
+test, specification, acceptance checks and user guide.
+
+`node --test scripts/tests/online-login.test.mjs` passed (5 tests); Prettier and
+`git diff --check` passed. No native browser visual check was run; comparing both
+themes and narrow screens remains part of the browser acceptance check.
+
 ## 2026-12-19 — Fix Windows desktop test failures
 
 The Windows Foundation job failed in two metadata tests because the select-arrow

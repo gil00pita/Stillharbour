@@ -3,9 +3,12 @@ import { Box, Field, Flex, Grid, Heading, Image, Stack, Text } from '@chakra-ui/
 import { CalendarPlus, Images, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
+import { DurationInput } from '@/components/DurationInput';
 import { Input } from '@/components/Input';
+import { NativeSelect } from '@/components/NativeSelect';
 import { PageHeader } from '@/components/PageHeader';
 import { GalleryAddress } from '@/components/ShareDialog';
+import { durationMs, type DurationUnit } from '@/utils/duration-ms';
 import type { LibraryRequest, SharedLink, SharedPhoto } from '../../bindings';
 import { errorMessage, libraryData } from '../../ipc';
 
@@ -26,36 +29,69 @@ function ExtendExpiry({ link, busy, change }: Actions) {
   const min = localDate(new Date(localDate(current) + 'T23:59:59.999').getTime() + 1);
   const proposed = localDate(current + 7 * day);
   const [date, setDate] = useState(proposed > max ? max : proposed);
-  const expires = new Date(date + 'T23:59:59.999').getTime();
+  const [mode, setMode] = useState<'date' | 'duration'>('date');
+  const [amount, setAmount] = useState('1');
+  const [unit, setUnit] = useState<DurationUnit>('days');
+  const added = durationMs(amount, unit);
+  const expires =
+    mode === 'date' ? new Date(date + 'T23:59:59.999').getTime() : current + (added ?? NaN);
   const invalid = !Number.isFinite(expires) || expires <= current || expires > limit;
-  if (min > max)
-    return (
-      <Text role="status">
-        This link already expires at the latest available date. You can extend it closer to expiry.
-      </Text>
-    );
   return (
-    <Flex align="end" gap="3" wrap="wrap">
-      <Field.Root invalid={invalid} flex="1" minW="12rem">
-        <Field.Label>New expiry date</Field.Label>
-        <Input
-          maxW="64"
-          type="date"
-          value={date}
-          min={min}
-          max={max}
+    <Stack gap="3" align="start">
+      <Field.Root maxW="64">
+        <Field.Label>Extend by</Field.Label>
+        <NativeSelect
           disabled={busy}
-          onChange={(event) => setDate(event.target.value)}
-        />
-        {invalid ? (
-          <Field.ErrorText>Choose a later date within one year.</Field.ErrorText>
-        ) : (
-          <Field.HelperText>
-            Access ends at the end of that day in your time zone. The link and password stay the
-            same.
-          </Field.HelperText>
-        )}
+          value={mode}
+          onChange={(event) => setMode(event.target.value as 'date' | 'duration')}
+        >
+          <option value="date">Choosing a date</option>
+          <option value="duration">Adding hours or days</option>
+        </NativeSelect>
       </Field.Root>
+      {mode === 'duration' ? (
+        <>
+          <DurationInput
+            label="Time to add"
+            amount={amount}
+            unit={unit}
+            disabled={busy}
+            onAmount={setAmount}
+            onUnit={setUnit}
+          />
+          <Text fontSize="sm" color={added !== null && invalid ? 'fg.error' : 'fg.muted'}>
+            {added !== null && invalid
+              ? 'The new expiry must be within one year from now.'
+              : 'Time is added to the current expiry. The link and password stay the same.'}
+          </Text>
+        </>
+      ) : min > max ? (
+        <Text role="status">
+          This link already expires at the latest available date. You can extend it closer to
+          expiry.
+        </Text>
+      ) : (
+        <Field.Root invalid={invalid}>
+          <Field.Label>New expiry date</Field.Label>
+          <Input
+            maxW="64"
+            type="date"
+            value={date}
+            min={min}
+            max={max}
+            disabled={busy}
+            onChange={(event) => setDate(event.target.value)}
+          />
+          {invalid ? (
+            <Field.ErrorText>Choose a later date within one year.</Field.ErrorText>
+          ) : (
+            <Field.HelperText>
+              Access ends at the end of that day in your time zone. The link and password stay the
+              same.
+            </Field.HelperText>
+          )}
+        </Field.Root>
+      )}
       <Button
         className="primary"
         disabled={invalid || busy}
@@ -68,9 +104,9 @@ function ExtendExpiry({ link, busy, change }: Actions) {
           })
         }
       >
-        Save new date
+        {mode === 'date' ? 'Save new date' : 'Add time'}
       </Button>
-    </Flex>
+    </Stack>
   );
 }
 
@@ -119,13 +155,13 @@ function Contents({ link }: { link: SharedLink }) {
           </Box>
         ))}
       </Grid>
-      <GalleryAddress link={link} />
     </Stack>
   );
 }
 
 function ShareRow({ link, busy, change }: Actions) {
   const [panel, setPanel] = useState<'photos' | 'extend' | 'delete' | null>(null);
+  const [openedAt] = useState(Date.now);
   const label = link.album ?? link.cover.name;
   const count = link.count === 1 ? '1 photo' : link.count + ' photos';
   return (
@@ -160,7 +196,11 @@ function ShareRow({ link, busy, change }: Actions) {
         </Box>
         <Box fontSize="sm" w="min(100%, 18rem)" lineHeight="tall">
           <Text fontWeight="medium">
-            Expires{' '}
+            {link.active
+              ? 'Expires '
+              : Number(link.expires) <= openedAt
+                ? 'Expired '
+                : 'Link ended. It was set to expire '}
             {new Date(Number(link.expires)).toLocaleString(undefined, {
               dateStyle: 'medium',
               timeStyle: 'short',
@@ -177,8 +217,33 @@ function ShareRow({ link, busy, change }: Actions) {
                 ? 'Password required'
                 : 'Anyone with the link'}
           </Text>
+          <Text fontWeight="medium">
+            {link.opens === 0
+              ? 'Not accessed yet'
+              : link.opens === 1
+                ? 'Accessed 1 time'
+                : 'Accessed ' + link.opens + ' times'}
+          </Text>
+          {link.lastOpened && (
+            <Text color="fg.muted">
+              Last{' '}
+              {new Date(Number(link.lastOpened)).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </Text>
+          )}
         </Box>
       </Flex>
+      <Box mt="3">
+        {link.active ? (
+          <GalleryAddress link={link} />
+        ) : (
+          <Text color="fg.muted">
+            This link no longer works. Share the photos again to make a new one.
+          </Text>
+        )}
+      </Box>
       <Flex gap="2" mt="3" wrap="wrap">
         <Button
           disabled={busy}
@@ -188,14 +253,16 @@ function ShareRow({ link, busy, change }: Actions) {
           <AppIcon icon={Images} />
           Review photos
         </Button>
-        <Button
-          disabled={busy}
-          aria-expanded={panel === 'extend'}
-          onClick={() => setPanel(panel === 'extend' ? null : 'extend')}
-        >
-          <AppIcon icon={CalendarPlus} />
-          Extend expiry
-        </Button>
+        {link.active && (
+          <Button
+            disabled={busy}
+            aria-expanded={panel === 'extend'}
+            onClick={() => setPanel(panel === 'extend' ? null : 'extend')}
+          >
+            <AppIcon icon={CalendarPlus} />
+            Extend expiry
+          </Button>
+        )}
         <Button
           disabled={busy}
           aria-expanded={panel === 'delete'}
@@ -205,7 +272,7 @@ function ShareRow({ link, busy, change }: Actions) {
           onClick={() => setPanel(panel === 'delete' ? null : 'delete')}
         >
           <AppIcon icon={Trash2} />
-          Delete share
+          {link.active ? 'Delete share' : 'Remove from list'}
         </Button>
       </Flex>
       {panel && (
@@ -215,8 +282,9 @@ function ShareRow({ link, busy, change }: Actions) {
           {panel === 'delete' && (
             <Stack gap="3">
               <Text>
-                Delete this share? The link will stop working immediately. Your photos, albums and
-                received uploads will stay intact. Guests can keep copies they already saved.
+                {link.active
+                  ? 'Delete this share? The link will stop working immediately. Your photos, albums and received uploads will stay intact. Guests can keep copies they already saved.'
+                  : 'Remove this record? Its access count will be lost. Your photos and albums will stay intact.'}
               </Text>
               <Flex justify="end" gap="2">
                 <Button disabled={busy} onClick={() => setPanel(null)}>
@@ -230,7 +298,7 @@ function ShareRow({ link, busy, change }: Actions) {
                   _hover={{ bg: 'bg.hover' }}
                   onClick={() => void change({ kind: 'share_revoke', id: link.id })}
                 >
-                  Confirm deletion
+                  Confirm {link.active ? 'deletion' : 'removal'}
                 </Button>
               </Flex>
             </Stack>
@@ -272,12 +340,14 @@ export function SharedPage() {
     };
   }, [revision]);
   useEffect(() => {
-    if (!links?.length || busy || error) return;
-    const next = Math.min(...links.map((link) => Number(link.expires)));
+    const active = links?.filter((link) => link.active) ?? [];
+    if (!active.length || busy || error) return;
+    const next = Math.min(...active.map((link) => Number(link.expires)));
     const timer = setTimeout(refresh, Math.max(100, Math.min(day, next - Date.now() + 100)));
     return () => clearTimeout(timer);
   }, [links, busy, error]);
   async function change(request: Change) {
+    const wasActive = links?.find((link) => link.id === request.id)?.active;
     setBusy(true);
     setError('');
     setNotice('');
@@ -286,7 +356,9 @@ export function SharedPage() {
       setNotice(
         request.kind === 'share_extend'
           ? 'Expiry extended. The same link still works.'
-          : 'Share deleted. The link has stopped working.',
+          : wasActive
+            ? 'Share deleted. The link has stopped working.'
+            : 'Removed from the list.',
       );
     } catch (e) {
       setError(errorMessage(e));
@@ -317,7 +389,8 @@ export function SharedPage() {
         >
           <Text color="fg.muted">
             These links show the photos you chose when sharing. Links stop working when you close
-            Stillharbour or switch catalogs.
+            Stillharbour. This list is kept until you switch or reset catalogs. Refresh to update
+            the counts.
           </Text>
           {error && (
             <Text role="alert" color="fg.error">
@@ -334,7 +407,7 @@ export function SharedPage() {
             <Stack align="center" textAlign="center" py="10" gap="3">
               <AppIcon icon={Share2} size={36} />
               <Heading as="h2" fontSize="xl">
-                No active shares
+                No shares yet
               </Heading>
               <Text color="fg.muted">
                 Share a selection in Photos or choose Share album in Albums / Tags.

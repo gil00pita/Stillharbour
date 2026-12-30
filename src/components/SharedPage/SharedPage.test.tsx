@@ -21,6 +21,9 @@ const album: SharedLink = {
   passcode: null,
   download: true,
   upload: true,
+  opens: 3,
+  lastOpened: String(Date.now()),
+  active: true,
 };
 const single: SharedLink = {
   ...album,
@@ -33,6 +36,8 @@ const single: SharedLink = {
   passcode: '123',
   download: false,
   upload: false,
+  opens: 0,
+  lastOpened: null,
 };
 afterEach(() => vi.resetAllMocks());
 
@@ -46,10 +51,11 @@ it('distinguishes an album from a photo and loads only the requested snapshot', 
   expect(row.getByText('Password required')).toBeInTheDocument();
   expect(screen.getByText('Passcode required')).toBeInTheDocument();
   expect(screen.queryByText('Two.jpg')).not.toBeInTheDocument();
-  expect(screen.queryByDisplayValue(album.url)).not.toBeInTheDocument();
+  expect(row.getByDisplayValue(album.url)).toBeInTheDocument();
+  expect(row.getByText('Accessed 3 times')).toBeInTheDocument();
+  expect(screen.getByText('Not accessed yet')).toBeInTheDocument();
   fireEvent.click(row.getByRole('button', { name: 'Review photos' }));
   expect(await row.findByText('Two.jpg')).toBeInTheDocument();
-  expect(row.getByDisplayValue(album.url)).toBeInTheDocument();
   expect(data).toHaveBeenLastCalledWith({ kind: 'share_contents', id: 'a' }, 'shared_photos');
 });
 
@@ -86,6 +92,26 @@ it('rejects earlier dates and extends the reviewed deadline in local time', asyn
   expect(screen.queryByText('Save new date')).not.toBeInTheDocument();
 });
 
+it('adds hours or days to the current expiry', async () => {
+  data.mockResolvedValueOnce([album]).mockResolvedValueOnce([album]);
+  render(<SharedPage />);
+  fireEvent.click(await screen.findByText('Extend expiry'));
+  fireEvent.change(screen.getByLabelText('Extend by'), { target: { value: 'duration' } });
+  fireEvent.change(screen.getByLabelText(/Time to add/), { target: { value: '5' } });
+  fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'hours' } });
+  fireEvent.click(screen.getByText('Add time'));
+  await screen.findByText(/Expiry extended/);
+  expect(data).toHaveBeenLastCalledWith(
+    {
+      kind: 'share_extend',
+      id: 'a',
+      expected_expires: album.expires,
+      expires: String(Number(album.expires) + 5 * 3600000),
+    },
+    'shared_links',
+  );
+});
+
 it('shows a failed load, retries, and does not claim success on a rejected change', async () => {
   data
     .mockRejectedValueOnce(new Error('Unavailable'))
@@ -94,12 +120,25 @@ it('shows a failed load, retries, and does not claim success on a rejected chang
     .mockResolvedValueOnce([]);
   render(<SharedPage />);
   await screen.findByRole('alert');
-  expect(screen.queryByText('No active shares')).not.toBeInTheDocument();
+  expect(screen.queryByText('No shares yet')).not.toBeInTheDocument();
   fireEvent.click(screen.getByText('Refresh'));
   fireEvent.click(await screen.findByText('Delete share'));
   fireEvent.click(screen.getByText('Confirm deletion'));
   await screen.findByRole('alert');
   expect(screen.getByText('Outdoors')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Refresh'));
-  expect(await screen.findByText('No active shares')).toBeInTheDocument();
+  expect(await screen.findByText('No shares yet')).toBeInTheDocument();
+});
+
+it('keeps an ended share as a record without a usable link', async () => {
+  data.mockResolvedValueOnce([{ ...album, active: false, url: '' }]).mockResolvedValueOnce([]);
+  render(<SharedPage />);
+  const row = within(await screen.findByRole('region', { name: 'Outdoors' }));
+  expect(row.getByText(/This link no longer works/)).toBeInTheDocument();
+  expect(row.getByText('Accessed 3 times')).toBeInTheDocument();
+  expect(row.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(row.queryByText('Extend expiry')).not.toBeInTheDocument();
+  fireEvent.click(row.getByText('Remove from list'));
+  fireEvent.click(row.getByText('Confirm removal'));
+  expect(await screen.findByText('Removed from the list.')).toBeInTheDocument();
 });
